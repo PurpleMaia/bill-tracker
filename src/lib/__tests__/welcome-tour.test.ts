@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   TOUR_STEPS,
+  emphasisSegments,
   mobileNavHint,
   shouldAutoStartTour,
   tourStepPath,
@@ -81,5 +82,21 @@ describe('sub-nav hints', () => {
   it('explains the header tabs on every page that has them', () => {
     const withTabs = TOUR_STEPS.filter((s) => s.subnav).map((s) => s.target);
     expect(withTabs).toEqual(['/tracker', '/take-action', '/community']);
+  });
+});
+
+describe('emphasisSegments', () => {
+  it('bolds the text between double asterisks', () => {
+    expect(emphasisSegments('Switch between **Browse** and **Following**.')).toEqual([
+      { text: 'Switch between ', strong: false },
+      { text: 'Browse', strong: true },
+      { text: ' and ', strong: false },
+      { text: 'Following', strong: true },
+      { text: '.', strong: false },
+    ]);
+  });
+
+  it('returns plain text unchanged', () => {
+    expect(emphasisSegments('No tabs here.')).toEqual([{ text: 'No tabs here.', strong: false }]);
   });
 });

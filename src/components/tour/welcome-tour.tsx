@@ -11,6 +11,7 @@ import {
   TOUR_OPEN_EVENT,
   TOUR_START_EVENT,
   TOUR_STEPS,
+  emphasisSegments,
   TOUR_STORAGE_KEY,
   MENU_TOUR_TARGET,
   SUBNAV_TOUR_TARGET,
@@ -339,7 +340,9 @@ export function WelcomeTour() {
         </p>
         {subnav && current.subnav && (
           <p className="mt-2 rounded-md bg-secondary px-2.5 py-1.5 text-sm font-medium text-primary">
-            {current.subnav}
+            {emphasisSegments(current.subnav).map((seg, i) =>
+              seg.strong ? <strong key={i}>{seg.text}</strong> : seg.text,
+            )}
           </p>
         )}
         {inMenu && (
