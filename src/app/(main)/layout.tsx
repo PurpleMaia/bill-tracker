@@ -1,5 +1,6 @@
 import { Header } from '@/components/main/header';
 import { WelcomeTour } from '@/components/tour/welcome-tour';
+import { PageTours } from '@/components/tour/page-tours';
 import { InterestPickerDialog } from '@/components/recommendations/interest-picker-dialog';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
@@ -18,6 +19,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
           board scrolls horizontally inside its own viewport. */}
       <main id="main-content" className="min-h-0 flex-1 overflow-auto pb-[env(safe-area-inset-bottom)] max-md:overflow-x-hidden md:pb-0">{children}</main>
       <WelcomeTour />
+      <PageTours />
       <InterestPickerDialog />
     </div>
   );

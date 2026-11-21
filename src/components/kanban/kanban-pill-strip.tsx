@@ -22,7 +22,7 @@ export function KanbanPillStrip({ onScrollTo }: KanbanPillStripProps) {
   return (
     // Four equal segments sharing the row with Filters, so all of them fit at
     // phone width instead of scrolling off the edge.
-    <div className="grid grid-cols-4 gap-1">
+    <div className="grid grid-cols-4 gap-1" data-page-tour="phase-jump">
       {PHASES.map(({ phase, label }) => (
         <Button
           key={phase}
