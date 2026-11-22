@@ -13,6 +13,7 @@ import { InterestPickerDialog } from './interest-picker-dialog';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { data } from '@/lib/data-client';
 import { cn, formatBillHeadline, formatBillStatusName } from '@/lib/core/utils';
+import { RISE_IN, riseDelay } from '@/lib/core/motion';
 import { getStatusChipClasses } from '@/components/search/status-chip-classes';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 import { nextOffset, pageWindow } from '@/lib/bills/recommendation-paging';
@@ -195,6 +196,9 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
   const [pickerOpen, setPickerOpen] = useState(false);
   // Start of the visible set within the ranked pool; Refresh advances it.
   const [offset, setOffset] = useState(0);
+  // Bumped on every Refresh and part of each card's key, so the cards remount
+  // and rise in again, even when the same bill comes back around.
+  const [refreshCount, setRefreshCount] = useState(0);
   // Panel only: how many cards (of PANEL_WINDOW laid out) fully fit its height.
   const [fitCount, setFitCount] = useState(PANEL_WINDOW);
   const fitRef = useRef<HTMLDivElement>(null);
@@ -247,6 +251,7 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
   // refetches, so newly tracked bills drop out and new matches come in.
   const handleRefresh = () => {
     setOffset((o) => nextOffset(o, visibleCount, total));
+    setRefreshCount((n) => n + 1);
     void refetch();
   };
 
@@ -347,7 +352,12 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
         {visible.map((bill, i) => {
           const hidden = i >= visibleCount;
           return (
-            <li key={bill.id} className={cn(hidden && 'invisible')} aria-hidden={hidden || undefined}>
+            <li
+              key={`${refreshCount}-${bill.id}`}
+              className={cn(RISE_IN, hidden && 'invisible')}
+              style={riseDelay(i)}
+              aria-hidden={hidden || undefined}
+            >
               <CompactRecommendation bill={bill} onOpenBill={onOpenBill} />
             </li>
           );
@@ -359,7 +369,7 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
       <>
         <ul className="space-y-3">
           {visible.map((bill) => (
-            <li key={bill.id}>
+            <li key={`${refreshCount}-${bill.id}`} className={RISE_IN}>
               <BillSearchCard
                 bill={bill}
                 query=""
