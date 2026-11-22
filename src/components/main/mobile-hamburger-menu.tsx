@@ -48,7 +48,11 @@ export function MobileHamburgerMenu() {
       </SheetTrigger>
       <SheetContent side="left" className="w-72 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <SheetHeader className="mb-4 text-left">
-          <SheetTitle>Hawaiʻi Bill Tracker</SheetTitle>
+          <SheetTitle className="flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset, no optimization needed */}
+            <img src="/favicon.ico" alt="" className="h-7 w-7 shrink-0 rounded-md" />
+            Hawaiʻi Bill Tracker
+          </SheetTitle>
           <SheetDescription className="sr-only">Main navigation</SheetDescription>
         </SheetHeader>
         <nav aria-label="Primary" className="flex flex-col gap-1">
