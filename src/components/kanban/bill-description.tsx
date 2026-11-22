@@ -7,8 +7,8 @@ import { cn } from '@/lib/core/utils';
 const CLAMP_THRESHOLD = 220;
 
 /**
- * "What this bill does" — the plain-language hook that sits ABOVE the
- * procedural briefing, so someone deciding whether to track a bill first
+ * "What this bill does" — the plain-language hook that leads the bill
+ * briefing card, so someone deciding whether to track a bill first
  * learns what it is about. Clamped to four lines on phones (with Read more)
  * so the rest of the overview stays in view; full text from sm: up.
  */
@@ -18,13 +18,8 @@ export function BillDescription({ text }: { text: string | null | undefined }) {
   const long = text.length > CLAMP_THRESHOLD;
 
   return (
-    <section aria-labelledby="bill-description-heading">
-      <h3
-        id="bill-description-heading"
-        className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-primary"
-      >
-        What this bill does
-      </h3>
+    // No visible heading: it leads the Bill briefing card, whose heading covers it.
+    <section aria-label="What this bill does">
       <p className={cn('text-[15px] leading-relaxed sm:text-sm', long && !expanded && 'line-clamp-4 sm:line-clamp-none')}>
         {text}
       </p>

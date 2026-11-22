@@ -644,12 +644,10 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               <ScrollArea className="flex-1">
                 <div className="p-4 sm:p-5 space-y-4 sm:space-y-5">
 
-                  {/* What the bill is about comes first — that's what makes
-                      someone care enough to track it; the procedural briefing
-                      follows. Keyed so Read more resets per bill. */}
-                  <BillDescription key={bill.id} text={billDetails?.description || bill.description} />
-
-                  {/* AI-optional briefing — derived facts render with no AI call */}
+                  {/* AI-optional briefing — derived facts render with no AI call.
+                      What the bill is about leads the card — that's what makes
+                      someone care enough to track it; the procedural facts
+                      follow. Keyed so Read more resets per bill. */}
                   <BillBriefing
                     bill={billForPanels}
                     today={today}
@@ -659,6 +657,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     progressStages={PROGRESS_STAGES.map(s => s.shortName)}
                     currentStageName={currentStageName}
                     compact={isPreview}
+                    description={<BillDescription key={bill.id} text={billDetails?.description || bill.description} />}
                     onNextStep={(action) => {
                       if (action === 'diff' || action === 'reports') setActiveTab('versions');
                       else if (action === 'testimony') goTo('testimony');

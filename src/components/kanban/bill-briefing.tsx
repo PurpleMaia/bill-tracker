@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { BillDetails } from '@/types/legislation';
 import { deriveBriefingFacts } from '@/lib/bills/bill-briefing-facts';
 import { Button } from '@/components/ui/button';
@@ -29,6 +29,7 @@ export function BillBriefing({
   currentStageName,
   onNextStep,
   compact = false,
+  description,
 }: {
   bill: BillDetails;
   today: string;
@@ -45,6 +46,8 @@ export function BillBriefing({
    * (a failed bill still gets its "Bill failed" tile).
    */
   compact?: boolean;
+  /** "What this bill does", shown at the top of the card. */
+  description?: ReactNode;
 }) {
   const facts = useMemo(() => deriveBriefingFacts(bill, today), [bill, today]);
   const committeeNames = useCommitteeNames();
@@ -57,6 +60,8 @@ export function BillBriefing({
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bill briefing</h3>
       </div>
+
+      {description}
 
       {/* Progress through the legislative pipeline */}
       <div data-bill-tour="stage">
