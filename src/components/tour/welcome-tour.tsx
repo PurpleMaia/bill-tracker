@@ -11,8 +11,12 @@ import {
   TOUR_OPEN_EVENT,
   TOUR_START_EVENT,
   TOUR_STEPS,
+  emphasisSegments,
   TOUR_STORAGE_KEY,
+  MENU_TOUR_TARGET,
+  SUBNAV_TOUR_TARGET,
   hasSeenTour,
+  mobileNavHint,
   shouldAutoStartTour,
   tourStepPath,
 } from '@/lib/tour/welcome-tour';
@@ -44,19 +48,66 @@ function markTourSeen() {
   }
 }
 
-/**
- * The same nav destination renders twice (header on desktop, bottom bar on
- * mobile) and one copy is display:none, so pick whichever is actually visible.
- */
-function findVisibleTarget(href: string): Rect | null {
-  const nodes = document.querySelectorAll<HTMLElement>(`[data-tour="nav-${href}"]`);
-  for (const node of Array.from(nodes)) {
+function visibleRect(selector: string): Rect | null {
+  for (const node of Array.from(document.querySelectorAll<HTMLElement>(selector))) {
     const r = node.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) {
       return { top: r.top, left: r.left, width: r.width, height: r.height };
     }
   }
   return null;
+}
+
+/**
+ * The header sub-nav tabs, when the page has any on screen. The slot itself is
+ * always in the header (padded, even when empty), so measure what's inside it.
+ */
+function findSubnav(): Rect | null {
+  const slot = document.querySelector<HTMLElement>(`[data-tour="${SUBNAV_TOUR_TARGET}"]`);
+  if (!slot) return null;
+  for (const child of Array.from(slot.children)) {
+    const r = child.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      return { top: r.top, left: r.left, width: r.width, height: r.height };
+    }
+  }
+  return null;
+}
+
+/** Returns `prev` when `next` has the same geometry, so React skips the re-render. */
+function sameRect(prev: Rect | null, next: Rect | null): Rect | null {
+  if (prev && next &&
+      prev.top === next.top && prev.left === next.left &&
+      prev.width === next.width && prev.height === next.height) {
+    return prev;
+  }
+  return next;
+}
+
+/** Smallest rect covering both, for placing the card clear of every spotlight. */
+function union(a: Rect, b: Rect | null): Rect {
+  if (!b) return a;
+  const top = Math.min(a.top, b.top);
+  const left = Math.min(a.left, b.left);
+  return {
+    top,
+    left,
+    width: Math.max(a.left + a.width, b.left + b.width) - left,
+    height: Math.max(a.top + a.height, b.top + b.height) - top,
+  };
+}
+
+/** Whether the nav links are tucked in the hamburger drawer (phones). */
+function navIsInMenu(): boolean {
+  return visibleRect(`[data-tour="${MENU_TOUR_TARGET}"]`) !== null;
+}
+
+/**
+ * The nav link for `href` in the desktop header. On phones the links sit in
+ * the closed hamburger drawer, so spotlight the hamburger button instead.
+ */
+function findVisibleTarget(href: string): Rect | null {
+  return visibleRect(`[data-tour="nav-${href}"]`) ?? visibleRect(`[data-tour="${MENU_TOUR_TARGET}"]`);
 }
 
 /**
@@ -69,6 +120,10 @@ export function WelcomeTour() {
   const router = useRouter();
   const [step, setStep] = useState<number | null>(null);
   const [target, setTarget] = useState<Rect | null>(null);
+  // Phones: nav lives in the hamburger drawer, so each step says how to get there.
+  const [inMenu, setInMenu] = useState(false);
+  // The page's sub-nav tabs, spotlighted alongside the nav item when present.
+  const [subnav, setSubnav] = useState<Rect | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   // Whether this run of the tour has navigated yet (see the navigation effect).
   const navigatedRef = useRef(false);
@@ -129,15 +184,22 @@ export function WelcomeTour() {
   // Measure the spotlight target, and keep it fresh on resize/scroll. Re-run on
   // navigation too, since the new page can shift layout.
   useLayoutEffect(() => {
-    if (!current?.target) {
-      setTarget(null);
-      return;
-    }
-    const measure = () => setTarget(findVisibleTarget(current.target!));
+    if (!current) return;
+    const measure = () => {
+      setInMenu(navIsInMenu());
+      setTarget((prev) => sameRect(prev, current.target ? findVisibleTarget(current.target) : null));
+      setSubnav((prev) => sameRect(prev, current.subnav ? findSubnav() : null));
+    };
     measure();
+    // The sub-nav renders only after the step's page has loaded (a cold dev
+    // compile can take many seconds) and auth has resolved, and layout can
+    // shift as data arrives — so keep re-measuring for as long as the step is
+    // open. sameRect keeps state stable when nothing moved, so this is cheap.
+    const poll = window.setInterval(measure, 250);
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
     return () => {
+      window.clearInterval(poll);
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
     };
@@ -175,22 +237,25 @@ export function WelcomeTour() {
   const isLast = step === TOUR_STEPS.length - 1;
 
   // Card placement: next to the spotlight (below it for the header, above it
-  // for the mobile bottom bar), clamped to the viewport. No target = centered.
+  // for a target in the lower half), clamped to the viewport. No target = centered.
   // maxHeight is the space actually left on that side, so on short viewports
   // the card scrolls internally instead of running off-screen.
   let cardStyle: React.CSSProperties;
   const vh = window.innerHeight;
-  if (target) {
+  // Every spotlit element: the nav item (or hamburger) plus the sub-nav tabs.
+  const holes = target ? [target, ...(subnav ? [subnav] : [])] : [];
+  const anchor = target ? union(target, subnav) : null;
+  if (anchor) {
     const vw = window.innerWidth;
     const width = cardWidth(vw);
-    const centerX = target.left + target.width / 2;
+    const centerX = anchor.left + anchor.width / 2;
     const left = Math.max(GUTTER, Math.min(centerX - width / 2, vw - width - GUTTER));
-    const below = target.top + target.height / 2 < vh / 2;
+    const below = anchor.top + anchor.height / 2 < vh / 2;
     if (below) {
-      const top = target.top + target.height + SPOT_PAD + GUTTER;
+      const top = anchor.top + anchor.height + SPOT_PAD + GUTTER;
       cardStyle = { top, left, width, maxHeight: vh - top - GUTTER };
     } else {
-      const bottom = vh - target.top + SPOT_PAD + GUTTER;
+      const bottom = vh - anchor.top + SPOT_PAD + GUTTER;
       cardStyle = { bottom, left, width, maxHeight: vh - bottom - GUTTER };
     }
   } else {
@@ -206,21 +271,44 @@ export function WelcomeTour() {
   return (
     <div className="fixed inset-0 z-tour" role="presentation">
       {/* Click shield: blocks the page behind the tour without dismissing it. */}
-      <div className={cn('absolute inset-0', !target && 'bg-black/55')} />
+      <div className={cn('absolute inset-0', holes.length === 0 && 'bg-black/55')} />
 
-      {target && (
+      {/* Dim everything except the spotlit elements: one SVG mask with a hole
+          per element (a box-shadow per hole would dim the other holes). */}
+      {holes.length > 0 && (
+        <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full">
+          <defs>
+            <mask id="welcome-tour-holes">
+              <rect width="100%" height="100%" fill="white" />
+              {holes.map((h, i) => (
+                <rect
+                  key={i}
+                  x={h.left - SPOT_PAD}
+                  y={h.top - SPOT_PAD}
+                  width={h.width + SPOT_PAD * 2}
+                  height={h.height + SPOT_PAD * 2}
+                  rx={8}
+                  fill="black"
+                />
+              ))}
+            </mask>
+          </defs>
+          <rect width="100%" height="100%" fill="rgba(0, 0, 0, 0.55)" mask="url(#welcome-tour-holes)" />
+        </svg>
+      )}
+      {holes.map((h, i) => (
         <div
+          key={i}
           aria-hidden
           className="pointer-events-none absolute rounded-lg ring-2 ring-white"
           style={{
-            top: target.top - SPOT_PAD,
-            left: target.left - SPOT_PAD,
-            width: target.width + SPOT_PAD * 2,
-            height: target.height + SPOT_PAD * 2,
-            boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.55)',
+            top: h.top - SPOT_PAD,
+            left: h.left - SPOT_PAD,
+            width: h.width + SPOT_PAD * 2,
+            height: h.height + SPOT_PAD * 2,
           }}
         />
-      )}
+      ))}
 
       <div
         ref={cardRef}
@@ -250,6 +338,18 @@ export function WelcomeTour() {
         <p id="welcome-tour-body" className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
           {current.body}
         </p>
+        {subnav && current.subnav && (
+          <p className="mt-2 rounded-md bg-secondary px-2.5 py-1.5 text-sm font-medium text-primary">
+            {emphasisSegments(current.subnav).map((seg, i) =>
+              seg.strong ? <strong key={i}>{seg.text}</strong> : seg.text,
+            )}
+          </p>
+        )}
+        {inMenu && (
+          <p className="mt-2 rounded-md bg-secondary px-2.5 py-1.5 text-sm font-medium text-primary">
+            {mobileNavHint(current)}
+          </p>
+        )}
 
         <div className="mt-4 flex items-center justify-between gap-2">
           <Button variant="ghost" size="sm" onClick={() => close(isLast)} className="text-muted-foreground">

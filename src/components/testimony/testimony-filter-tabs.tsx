@@ -40,7 +40,7 @@ export function TestimonyFilterTabs({
         };
 
   return (
-    <nav aria-label="Filter testimonies" className={cn('flex flex-wrap gap-1.5', className)}>
+    <nav aria-label="Filter testimonies" data-page-tour="testimony-pills" className={cn('flex flex-wrap gap-1.5', className)}>
       {TABS.map(({ key, label, icon: Icon }) => {
         const active = filter === key;
         return (

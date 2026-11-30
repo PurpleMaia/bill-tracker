@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { BillDetails } from '@/types/legislation';
 import { deriveBriefingFacts } from '@/lib/bills/bill-briefing-facts';
 import { Button } from '@/components/ui/button';
@@ -28,6 +28,8 @@ export function BillBriefing({
   progressStages,
   currentStageName,
   onNextStep,
+  compact = false,
+  description,
 }: {
   bill: BillDetails;
   today: string;
@@ -37,6 +39,15 @@ export function BillBriefing({
   progressStages: string[];
   currentStageName: string;
   onNextStep: (a: 'testimony' | 'diff' | 'reports' | 'contact') => void;
+  /**
+   * Preview for a bill the user hasn't tracked yet (opened from Find Bills):
+   * just where it is and the hearing line. The detail tiles and next steps
+   * matter once you follow a bill, so they're held back until it's tracked
+   * (a failed bill still gets its "Bill failed" tile).
+   */
+  compact?: boolean;
+  /** "What this bill does", shown at the top of the card. */
+  description?: ReactNode;
 }) {
   const facts = useMemo(() => deriveBriefingFacts(bill, today), [bill, today]);
   const committeeNames = useCommitteeNames();
@@ -49,6 +60,8 @@ export function BillBriefing({
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bill briefing</h3>
       </div>
+
+      {description}
 
       {/* Progress through the legislative pipeline */}
       <div data-bill-tour="stage">
@@ -84,6 +97,7 @@ export function BillBriefing({
       </div>
       )}
 
+      {(!compact || dead) && (
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div
           data-bill-tour="standing"
@@ -111,13 +125,15 @@ export function BillBriefing({
                   Missed deadline: <span className="font-semibold">{deadExplanation.missedDeadline.name}</span> · {deadExplanation.missedDeadline.date}
                 </p>
               )}
+              {/* The long-form explanation is desktop-only; on mobile the
+                  summary + missed deadline say enough without eating the screen. */}
               {deadExplanation && (
-                <>
+                <div className="hidden sm:block space-y-1.5">
                   <p className="text-xs text-foreground/80">{deadExplanation.committeeExplanation}</p>
                   {deadExplanation.showRevivalNote && (
                     <p className="text-xs text-foreground/80">{REVIVAL_NOTE}</p>
                   )}
-                </>
+                </div>
               )}
             </div>
           ) : (
@@ -189,7 +205,17 @@ export function BillBriefing({
         </div>
       </div>
 
-      {facts.nextSteps.length > 0 && (
+      )}
+
+      {compact && !dead && (
+        // Desktop only: on phones the same pitch sits under the Track button.
+        <p className="hidden border-t border-dashed pt-3 text-xs text-muted-foreground sm:block">
+          Track this bill to get email updates when it moves, see its committee activity and
+          suggested next steps, and put its hearings on your calendar.
+        </p>
+      )}
+
+      {!compact && facts.nextSteps.length > 0 && (
         <div className="border-t border-dashed pt-3">
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Suggested next steps</h4>
           <div className="space-y-1.5">

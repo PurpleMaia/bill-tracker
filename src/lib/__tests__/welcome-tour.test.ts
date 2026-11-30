@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   TOUR_STEPS,
+  emphasisSegments,
+  mobileNavHint,
   shouldAutoStartTour,
   tourStepPath,
   tutorialVideoSources,
@@ -62,5 +64,39 @@ describe('tourStepPath', () => {
   });
   it('leaves the centered welcome step where it is', () => {
     expect(tourStepPath(step('welcome'), '/guide')).toBeNull();
+  });
+});
+
+describe('mobileNavHint', () => {
+  it('names the menu item for a step with a page', () => {
+    const step = TOUR_STEPS.find((s) => s.target === '/tracker')!;
+    expect(mobileNavHint(step)).toBe('On your phone, tap the ☰ menu at the top left, then Your Tracker.');
+  });
+  it('gives a general pointer for a step without a page', () => {
+    const step = TOUR_STEPS.find((s) => !s.target)!;
+    expect(mobileNavHint(step)).toContain('☰ menu');
+  });
+});
+
+describe('sub-nav hints', () => {
+  it('explains the header tabs on every page that has them', () => {
+    const withTabs = TOUR_STEPS.filter((s) => s.subnav).map((s) => s.target);
+    expect(withTabs).toEqual(['/tracker', '/take-action', '/community']);
+  });
+});
+
+describe('emphasisSegments', () => {
+  it('bolds the text between double asterisks', () => {
+    expect(emphasisSegments('Switch between **Browse** and **Following**.')).toEqual([
+      { text: 'Switch between ', strong: false },
+      { text: 'Browse', strong: true },
+      { text: ' and ', strong: false },
+      { text: 'Following', strong: true },
+      { text: '.', strong: false },
+    ]);
+  });
+
+  it('returns plain text unchanged', () => {
+    expect(emphasisSegments('No tabs here.')).toEqual([{ text: 'No tabs here.', strong: false }]);
   });
 });

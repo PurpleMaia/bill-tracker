@@ -78,7 +78,7 @@ export function ContactLegislatorsView() {
           </p>
         )}
         {ready && hasAnything && (
-          <nav aria-label="Filter contacts" className="mt-3 flex flex-wrap gap-1.5">
+          <nav aria-label="Filter contacts" data-page-tour="contact-pills" className="mt-3 flex flex-wrap gap-1.5">
             {pills.map(({ key, label, icon: Icon, count }) => {
               const active = filter === key;
               return (

@@ -586,7 +586,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   return (
     <>
       {(isReadOnly || isSimplified) ? (
-        <ScrollAreaPrimitive.Root className="relative min-h-0 w-full flex-1 overflow-hidden p-2 md:p-4">
+        <ScrollAreaPrimitive.Root className="relative min-h-0 w-full flex-1 overflow-hidden p-2 md:p-4" data-page-tour="board-columns">
           <ScrollAreaPrimitive.Viewport
             ref={viewportRef}
             onScroll={handleViewportScroll}
@@ -643,7 +643,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
         </ScrollAreaPrimitive.Root>
       ) : (
         <DragDropContext onDragStart={onDragStart} onDragEnd={onDragEnd}>
-          <ScrollAreaPrimitive.Root className="relative min-h-0 w-full flex-1 overflow-hidden p-2 md:p-4">
+          <ScrollAreaPrimitive.Root className="relative min-h-0 w-full flex-1 overflow-hidden p-2 md:p-4" data-page-tour="board-columns">
             <ScrollAreaPrimitive.Viewport
               ref={viewportRef}
               onScroll={handleViewportScroll}
@@ -731,7 +731,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
       )}
 
       {/* Bottom scroll bar */}
-      <div className="hidden md:flex w-full shrink-0 justify-center gap-4 bg-background/90 p-2 z-20 border-t">
+      <div className="hidden md:flex w-full shrink-0 justify-center gap-4 bg-background/90 p-2 z-20 border-t" data-page-tour="phase-jump">
         <Button variant="secondary" onClick={scrollToIntroduced}>
           Introduced
         </Button>

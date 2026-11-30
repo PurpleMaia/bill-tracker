@@ -20,6 +20,7 @@ import { ScrollToTopButton } from '@/components/main/scroll-to-top-button';
 import { publicBoardPath, publicBoardUrl } from '@/lib/boards/board-routes';
 import { CopyLinkButton } from './copy-link-button';
 import { OrganizationDialog, type OrganizationTab } from '@/components/admin/organization-dialog';
+import { featuredOrgIndex } from '@/lib/tour/page-tours';
 
 // Skeleton mirroring one OrgCard's shape while the list loads.
 function OrgCardSkeleton() {
@@ -326,10 +327,13 @@ function OrgCard({
   busy,
   onToggle,
   isLoggedOut,
+  featured,
 }: {
   org: PublicOrg;
   /** Position in the list — its slot in the entrance cascade. */
   index: number;
+  /** The card the Community page tour points at (Food+ when listed). */
+  featured: boolean;
   busy: boolean;
   onToggle: () => void;
   isLoggedOut: boolean;
@@ -346,6 +350,7 @@ function OrgCard({
       // After the intro and Your organization card (slots 0–1). Searching only
       // removes cards, so the ones left stay put rather than replaying.
       style={riseDelay(2 + index)}
+      data-page-tour={featured ? 'featured-org' : undefined}
     >
       {/* Identity + counts + description */}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -420,7 +425,7 @@ function OrgCard({
         {/* Following is per-user state, so logged-out visitors get a sign-in
             prompt rather than a button whose request the API would reject.
             relative z-10 lifts it above the card-wide link so it stays clickable. */}
-        <div className="relative z-10 mt-4 flex gap-2">
+        <div className="relative z-10 mt-4 flex gap-2" data-page-tour={featured ? 'featured-follow' : undefined}>
           {isLoggedOut ? (
             <Button asChild size="sm" className="flex-1">
               <LoginLink>
@@ -570,6 +575,8 @@ export function BrowseOrgsList() {
     );
   }, [orgs, query]);
 
+  const featuredIndex = featuredOrgIndex(filtered?.map((o) => o.name) ?? []);
+
   if (orgs === null) {
     return <BrowseSkeleton />;
   }
@@ -630,6 +637,7 @@ export function BrowseOrgsList() {
                   busy={busyId === org.tenantId}
                   onToggle={() => toggle(org)}
                   isLoggedOut={isLoggedOut}
+                  featured={i === featuredIndex}
                 />
               ))}
             </ul>

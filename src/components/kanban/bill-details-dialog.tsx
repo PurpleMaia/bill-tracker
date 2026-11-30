@@ -40,6 +40,7 @@ import { data } from '@/lib/data-client';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { TagSelector } from '../tags/tag-selector';
+import { BillDescription } from './bill-description';
 import { BillBriefing } from './bill-briefing';
 import { explainDeadBill } from '@/lib/bills/dead-bill-explanation';
 import { VersionsReportsTab } from './versions-reports-tab';
@@ -70,6 +71,13 @@ export interface BillDetailsDialogProps {
    * agnostic about where it was opened from.
    */
   trackSlot?: React.ReactNode;
+  /**
+   * Whether the bill in `trackSlot` is already tracked. With a trackSlot and
+   * not tracked, the dialog is a preview pitched at tracking: a compact
+   * briefing plus a line on what tracking gets you. Ignored without trackSlot
+   * (a bill opened from a board is tracked).
+   */
+  isTracked?: boolean;
   /**
    * Set by the user's own board views (kanban, spreadsheet) to show Remove from
    * board / Untrack. Explicit rather than inferred from `trackSlot`, which Search
@@ -102,7 +110,9 @@ const TABS: readonly DialogTab[] = [
   { id: 'updates', label: 'Status Updates', shortLabel: 'Updates', icon: Clock, mobileOnly: true },
 ];
 
-export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', returnTo, trackSlot, allowBoardRemoval = false }: BillDetailsDialogProps) {
+export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', returnTo, trackSlot, isTracked = false, allowBoardRemoval = false }: BillDetailsDialogProps) {
+  // Opened from Find Bills and not tracked yet: pitch tracking (see isTracked).
+  const isPreview = !!trackSlot && !isTracked;
   const { bills, setBills, setTempBills, proposeStatusChange, updateBill, viewMode } = useBills();
   const { user, activeTenant } = useAuth();
   const { untrackBill } = useTrackedBills();
@@ -634,7 +644,10 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               <ScrollArea className="flex-1">
                 <div className="p-4 sm:p-5 space-y-4 sm:space-y-5">
 
-                  {/* AI-optional briefing — derived facts render with no AI call */}
+                  {/* AI-optional briefing — derived facts render with no AI call.
+                      What the bill is about leads the card — that's what makes
+                      someone care enough to track it; the procedural facts
+                      follow. Keyed so Read more resets per bill. */}
                   <BillBriefing
                     bill={billForPanels}
                     today={today}
@@ -643,6 +656,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     progressValue={progressValue}
                     progressStages={PROGRESS_STAGES.map(s => s.shortName)}
                     currentStageName={currentStageName}
+                    compact={isPreview}
+                    description={<BillDescription key={bill.id} text={billDetails?.description || bill.description} />}
                     onNextStep={(action) => {
                       if (action === 'diff' || action === 'reports') setActiveTab('versions');
                       else if (action === 'testimony') goTo('testimony');
@@ -652,11 +667,6 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
 
                   {/* Bill details */}
                   <div className="space-y-4">
-                    <div>
-                      <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Description</h3>
-                      <p className="text-sm leading-relaxed">{billDetails?.description || bill.description}</p>
-                    </div>
-
                     <div data-bill-tour="introducers">
                       <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Introducers</h3>
                       <p className="text-sm">{billDetails?.introducer || 'N/A'}</p>
@@ -802,8 +812,9 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     </TabsContent>
                   </Tabs>
 
-                  {/* Sticky action bar — the testimony CTA in thumb reach; the
-                      disabled reason is visible text (tooltips don't work on touch) */}
+                  {/* Sticky action bar — the testimony CTA in thumb reach. Closed
+                      testimony/contact just shows as a disabled button; the
+                      reason text was dropped to save vertical space. */}
                   <div data-bill-tour="actions" className="shrink-0 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-1.5">
                     {/* Two CTAs share a half-width row; Track Bill sits full
                         width beneath them. The labels are shortened here because
@@ -854,16 +865,6 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                             Testimony {testimonyCountdown}
                           </p>
                         )}
-                        {!testimonyEligibility.allowed && (
-                          <p className="text-center text-xs text-muted-foreground">
-                            Testimony is closed! {testimonyEligibility.reason}.
-                          </p>
-                        )}
-                        {contactDisabled && (
-                          <p className="text-center text-xs text-muted-foreground">
-                            {contactDisabledReason}
-                          </p>
-                        )}
                       </>
                     )}
 
@@ -874,9 +875,16 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                         its label is forced back on because the search page's
                         button is icon-only at this breakpoint. */}
                     {trackSlot && (
-                      <div className="[&_button]:h-11 [&_button]:w-full [&_button>span]:inline">
+                      <div className="[&_button]:h-11 [&_button]:w-full [&_button>span]:inline [&_a]:h-11 [&_a]:w-full [&_a>span]:inline">
                         {trackSlot}
                       </div>
+                    )}
+                    {/* Why track — the answer at the moment of deciding. The
+                        update emails are sent by the scraper service, not this app. */}
+                    {isPreview && (
+                      <p className="text-center text-xs text-muted-foreground">
+                        Get email updates when it moves, plus its hearings on your calendar.
+                      </p>
                     )}
                   </div>
                 </>

@@ -3,14 +3,22 @@ import Link from 'next/link';
 import {
   BookOpen,
   BookmarkPlus,
+  CalendarDaysIcon,
+  KanbanSquareIcon,
   FileText,
+  Landmark,
+  Menu,
   Users,
   Search,
   SquareKanban,
+  Table,
+  UserPlus,
   type LucideIcon,
 } from 'lucide-react';
 import { ReplayTourButton } from '@/components/tour/replay-tour-button';
 import { StepVideo } from '@/components/tour/step-video';
+import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/core/utils';
 
 export const metadata: Metadata = {
   title: 'Getting started | Hawaiʻi Bill Tracker',
@@ -24,9 +32,58 @@ interface Step {
   where: string;
   href: string;
   body: React.ReactNode;
-  tips: string[];
+  tips: React.ReactNode[];
   /** Clip name in public/tutorial, when a recording exists for this step. */
   video?: string;
+}
+
+/**
+ * A look-alike of a real app button, shown inline so readers can recognize it.
+ * A span, not a button: it only illustrates and does nothing when clicked.
+ */
+function ButtonLook({
+  icon: Icon,
+  label,
+  variant = 'default',
+}: {
+  icon: LucideIcon;
+  label: string;
+  variant?: 'default' | 'outline';
+}) {
+  return (
+    <span
+      className={cn(
+        buttonVariants({ variant }),
+        'pointer-events-none mx-0.5 h-7 gap-1.5 px-2.5 align-middle text-xs [&_svg]:size-3.5',
+      )}
+    >
+      <Icon aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
+/** A look-alike of a Find Bills suggestion pill (the "Try searching for" chips). */
+function KeywordLook({ term }: { term: string }) {
+  return (
+    <span className="mx-0.5 inline-block whitespace-nowrap rounded-full border border-primary-foreground/25 bg-primary px-2.5 py-0.5 align-middle text-xs text-primary-foreground">
+      {term}
+    </span>
+  );
+}
+
+/**
+ * A look-alike of a header sub-nav tab (components/main/view-toggle.tsx and
+ * components/take-action/take-action-subnav.tsx), drawn unselected on its grey
+ * tab strip so it matches what the reader sees before clicking it.
+ */
+function TabLook({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
+  return (
+    <span className="mx-0.5 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-secondary px-2 py-0.5 align-middle text-xs font-medium text-secondary-foreground shadow-sm">
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      {label}
+    </span>
+  );
 }
 
 const STEPS: Step[] = [
@@ -39,7 +96,7 @@ const STEPS: Step[] = [
     body: (
       <>
         Search by bill number, title, or what a bill says. Not sure where to start? Try a topic
-        like &ldquo;school meals&rdquo; or &ldquo;agriculture&rdquo;.
+        like <KeywordLook term="food security" /> or <KeywordLook term="agriculture" />.
       </>
     ),
     tips: [
@@ -54,7 +111,7 @@ const STEPS: Step[] = [
     href: '/find-bills',
     body: (
       <>
-        Press <strong>Track</strong> on any bill to add it to your own list. You&rsquo;ll need to be
+        Press <ButtonLook icon={UserPlus} label="Track" /> on any bill to add it to your own list. You&rsquo;ll need to be
         logged in to do this.
       </>
     ),
@@ -68,9 +125,18 @@ const STEPS: Step[] = [
     href: '/tracker',
     body: <>Everything you track lives here. Switch between three views with the tabs at the top.</>,
     tips: [
-      'Kanban: one column per stage, so you can see at a glance where each bill stands.',
-      'Spreadsheet: the same bills as a table you can sort, filter, and export.',
-      'Calendar: the dates that matter. Colored dots mark when a bill has a hearing scheduled, crossed over, went to conference, reached the Governor, or failed. Tap a day to see its bills.',
+      <>
+        <TabLook icon={KanbanSquareIcon} label="Kanban" /> one column per stage, so you can see at a glance where each bill
+        stands.
+      </>,
+      <>
+        <TabLook icon={Table} label="Spreadsheet" /> the same bills as a table you can sort, filter, and export.
+      </>,
+      <>
+        <TabLook icon={CalendarDaysIcon} label="Calendar" /> the dates that matter. Colored dots mark when a bill has a hearing
+        scheduled, crossed over, went to conference, reached the Governor, or failed. Tap a day to
+        see its bills.
+      </>,
       'Search, tags, and years narrow whichever view you are in.',
     ],
   },
@@ -86,14 +152,27 @@ const STEPS: Step[] = [
         helps you <strong>write</strong> it and <strong>download</strong> it, then shows you how to{' '}
         <strong>submit it yourself</strong> on capitol.hawaii.gov. The Hawaiʻi Bill Tracker can&rsquo;t submit testimony
         for you. You can also ask lawmakers to act on a bill, like scheduling a hearing or meeting
-        with you, from the <strong>Contact Legislators</strong> tab.
+        with you, from the <TabLook icon={Landmark} label="Contact Legislators" /> tab.
       </>
     ),
     tips: [
       'Testimony is generally due 24 hours before the hearing, so check the hearing date first.',
-      'Your drafts are saved on the Testimony tab. After you submit on the Capitol site, mark it submitted to keep track.',
-      'The Contact Legislators tab lists the bills you track where a call or email can help right now. After you reach out, mark who you contacted so you and your team can see it.',
-      'Open any bill and press Contact Legislator to write to the lawmakers who can act on it. The message is sent from your own email app, not by the Hawaiʻi Bill Tracker. Once a bill reaches the Governor, the button becomes Contact Governor.',
+      <>
+        Your drafts are saved on the <TabLook icon={FileText} label="Testimony" /> tab. After you submit on the Capitol
+        site, mark it submitted to keep track.
+      </>,
+      <>
+        The <TabLook icon={Landmark} label="Contact Legislators" /> tab lists the bills you track where a call or email
+        can help right now. After you reach out, mark who you contacted so you and your team can see
+        it.
+      </>,
+      <>
+        Open any bill and press{' '}
+        <ButtonLook icon={Landmark} label="Contact Legislator" variant="outline" /> to write to the
+        lawmakers who can act on it. The message is sent from your own email app, not by the
+        Hawaiʻi Bill Tracker. Once a bill reaches the Governor, the button becomes{' '}
+        <ButtonLook icon={Landmark} label="Contact Governor" variant="outline" />.
+      </>,
     ],
   },
   {
@@ -134,6 +213,24 @@ export default function GuidePage() {
         two minutes.
       </p>
 
+      {/* Phones only: page nav is behind the header's hamburger, not visible links. */}
+      <div className="mt-6 flex items-start gap-3 rounded-lg border border-primary/20 bg-secondary p-4 md:hidden">
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground"
+          aria-hidden
+        >
+          <Menu className="h-5 w-5" />
+        </span>
+        <p className="text-sm leading-relaxed">
+          <span className="font-medium">Getting around on your phone:</span>{' '}
+          <span className="text-muted-foreground">
+            tap the <strong>☰ menu</strong> at the top left of the screen to switch between{' '}
+            <strong>Find Bills</strong>, <strong>Your Tracker</strong>, <strong>Take Action</strong>, and{' '}
+            <strong>Community</strong>.
+          </span>
+        </p>
+      </div>
+
       <ol className="mt-8 space-y-4">
         {STEPS.map((step, i) => (
           <li key={step.title} className="rounded-lg border bg-card p-4 sm:p-5">
@@ -162,8 +259,8 @@ export default function GuidePage() {
             )}
             {step.tips.length > 0 && (
               <ul className="ml-12 mt-3 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted-foreground marker:text-olive-dark">
-                {step.tips.map((tip) => (
-                  <li key={tip}>{tip}</li>
+                {step.tips.map((tip, j) => (
+                  <li key={j}>{tip}</li>
                 ))}
               </ul>
             )}

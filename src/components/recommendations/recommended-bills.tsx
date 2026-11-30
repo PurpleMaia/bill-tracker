@@ -13,6 +13,7 @@ import { InterestPickerDialog } from './interest-picker-dialog';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { data } from '@/lib/data-client';
 import { cn, formatBillHeadline, formatBillStatusName } from '@/lib/core/utils';
+import { RISE_IN, riseDelay } from '@/lib/core/motion';
 import { getStatusChipClasses } from '@/components/search/status-chip-classes';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 import { nextOffset, pageWindow } from '@/lib/bills/recommendation-paging';
@@ -32,10 +33,8 @@ function hearingWeekday(iso: string): string | null {
   return Number.isNaN(d.getTime()) ? null : WEEKDAY_FORMAT.format(d);
 }
 
-/** Inline (phone) cards shown before "Show more", so the full results stay near the top. */
-const INITIAL_VISIBLE = 3;
-/** Inline cards once expanded; Refresh moves on to the next set. */
-const EXPANDED_VISIBLE = 10;
+/** Inline (phone) cards shown at once; Refresh steps through the rest one by one. */
+const INLINE_VISIBLE = 1;
 
 /** Cards the panel lays out before measuring how many fully fit its height. */
 const PANEL_WINDOW = 12;
@@ -195,9 +194,11 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
   const { user, activeTenant } = useAuth();
   const tenantId = activeTenant?.tenantId ?? null;
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   // Start of the visible set within the ranked pool; Refresh advances it.
   const [offset, setOffset] = useState(0);
+  // Bumped on every Refresh and part of each card's key, so the cards remount
+  // and rise in again, even when the same bill comes back around.
+  const [refreshCount, setRefreshCount] = useState(0);
   // Panel only: how many cards (of PANEL_WINDOW laid out) fully fit its height.
   const [fitCount, setFitCount] = useState(PANEL_WINDOW);
   const fitRef = useRef<HTMLDivElement>(null);
@@ -215,7 +216,7 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
   const total = recs?.items.length ?? 0;
   // The panel lays out a full window and hides whatever doesn't fully fit, since
   // cards vary in height; phones show a fixed count.
-  const windowSize = isPanel ? PANEL_WINDOW : expanded ? EXPANDED_VISIBLE : INITIAL_VISIBLE;
+  const windowSize = isPanel ? PANEL_WINDOW : INLINE_VISIBLE;
   const visible = recs ? pageWindow(recs.items, offset, windowSize) : [];
   const visibleCount = isPanel ? Math.min(fitCount, visible.length) : windowSize;
   const visibleKey = visible.map((b) => b.id).join(',');
@@ -250,6 +251,7 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
   // refetches, so newly tracked bills drop out and new matches come in.
   const handleRefresh = () => {
     setOffset((o) => nextOffset(o, visibleCount, total));
+    setRefreshCount((n) => n + 1);
     void refetch();
   };
 
@@ -262,17 +264,20 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
       <HowRecommendationsWork />
       {user && (
         <>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground"
-            aria-label="Refresh recommendations"
-            title="Refresh recommendations"
-            disabled={isFetching}
-            onClick={handleRefresh}
-          >
-            <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} aria-hidden="true" />
-          </Button>
+          {/* Phones keep Refresh at the bottom so the header has room for the info button. */}
+          {isPanel && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground"
+              aria-label="Refresh recommendations"
+              title="Refresh recommendations"
+              disabled={isFetching}
+              onClick={handleRefresh}
+            >
+              <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} aria-hidden="true" />
+            </Button>
+          )}
           <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => setPickerOpen(true)}>
             {isPanel ? 'Edit' : 'Edit interests'}
           </Button>
@@ -347,7 +352,12 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
         {visible.map((bill, i) => {
           const hidden = i >= visibleCount;
           return (
-            <li key={bill.id} className={cn(hidden && 'invisible')} aria-hidden={hidden || undefined}>
+            <li
+              key={`${refreshCount}-${bill.id}`}
+              className={cn(RISE_IN, hidden && 'invisible')}
+              style={riseDelay(i)}
+              aria-hidden={hidden || undefined}
+            >
               <CompactRecommendation bill={bill} onOpenBill={onOpenBill} />
             </li>
           );
@@ -355,12 +365,11 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
       </ul>
     );
   } else {
-    const hiddenCount = Math.min(EXPANDED_VISIBLE, total) - INITIAL_VISIBLE;
     body = (
       <>
-        <ul id="recommended-bills-list" className="space-y-3">
+        <ul className="space-y-3">
           {visible.map((bill) => (
-            <li key={bill.id}>
+            <li key={`${refreshCount}-${bill.id}`} className={RISE_IN}>
               <BillSearchCard
                 bill={bill}
                 query=""
@@ -371,18 +380,25 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
             </li>
           ))}
         </ul>
-        {hiddenCount > 0 && (
+        <div className="mt-2 flex items-center gap-2">
+          {/* The counter tells phone users Refresh has more to show. */}
+          {total > 1 && (
+            <p className="text-xs text-muted-foreground">
+              {(offset % total) + 1} of {total}
+            </p>
+          )}
           <Button
             variant="ghost"
             size="sm"
-            className="mt-2 text-muted-foreground"
-            aria-expanded={expanded}
-            aria-controls="recommended-bills-list"
-            onClick={() => setExpanded((e) => !e)}
+            className="ml-auto text-muted-foreground"
+            aria-label="Refresh recommendations"
+            disabled={isFetching}
+            onClick={handleRefresh}
           >
-            {expanded ? 'Show fewer' : `Show ${hiddenCount} more`}
+            <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} aria-hidden="true" />
+            Refresh
           </Button>
-        )}
+        </div>
       </>
     );
   }
