@@ -7,7 +7,18 @@
 > ever disagree, `types.ts` wins. After changing the schema (a new migration),
 > run `pnpm codegen` and update this file.
 
-PostgreSQL. All IDs are `uuid` unless noted (a few legacy tables use `serial`).
+This database is shared with the companion `bill-scraper` codebase, which
+populates the legislative tables (`bills`, `status_updates`, `bill_versions`,
+`committee_reports`, `legislators`, `committees`, `scraping_stats`). This app
+reads those and writes the user-owned tables, plus a few columns on the
+legislative ones: `bills.bill_status`, `dead`, `current_committee`,
+`food_related` and `ai_misclassification_type`, the `ai_summary` columns, and
+all of `bill_introducers`. Changing a scraper-populated table affects both
+codebases. Who writes each status field, and when, is in the "Bill status"
+section of the architecture guide.
+
+PostgreSQL, 29 tables, migrations `000001`–`000039`. All IDs are `uuid` unless
+noted.
 `Generated<>` marks columns the database fills in (defaults, `DEFAULT
 gen_random_uuid()`, `DEFAULT now()`), so inserts may omit them.
 
@@ -19,9 +30,9 @@ gen_random_uuid()`, `DEFAULT now()`), so inserts may omit them.
 - [Tags](#tags): `tags`, `bill_tags`
 - [Proposals & supervision](#proposals--supervision): `pending_proposals`, `supervisor_users`
 - [Bill versions & reports](#bill-versions--reports): `bill_versions`, `committee_reports`
-- [Legislators & committees](#legislators--committees): `legislators`, `committees`, `committee_chairs`
+- [Legislators & committees](#legislators--committees): `legislators`, `committees`, `committee_chairs`, `bill_introducers`, `legislator_contacts`
 - [Testimony](#testimony): `testimonies`
-- [Operational](#operational): `scraping_stats`, `schema_migrations`
+- [Operational](#operational): `usage_events`, `scraping_stats`, `schema_migrations`
 - [Foreign keys summary](#foreign-keys-summary)
 - [Enumerated types](#enumerated-types)
 
@@ -37,9 +48,11 @@ The `user` table is quoted (`"user"`) in SQL because `user` is a reserved word.
 | id                    | uuid PK (Generated)     |                                                    |
 | username              | text                    |                                                    |
 | email                 | text                    |                                                    |
-| account_status        | text                    | e.g. `active` / `suspended`                        |
+| first_name            | text \| null            | nullable: older and some Google accounts have none; the UI prompts to complete the profile |
+| last_name             | text \| null            |                                                    |
+| account_status        | text                    | must be `active` to log in (others include `unverified`, `pending`) |
 | system_role           | enum `Sysrole`          | `sysadmin` \| `user` — global role                 |
-| role                  | text (Generated)        | **Legacy** org-ish role (`admin`/`supervisor`/`user`); being phased out in favor of `system_role` + per-org `members.org_role` |
+| role                  | text (Generated)        | **Legacy** role (`admin`/`supervisor`/`intern`/`user`); being phased out in favor of `system_role` + per-org `members.org_role` |
 | requested_admin       | boolean (Generated)     | user asked to be an org admin                      |
 | requested_supervisor  | boolean \| null (Gen.)  |                                                    |
 | email_verified        | boolean \| null (Gen.)  |                                                    |
@@ -154,24 +167,33 @@ organizations relate to bills through `user_bills` / `org_bills`.
 | description              | text                      |                                                          |
 | introducer               | text \| null              |                                                          |
 | committee_assignment     | text \| null              | ordered committee list; **first = met first** (referral order) |
+| current_committee        | text[] \| null            | acronyms of the committee(s) the bill is waiting in now. NULL outside live session years or when unresolved. GIN-indexed |
 | current_status_string    | text                      | raw status text from the scraper                         |
 | bill_status              | enum `BillStatus` \| null (Gen.) | **derived public status** (see `deriveBillStatus`) |
-| ai_status                | enum `BillStatus` \| null | LLM's classification (the floor for derivation)          |
+| ai_status                | enum `BillStatus` \| null | status classified from official records (the floor for derivation). **NULL for most rows**, so seed org statuses from `bill_status` |
 | ai_misclassification_type| enum `AiMisclassification` \| null | `false_negative` \| `false_positive` (feedback)  |
 | food_related             | boolean \| null (Gen.)    | AI-flagged; public users see only food-related bills     |
-| dead                     | boolean (Generated)       | missed a legislative deadline (see `dead-bill.ts`)       |
-| archived                 | boolean (Generated)       | hidden at end of session                                 |
-| nickname                 | text \| null              | global nickname (per-user override in `user_bill_preferences`) |
+| dead                     | boolean (Generated)       | failed (see `dead-bill.ts`). Written by `scripts/update-dead-flags.ts`, run by hand |
+| archived                 | boolean (Generated)       | hidden from default views. Nothing in this repo sets it  |
+| nickname                 | text \| null              | the nickname the app displays                            |
 | year                     | integer \| null           | session year                                             |
 | created_at               | timestamp \| null (Gen.)  |                                                          |
 | updated_at               | timestamp \| null (Gen.)  |                                                          |
 
+Search on `bills`: a generated `search_vector` tsvector column with a GIN index
+(migration 000031; the column is absent from `src/db/types.ts` and is only
+referenced through raw `sql` fragments in `searchBills`), plus trigram GIN
+indexes on `bill_number`, `bill_title` and `description` (000031, 000033) for
+substring matches.
+
 ### user_bills
 Which user tracks which bill, scoped to a tenant. **Note:** `tenant_id` is
-nullable and a large fraction of legacy rows have `tenant_id = NULL` — strict
+nullable and roughly two thirds of rows have `tenant_id = NULL` — strict
 tenant-scoped queries can miss them (see `docs/architecture/ARCHITECTURE.md`).
-A unique index (migration 000032) prevents duplicate `(user, bill, tenant)`
-tracking.
+Two partial unique indexes (migration 000032) prevent duplicates: one row per
+`(user_id, bill_id, tenant_id)` where the tenant is set, and one per
+`(user_id, bill_id)` where it is NULL. A user can therefore hold both a
+personal row and a tenant row for the same bill.
 
 | Column      | Type                     | Notes                              |
 | ----------- | ------------------------ | ---------------------------------- |
@@ -204,7 +226,10 @@ Individual status lines scraped for a bill (the newest ~10 feed the LLM).
 | statustext  | text                |               |
 
 ### user_bill_preferences
-Per-user overrides for a bill (currently just a nickname). Unique on
+**Unused.** Meant for per-user bill nicknames. It is written only by
+`api/bills/nickname/route.ts`, which nothing calls, and it is never read (the
+app shows `bills.nickname`). It has no tenant column. Do not use it as a
+pattern for per-user bill data; model that on `user_bills`. Unique on
 `(user_id, bill_id)`.
 
 | Column      | Type                | Notes        |
@@ -224,6 +249,9 @@ Per-user app settings (one row per user; `user_id` is the PK).
 | user_id              | uuid PK FK           | → `user.id` (CASCADE)                  |
 | ai_opt_in            | boolean (Generated)  | opt in to AI features                  |
 | kanban_detailed_view | boolean (Generated)  | detailed vs. simplified board columns  |
+| interest_topics      | text[] (Generated)   | topics picked for recommended bills    |
+| interest_keywords    | text[] (Generated)   | free-text interests for recommendations |
+| onboarded_at         | timestamptz \| null   | NULL means "show the interest picker"  |
 | created_at           | timestamp (Generated)|                                        |
 | updated_at           | timestamp (Generated)|                                        |
 
@@ -249,8 +277,8 @@ Join table between bills and tags.
 | Column      | Type                 | Notes         |
 | ----------- | -------------------- | ------------- |
 | id          | uuid PK (Generated)  |               |
-| bill_id     | text                 | → `bills.id`  |
-| tag_id      | text                 | → `tags.id` (CASCADE) |
+| bill_id     | uuid FK              | → `bills.id` (CASCADE) |
+| tag_id      | uuid FK              | → `tags.id` (CASCADE). Unique on `(bill_id, tag_id)` |
 | created_at  | timestamp (Generated)|               |
 
 ---
@@ -377,10 +405,43 @@ outreach when a bill is awaiting a hearing).
 | created_at     | timestamp \| null (Gen.) |                              |
 | updated_at     | timestamp \| null (Gen.) |                              |
 
+### bill_introducers
+The legislators who introduced a bill, in the order the bill lists them.
+Primary key `(bill_id, legislator_id)`. Backfilled by
+`scripts/backfill-legislator-links.ts`.
+
+| Column         | Type     | Notes                                               |
+| -------------- | -------- | --------------------------------------------------- |
+| bill_id        | uuid FK  | → `bills.id` (CASCADE)                              |
+| legislator_id  | uuid FK  | → `legislators.id` (no cascade)                     |
+| position       | integer  | 0-based; 0 is the primary introducer                |
+
+### legislator_contacts
+The outreach log behind the Contact Legislators tab: one row per legislator (or
+the Governor's office) a user reached out to about a bill. `tenant_id` records
+the org the user acted for, so teammates see each other's outreach.
+
+| Column        | Type                     | Notes                                                          |
+| ------------- | ------------------------ | -------------------------------------------------------------- |
+| id            | uuid PK (Generated)      |                                                                |
+| bill_id       | uuid FK                  | → `bills.id` (CASCADE)                                         |
+| user_id       | uuid FK                  | → `user.id` (CASCADE)                                          |
+| tenant_id     | uuid \| null FK          | → `tenants.id` (SET NULL)                                      |
+| stage         | text                     | `hearing` / `conference` / `governor` / `intentToVeto` / `override` |
+| recipient     | text                     | who was contacted                                              |
+| method        | text (Generated)         | `email` (default) / `call` / `form` / `meeting` / `other`      |
+| note          | text \| null             |                                                                |
+| contacted_at  | timestamptz (Generated)  |                                                                |
+
 ---
 
 ## Testimony
 Rich-text testimony drafted in the app (Tiptap JSON), optionally submitted.
+A user may write **one testimony per hearing round** of a bill (each committee
+in each chamber, and conference), so the table is unique on
+`(user_id, bill_id, coalesce(chamber,''), coalesce(committee,''))`
+(migration 000036). Rows from before that migration have both round columns
+NULL.
 
 ### testimonies
 
@@ -390,6 +451,8 @@ Rich-text testimony drafted in the app (Tiptap JSON), optionally submitted.
 | bill_id       | uuid FK                  | → `bills.id`                              |
 | user_id       | uuid FK                  | → `user.id`                               |
 | tenant_id     | uuid \| null FK          | → `tenants.id`                            |
+| chamber       | text \| null             | `house` / `senate` / `conference` (the hearing round) |
+| committee     | text \| null             | committee acronym for the round           |
 | author_name   | text (Generated)         |                                           |
 | organization  | text (Generated)         |                                           |
 | position      | text (Generated)         | `support` / `oppose` / `comments`         |
@@ -401,6 +464,23 @@ Rich-text testimony drafted in the app (Tiptap JSON), optionally submitted.
 ---
 
 ## Operational
+
+### usage_events
+Product-usage events (logins, signups, status changes, page views, feature
+actions) behind the sysadmin `/analytics` dashboard. **Aggregates only:** no IP
+addresses or user agents are stored, and the dashboard never shows one person's
+activity.
+
+| Column      | Type                    | Notes                                              |
+| ----------- | ----------------------- | -------------------------------------------------- |
+| id          | uuid PK (Generated)     |                                                    |
+| event       | text                    | event name (see `src/lib/analytics/events.ts`)     |
+| user_id     | uuid \| null FK         | → `user.id` (SET NULL)                             |
+| tenant_id   | uuid \| null FK         | → `tenants.id` (SET NULL)                          |
+| anon_id     | text \| null            | identifies a signed-out browser                    |
+| path        | text \| null            |                                                    |
+| props       | jsonb (Generated)       | event properties, default `{}`                     |
+| created_at  | timestamptz (Generated) |                                                    |
 
 ### scraping_stats
 One row per scrape run (health/telemetry for the ingest job).
@@ -434,23 +514,27 @@ Grouped by referenced table (all `ON DELETE CASCADE` unless noted):
 - `user_bills.user_id`, `user_bill_preferences.user_id`, `user_preferences.user_id`
 - `pending_proposals.proposed_by_user_id`, `pending_proposals.approved_by_user_id` (no cascade)
 - `supervisor_users.supervisor_id`, `supervisor_users.user_id`
-- `testimonies.user_id`
+- `testimonies.user_id`, `legislator_contacts.user_id`
+- `usage_events.user_id` (`ON DELETE SET NULL`)
 
 **→ `tenants.id`**
 - `members.tenant_id`, `invite_tokens.tenant_id`, `org_follows.tenant_id`
 - `tags.tenant_id`, `org_bills.tenant_id`
 - `user_bills.tenant_id` (`ON DELETE SET NULL`), `pending_proposals.tenant_id`, `testimonies.tenant_id`
+- `legislator_contacts.tenant_id`, `usage_events.tenant_id` (both `ON DELETE SET NULL`)
 
 **→ `bills.id`**
 - `user_bills.bill_id`, `org_bills.bill_id`, `status_updates.bill_id`
 - `bill_tags.bill_id`, `user_bill_preferences.bill_id`
 - `bill_versions.bill_id`, `committee_reports.bill_id`
 - `pending_proposals.bill_id`, `testimonies.bill_id`
+- `bill_introducers.bill_id`, `legislator_contacts.bill_id`
 
 **→ others**
 - `bill_tags.tag_id` → `tags.id`
 - `committee_chairs.committee_id` → `committees.id`
-- `committee_chairs.legislator_id` → `legislators.id`
+- `committee_chairs.legislator_id` → `legislators.id` (no cascade)
+- `bill_introducers.legislator_id` → `legislators.id` (no cascade)
 
 ---
 
@@ -461,9 +545,11 @@ Postgres enums surfaced in `src/db/types.ts`:
 - **`Sysrole`** — `sysadmin` | `user` (global role on `user.system_role`)
 - **`OrgRole`** — `admin` | `worker` (per-org role on `members.org_role`)
 - **`AiMisclassification`** — `false_negative` | `false_positive`
-- **`BillStatus`** — the full legislative pipeline. Non-deferred values also
-  appear as Kanban columns (see `src/lib/bills/kanban-columns.ts`); deferred
-  values are mapped to a pipeline position for status derivation:
+- **`BillStatus`** (Postgres type `bill_status`) — the full legislative
+  pipeline. Values other than `unassigned` and the deferred ones appear as
+  Kanban columns (see `src/lib/bills/kanban-columns.ts`); deferred values are
+  mapped to a pipeline position for status derivation. Adding a value touches
+  many files; see "Add a bill status" in the architecture guide:
   `unassigned`, `introduced`, `scheduled1`, `deferred1`, `waiting2`,
   `scheduled2`, `deferred2`, `waiting3`, `scheduled3`, `deferred3`,
   `crossoverWaiting1`, `crossoverScheduled1`, `crossoverDeferred1`,

@@ -1,587 +1,784 @@
-# Hawaiʻi Bill Tracker (by Purple Maiʻa & Food+ Policy) - Architecture Guide
+# Hawaiʻi Bill Tracker: Architecture Guide
 
-> A comprehensive guide for developers joining the project. Start here to understand how the codebase is structured and how data flows through the system.
+How the codebase is organized, how a request travels through it, and where to
+put new code. Written for a developer or a coding agent who has never seen the
+repository.
 
-## Table of Contents
+For setup, see the [README](../../README.md). For the PR workflow, see
+[CONTRIBUTING](../../CONTRIBUTING.md). Agents should also read
+[CLAUDE.md](../../CLAUDE.md), which states the same rules more tersely.
 
-1. [What is the Hawaiʻi Bill Tracker?](#what-is-food)
-2. [Tech Stack](#tech-stack)
-3. [Getting Started](#getting-started)
-4. [Directory Structure](#directory-structure)
-5. [Data Model](#data-model)
-6. [Data Access — the switchable data-client](#data-access--the-switchable-data-client)
-7. [Authentication & Authorization](#authentication--authorization)
-8. [Multi-Tenancy](#multi-tenancy)
-9. [Derived Bill Status](#derived-bill-status)
-10. [Client-Side State Management](#client-side-state-management)
-11. [The Kanban Board](#the-kanban-board)
-12. [Feature Areas](#feature-areas)
-13. [Bill Lifecycle](#bill-lifecycle)
-14. [Key Patterns](#key-patterns)
-15. [Common Tasks](#common-tasks)
-16. [Known Technical Debt](#known-technical-debt)
+## Contents
 
----
-
-## What is the Hawaiʻi Bill Tracker?
-
-Hawaiʻi Bill Tracker is a legislative bill tracking progressive web application built for the Hawaii Legislature. The main interface is a **Kanban board** where bills are cards that move between columns representing legislative statuses (Introduced & Waiting, Crossover, Conference, etc.). Although the interface focuses on legislative tracking, its real purpose is action, not observation. Users can understand a bill in plain language, get told when it matters, draft and submit testimony, and contact legislators. 
-
-**Key concepts:**
-- **Bills** - scraped from the Hawaii Legislature website in a **separate** repo called bill-scraper
-- **Search Bills** - pick a bill that peaks your interest by key terms from any legislative year and by a particular status
-- **Track Bills** - bills are organized by status in a Kanban-board style, each card contains info like testimony deadlines, legislative deadlines, committees and latest status update. If a bill failed (died), the card itself shows the reason why
-- **Testimonies** - users can write their bill drafts in a central place and are walked through the process of submitting testimony on the capitol website. Users also get email alerts when testimony is open for the bill that they track. 
-- **Contacting Legislators** - users can draft emails or scripts before contacting a legislator. The app gets the committee members assigned to the user's bill and provides an easy experience to contact them directly. According to what stage the bill is at, the legislator contact list adjusts (conference, governor, etc.)
-- **Active Boards** - users can see organizations who actively use Hawaiʻi Bill Tracker and what bills these organizations track. Users can then track the same bill an org tracks. Users can only follow organizations who have flagged themselves as public. 
-- **Organizations** (tenants) can track bills and work as a team for their own lobbyist goals
-- **Users** within an organization can be admins or workers
-- **Admins** can manage workers, invite workers to their organization, and assign bills to certain workers. 
-- The system uses a **deterministic pattern table** to change bill statuses
-- The system has **opt-in AI** features like: bill summaries and testimony writing assistance
+1. [What the app does](#what-the-app-does)
+2. [The system around it](#the-system-around-it)
+3. [Tech stack](#tech-stack)
+4. [Directory structure](#directory-structure)
+5. [Pages and navigation](#pages-and-navigation)
+6. [One request, end to end](#one-request-end-to-end)
+7. [Data access: the switchable data-client](#data-access-the-switchable-data-client)
+8. [Authentication and authorization](#authentication-and-authorization)
+9. [Multi-tenancy](#multi-tenancy)
+10. [Bill status](#bill-status)
+11. [Client-side state](#client-side-state)
+12. [The Kanban board](#the-kanban-board)
+13. [Feature areas](#feature-areas)
+14. [Data model](#data-model)
+15. [Patterns you will see everywhere](#patterns-you-will-see-everywhere)
+16. [Common tasks](#common-tasks)
+17. [Known technical debt](#known-technical-debt)
 
 ---
 
-## Tech Stack
+## What the app does
+
+Hawaiʻi Bill Tracker helps people follow bills in the Hawaiʻi State Legislature
+and act on them. Tracking is the surface; the purpose is action. A user can
+understand a bill in plain language, see when it matters, draft testimony, and
+contact the legislators who decide its fate.
+
+The main ideas:
+
+- **Bills** are global records. They come from the Legislature's website by way
+  of a separate service, `bill-scraper`.
+- **Find Bills** is search across every bill, with filters for status, year,
+  committee, and legislator, plus recommendations based on a user's interests.
+- **Your Tracker** is a Kanban board of the bills a user or their organization
+  tracks. Columns are stages of the legislative pipeline. Cards show deadlines,
+  committees, and the latest status line. A bill that has failed says why.
+- **Take Action** collects testimony drafting and legislator outreach. The
+  contact list changes with the bill's stage: committee chairs before a
+  hearing, conferees in conference, the Governor at the end.
+- **Community** lists organizations that have made their board public. A user
+  can follow an organization and track the same bills. A public board can also
+  be embedded on the organization's own website.
+- **Organizations** (tenants in the code) share a board. Each has its own
+  status per bill, its own tags, and members who are admins or workers.
+- **AI features are opt-in.** Summaries of bill versions, committee reports,
+  and version differences are generated only for users who turned them on.
+
+## The system around it
+
+```
+ capitol.hawaii.gov
+        │ scraped by
+        ▼
+ ┌──────────────┐  writes bills, status_updates,   ┌──────────────┐
+ │ bill-scraper │  versions, reports, legislators  │  PostgreSQL  │
+ │ (other repo) │ ───────────────────────────────► │              │
+ └──────▲───────┘                                  └──────▲───────┘
+        │ SCRAPER_API_URL (fetch or refresh one bill)     │ Kysely
+        │                                                 │
+ ┌──────┴─────────────────────────────────────────────────┴───────┐
+ │                  this repo: Next.js app                        │
+ │  browser ─► data-client ─► route or server action ─► db/queries│
+ └──────┬──────────────────────┬──────────────────────┬───────────┘
+        ▼                      ▼                      ▼
+     OpenAI                 Resend              Google OAuth
+  (summaries,          (verify, reset,           (sign-in)
+   classification)      invite emails)
+```
+
+**This app is complementary to `bill-scraper`, a separate codebase.** The two
+form one system around one shared database:
+
+| | `bill-scraper` | This app |
+|---|---|---|
+| Role | Collects legislative data | Presents it and lets people act on it |
+| Populates | `bills`, `status_updates`, `bill_versions`, `committee_reports`, `legislators`, `committees`, `scraping_stats` | Users, tenants, tracking, `org_bills`, tags, proposals, testimony, contact logs, usage events |
+| Reads | The Legislature's website | The database |
+
+Consequences worth remembering:
+
+- This repository does not scrape. Every bill a user sees was fetched from the
+  database, and the scraper put it there. A database the scraper has never
+  written to has no bills in it.
+- The schema is defined by the migrations in this repository, but the scraper
+  depends on it too. Renaming or dropping a column the scraper writes is a
+  change to both codebases.
+- The app talks to the scraper directly in one place, `src/services/scraper.ts`,
+  to ask for a single bill to be fetched or refreshed.
+- When bill data is missing or wrong, look at the scraper first.
+- The split is by table, with exceptions. This app also writes a few columns
+  of `bills` (`bill_status`, `dead`, `current_committee`, `food_related`,
+  `ai_misclassification_type`), fills `bill_introducers`, and saves AI
+  summaries onto `bill_versions` and `committee_reports`. The
+  [Bill status](#bill-status) table lists each writer.
+
+Diagrams in this folder and in `docs/logic/` (draw.io sources with SVG exports)
+show the same system at other levels of detail. They are older than this text,
+so where they disagree with it, trust this text and the code.
+
+## Tech stack
 
 | Layer | Technology |
-|-------|-----------|
-| Framework | Next.js 15 (App Router, Turbopack) |
+|---|---|
+| Framework | Next.js 15 (App Router, Turbopack in dev) |
 | Language | TypeScript |
-| Package manager | **pnpm 10** (Node **22.x**) — see `packageManager` in `package.json` |
-| UI | React 18, Radix UI (shadcn/ui), Tailwind CSS (light-only), lucide-react |
+| Runtime and package manager | Node 22.x, pnpm 10 |
+| UI | React 18, shadcn/ui on Radix, Tailwind CSS (light theme only), lucide-react |
 | Database | PostgreSQL |
-| DB access | Kysely (type-safe query builder, **not** an ORM) + `pg` driver |
-| Type generation | `kysely-codegen` → `src/db/types.ts` |
-| Migrations | `golang-migrate` (sequential `.sql` files) via shell scripts |
-| Auth | Custom session-based (SHA-256 hashed token in an HttpOnly cookie), bcrypt passwords |
-| State | React Context + TanStack React Query |
+| Queries | Kysely, a type-safe query builder (not an ORM), on the `pg` driver |
+| Schema types | `kysely-codegen` writes `src/db/types.ts` |
+| Migrations | `golang-migrate`, sequential `.sql` files, run by shell scripts |
+| Auth | Custom sessions: SHA-256 hashed token in an HttpOnly cookie, bcrypt passwords, optional Google OAuth |
+| State | React Context and TanStack React Query |
 | Validation | Zod |
-| AI | **OpenAI** (`src/services/llm.ts`) — opt-in summaries & testimony assistance |
+| AI | OpenAI SDK (`src/services/llm.ts`), any OpenAI-compatible endpoint |
 | Email | Resend (`src/services/email.ts`) |
 | Rich text | Tiptap (testimony editor) |
-| Exports | `pdfmake` / `docx` (testimony), `xlsx` / `csv-writer` (bills CSV) |
-| Bill diffing | `hawaii-bill-diff` (version comparison) |
-| Testing | Vitest (+ @testing-library, jsdom available) |
+| Exports | `pdfmake` and `docx` (testimony), `xlsx` and `csv-writer` (bill lists) |
+| Bill diffing | `hawaii-bill-diff` |
+| Drag and drop | `@hello-pangea/dnd` |
+| Tests | Vitest |
 
----
-
-## Getting Started
-
-```bash
-# 1. Install (pnpm, not npm)
-pnpm install
-
-# 2. Create .env in the repo root (see variables below)
-
-# 3. Run migrations against your database, then generate types
-pnpm migrate:up dev      # apply all pending migrations
-pnpm codegen             # regenerate src/db/types.ts from the live DB
-
-# 4. Start the dev server
-pnpm dev                 # http://localhost:9002
-```
-
-**Environment variables** (`.env` in repo root — there is no `.env.example`, so
-this list is the reference):
-
-| Variable | Purpose |
-|----------|---------|
-| `DATABASE_URL` | Postgres connection string (Kysely + codegen + migrations) |
-| `OPENAI_API_KEY` | OpenAI key for bill classification & summaries |
-| `OPENAI_BASE_URL` | Optional: alternate/proxy OpenAI endpoint |
-| `RESEND_API_KEY` | Resend key for transactional email (invites, verification, resets) |
-| `SCRAPER_API_URL` | Base URL of the external `bill-scraper` service |
-| `NEXT_PUBLIC_DATA_TRANSPORT` | `fetch` (default) or `action` — data-client transport, see below |
-| `NEXT_PUBLIC_DEMO_DEADLINES` | Optional: use demo session deadlines instead of the real calendar |
-
-**Everyday scripts**
-
-```bash
-pnpm dev            # dev server on :9002 (Turbopack)
-pnpm build          # production build (the real CI/deploy gate)
-pnpm start          # run the production build
-pnpm test           # vitest run
-pnpm test:watch     # vitest watch mode
-pnpm typecheck      # tsc --noEmit  (run this — the build ignores type errors!)
-pnpm lint           # next lint
-pnpm codegen        # regenerate src/db/types.ts (kysely-codegen)
-pnpm migrate:up dev # apply migrations   (see docs/db/migration-guide.md)
-pnpm migrate:down 1 # roll back N migrations
-```
-
-> ⚠️ `next.config.ts` sets `typescript.ignoreBuildErrors: true` and
-> `eslint.ignoreDuringBuilds: true`. **A green `pnpm build` does not mean the
-> code type-checks or lints.** Run `pnpm typecheck` and `pnpm lint` explicitly.
-
----
-
-## Directory Structure
+## Directory structure
 
 ```
 src/
-├── app/                          # Next.js App Router
-│   ├── layout.tsx                # Root layout: providers (React Query, contexts)
-│   ├── (main)/                   # Main app route group
-│   │   ├── page.tsx              # Home → Kanban board
-│   │   ├── search/page.tsx       # Bill search
-│   │   ├── your-bills/page.tsx   # The current user's tracked bills
-│   │   ├── boards/               # Active org board + browse public boards
-│   │   └── testimonies/          # Testimony drafts / submitted lists
-│   ├── bills/[id]/               # Per-bill pages: contact legislator, write testimony
-│   ├── learn/, register/, reset-password/, verify-email/
-│   ├── actions/                  # Server Actions ('use server') — one data-client arm
-│   │   ├── bills.ts  proposals.ts  admin.ts  access.ts  boards.ts
-│   │   └── committees.ts  legislators.ts  preferences.ts  summaries.ts  testimony.ts
-│   └── api/                      # REST API routes — the other data-client arm (42 routes)
-│       ├── auth/    (login, register, logout, session, verify-email, google, resets…)
-│       ├── bills/   (list, search, track, [id], [id]/tags, [id]/summarize, …)
-│       └── boards/  members/  proposals/  supervisors/  tenants/  testimony/  users/
+├── app/                        Next.js App Router
+│   ├── layout.tsx              Root layout: resolves the session, mounts providers
+│   ├── (main)/                 Pages that share the header and navigation
+│   ├── bills/[id]/             Full-page testimony editor and contact flow for one bill
+│   ├── embed/[slug]/           Public board in an iframe-friendly shell
+│   ├── login/ register/ reset-password/ verify-email/ learn/
+│   ├── actions/                Server Actions ('use server'), one file per domain (19)
+│   └── api/                    REST route handlers (59 route files)
 │
-├── components/                   # React components, grouped by area
-│   ├── ui/                       # shadcn/ui primitives (~37)
-│   ├── kanban/                   # Board, columns, cards, dialogs, versions panel
-│   └── search/  boards/  testimony/  tags/  admin/  supervisor/  auth/  main/  …
+├── components/                 React components by area
+│   ├── ui/                     shadcn/ui primitives
+│   ├── kanban/                 Board, columns, cards, bill dialog, versions panel
+│   ├── search/                 Find Bills
+│   ├── take-action/ testimony/ Testimony and legislator outreach
+│   ├── boards/                 Community: org boards, public boards, embed
+│   ├── recommendations/ tour/ learn/ calendar/ analytics/ settings/
+│   └── admin/ supervisor/ auth/ tags/ main/ bills/ llm/ scraper/
 │
 ├── hooks/
-│   ├── contexts/                 # AuthContext, BillsContext, KanbanBoardContext,
-│   │                             #   ActiveBoardsContext, CommitteeNamesContext
-│   ├── bills/                    # use-bill-crud, use-human-proposals, use-llm-suggestions
-│   └── use-tracked-bills, use-bill-search, use-testimonies, use-query-admin, use-toast, …
+│   ├── contexts/               AuthContext, BillsContext, KanbanBoardContext,
+│   │                           ActiveBoardsContext, CommitteeNamesContext
+│   ├── bills/                  use-bill-crud, use-human-proposals, use-llm-suggestions
+│   └── use-*.ts                React Query and UI hooks
 │
-├── services/                     # EXTERNAL integrations ONLY
-│   ├── llm.ts                    # OpenAI: classify status, summarize versions/reports
-│   ├── email.ts                  # Resend
-│   ├── scraper.ts                # External bill-scraper client
-│   ├── google-oauth.ts           # Google sign-in
-│   └── bill-diff.ts  bill-html.ts
+├── lib/                        Pure logic. NO database access. No barrel files.
+│   ├── data-client/            The transport seam (see below)
+│   ├── auth/                   auth-guards, session, cookies, permissions, validators,
+│   │                           OAuth registry, rate limits, initial-auth
+│   ├── bills/                  kanban-columns, derived-status, dead-bill, search,
+│   │                           filters, stages, recommendation ranking, CSV
+│   ├── testimony/              eligibility, hearing schedule, rounds, session deadlines
+│   ├── testimony-export/       Tiptap → PDF and DOCX
+│   ├── versions/               version diff and labels
+│   ├── legislators/            contact stage, scripts, introducer links
+│   ├── analytics/ boards/ calendar/ glossary/ recommendations/
+│   ├── take-action/ tenants/ tour/ ai/
+│   ├── core/                   utils, errors, app-url, rate limiter, react-query, providers
+│   └── __tests__/              Every test file, flat
 │
-├── lib/                          # Pure logic — NO database access. Grouped by domain,
-│   │                             #   imported by deep path (no barrel index.ts files).
-│   ├── data-client/              # The switchable transport seam (see below)
-│   ├── auth/                     # auth-guards, session, cookies, permissions, validators
-│   ├── bills/                    # kanban-columns, derived-status, dead-bill, filters,
-│   │                             #   search, board-display, progress/detailed-stages, csv
-│   ├── testimony/                # eligibility, hearing-schedule, session-deadlines, tiptap
-│   ├── testimony-export/         # Tiptap → PDF/DOCX
-│   ├── versions/                 # version-diff, version-labels, bill-versions
-│   ├── committees/legislators/glossary/ai/   # domain helpers & prompt construction
-│   └── core/                     # utils, errors, client-ip, ratelimit, react-query, providers
+├── db/                         Everything about our Postgres
+│   ├── queries/                THE data-access layer: every Kysely query (26 files)
+│   ├── kysely/                 client.ts (pool singleton), driver.ts (retry driver)
+│   ├── migrations/             000001 … 000039, each with .up.sql and .down.sql
+│   └── types.ts                GENERATED by kysely-codegen. Do not edit.
 │
-├── db/                           # Everything about OUR Postgres
-│   ├── queries/                  # THE data-access layer — all Kysely queries (17 files)
-│   ├── kysely/                   # client.ts (pool singleton) + driver.ts (retry driver)
-│   ├── migrations/               # golang-migrate .sql files (000001 … 000032)
-│   └── types.ts                  # GENERATED by kysely-codegen — do not edit
+├── services/                   Third-party integrations ONLY
+│   ├── llm.ts                  OpenAI: summaries, status classification
+│   ├── email.ts                Resend
+│   ├── scraper.ts              bill-scraper client
+│   ├── google-oauth.ts, oauth/ Google sign-in behind a provider registry
+│   └── bill-html.ts, bill-diff.ts   Fetch and diff bill text from capitol.hawaii.gov
 │
-├── types/                        # Shared TS types (legislation, user, tenant, testimony, …)
-└── data/                         # Static JSON (session deadlines, seed data)
+├── types/                      Shared TypeScript types (legislation, user, tenant, …)
+└── data/                       Static JSON: session deadlines, Capitol API spec (v1.json)
+
+scripts/
+├── migrations/                 Shell wrappers around golang-migrate
+├── evaluate/                   Offline evaluation of the status classifier and dead-bill logic
+└── *.ts                        One-off maintenance and seed scripts (run with `npx tsx`)
 ```
 
-**Where things live (navigation rule)**
+### Where does this code go?
 
-| You're touching… | It belongs in… |
+| You are writing… | Put it in… |
 |---|---|
-| A database query | `src/db/queries/*` (source of truth). Row→client mappers: `bill-mappers.ts` |
-| A third-party API (LLM / email / scraper / OAuth) | `src/services/*` |
-| Pure logic (no DB, no network) | `src/lib/<domain>/*` |
-| A client component fetching/mutating data | call `data.*` from `@/lib/data-client` — never raw `fetch` |
-| Auth/authorization in a route or action | `@/lib/auth/auth-guards` |
+| A database query | `src/db/queries/<domain>.ts`. Row → client-shape mappers live in `bill-mappers.ts` |
+| A call to OpenAI, Resend, the scraper, or Google | `src/services/` |
+| Logic with no database and no network | `src/lib/<domain>/`, with a test in `src/lib/__tests__/` |
+| A server entry point for the client | A server action in `src/app/actions/<domain>.ts` **and** a route in `src/app/api/` |
+| A client call to the server | `src/lib/data-client/<domain>.client.ts`, then call `data.<domain>.<op>()` |
+| An auth check | A guard from `@/lib/auth/auth-guards` |
+| A permission rule (who may do X) | `src/lib/auth/permissions.ts` |
 
----
+## Pages and navigation
 
-## Data Model
+The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
+**Community**.
 
-26 tables. See [`docs/db/schema.md`](../db/schema.md) for the full column-level
-reference; the generated source of truth is `src/db/types.ts`. The core cluster:
+| URL | What it is |
+|---|---|
+| `/` and `/find-bills` | Find Bills: search, filters, recommendations. `/` re-exports the same page |
+| `/tracker` | Your Tracker: the board, with spreadsheet and calendar views, plus the admin and supervisor dashboards |
+| `/take-action` | Take Action landing |
+| `/take-action/testimony`, `/drafts`, `/submitted` | Testimony lists |
+| `/take-action/contact` | Contact Legislators and the outreach log |
+| `/community` | Browse public organizations |
+| `/community/following` | Organizations the user follows |
+| `/community/your-organization` | Forwards an admin to their own org board |
+| `/community/[slug]` | One organization's public board |
+| `/embed/[slug]` | The same board for iframes. The only path other sites may frame |
+| `/bills/[id]/testimony`, `/bills/[id]/contact` | Full-page editor and contact flow for one bill |
+| `/guide` | Getting-started guide |
+| `/learn` | "How a bill becomes law" walkthrough |
+| `/analytics` | Usage dashboard. Sysadmin only; everyone else gets a 404 |
+| `/login`, `/register`, `/verify-email`, `/reset-password` | Auth pages |
+
+Older URLs (`/discover`, `/your-bills`, `/boards`, `/testimonies`, `/org/:slug`)
+redirect to the current ones. The redirects and the framing headers are in
+`next.config.ts`.
+
+A bill opens as a dialog over the current page, driven by a `?bill=` query
+parameter (`src/lib/bills/bill-dialog-url.ts`). It only works on pages that
+render `<UrlBillDetailsDialog />` (`components/kanban/url-bill-details-dialog.tsx`):
+the tracker board, spreadsheet and calendar, and Find Bills. The shared layout
+does not mount it. A new page that should open bills must render it once and
+call `useBillDialogParam().open(id)` (`src/hooks/use-bill-dialog-param.ts`).
+
+`/take-action` itself is a redirect to its first tab. The section tabs under
+the header render only for signed-in users (`components/main/header-subnav.tsx`).
+
+## One request, end to end
+
+Loading the board, traced through every layer:
 
 ```
-┌──────────────┐      ┌──────────────┐      ┌──────────────┐
-│   tenants    │◄─────│   members    │─────►│    "user"    │
-│  (orgs)      │      │  org_role    │      │ system_role  │
-└──────┬───────┘      └──────────────┘      └──────┬───────┘
-       │                                           │
-       │  org_bills (per-org status)               │  auth_key / sessions
-       │  tags / bill_tags (tenant-scoped)         │  user_preferences
-       │  invite_tokens / org_follows              │
-       ▼                                           ▼
-┌──────────────┐   user_bills (who tracks   ┌──────────────┐
-│    bills     │◄──  what, + tenant_id)  ────│  user_bills  │
-│ ai_status    │                            └──────────────┘
-│ bill_status  │  (derived public status)
-│ dead/archived│
-└──────┬───────┘
-       ├──► status_updates      (scraped status lines → feed the LLM)
-       ├──► bill_versions       (HD1/SD2/… + AI summaries)
-       ├──► committee_reports   (committee reports + AI summaries)
-       ├──► pending_proposals   (worker status change → admin approval)
-       └──► testimonies         (Tiptap drafts, optionally submitted)
+1. src/hooks/contexts/bills-context.tsx
+     data.bills.getBills({ tenantId, viewMode, showArchived })
 
-legislators ──< committee_chairs >── committees   (legislator-contact routing)
+2. src/lib/data-client/bills.client.ts
+     defineClient('bills', { getBills: { action: getBillsAction, fetch: getBillsFetch } })
+     pickTransport('bills.getBills') → 'fetch' (default) or 'action'
+
+3a. fetch arm:  GET /api/bills → src/app/api/bills/route.ts
+3b. action arm: getBillsAction() in src/app/actions/bills.ts
+
+4. Either arm authorizes with a guard, here optionalSession, because the
+   bills list has a signed-out branch
+
+5. Either arm calls the same functions in src/db/queries/bills-read.ts
+   (getUserTrackedBills, getAllTrackedBills, getAllFoodRelatedBills), which
+   run the Kysely queries and map rows with bill-mappers.ts
+
+6. The data-client unwraps the HTTP body or the ActionResult and returns
+   Bill[] to the caller, or throws
 ```
 
-Key relationships: a **user** belongs to many **tenants** via **members**;
-**bills** are global and orgs relate to them through **user_bills** (tracking)
-and **org_bills** (per-org status); **tags** and **proposals** are tenant-scoped.
+Every flag-switched operation follows this shape. To trace an unfamiliar
+feature, find its `data.<domain>.<op>` call, open
+`src/lib/data-client/<domain>.client.ts`, and follow either arm.
 
----
+## Data access: the switchable data-client
 
-## Data Access — the switchable data-client
+This is the most important idea in the codebase. Every data operation has two
+interchangeable implementations over the same `db/queries` function:
 
-**The most important architectural idea in the app.** Every data operation has
-**two interchangeable implementations** over the *same* `db/queries` function:
-
-1. a **Server Action** arm — `src/app/actions/<domain>.ts` (`'use server'`), and
-2. an **API-route fetch** arm — `src/app/api/<route>` + a fetch wrapper in
+1. a **Server Action** in `src/app/actions/<domain>.ts`, and
+2. an **API route** in `src/app/api/`, called by a fetch wrapper in
    `src/lib/data-client/<domain>.client.ts`.
 
-A flag picks which arm runs, invisibly to callers. Server Actions are idiomatic
-but were measured slower in this app, so both paths are kept and switchable.
+Server Actions are the idiomatic Next.js choice, but they were measured slower
+in this app. Both paths are kept so the team can switch without touching
+callers.
 
-**Client components/hooks call `data.*`, never raw `fetch`:**
+**Client code calls `data.*` and nothing else:**
 
 ```typescript
 import { data } from '@/lib/data-client';
 const bills = await data.bills.getBills({ viewMode, showArchived, tenantId });
 ```
 
-Domains exposed by `data` (`src/lib/data-client/index.ts`): `bills`, `proposals`,
-`access`, `preferences`, `testimony`, `boards`, `summaries`, `legislators`,
-`committees`.
+Domains (`src/lib/data-client/index.ts`): `auth`, `bills`, `proposals`,
+`access`, `preferences`, `profile`, `testimony`, `boards`, `summaries`,
+`legislators`, `committees`, `calendar`, `contacts`, `recommendations`,
+`analytics`.
 
-**Transport selection** (`src/lib/data-client/transport.ts`): the global default
-is `NEXT_PUBLIC_DATA_TRANSPORT` (`'fetch'` | `'action'`, **defaults to `fetch`**),
-overridable per operation via an `OVERRIDES` map keyed `'domain.op'`.
+**Choosing the transport** (`transport.ts`). The global default comes from
+`NEXT_PUBLIC_DATA_TRANSPORT` (`fetch` or `action`, defaulting to `fetch`).
+`NEXT_PUBLIC_*` values are inlined at build time, so this is a per-deploy
+choice. An `OVERRIDES` map keyed `'domain.op'` pins single operations. For
+example `analytics.track` is pinned to `fetch` because it uses `sendBeacon`,
+which survives a page unload and a server action cannot.
 
-**The contract** (`define-client.ts`): for every operation, the `action` and
-`fetch` arms take identical params and resolve to the **same already-unwrapped
-value** (throw on error). The data-client is the *one* place `ActionResult<T>`
-and the HTTP envelope get unwrapped, so callers see identical shapes regardless
-of transport.
+**The contract** (`define-client.ts`). For every operation the two arms take
+identical parameters and resolve to the same plain value, throwing on error.
+Switchable server actions return the bare value and throw; the fetch wrapper
+unwraps the HTTP body to the same value. (`ActionResult<T>` exists only in
+`actions/admin.ts`, which is not switchable.) `defineClient` derives the public type from the action
+arm and requires the fetch arm to match it, so a mismatch is a type error.
 
-**Adding an operation** (4 steps): write the `db/queries` function → add an
-action wrapper in `actions/<domain>.ts` → add a fetch wrapper in
-`lib/data-client/<domain>.client.ts` → register the `{ action, fetch }` pair in
-that domain's `defineClient(...)`.
+**The fetch arm uses relative URLs,** so it only works in the browser. Server
+components call `db/queries` functions directly instead (see
+`src/app/embed/[slug]/page.tsx`).
+
+**Not everything is switchable.** These run only as guarded server actions:
+tags (`actions/tags.ts`), bill assignment (`actions/bill-assignment.ts`),
+scraper and LLM triggers (`actions/scraper.ts`), and the admin dashboard
+(`actions/admin.ts`, used through React Query hooks in
+`src/hooks/use-query-admin.tsx`).
+
+**Legacy routes to know about.** Some routes predate these rules and are not a
+pattern to copy:
+
+- `api/bills/[id]/tags/route.ts` duplicates the tag actions with inline
+  queries and its own `requireAdmin`. No client code calls it, but it is live,
+  so change its guard whenever tag permissions change.
+- `api/bills/nickname/route.ts` is the only writer of `user_bill_preferences`.
+  Nothing calls it and nothing reads the table.
+- `api/bills/[id]/route.ts` and `api/proposals/route.ts` hand-roll the
+  cookie → session → membership sequence instead of using a guard.
+
+For a new mutation, prefer a dedicated route (like `api/bills/track`) over
+adding a case to the `action` switch in `PATCH /api/bills/[id]`.
+
+### Why `db/queries` must never be `'use server'`
+
+Functions in `src/db/queries/*`, `src/services/*` and `src/lib/auth/session.ts`
+take ids such as `userId` and `tenantId` from the caller and do no
+authorization of their own. Marking such a file `'use server'` would turn each
+function into an endpoint any browser could call with any id. Clients reach
+them only through a guarded action or route. If a client component imports
+`db/queries`, `pnpm build` fails because `pg` cannot be bundled for the
+browser. That failure is the safety net, so do not work around it.
+
+## Authentication and authorization
+
+### Sessions
 
 ```
-Client component
-   │  data.bills.getBills(params)
+POST /api/auth/login
+   │  authenticateUser(identifier, password)       src/lib/auth/session.ts
+   │    find the user by email or username, bcrypt-compare,
+   │    require account_status 'active' (unverified accounts are not active)
    ▼
-data-client  ──pickTransport('bills.getBills')──►  'fetch'  or  'action'
-   │                                                   │           │
-   │                                          getBillsFetch   getBillsAction
-   │                                        (GET /api/bills)  ('use server')
-   │                                                   └─────┬─────┘
-unwrap ActionResult / HTTP envelope  ◄─────────────────────┘
-   │                                          both call the SAME
-   ▼                                          db/queries/bills-read fn
-Bill[]  (identical shape either way)
-```
-
-> Not everything is flag-switched: a few hooks call `'use server'` query
-> functions directly, and the **admin** domain runs exclusively through server
-> actions (`actions/admin.ts`).
-
----
-
-## Authentication & Authorization
-
-### Session Flow
-
-```
-Login Request
-    │
-    ▼
-authenticateUser(identifier, password)
-    │ Looks up user by email/username
-    │ Verifies password with bcrypt
-    │ Checks account_status === 'active'
-    │
-    ▼
 createSession(userId)
-    │ Generates random token
-    │ Hashes with SHA-256
-    │ Stores hash in sessions table
-    │ Returns raw token
-    │
-    ▼
-Set Cookie: session=<raw_token>
-    │ HttpOnly, SameSite=Lax, 7-day expiry
-    │
-    ▼
-Client stores user + memberships in AuthContext
+   │  random token → SHA-256 → stored in sessions.session_token
+   │  expires in 7 days
+   ▼
+Set-Cookie: the raw token, HttpOnly                 src/lib/auth/cookies.ts
 ```
 
-### Authorization — the four guards (`@/lib/auth/auth-guards`)
+Each later request sends the cookie. `validateSession` hashes it and looks up
+an unexpired row. Google sign-in (`/api/auth/[provider]`) ends at the same
+`createSession`.
 
-**Both routes and actions authorize through the same four guards.** Never
-hand-roll the cookie→session→membership preamble inline. Each guard exposes
-`.fromRequest(request, tenantId?)` (routes, reads the cookie) and
-`.fromAction(tenantId?)` (actions, uses `auth()`):
+The root layout calls `getInitialAuth()` on the server, so the first paint
+already knows who the user is and `AuthContext` starts populated.
 
-| Guard | Meaning |
-|-------|---------|
-| `requireSession` | Must be logged in. |
-| `optionalSession` | Resolve the user if present, else `{ user: null }` — no throw. For endpoints with a public branch (e.g. the bills list). |
-| `requireMembership` | Logged in **and** a member of `tenantId`. Returns `orgRole`. |
-| `requireAdmin` | Org admin when tenant-scoped, else legacy global admin. |
+### Guards
 
-Guards throw an `ApiError` (`@/lib/core/errors`). **Routes** map it
-(`if (error?.statusCode) return NextResponse.json({ error }, { status })`);
-**actions** wrap it in an `ActionResult`.
+Routes and actions authorize through `@/lib/auth/auth-guards`. Each guard has
+`.fromRequest(request, …)` for routes and `.fromAction(…)` for actions.
+
+| Guard | Passes when |
+|---|---|
+| `requireSession` | The caller is signed in |
+| `optionalSession` | Always. Returns `{ user: null }` when signed out. For endpoints with a public branch |
+| `requireMembership(tenantId)` | Signed in and a member of that tenant. Returns `orgRole` |
+| `requireAdmin(tenantId?)` | An admin of that tenant, or with no tenant, a legacy global admin |
+| `requireSysadmin` | `user.system_role` is `sysadmin`. 401 when signed out, 403 otherwise |
+
+Guards throw an `ApiError` (`@/lib/core/errors`). Routes turn it into a
+response; actions let it propagate, and the caller sees a thrown error. Signed
+out is 401 and a non-member is 403. A member who is not an admin gets **401**
+from `requireAdmin`, not 403.
+
+`requireSession` takes no tenant and `requireMembership` requires one. An
+operation that works with or without an organization composes them, and takes
+the user id from the session, never from the caller:
 
 ```typescript
-// API route with a public-or-authed branch
+const { user } = await requireSession.fromAction();
+if (tenantId) await requireMembership.fromAction(tenantId);
+await trackBillById(user.id, billId, tenantId);
+```
+
+`requireAdmin` called with a missing `tenantId` falls back to the legacy
+global-admin check. A tenant-scoped admin action must reject a missing
+`tenantId` before calling it.
+
+```typescript
 export async function GET(request: NextRequest) {
   try {
     const { user } = await optionalSession.fromRequest(request);
-    // ... business logic (user may be null) ...
+    const bills = user
+      ? await getUserTrackedBills(user.id, showArchived, true, tenantId)   // @/db/queries/bills-read
+      : await getAllFoodRelatedBills(showArchived, true, tenantId);
     return NextResponse.json({ bills });
   } catch (error: any) {
-    if (error?.statusCode) return NextResponse.json({ error: error.message }, { status: error.statusCode });
+    if (error?.statusCode) {
+      return NextResponse.json({ error: error.message }, { status: error.statusCode });
+    }
     return NextResponse.json({ error: 'Something went wrong' }, { status: 500 });
   }
 }
 ```
 
-### Role Hierarchy
+Never re-implement the cookie → session → membership sequence inline.
 
-```
-System Roles (user.system_role):
-  sysadmin  →  Can create tenants, manage system
-  user      →  Normal user
+A guard answers "is this caller allowed in this tenant". It does not check that
+the row being changed belongs to that tenant. A query that takes both a
+`tenantId` and a row id (a tag, a proposal, a bill assignment) must filter on
+both, or a member of one organization can act on another's rows. The same
+goes for the bill: `bulkUpdateBillTags` checks that each bill is on the
+organization's board, while single-bill `updateBillTags` only checks that the
+bill exists.
 
-Organization Roles (members.org_role):
-  admin     →  Can manage members, approve proposals, assign bills
-  worker    →  Can track bills, propose status changes
+Because tests are pure-only, a guard choice has no automated test. Put the
+rule itself in a pure helper in `src/lib/auth/permissions.ts`, use it from both
+the server entry point and the UI, test it in `__tests__/permissions.test.ts`,
+and cover cross-tenant cases in the PR's QA steps.
 
-Legacy Role (user.role):
-  admin / supervisor / user  →  Being phased out, kept for backward compatibility
+### Roles
 
-Public (no auth):
-  Can view bills in read-only mode
-```
+There are three role systems. The first two are current.
 
----
+| Field | Values | Meaning |
+|---|---|---|
+| `user.system_role` | `sysadmin`, `user` | Platform-wide. Sysadmins see `/analytics` |
+| `members.org_role` | `admin`, `worker` | Per organization. Admins commit statuses, manage members, assign bills |
+| `user.role` (legacy) | `admin`, `supervisor`, `intern`, `user` | From before multi-tenancy. Still read by `requireAdmin` without a tenant, by `permissions.ts`, and by the admin and supervisor dashboards |
 
-## Multi-Tenancy
+[`docs/logic/board-population/role-views.md`](../logic/board-population/role-views.md)
+lists what each kind of user can see and do.
 
-The app supports multiple organizations, each with their own:
-- **Members** with org-level roles (admin/worker)
-- **Bill tracking** (which bills are tracked and their org-specific statuses)
-- **Tags** for categorizing bills
-- **Proposals** for status changes requiring approval
+### Invites
 
-### How Tenant Context Works
+1. An admin posts to `/api/tenants/[id]/invite`. That creates an
+   `invite_tokens` row and emails a link.
+2. The recipient opens `/register?invite=TOKEN`.
+3. Registration claims the token atomically
+   (`UPDATE … WHERE status = 'pending' RETURNING …`), checks that the email
+   matches, then creates the user and the membership.
 
-1. On login, the API returns the user's `memberships` array
-2. The client's `AuthContext` stores `activeTenant` (the currently selected org)
-3. All API calls include `tenantId` as a query param or body field
-4. API routes call `validateMembership(userId, tenantId)` to verify access
-5. Database queries filter by `tenant_id`
+## Multi-tenancy
 
-### Public vs. Org Users
+An organization is a row in `tenants`. Users join through `members`.
 
-- **Public users** (not in any org) see the derived "consensus" bill status.
-- **Org users** see their organization's tracked bills and statuses.
-- A tenant with `public_board = true` can be browsed/followed by non-members
-  (`org_follows`) — see the "Active Boards" feature.
+- **Bills are global.** Organizations relate to them through `user_bills`
+  (who tracks what) and `org_bills` (that organization's status for the bill).
+- **Tags are tenant-scoped.** The same bill can carry different tags in
+  different organizations.
+- **Proposals, testimonies, and contact logs** carry a `tenant_id` when the
+  user acted for an organization.
 
-> **Gotcha:** `user_bills.tenant_id` is nullable and many legacy rows are `NULL`.
-> Strict tenant-scoped `DELETE`/`SELECT` can silently miss them — account for the
-> NULL case when writing tracking queries.
+How tenant context reaches a query:
 
----
+1. Login returns the user's memberships.
+2. `AuthContext` holds `activeTenant`, the organization the user is working in,
+   or `null`.
+3. Client calls pass `tenantId` as a parameter.
+4. The route or action passes it to `requireMembership` or `requireAdmin`.
+5. The query filters by `tenant_id`.
 
-## Derived Bill Status
+**Signed-out visitors** see food-related bills, read-only. **Signed-in users with no
+organization** can track bills for themselves, but cannot change a bill's
+status. **A tenant with `public_board = true`** can be browsed, followed
+(`org_follows`), and embedded by non-members.
 
-The public `bills.bill_status` is **computed**, not set directly by any one
-actor. The algorithm is a **pure** function, `deriveBillStatus(aiStatus,
-orgStatuses)` in `src/lib/bills/derived-status.ts`:
+> **Gotcha: `user_bills.tenant_id` is often NULL.** Roughly two thirds of
+> tracking rows have no tenant, either because they predate multi-tenancy or
+> because the user has no organization. A strict `WHERE tenant_id = $1` delete
+> or select silently skips them. Handle the NULL case on purpose in any
+> tracking query.
 
-1. If there are no org statuses → return the AI status.
-2. **Floor** = the AI status's pipeline index (official records).
-3. **Consensus** = the mode of org statuses (median index if there's no clear mode).
-4. If consensus is *behind* the floor → return the AI status (orgs are stale).
-5. Otherwise → return the consensus (orgs have fresher info).
+The existing queries do not share one policy, so match the one your feature
+sits next to:
 
-Deferred statuses (e.g. `deferred1`, which aren't Kanban columns) are mapped via
-`EXTENDED_INDEX` to a logical pipeline position so they compare correctly.
+| Query | How it treats `tenant_id` |
+|---|---|
+| My Bills (`getUserTrackedBills`) | Ignores it. Shows every bill the user tracks in any tenant or none |
+| All Bills (`getAllTrackedBills`) | Strict: `tenant_id = $tenant` |
+| Track (`trackBillById`) | Strict when in a tenant, `IS NULL` when not |
+| Untrack (`untrackBill`) | `tenant_id = $tenant OR tenant_id IS NULL` |
 
-The **DB-backed** `recomputeDerivedStatus()` (reads `ai_status` + `org_bills`,
-writes `bills.bill_status`) lives separately in `src/db/queries/derived-status.ts`,
-keeping the algorithm itself pure and unit-testable
+A mutation on a card shown in My Bills should match the untrack rule, or it
+updates nothing for the many cards whose row has a NULL tenant. Uniqueness is
+two partial indexes (migration 000032): one row per `(user, bill, tenant)` and
+one per `(user, bill)` where the tenant is NULL. So a user can hold both a
+personal row and a tenant row for the same bill, and the row → `Bill` mapper
+de-duplicates by bill id.
+
+## Bill status
+
+A bill has several status fields, and mixing them up is the most common source
+of confusion.
+
+| Field | Written by | When |
+|---|---|---|
+| `status_updates` rows | bill-scraper | On scrape. The raw status lines |
+| `bills.current_status_string` | bill-scraper | On scrape. The latest raw line |
+| `bills.ai_status` | bill-scraper (not written anywhere in this repo) | On scrape. NULL for many bills |
+| `org_bills.bill_status` | `updateBillStatus` (a move, or an approved proposal); seeded when a bill is first tracked or assigned | Only when someone in the org acts |
+| `bills.bill_status` (public) | `recomputeDerivedStatus()`; also the no-tenant branch of `updateBillStatus` and `scripts/reclassify-dead-bills.ts` | See below |
+| `bills.dead` | `scripts/update-dead-flags.ts`, `scripts/reclassify-dead-bills.ts` | Only when someone runs the script |
+| `bills.current_committee` | `recomputeCurrentCommittee` in `db/queries/legislator-links.ts` | After any status change made in this app, and from the dead-flag sweep and backfill scripts |
+| `bills.archived` | Nothing in this repo | |
+
+Whether bill-scraper also writes `bills.bill_status`, `dead` or `archived`
+cannot be seen from this repository. Check that repo before assuming.
+
+Three behaviors follow from this table and explain most "wrong status" reports:
+
+- **An organization's status is a snapshot.** The board shows
+  `org_bills.bill_status` when the org has one and the public status otherwise
+  (`bill-mappers.ts`). The org's value is seeded once and then moves only when
+  a member moves it. It does not follow the Legislature. An org board that
+  lags the public board is expected.
+- **The public status is recomputed in one place only:** the tenant branch of
+  `updateBillStatus` (`db/queries/bills-write.ts`). Nothing in this repo
+  recomputes it when the scraper changes `ai_status`, or when an org removes a
+  bill and its `org_bills` row is deleted.
+- **The failed flag is not live.** `bills.dead` changes only when the sweep
+  script is run by hand; nothing schedules it. The sweep judges the bill by
+  its public status, for the session year in the deadlines file only. The
+  card's failed marker reads `bills.dead`, while the "Why?" popover re-runs
+  `isBillDead` with the org's status, so the two can disagree.
+
+When seeding an organization's status for a newly tracked bill, start from
+`bills.bill_status`, not `ai_status`, because `ai_status` is NULL for most real
+bills. (`db/queries/bill-assignment.ts` still seeds from `ai_status`.)
+
+### The derived public status
+
+`deriveBillStatus(aiStatus, orgStatuses)` in `src/lib/bills/derived-status.ts`
+is a pure function:
+
+1. No org statuses → return the AI status.
+2. The AI status is the **floor**, since it comes from official records.
+3. The org **consensus** is the mode of the org statuses, or the median
+   pipeline index when there is no clear mode.
+4. Consensus behind the floor → return the AI status (the orgs are stale).
+5. Otherwise → return the consensus (the orgs have fresher information).
+
+Deferred statuses such as `deferred1` are not board columns. `EXTENDED_INDEX`
+maps them to a pipeline position so they compare correctly.
+
+The function that reads the inputs and writes `bills.bill_status`,
+`recomputeDerivedStatus()`, is in `src/db/queries/derived-status.ts`. Keeping
+it apart leaves the algorithm pure and unit-tested
 (`__tests__/derived-status.test.ts`).
 
----
+### Failed ("dead") bills
 
-## Client-Side State Management
+`src/lib/bills/dead-bill.ts` decides whether a bill has failed, from its
+committee referrals, its status lines, and the session deadlines in
+`src/data/session-deadlines-<year>.json`. `dead-bill-explanation.ts` turns the
+result into the plain-language reason shown on the card.
+`scripts/update-dead-flags.ts` is the sweep that writes `bills.dead`. It is
+run by hand.
 
-The app uses React Context providers (wrapped in `layout.tsx`) for global UI
-state. The three primary ones are below; two more scope narrower concerns —
-`ActiveBoardsContext` (the currently-viewed org board) and
-`CommitteeNamesContext` (committee acronym → name lookups). Server-cached data
-(admin dashboard, search, tracking) additionally goes through TanStack React
-Query hooks in `src/hooks/`.
+### The in-app classifier
 
-### 1. AuthContext (`hooks/contexts/auth-context.tsx`)
+`classifyStatusWithLLM` in `src/services/llm.ts` classifies a bill from its ten
+most recent status lines. It has deterministic guards around the model: the
+crossover check is computed in code, and a status can never move backward. It
+is reachable through `classifyStatusAction` and the board's "update column"
+button (`components/llm/`). It persists nothing: the result goes into client
+state as a suggestion. It is separate from whatever the scraper uses to set
+`ai_status`. The older flow where the app stored an AI suggestion for an admin to
+accept or reject is no longer a live path, although `use-llm-suggestions.ts`
+and the `acceptLLMChange` family in `BillsContext` remain in the code.
 
-Manages user authentication state.
+## Client-side state
 
-```
-Provides:
-  user          → Current User object (or null)
-  memberships   → Array of Membership objects
-  activeTenant  → Currently selected org (or null for public)
-  login()       → Authenticate and set user state
-  logout()      → Clear session and reset state
-  register()    → Create account (+ optional org)
-  setActiveTenant() → Switch between organizations
-```
+Providers are mounted in `src/app/layout.tsx` through
+`src/lib/core/providers.tsx`.
 
-### 2. BillsContext (`hooks/contexts/bills-context.tsx`)
-
-Manages bill data and operations.
+**AuthContext** (`hooks/contexts/auth-context.tsx`):
 
 ```
-Provides:
-  bills         → Array of Bill objects for current view
-  tempBills     → Pending proposals (TempBill objects)
-  loading       → Loading state
-  fetchBills()  → Refresh bill data
-  proposeBillStatusChange()  → Worker proposes a status change
-  acceptLLMChange()          → Accept AI-suggested status
-  rejectLLMChange()          → Reject AI-suggested status
-  toggleViewMode()           → Switch between my-bills / all-bills
-  toggleShowArchived()       → Show/hide archived bills
+user, loading, checkSession
+memberships, activeTenant, setActiveTenant
+isPublicUser                      true when there is no active organization
+login, logout, register, updateProfile
+preferences, updatePreferences    includes ai_opt_in; the client-side AI check reads this
 ```
 
-### 3. KanbanBoardContext (`hooks/contexts/kanban-board-context.tsx`)
-
-Manages UI state for the board.
-
-```
-Provides:
-  view          → Current view (kanban/admin/supervisor/approvals)
-  setView()     → Switch views
-  searchQuery   → Bill search text
-  setSearchQuery()
-  selectedTags  → Active tag filters
-  selectedYear  → Year filter
-```
-
-### Data Flow
+**BillsContext** (`hooks/contexts/bills-context.tsx`): the bills for the
+current view and everything that changes them.
 
 ```
-User interacts with Kanban Board
-    │
-    ▼
-Component / context calls data.<domain>.<op>(...)      (@/lib/data-client)
-    │
-    ▼
-data-client picks transport → API route (fetch)  OR  Server Action
-    │
-    ▼
-Route/action authorizes via an auth guard, then calls a db/queries function
-    │
-    ▼
-db/queries function queries PostgreSQL via Kysely
-    │
-    ▼
-data-client unwraps the result to a plain value (throws on error)
-    │
-    ▼
-Context / React Query updates state → React re-renders UI
+bills, loadingBills            the current list
+tempBills                      pending status proposals
+viewMode, toggleViewMode       'my-bills' or 'all-bills'
+showArchived, toggleShowArchived
+refreshBills, resetBills
+addBill, updateBill, removeBill            local updates after a mutation
+proposeStatusChange, undoProposal          a worker proposes a move
+acceptTempChange, rejectTempChange (+All)  an admin decides
+testimonyStatuses, refreshTestimonyStatuses
 ```
 
----
-
-## The Kanban Board
-
-The Kanban board is the primary UI. Bills are displayed as cards in columns representing legislative statuses.
-
-### Column Definitions
-
-Defined in `src/lib/bills/kanban-columns.ts`. Each column has:
-- `id` — The bill status string (e.g., `'introduced'`, `'scheduled1'`, `'crossoverWaiting1'`)
-- `title` — Display name (e.g., `'INTRODUCED & WAITING 1ST'`)
-
-Two layouts exist (per-user, via `user_preferences.kanban_detailed_view`):
-`KANBAN_COLUMNS` (detailed — every stage) and `SIMPLIFIED_COLUMNS` (collapsed);
-`STATUS_TO_SIMPLIFIED` maps each `BillStatus` to its simplified column, and
-`COLUMN_DESCRIPTIONS` holds the plain-language help text shown in column headers.
-
-### View Modes
-
-- **My Bills** — Shows only bills tracked by the current user
-- **All Bills** — Shows all bills tracked by the organization
-- **Public View** — Read-only view for unauthenticated users
-
-### Drag and Drop
-
-When a bill card is dragged to a new column:
-
-1. **Admin** → Status updates immediately via API (`PATCH /api/bills/[id]`)
-2. **Worker** → Creates a proposal (`POST /api/proposals`) that an admin must approve
-3. **Public** → Drag is disabled (read-only)
-
-### Bill Cards Show
-
-- Bill number and title
-- Tags (color-coded badges)
-- Tracked-by count
-- Dead bill indicator (if applicable)
-- LLM suggestion indicator (accept/reject buttons)
-
----
-
-## Bill Lifecycle
+**KanbanBoardContext** (`hooks/contexts/kanban-board-context.tsx`): UI state
+for the tracker.
 
 ```
-1. Bill Scraped from Legislature Website
-       │
-       ▼
-2. Stored in bills table (food_related flagged by AI)
-       │
-       ▼
-3. User Tracks Bill (creates user_bills record with tenant_id)
-       │
-       ▼
-4. Bill Appears on Org's Kanban Board
-       │
-       ├─── Admin drags card → Status updates immediately
-       │
-       ├─── Worker drags card → Proposal created → Admin approves/rejects
-       │
-       ├─── LLM suggests status → Admin accepts/rejects
-       │
-       └─── Scraper detects update → Status auto-updated
-       │
-       ▼
-5. Org status stored in org_bills table
-       │
-       ▼
-6. Public derived status recomputed (AI floor + org consensus; see Derived Bill Status)
-       │
-       ▼
-7. Dead Bill Detection runs (based on legislative deadlines)
-       │ If bill misses a deadline → marked as dead
-       │
-       ▼
-8. Bill Archived (end of legislative session)
+view            'kanban' | 'spreadsheet' | 'calendar' | 'admin' | 'supervisor'
+columnView      'detailed' | 'simplified'
+searchQuery, selectedTagIds, selectedYears, deadFilter
+scrollToPhase   jump the board to introduced / crossover / conference / governor
 ```
 
----
+**ActiveBoardsContext** holds the organization board being viewed in Community.
+**CommitteeNamesContext** maps committee acronyms to names.
 
-## Key Patterns
+Other server data uses one of two patterns. Search, tracking and the admin
+dashboard use TanStack React Query hooks in `src/hooks/`. Testimonies and
+legislator contacts use module-level stores built on `useSyncExternalStore`
+(`use-testimonies.ts`, `use-contacts.ts`), shared by the header badges and the
+views. After a mutation, refresh them with `invalidateTestimonies()` or
+`invalidateContacts()`.
 
-### 1. Kysely Type-Safe Queries
+## The Kanban board
 
-All database queries use Kysely, which provides TypeScript types from the database schema:
+Columns are defined in `src/lib/bills/kanban-columns.ts`:
+
+- `KANBAN_COLUMNS` is the detailed layout, one column per stage. A column's
+  `id` is a `BillStatus` value such as `introduced` or `crossoverWaiting1`.
+- `SIMPLIFIED_COLUMNS` is the collapsed layout. `STATUS_TO_SIMPLIFIED` maps
+  each status to its simplified column.
+- `COLUMN_DESCRIPTIONS` holds the plain-language help for each column.
+- The user's choice is saved in `user_preferences.kanban_detailed_view`.
+
+What a drag does depends on who is dragging (`components/kanban/kanban-board.tsx`
+and `hooks/bills/use-human-proposals.ts`, gated by `canCommitStatus`):
+
+| Who | Result |
+|---|---|
+| Org admin | `data.bills.updateStatus` writes `org_bills`, then the public status is recomputed |
+| Org worker | `data.proposals.create` adds a `pending_proposals` row for an admin to approve or reject. On "All Bills" the board is read-only for workers |
+| Signed-in user with no organization | Cannot change status |
+| Signed out | The board is read-only |
+
+This split is enforced in the UI only. On the server, `updateBillStatusAction`
+and `PATCH /api/bills/[id]` require membership, not the admin role, so a worker
+who calls them directly commits the status. See Known technical debt.
+
+Things to know before changing a card:
+
+- **Order within a column** is an inline sort in `kanban-board.tsx`: live bills
+  first, then newest status update. It is not in `src/lib/`, so it has no
+  test. Extract it to `src/lib/bills/` before changing it.
+- **`KanbanCard` is memoized with a hand-written `arePropsEqual`.** A new
+  `Bill` field does not re-render the card until it is added there.
+- **The card is reused on read-only Community boards.** Controls are gated by
+  `cardVisibility()` in `src/lib/bills/board-display.ts`.
+
+The same bills can be shown as a spreadsheet (`kanban-spreadsheet.tsx`) or a
+calendar of hearings and deadlines (`components/calendar/calendar-view.tsx`).
+
+## Feature areas
+
+Where each feature lives. Start from the component folder, follow its `data.*`
+calls to the query file.
+
+| Feature | UI | Pure logic | Queries |
+|---|---|---|---|
+| Find Bills (search) | `components/search/` | `lib/bills/bill-search.ts`, `search-params.ts`, `bill-filters.ts` | `bills-read.ts` (full-text plus trigram search, keyset pagination) |
+| Recommended bills | `components/recommendations/` | `lib/bills/recommendation-*.ts`, `lib/recommendations/` | `recommendations.ts`, `user-preferences.ts` |
+| Tracking | `hooks/use-track*.ts`, `components/kanban/track-bill-dialog.tsx` | `lib/bills/track-bill-links.ts` | `bills-write.ts` |
+| Board | `components/kanban/` | `lib/bills/kanban-columns.ts`, `board-display.ts`, `*-stages.ts` | `bills-read.ts`, `bills-write.ts` |
+| Bill dialog and briefing | `components/kanban/bill-details-dialog.tsx`, `bill-briefing.tsx` | `lib/bills/bill-briefing-facts.ts`, `bill-standing.ts`, `lib/glossary/` | `bills-read.ts` |
+| Versions and reports | `components/kanban/versions-reports-tab.tsx`, `version-compare.tsx` | `lib/versions/`, `services/bill-diff.ts`, `services/bill-html.ts` | `bills-read.ts` |
+| AI summaries | `report-summary.tsx`, `version-diff-accordion.tsx` | `lib/ai/summary-prompts.ts`, `services/llm.ts` | `summaries.ts` |
+| Testimony | `components/testimony/`, `app/bills/[id]/testimony/` | `lib/testimony/`, `lib/testimony-export/` | `testimony.ts` |
+| Contact legislators | `components/take-action/`, `app/bills/[id]/contact/` | `lib/legislators/` | `legislators.ts`, `committee-chairs.ts`, `conferees.ts`, `legislator-contacts.ts` |
+| Calendar | `components/calendar/` | `lib/calendar/bill-milestones.ts`, `lib/testimony/hearing-schedule.ts` | `calendar.ts` |
+| Community boards and embed | `components/boards/` | `lib/boards/` | `org-board.ts`, `tenants.ts` |
+| Tags | `components/tags/` | | `tags.ts` |
+| Proposals | `hooks/bills/use-human-proposals.ts`, `components/kanban/temp-card.tsx` | `lib/auth/permissions.ts` | `proposals.ts` |
+| Org admin and assignment | `components/admin/`, `components/supervisor/` | `lib/auth/permissions.ts` | `admin.ts`, `bill-assignment.ts`, `access.ts` |
+| Navigation (tabs, header, mobile bar) | `components/main/`, section subnavs | `lib/take-action/routes.ts`, `lib/boards/board-routes.ts` | |
+| Auth, profile, settings | `components/auth/`, `components/settings/` | `lib/auth/` | `users.ts`, `password-reset.ts`, `user-preferences.ts` |
+| Onboarding tours and guide | `components/tour/`, `app/(main)/guide/`, `components/learn/` | `lib/tour/` | |
+| Usage analytics | `components/analytics/` | `lib/analytics/` | `usage-events.ts`, `analytics.ts` |
+
+Things worth knowing about a few of these:
+
+- **Testimony** is stored as Tiptap JSON. A user may write one testimony per
+  hearing round of a bill (each committee in each chamber, and conference), so
+  `testimonies` is unique on user, bill, chamber, and committee.
+  `lib/testimony-export/` is the only code that walks a Tiptap document.
+- **Committee order matters.** In `bills.committee_assignment` the first
+  committee listed hears the bill first. The current committee is the earliest
+  one the bill has not cleared; it is cached in `bills.current_committee`.
+- **Hearings are parsed, not fetched.** The app never calls the Capitol API.
+  Hearing dates are regex-parsed from scraped status text by
+  `lib/testimony/hearing-schedule.ts`, and reach the client through
+  `data.calendar.getUpdates` and `data.testimony.prospects` (which leaves out
+  bills the user already has testimony for).
+- **AI summaries** (`actions/summaries.ts`, `db/queries/summaries.ts`,
+  `services/llm.ts`):
+  - Consent is checked on the server by `requireAiOptIn()`, which reads
+    `user_preferences.ai_opt_in`. Never trust a client flag.
+  - A summary is cached when `ai_summary IS NOT NULL`. The prompt version is
+    provenance, not a cache key; to regenerate, clear `ai_summary`.
+  - Version-difference summaries are never stored.
+  - The limit is 5 per minute per document, not per user.
+  - The model name comes from `VLLM` or `LLM`. With neither set, no summary is
+    generated.
+  - The summarize route calls the action instead of repeating its logic.
+- **Tags** are admin-gated in the UI by inline `activeTenant?.orgRole ===
+  'admin'` checks in `tag-selector.tsx`, `card-tag-selector.tsx`,
+  `tag-filter-list.tsx` and `kanban-header.tsx`, not by a helper in
+  `permissions.ts`. The management panel mixes create, rename and delete
+  behind the one check.
+- **Analytics is aggregate only.** `usage_events` stores no IP addresses or
+  user agents, and the dashboard never shows one person's activity. Events
+  arrive at `POST /api/events` by `sendBeacon`, which always answers 204.
+- **Rate limiting** is an in-memory fixed window (`lib/core/ratelimit-memory.ts`),
+  so limits are per server process.
+
+The dated design documents in `docs/superpowers/specs/` record why each feature
+was built the way it was. They describe the plan at the time, not necessarily
+the code today.
+
+## Data model
+
+29 tables. [`docs/db/schema.md`](../db/schema.md) documents every column, and
+`src/db/types.ts` is the generated source of truth.
+
+```
+┌──────────────┐      ┌──────────────┐      ┌──────────────┐
+│   tenants    │◄─────│   members    │─────►│    "user"    │
+│   (orgs)     │      │   org_role   │      │ system_role  │
+└──────┬───────┘      └──────────────┘      └──────┬───────┘
+       │  org_bills (per-org status)               │  auth_key, sessions
+       │  tags → bill_tags                         │  user_preferences
+       │  invite_tokens, org_follows               │  password_reset_tokens
+       ▼                                           ▼
+┌──────────────┐        user_bills: who tracks which bill,
+│    bills     │◄────── for which tenant (tenant_id often NULL)
+│  ai_status   │
+│  bill_status │
+│  dead        │
+└──────┬───────┘
+       ├──► status_updates        raw status lines
+       ├──► bill_versions         HD1, SD2, … with optional AI summaries
+       ├──► committee_reports     with optional AI summaries
+       ├──► bill_introducers ───► legislators
+       ├──► pending_proposals     worker status change awaiting an admin
+       ├──► testimonies           Tiptap drafts, one per hearing round
+       └──► legislator_contacts   outreach log
+
+legislators ──< committee_chairs >── committees
+usage_events                         product analytics, aggregate only
+```
+
+## Patterns you will see everywhere
+
+**Kysely queries, typed from the schema.** No raw SQL strings and no ORM.
 
 ```typescript
-// Types are auto-generated in db/types.ts
 const bill = await db
   .selectFrom('bills')
   .select(['id', 'bill_number', 'bill_title'])
@@ -589,124 +786,255 @@ const bill = await db
   .executeTakeFirst();
 ```
 
-To regenerate types after schema changes: `pnpm codegen`. **All queries live in
-`src/db/queries/*`** — never inline `db.*` in a route or action.
-
-### 2. Zod Validation
-
-Input validation uses Zod schemas defined in `src/lib/auth/validators.ts` (and
-other domain modules):
+**Zod at the boundary.** Schemas live with their domain, for example
+`src/lib/auth/validators.ts`.
 
 ```typescript
-const validation = loginSchema.safeParse({ identifier, password });
-if (!validation.success) {
-  const messages = validation.error.issues.map(i => i.message).join(', ');
-  return NextResponse.json({ error: messages }, { status: 400 });
+const parsed = loginSchema.safeParse(body);
+if (!parsed.success) {
+  const message = parsed.error.issues.map((i) => i.message).join(', ');
+  return NextResponse.json({ error: message }, { status: 400 });
 }
 ```
 
-### 3. Error Handling
+**Typed errors.** Throw a member of `Errors` from `@/lib/core/errors`
+(`Errors.UNAUTHORIZED`, `Errors.FORBIDDEN`, `Errors.NOT_A_MEMBER`, …). Each is
+an `ApiError` with a `statusCode`, which routes map to the HTTP response.
 
-API errors use the `ApiError` class from `@/lib/core/errors`:
+**`'use server'` files export only async functions at runtime.** No
+`export *`, no re-exports, no constants. (Parameter interfaces are exported
+from some action files and are fine, since types are erased.) Shared types and mappers go in plain modules such
+as `db/queries/bill-mappers.ts`. `tsc` does not catch a violation; `pnpm build`
+does.
 
-```typescript
-// In a query/guard — throw a typed error
-throw Errors.UNAUTHORIZED; // ApiError { message, statusCode: 401 }
+**Deep imports.** `@/lib/bills/kanban-columns`, never `@/lib`. There are no
+barrel files in `src/lib/`, which keeps dependencies visible and bundles small.
 
-// In API route — catch and return proper HTTP response
-catch (error: any) {
-  if (error?.statusCode) {
-    return NextResponse.json({ error: error.message }, { status: error.statusCode });
-  }
-  return NextResponse.json({ error: 'Internal error' }, { status: 500 });
-}
-```
+**`useSearchParams` needs a `<Suspense>` boundary** in the App Router. See
+`src/app/register/` and `src/app/(main)/find-bills/page.tsx`.
 
-### 4. Two transports, one data-client
+## Common tasks
 
-Both `src/app/api/` (routes) and `src/app/actions/` (server actions) exist as
-**interchangeable transports** over the same `db/queries` functions. Client code
-does not choose between them — it calls `data.*` and the data-client picks the
-transport (see [Data Access](#data-access--the-switchable-data-client)). A
-`'use server'` file may export **only** async functions (no `export *`, no type
-exports) — keep shared types/mappers in plain modules like `db/queries/bill-mappers.ts`.
+### Add a data operation the client can call
 
-### 5. React Query for Admin Dashboard
+1. Write the query function in `src/db/queries/<domain>.ts`. It takes ids as
+   arguments and does no auth.
+2. Add a server action in `src/app/actions/<domain>.ts` that calls a guard,
+   then the query.
+3. Add or extend a route in `src/app/api/` that calls the same guard and the
+   same query.
+4. In `src/lib/data-client/<domain>.client.ts`, write the fetch wrapper and
+   register `{ action, fetch }` in that domain's `defineClient(...)`.
+5. Call `data.<domain>.<op>()` from the component or hook.
 
-The admin dashboard uses TanStack React Query for data fetching with automatic caching:
+For a new domain, also add its client to `src/lib/data-client/index.ts`.
 
-```typescript
-// In use-query-admin.tsx
-const { data: pendingUsers } = useQuery({
-  queryKey: ['admin', 'pendingUsers', tenantId],
-  queryFn: () => getAllAccounts(tenantId),
-});
-```
+When the action holds logic beyond "guard, then query" (consent checks,
+inference), have the route call the action so that logic exists once.
 
----
+Parameter interfaces may be exported from an action file and imported by the
+data-client, as `actions/bills.ts` does; they are erased at compile time.
 
-## Common Tasks
+### Add a field to an existing operation
 
-### Adding a data operation (so the client can call it)
+Adding the column is not enough. Check each layer, because several of them
+list fields explicitly and silently drop an unknown one:
 
-See [Data Access](#data-access--the-switchable-data-client): write the
-`db/queries` function → add an action wrapper in `actions/<domain>.ts` → add a
-fetch wrapper in `lib/data-client/<domain>.client.ts` → register the
-`{ action, fetch }` pair in that domain's `defineClient(...)`.
+1. The type in `src/types/`.
+2. The query's `select` and, for updates, its field whitelist. For example
+   `updateUserPreferences` in `src/db/queries/user-preferences.ts` ignores keys
+   it does not name.
+3. Defaults, where they exist (`DEFAULT_PREFERENCES` in
+   `src/lib/core/preferences.ts`).
+4. The mapper, for bill fields (`src/db/queries/bill-mappers.ts`).
+5. The matching test in `src/lib/__tests__/`.
 
-### Adding a New API Route
+A query file is not always named after its data-client domain:
+`data.preferences` is backed by `user-preferences.ts`, `data.boards` by
+`org-board.ts` and `tenants.ts`.
 
-1. Create `src/app/api/<route-name>/route.ts`
-2. Export named functions for HTTP methods: `GET`, `POST`, `PATCH`, `DELETE`
-3. Authorize with a guard from `@/lib/auth/auth-guards` (never hand-roll the
-   cookie→session→membership preamble)
-4. Validate input with a Zod schema
-5. Call a `db/queries` function for data access; map `ApiError` in the `catch`
+### Add a per-user action on a bill
 
-### Adding a New Database Table
+Use track and untrack as the model (`actions/bills.ts`,
+`db/queries/bills-write.ts`), not the nickname route.
 
-1. Create a migration: `pnpm migrate:create <name>`
-2. Write SQL in `src/db/migrations/<number>_<name>.up.sql`
-3. Write rollback in `src/db/migrations/<number>_<name>.down.sql`
-4. Run migration: `pnpm migrate:up`
-5. Regenerate types: `pnpm codegen`
-6. The new table types appear in `src/db/types.ts`
+1. Guard with `requireSession`, then `requireMembership` when a `tenantId` is
+   passed. Take the user id from the session.
+2. Pick the tenant predicate on purpose, using the table under Multi-tenancy.
+3. To show the result on a card, add the field to the read query and to
+   `bill-mappers.ts`, then to `arePropsEqual` in `kanban-card.tsx`.
+4. Gate the control with `cardVisibility()`.
 
-### Adding a New Component
+### Add a table or column
 
-1. Create in appropriate subdirectory under `src/components/`
-2. Use existing UI primitives from `src/components/ui/`
-3. Access auth state via `useAuth()` from `hooks/contexts/auth-context`
-4. Access bill data via `useBills()` from `hooks/contexts/bills-context`
-5. Use `useToast()` for user notifications; for data, call `data.*` (not raw `fetch`)
+1. `pnpm migrate:create <name>`
+2. Write `src/db/migrations/<n>_<name>.up.sql` and the matching `.down.sql`.
+3. `pnpm migrate:up l`
+4. `pnpm codegen`, and commit the updated `src/db/types.ts`.
+5. Update [`docs/db/schema.md`](../db/schema.md).
 
-### Running the App
+See the [migration guide](../db/migration-guide.md).
 
-```bash
-pnpm dev          # Start dev server on port 9002
-pnpm build        # Production build
-pnpm typecheck    # TypeScript type checking (the build ignores type errors)
-pnpm codegen      # Regenerate Kysely types from DB
-pnpm migrate:up   # Run pending migrations
-```
+### Add pure logic with a test
 
----
+1. Put the function in `src/lib/<domain>/<name>.ts`. No `db` import, no fetch.
+2. Add `src/lib/__tests__/<name>.test.ts`.
+3. `pnpm test`
 
-## Known Technical Debt
+### Add a page
 
-1. **Type & lint errors are not enforced by the build.** `next.config.ts` sets
-   `ignoreBuildErrors` and `ignoreDuringBuilds`, so `pnpm build` passes even with
-   type/lint errors. `pnpm typecheck` currently reports pre-existing
-   `implicit any` errors (e.g. `use-query-admin.tsx`). Run typecheck/lint in CI
-   separately.
-2. **Legacy `user.role`** coexists with `system_role` + per-org `org_role`; some
-   code still reads the old field.
-3. **`user_bills.tenant_id` NULL drift** — many legacy tracking rows have a NULL
-   tenant; strict tenant-scoped queries can miss them.
-4. **Inconsistent API response shapes** — some routes return `{ success, data }`,
-   others `{ data }` or `{ error }`. The data-client normalizes on read, but the
-   routes themselves aren't uniform.
-5. **Incomplete pagination** — search is cursor-paginated, but not every list
-   endpoint is bounded.
-6. **Dependency freshness** — `pnpm install` warns that `next@15.2.6` has a
-   security advisory and `recharts@2.x` is EOL; plan upgrades.
+Create `src/app/(main)/<route>/page.tsx` to get the shared header. Fetch on the
+client through `data.*`, or in a server component by calling a `db/queries`
+function directly after checking `auth()`.
+
+### Add a tab or navigation destination
+
+Navigation has three levels, and each is defined in one place:
+
+| Level | Example | Defined in |
+|---|---|---|
+| Main tabs (header on desktop, bottom bar on mobile) | Find Bills, Your Tracker, Take Action, Community | `NAV_ITEMS` in `src/components/main/header-nav.tsx`. `bottom-tab-bar.tsx` reads the same list |
+| Section tabs | Take Action → Testimony, Contact Legislators | The section's subnav: `components/take-action/take-action-subnav.tsx`, `components/boards/active-boards-subnav.tsx` |
+| Filters inside a tab | Testimony → All, Drafts, Submitted | The view component, with one thin page per filter |
+
+To add a tab:
+
+1. Add the URL as a constant in the section's routes module
+   (`src/lib/take-action/routes.ts`, `src/lib/boards/board-routes.ts`).
+   Components import the constant and never hard-code the path. Extend the
+   module's test (`__tests__/take-action-routes.test.ts`,
+   `board-routes.test.ts`).
+2. Add the page under `src/app/(main)/`. Keep it thin: render a shared view
+   component and pass it a prop.
+3. Add an entry to the nav list for that level (the table above). A section
+   tab entry needs `href`, `label`, `icon`, `count` and `countLabel`, because
+   the mobile header renders icon-only tabs with the count.
+4. If rows should open a bill, render `<UrlBillDetailsDialog />` in the view.
+5. If the tab needs data that no existing `data.*` call returns, follow "Add a
+   data operation" above.
+
+Page-view analytics and the welcome tour need no change for a section tab.
+`components/main/mobile-hamburger-menu.tsx` is imported nowhere; ignore it.
+
+### Add an analytics event
+
+- **Client event:** add the name to `CLIENT_EVENTS` in
+  `src/lib/analytics/events.ts`, a label to `EVENT_LABELS` in `features.ts`,
+  and fire it with `useTrack()` (`src/hooks/use-track.ts`).
+- **Server event** (one the client cannot be trusted to report): also add the
+  name to the union accepted by `logEvent` in `src/db/queries/usage-events.ts`
+  and to the event filter in `src/db/queries/analytics.ts`, which lists the
+  server events by hand.
+
+### Add a bill status
+
+The status list and its order are repeated in many places. A new value needs
+all of them, plus a change in bill-scraper if it should ever be assigned
+automatically:
+
+- The Postgres enum `bill_status` (created in migration 000013 and never
+  altered since; see "Changing an enum" in the migration guide), then
+  `pnpm codegen`.
+- `src/lib/bills/kanban-columns.ts`: `KANBAN_COLUMNS` (its array order **is**
+  the pipeline index), `SIMPLIFIED_COLUMNS`, `STATUS_TO_SIMPLIFIED`,
+  `COLUMN_DESCRIPTIONS`. `updateBillStatus` rejects any id not in
+  `KANBAN_COLUMNS`.
+- `src/lib/bills/derived-status.ts`: `EXTENDED_INDEX` has hard-coded fallback
+  indexes.
+- `src/lib/bills/dead-bill.ts`: `isPreCrossover` is a deny-list, so an unlisted
+  late-stage status counts as pre-crossover. Also the minimum-status checks.
+- `src/lib/bills/progress-stages.ts`, `detailed-stages.ts`, `bill-standing.ts`.
+- `src/lib/testimony/testimony-round.ts`, `conferees.ts`.
+- `src/components/search/status-chip-classes.ts`,
+  `src/components/kanban/kanban-column.tsx`, `kanban-board.tsx`.
+- The classifier prompt and `mapToColumnID` in `src/services/llm.ts`.
+- `scripts/reclassify-dead-bills.ts`, and the enum list in `docs/db/schema.md`.
+
+`grep -rl passedCommittees src scripts` finds every file that names statuses.
+
+### Start a new legislative session
+
+Session years are hard-coded. For a new year, change all of:
+
+- `SESSION_YEARS` in `src/lib/bills/session-years.ts`.
+- `LIVE_SESSION_YEARS` in `src/lib/bills/search-params.ts` and its test.
+- `YEARS` in `src/components/search/search-filter-rail.tsx`.
+- A new `src/data/session-deadlines-<year>.json`, generated from the
+  Legislature's calendar PDF by `scripts/parse-session-calendar.ts`, and the
+  import in `src/lib/testimony/session-deadlines.ts`.
+- The deadlines import in `scripts/update-dead-flags.ts`,
+  `scripts/check-bill-dead.ts` and `scripts/evaluate/evaluate-dead-bill.ts`.
+- The hard-coded `session2026` link in
+  `src/components/kanban/dead-bill-info-popover.tsx`.
+
+Two traps. The app applies one deadlines calendar to bills of every year. And
+**2027 is already in use**: `LIVE_SESSION_YEARS` is `[2027, 2026]` because 2027
+holds the user-testing simulation session
+(`docs/superpowers/specs/2026-08-26-sim-2027-user-testing-design.md`). Real 2027
+bills would collide with those rows, so the simulation data has to be dealt
+with first.
+
+If you rename or move a URL, add a redirect in `next.config.ts` so old links
+keep working.
+
+### Add a component
+
+Put it under the matching folder in `src/components/`. Build from the
+primitives in `src/components/ui/`. Read auth from `useAuth()`, bills from
+`useBills()`, and notify with `useToast()`.
+
+UI conventions that are easy to break:
+
+- **Light theme only.**
+- **Mobile is below 768px** (Tailwind `md`, and `useIsMobile()`). Check every
+  change at about 375px and 1280px wide, signed in, on `localhost:9002`.
+- **Layering uses named z-index tokens** from `tailwind.config.ts`
+  (`z-floating`, `z-chrome`, `z-fab`, `z-overlay`, `z-tour`, `z-spotlight`) for
+  anything fixed or sticky at page level. Plain `z-10` is for stacking inside
+  one component.
+- **The mobile bottom tab bar is fixed.** The main layout reserves its height
+  with `pb-16`, so do not add your own bottom offset.
+- **Show card state with an icon or chip,** not a colored left border.
+
+### Run a one-off script
+
+The TypeScript files in `scripts/` are maintenance and seed scripts, run with
+`npx tsx scripts/<name>.ts` (`tsx` is not a dependency; `npx` fetches it). They
+connect to the database in `.env` and most of them write to it. Read a script
+before running it. None of them is scheduled.
+
+### Find your way around
+
+`graphify-out/GRAPH_REPORT.md` is a generated map of the code: clusters of
+related files and the most connected modules. Coding agents query
+`graphify-out/graph.json` through the graphify skill. Both are snapshots, so
+check the date at the top of the report and rebuild after large changes.
+
+## Known technical debt
+
+1. **The build does not enforce types or lint.** `next.config.ts` sets
+   `ignoreBuildErrors` and `ignoreDuringBuilds`, and ordinary pull requests
+   have no CI. `pnpm typecheck` is clean today; it stays clean only if people
+   run it.
+2. **Three role systems.** The legacy `user.role` still drives the supervisor
+   and intern dashboards and the no-tenant branch of `requireAdmin`.
+3. **`user_bills.tenant_id` NULL drift**, described under Multi-tenancy.
+4. **Leftover AI-suggestion code.** The accept/reject suggestion flow is dead
+   but its hooks and context methods remain.
+5. **Route response shapes vary** (`{ bills }`, `{ success, data }`,
+   `{ error }`). The data-client hides this from callers.
+6. **Not every list endpoint is paginated.** Search uses keyset pagination;
+   several other lists return everything.
+7. **Rate limits are in-memory**, so they reset on restart and are not shared
+   across processes.
+8. **Session years are hard-coded** in several files. See "Start a new
+   legislative session".
+9. **"Workers propose, admins commit" is not enforced on the server.**
+   `updateBillStatusAction` and `PATCH /api/bills/[id]` check membership only.
+   Without a tenant, any signed-in user can create a proposal and a legacy
+   `admin` or `supervisor` can approve it, which writes the public status
+   directly.
+10. **Dead code that still runs or misleads:** the legacy tags and nickname
+    routes, `user_bill_preferences`, and `mobile-hamburger-menu.tsx`.
+11. **The public status and the failed flag are not kept fresh by this app.**
+    See the three behaviors under Bill status.
