@@ -1,5 +1,12 @@
 # Capitol Website API (v1) Reference
 
+> **The app does not call this API.** This is reference material for the
+> Legislature's public API, kept for future work. Today every piece of
+> legislative data the app shows comes from the database that `bill-scraper`
+> populates. Hearing dates, for example, are parsed from scraped status text
+> in `src/lib/testimony/hearing-schedule.ts`, not fetched from
+> `/hearings/by-measure`.
+
 API spec source: `src/data/v1.json` (OpenAPI 3.0.4)
 
 Base URL: `https://www.capitol.hawaii.gov/api`

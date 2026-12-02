@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { BillDetails } from '@/types/legislation';
 import { deriveBriefingFacts } from '@/lib/bills/bill-briefing-facts';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,10 @@ import { Term } from '@/components/ui/term';
 import { resolveVersionTerm, resolveCommitteeTerm } from '@/lib/glossary/resolvers';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { isEnacted } from '@/lib/bills/dead-bill';
+import { REVIVAL_NOTE } from '@/lib/bills/dead-bill-explanation';
+import type { DeadBillExplanation } from '@/lib/bills/dead-bill-explanation';
 import { getColumnPhaseBg } from '@/lib/bills/kanban-columns';
+import { NewTabHint } from '@/components/ui/new-tab-hint';
 
 const STEP_ICON = { testimony: PenLine, diff: GitCompare, reports: ScrollText, contact: Phone } as const;
 
@@ -20,20 +23,31 @@ export function BillBriefing({
   bill,
   today,
   dead,
-  deadReason,
+  deadExplanation,
   progressValue,
   progressStages,
   currentStageName,
   onNextStep,
+  compact = false,
+  description,
 }: {
   bill: BillDetails;
   today: string;
   dead: boolean;
-  deadReason: string | null;
+  deadExplanation: DeadBillExplanation | null;
   progressValue: number;
   progressStages: string[];
   currentStageName: string;
   onNextStep: (a: 'testimony' | 'diff' | 'reports' | 'contact') => void;
+  /**
+   * Preview for a bill the user hasn't tracked yet (opened from Find Bills):
+   * just where it is and the hearing line. The detail tiles and next steps
+   * matter once you follow a bill, so they're held back until it's tracked
+   * (a failed bill still gets its "Bill failed" tile).
+   */
+  compact?: boolean;
+  /** "What this bill does", shown at the top of the card. */
+  description?: ReactNode;
 }) {
   const facts = useMemo(() => deriveBriefingFacts(bill, today), [bill, today]);
   const committeeNames = useCommitteeNames();
@@ -44,11 +58,13 @@ export function BillBriefing({
   return (
     <div className="rounded-lg border bg-card p-4 space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Bill briefing</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bill briefing</h3>
       </div>
 
+      {description}
+
       {/* Progress through the legislative pipeline */}
-      <div>
+      <div data-bill-tour="stage">
         <TooltipProvider delayDuration={100}>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -57,13 +73,15 @@ export function BillBriefing({
             <TooltipContent><p>{currentStageName} ({Math.round(progressValue)}%)</p></TooltipContent>
           </Tooltip>
         </TooltipProvider>
-        <div className="hidden sm:flex justify-between text-[10px] text-muted-foreground mt-1">
+        <div className="hidden sm:flex justify-between text-xs text-muted-foreground mt-1">
           {progressStages.map((s) => <span key={s}>{s}</span>)}
         </div>
-        <div className="sm:hidden text-[10px] text-muted-foreground mt-1">{currentStageName}</div>
+        <div className="sm:hidden text-xs text-muted-foreground mt-1">{currentStageName}</div>
       </div>
 
-      {/* Derived — always shown, no AI */}
+      {/* Derived — always shown, no AI. A failed bill's standing tile below
+          carries the explanation, so the testimony line is dropped there. */}
+      {!dead && (
       <div
         className={cn(
           'flex items-start gap-2 rounded-md border p-2.5 text-[12.5px]',
@@ -77,36 +95,62 @@ export function BillBriefing({
         {facts.testimony.urgent ? <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" /> : <Clock className="mt-0.5 h-4 w-4 flex-none" />}
         <span>{facts.testimony.message}</span>
       </div>
+      )}
 
+      {(!compact || dead) && (
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div
+          data-bill-tour="standing"
           className={cn(
             'rounded-md border p-2.5',
-            dead && 'border-red-300 bg-red-50',
+            dead && 'border-red-300 bg-red-50 sm:col-span-3',
             enacted && cn('border-green-700/30', getColumnPhaseBg(bill.current_bill_status)),
           )}
         >
           <h4
             className={cn(
-              'mb-1 text-[10px] font-semibold uppercase tracking-wide',
+              'mb-1 text-xs font-semibold uppercase tracking-wide',
               dead ? 'text-red-700' : enacted ? 'text-green-800' : 'text-primary',
             )}
           >
-            {dead ? 'Bill failed' : enacted ? 'Signed into law' : 'Where it stands'}
+            {dead ? (deadExplanation?.heading === 'Where did this bill end up?' ? 'Where it ended' : 'Bill failed') : enacted ? 'Signed into law' : 'Where it stands'}
           </h4>
-          <p className={cn('text-[12px]', dead ? 'text-red-600' : enacted ? 'text-green-900' : 'text-foreground/80')}>
-            {dead ? (deadReason ?? 'This bill is no longer moving.') : facts.standing}
-          </p>
+          {dead ? (
+            <div className="space-y-1.5">
+              <p className="text-xs text-red-600">
+                {deadExplanation?.summary ?? 'This bill is no longer moving.'}
+              </p>
+              {deadExplanation?.missedDeadline && (
+                <p className="text-xs text-red-600">
+                  Missed deadline: <span className="font-semibold">{deadExplanation.missedDeadline.name}</span> · {deadExplanation.missedDeadline.date}
+                </p>
+              )}
+              {/* The long-form explanation is desktop-only; on mobile the
+                  summary + missed deadline say enough without eating the screen. */}
+              {deadExplanation && (
+                <div className="hidden sm:block space-y-1.5">
+                  <p className="text-xs text-foreground/80">{deadExplanation.committeeExplanation}</p>
+                  {deadExplanation.showRevivalNote && (
+                    <p className="text-xs text-foreground/80">{REVIVAL_NOTE}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className={cn('text-xs', enacted ? 'text-green-900' : 'text-foreground/80')}>
+              {facts.standing}
+            </p>
+          )}
         </div>
-        <div className="rounded-md border p-2.5">
-          <h4 className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-primary">Latest version</h4>
-          <p className="inline-flex items-center gap-1 text-[12px] text-foreground/80">
+        <div data-bill-tour="version" className="rounded-md border p-2.5">
+          <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">Latest version</h4>
+          <p className="inline-flex items-center gap-1 text-xs text-foreground/80">
             {facts.latestVersionLabel ? (
               <>
                 {facts.latestVersionHtml ? (
                   /* The label is a link here, so the link keeps the tap and a
                      sibling ⓘ carries the definition — never a button in an <a>. */
-                  <a href={facts.latestVersionHtml} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">{facts.latestVersionLabel}</a>
+                  <a href={facts.latestVersionHtml} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{facts.latestVersionLabel}<NewTabHint /></a>
                 ) : (
                   facts.latestVersionLabel
                 )}
@@ -119,11 +163,11 @@ export function BillBriefing({
             ) : 'No versions on file.'}
           </p>
         </div>
-        <div className="rounded-md border p-2.5">
+        <div data-bill-tour="committees" className="rounded-md border p-2.5">
           {facts.atConference ? (
             <>
-              <h4 className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-primary">Conference committee</h4>
-              <p className="text-[12px] text-foreground/80">
+              <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">Conference committee</h4>
+              <p className="text-xs text-foreground/80">
                 {/* At conference the negotiators are the conferees, not the committee
                     chairs — parsed from status updates. */}
                 {facts.conferees.length > 0
@@ -139,8 +183,8 @@ export function BillBriefing({
             </>
           ) : (
             <>
-              <h4 className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-primary">Committee activity</h4>
-              <p className="text-[12px] text-foreground/80">
+              <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">Committee activity</h4>
+              <p className="text-xs text-foreground/80">
             {/* Referrals stay tappable — an acronym is opaque. A joint referral
                 (HHS/AEN) renders as ONE chip so it reads as a joint referral,
                 not two independent committees. The heading does not. */}
@@ -161,9 +205,19 @@ export function BillBriefing({
         </div>
       </div>
 
-      {facts.nextSteps.length > 0 && (
+      )}
+
+      {compact && !dead && (
+        // Desktop only: on phones the same pitch sits under the Track button.
+        <p className="hidden border-t border-dashed pt-3 text-xs text-muted-foreground sm:block">
+          Track this bill to get email updates when it moves, see its committee activity and
+          suggested next steps, and put its hearings on your calendar.
+        </p>
+      )}
+
+      {!compact && facts.nextSteps.length > 0 && (
         <div className="border-t border-dashed pt-3">
-          <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Suggested next steps</h4>
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Suggested next steps</h4>
           <div className="space-y-1.5">
             {facts.nextSteps.map((step, i) => {
               const Icon = STEP_ICON[step.action];
@@ -175,14 +229,15 @@ export function BillBriefing({
                     {step.links?.map((link, j) => (
                       <span key={link.href}>
                         {j > 0 ? ' or ' : ' '}
-                        <a href={link.href} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                        <a href={link.href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                           {link.label}
+                          <NewTabHint />
                         </a>
                       </span>
                     ))}
                     {step.links && step.links.length > 0 && '.'}
                   </span>
-                  <Button variant="ghost" size="sm" className="h-6 flex-none px-2 text-[11px] text-primary" onClick={() => onNextStep(step.action)}>
+                  <Button variant="ghost" size="xs" className="flex-none px-2 text-primary" onClick={() => onNextStep(step.action)}>
                     Go
                   </Button>
                 </div>

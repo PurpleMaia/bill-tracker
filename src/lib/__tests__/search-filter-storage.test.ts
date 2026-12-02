@@ -31,6 +31,9 @@ const FULL: SearchFilters = {
   stages: ['introduced', 'passed'],
   deadFilter: 'alive',
   trackedFilter: 'tracked',
+  introducerIds: ['123e4567-e89b-12d3-a456-426614174000'],
+  chairIds: ['abcdef01-2345-6789-abcd-ef0123456789', '123e4567-e89b-12d3-a456-426614174000'],
+  sort: 'title',
 };
 
 const DEFAULTS_SHAPE: SearchFilters = {
@@ -40,6 +43,9 @@ const DEFAULTS_SHAPE: SearchFilters = {
   stages: [],
   deadFilter: 'all',
   trackedFilter: 'all',
+  introducerIds: [],
+  chairIds: [],
+  sort: 'auto',
 };
 
 describe('search-filter-storage', () => {
@@ -115,7 +121,49 @@ describe('search-filter-storage', () => {
         stages: ['ok', 'ok2'],
         deadFilter: 'dead',
         trackedFilter: 'untracked',
+        introducerIds: [],
+        chairIds: [],
+        sort: 'auto',
       });
+    });
+
+    it('loads a legacy blob missing the new fields with defaults', () => {
+      const store = installMockStorage();
+      store.set('billSearchFilters', JSON.stringify({ q: 'x', years: [2026] }));
+      const loaded = loadSearchFilters();
+      expect(loaded?.introducerIds).toEqual([]);
+      expect(loaded?.chairIds).toEqual([]);
+      expect(loaded?.sort).toBe('auto');
+    });
+
+    it('drops non-uuid ids from the lists', () => {
+      const store = installMockStorage();
+      store.set(
+        'billSearchFilters',
+        JSON.stringify({
+          introducerIds: ['abc', '123e4567-e89b-12d3-a456-426614174000'],
+          chairIds: ['1;drop', 42],
+          sort: 'bogus',
+        }),
+      );
+      const loaded = loadSearchFilters();
+      expect(loaded?.introducerIds).toEqual(['123e4567-e89b-12d3-a456-426614174000']);
+      expect(loaded?.chairIds).toEqual([]);
+      expect(loaded?.sort).toBe('auto');
+    });
+
+    it('migrates the pre-multi-select single ids to one-item lists', () => {
+      const store = installMockStorage();
+      store.set(
+        'billSearchFilters',
+        JSON.stringify({
+          introducerId: '123e4567-e89b-12d3-a456-426614174000',
+          chairId: 'not-a-uuid',
+        }),
+      );
+      const loaded = loadSearchFilters();
+      expect(loaded?.introducerIds).toEqual(['123e4567-e89b-12d3-a456-426614174000']);
+      expect(loaded?.chairIds).toEqual([]);
     });
   });
 

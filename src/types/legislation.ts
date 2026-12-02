@@ -76,10 +76,14 @@ export interface Bill {
   archived: boolean;
   dead: boolean;
   committee_assignment: string | null;
+  /** Stored current committee step (upper-cased codes; joint = two); null when none. */
+  current_committee?: string[] | null;
   introducer?: string;
 
   // client side attributes
   latest_update: StatusUpdate | null;
+  /** Any status line is the Governor's final veto (latest_update alone can miss it). */
+  final_veto?: boolean;
   previous_status?: BillStatus;
 
   // LLM state 
@@ -192,6 +196,14 @@ export interface BillSearchResult {
   is_tracked: boolean;
 }
 
+/** A Discover "Recommended for you" row item: a bill matched to the user's interests. */
+export interface RecommendedBill extends BillSearchResult {
+  /** InterestTerm labels, deduped, catalog order then keywords. */
+  matched: string[];
+  /** ISO datetime of the next hearing, only if in the future at rank time. */
+  next_hearing_at: string | null;
+}
+
 export interface BillSearchResponse {
   items: BillSearchResult[];
   nextCursor: string | null;
@@ -212,4 +224,22 @@ export interface SearchBillsParams extends SearchFilters {
    */
   userId?: string | null;
   tenantId?: string | null;
+}
+
+/** An active committee leadership role held by a legislator. */
+export interface LegislatorCommitteeRole {
+  code: string;
+  role: 'chair' | 'vice-chair';
+}
+
+/** One entry in the Discover legislator picker. */
+export interface LegislatorOption {
+  id: string;
+  firstName: string;
+  lastName: string;
+  chamber: 'House' | 'Senate';
+  district: number | null;
+  inOffice: boolean;
+  /** Active roles only; empty for non-chairs. Chair before vice-chair, then by code. */
+  committees: LegislatorCommitteeRole[];
 }

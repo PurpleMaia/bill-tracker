@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { registerUser, createSession } from '@/lib/auth/session';
+import { logEvent } from '@/db/queries/usage-events';
 import { registerSchema } from '@/lib/auth/validators';
 import { setSessionCookie } from '@/lib/auth/cookies';
 import {
@@ -107,6 +108,7 @@ export async function POST(req: NextRequest) {
 
     // Auto-login: create session and return cookie + memberships
     const token = await createSession(user.id);
+    await logEvent('signup', user.id);
     const memberships = await getUserMemberships(user.id);
 
     return NextResponse.json(
@@ -124,6 +126,11 @@ export async function POST(req: NextRequest) {
       }
     );
   } catch (error: any) {
+    // Expected outcomes (e.g. the email or username is taken, 409) are not
+    // failures: answer with their own status and keep them out of the error log.
+    if (typeof error?.statusCode === 'number' && error.statusCode < 500) {
+      return NextResponse.json({ error: error.message }, { status: error.statusCode });
+    }
     console.error('Registration error:', error);
     return NextResponse.json({ error: error?.message ?? 'Registration failed' }, { status: 500 });
   }

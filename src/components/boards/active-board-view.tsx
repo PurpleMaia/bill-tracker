@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect } from 'react';
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, ArrowRight, RotateCw, Star } from 'lucide-react';
@@ -11,22 +11,21 @@ import { Button } from '@/components/ui/button';
 import KanbanBoardSkeleton from '@/components/kanban/skeletons/skeleton-board';
 import { ActiveBoardBanner } from './active-board-banner';
 import { ActiveBoardsBillsBridge } from './active-boards-bills-bridge';
-import { useAuth } from '@/hooks/contexts/auth-context';
-import { toast } from '@/hooks/use-toast';
-import type { Bill } from '@/types/legislation';
+import { useTrackForSelf } from '@/hooks/use-track-for-self';
+import { cn } from '@/lib/core/utils';
+import { RISE_IN } from '@/lib/core/motion';
 
 export function ActiveBoardView() {
   const {
     followedOrgs, followedStatus, retryFollowed, selectOrg,
     testimonyBillIds, trackedBillIds, markBillTracked,
   } = useActiveBoards();
-  const { activeTenant } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const orgParam = searchParams.get('org');
 
-  // "View board" links from Browse land here as /boards?org=<id>. Select it
+  // "View board" links from Browse land here as /community/following?org=<id>. Select it
   // right away — this effect runs before the provider's, so a cold load fetches
   // only the requested board, and refreshFollowed's reconcile keeps it if
   // followed (falling back otherwise). Then strip just `org`, leaving e.g. a
@@ -43,34 +42,7 @@ export function ActiveBoardView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgParam]);
 
-  // Stable identity so the KanbanCard memo comparator (which compares
-  // onTrackForSelf) does not re-render every card on each parent render.
-  const handleTrackForSelf = useCallback(
-    async (bill: Bill) => {
-      try {
-        const res = await fetch('/api/bills', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tenantId: activeTenant?.tenantId, billUrl: bill.bill_url }),
-        });
-        if (!res.ok) throw new Error('Failed');
-        markBillTracked(bill.id);
-        toast({
-          title: 'Bill tracked',
-          description: `${bill.bill_number} added to your board.`,
-          duration: 4000,
-        });
-      } catch {
-        toast({
-          title: 'Could not track bill',
-          description: 'Please try again.',
-          variant: 'destructive',
-          duration: 5000,
-        });
-      }
-    },
-    [activeTenant?.tenantId, markBillTracked],
-  );
+  const handleTrackForSelf = useTrackForSelf(markBillTracked);
 
   // Skeleton while the followed list loads (an empty list isn't "follows no
   // one" yet) and for the one render before a ?org= pick is applied, so the
@@ -85,7 +57,7 @@ export function ActiveBoardView() {
 
   if (followedStatus === 'error') {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+      <div className={cn('flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center', RISE_IN)}>
         <AlertCircle className="h-9 w-9 text-destructive" />
         <h2 className="text-base font-semibold">Couldn&rsquo;t load the boards you follow</h2>
         <p className="text-sm text-muted-foreground">Check your connection and try again.</p>
@@ -105,18 +77,18 @@ export function ActiveBoardView() {
     ];
     return (
       <div className="flex flex-1 items-center justify-center p-4 md:p-8">
-        <div className="w-full max-w-lg rounded-xl border bg-card p-6 text-center shadow-sm">
+        <div className={cn('w-full max-w-lg rounded-xl border bg-card p-6 text-center shadow-sm', RISE_IN)}>
           <Star className="mx-auto h-9 w-9 text-primary" />
           <h2 className="mt-2 text-lg font-semibold">See what other organizations are tracking</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Boards from orgs you follow show up here. They&rsquo;re read-only and separate
-            from <span className="font-medium text-foreground">Your Bills</span>, and you can
+            from <span className="font-medium text-foreground">Your Tracker</span>, and you can
             copy any of their bills onto your own board.
           </p>
           <ol className="mt-4 grid grid-cols-1 gap-2 rounded-lg bg-secondary/50 p-2 text-left sm:grid-cols-3">
             {steps.map((step, i) => (
               <li key={i} className="flex items-start gap-2 rounded-md bg-background p-2 text-sm text-muted-foreground">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-white">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">
                   {i + 1}
                 </span>
                 <span>{step}</span>
@@ -124,7 +96,7 @@ export function ActiveBoardView() {
             ))}
           </ol>
           <Button asChild className="mt-5">
-            <Link href="/boards/browse">
+            <Link href="/community">
               Browse organizations
               <ArrowRight className="ml-1.5 h-4 w-4" />
             </Link>

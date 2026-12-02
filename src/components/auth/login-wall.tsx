@@ -20,7 +20,7 @@ interface LoginWallProps {
 export function LoginWall({
   title = 'Start tracking a bill',
   description = 'You’re not tracking any bills yet. Search the Hawaii legislature and track bills to build your board.',
-  ctaHref = '/discover',
+  ctaHref = '/find-bills',
   ctaLabel = 'Start tracking a bill',
 }: LoginWallProps = {}) {
   return (
@@ -40,6 +40,12 @@ export function LoginWall({
           <p className="text-sm text-muted-foreground">
             Already have an account?{' '}
             <LoginLink className="font-medium text-primary underline-offset-4 hover:underline">Log in</LoginLink>
+          </p>
+          <p className="text-sm text-muted-foreground">
+            New to bill tracking?{' '}
+            <Link href="/guide" className="font-medium text-primary underline-offset-4 hover:underline">
+              Read the quick guide
+            </Link>
           </p>
         </CardContent>
       </Card>

@@ -14,6 +14,7 @@ import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
 import { UrlBillDetailsDialog } from './url-bill-details-dialog';
 import { cn, formatBillStatusName, todayHawaii } from '@/lib/core/utils';
+import { RISE_IN } from '@/lib/core/motion';
 import { Term } from '@/components/ui/term';
 import { resolveStatusTerm, resolveCommitteeTerm } from '@/lib/glossary/resolvers';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
@@ -175,7 +176,10 @@ export function KanbanSpreadsheet() {
     // sticky left-0 bill column both resolve against this container, and the
     // horizontal scrollbar stays reachable without scrolling to the bottom.
     <div className="min-h-0 w-full flex-1 overflow-auto">
-      <div className="min-w-max p-2 md:p-4">
+      {/* The table rises in as one block (per-row transforms fight the sticky
+          header and first column). Keyed on loading so it rises again when the
+          bills land, not just on the "Loading bills..." row. */}
+      <div key={loadingBills ? 'loading' : 'ready'} className={cn('min-w-max p-2 md:p-4', RISE_IN)}>
         <Table className="min-w-max text-xs md:text-sm">
           <TableHeader>
             <TableRow>
@@ -236,10 +240,9 @@ export function KanbanSpreadsheet() {
                                 style={{
                                   backgroundColor: tag.color || '#3b82f6',
                                   color: 'white',
-                                  fontSize: '10px',
                                   padding: '2px 6px',
                                 }}
-                                className="text-[10px] rounded-md"
+                                className="text-xs rounded-md"
                               >
                                 {tag.name}
                               </Badge>
@@ -300,7 +303,7 @@ export function KanbanSpreadsheet() {
                         <div className="flex items-center gap-2">
                           {bill.bill_number}
                           {bill.dead && (
-                            <Badge variant="destructive" className="text-[10px] h-5 px-2 text-white rounded-full shrink-0">
+                            <Badge variant="destructive" className="text-xs h-5 px-2 text-white rounded-full shrink-0">
                               Failed
                             </Badge>
                           )}
@@ -321,7 +324,7 @@ export function KanbanSpreadsheet() {
                       {/* Next Deadline — placed right after Current Status */}
                       <TableCell className="w-[8rem] md:w-[10rem] py-2 md:py-4">
                         {deadline ? (
-                          <div className={`text-sm ${isUrgent ? 'text-amber-600 font-medium' : 'text-muted-foreground'}`}>
+                          <div className={`text-sm ${isUrgent ? 'text-ochre font-medium' : 'text-muted-foreground'}`}>
                             <div>{new Date(deadline.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
                             <div className="text-xs">{deadline.name}</div>
                           </div>
@@ -376,6 +379,7 @@ export function KanbanSpreadsheet() {
 
       {/* Details dialog (portal — renders outside the scroll container) */}
       <UrlBillDetailsDialog
+        allowBoardRemoval
       />
     </div>
   );

@@ -1,10 +1,7 @@
 'use client';
 
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Underline from '@tiptap/extension-underline';
-import TextStyle from '@tiptap/extension-text-style';
-import FontFamily from '@tiptap/extension-font-family';
+import { testimonyExtensions } from '@/lib/testimony/tiptap-extensions';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -78,19 +75,17 @@ function MarkButton({
 
 export function TestimonyEditor({ initialContent, onChange }: TestimonyEditorProps) {
   const editor = useEditor({
-    extensions: [
-      StarterKit.configure({ blockquote: false, codeBlock: false, code: false, horizontalRule: false }),
-      Underline,
-      TextStyle,
-      FontFamily,
-    ],
+    extensions: testimonyExtensions,
     content: (initialContent as object) ?? '',
     immediatelyRender: false,
+    // v3 stopped re-rendering on every transaction by default; the toolbar reads
+    // editor.isActive() during render, so without this its buttons go stale.
+    shouldRerenderOnTransaction: true,
     onUpdate: ({ editor: instance }) => onChange(instance.getJSON()),
     editorProps: {
       attributes: {
         class: cn(
-          'min-h-[55vh] px-4 py-3 text-sm leading-relaxed focus:outline-none',
+          'min-h-[40vh] px-4 py-3 text-sm leading-relaxed focus:outline-none sm:min-h-[55vh]',
           '[&_h1]:text-3xl [&_h1]:font-bold [&_h1]:my-3',
           '[&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:my-3',
           '[&_h3]:text-xl [&_h3]:font-semibold [&_h3]:my-2',
@@ -125,7 +120,7 @@ export function TestimonyEditor({ initialContent, onChange }: TestimonyEditorPro
             else editor.chain().focus().setFontFamily(value).run();
           }}
         >
-          <SelectTrigger className="h-8 w-[150px] text-xs">
+          <SelectTrigger className="h-8 w-[120px] text-xs sm:w-[150px]" aria-label="Font">
             <SelectValue placeholder="Font" />
           </SelectTrigger>
           <SelectContent>
@@ -144,7 +139,7 @@ export function TestimonyEditor({ initialContent, onChange }: TestimonyEditorPro
             else editor.chain().focus().toggleHeading({ level: Number(value) as 1 | 2 | 3 }).run();
           }}
         >
-          <SelectTrigger className="h-8 w-[130px] text-xs">
+          <SelectTrigger className="h-8 w-[110px] text-xs sm:w-[130px]" aria-label="Text style">
             <SelectValue placeholder="Style" />
           </SelectTrigger>
           <SelectContent>

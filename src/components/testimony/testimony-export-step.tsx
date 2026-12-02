@@ -7,6 +7,7 @@ import { blocksToPlainText, composeHeaderLines, tiptapToBlocks } from '@/lib/tes
 import { downloadBlob } from '@/lib/testimony-export/download';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
+import { useTrack } from '@/hooks/use-track';
 import { TestimonyPreview } from './testimony-preview';
 import type { TestimonyHeaderValue } from './testimony-header-form';
 import { ArrowLeft, ArrowRight, Check, Copy, FileDown, Loader2 } from 'lucide-react';
@@ -21,6 +22,7 @@ interface TestimonyExportStepProps {
 
 export function TestimonyExportStep({ bill, form, contentJson, onBack, onNext }: TestimonyExportStepProps) {
   const [generating, setGenerating] = useState<'pdf' | 'docx' | null>(null);
+  const track = useTrack();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -51,6 +53,7 @@ export function TestimonyExportStep({ bill, form, contentJson, onBack, onNext }:
         const { generateTestimonyDocx } = await import('@/lib/testimony-export/to-docx');
         downloadBlob(await generateTestimonyDocx(meta, blocks), filename);
       }
+      track('testimony_exported', { format });
     } catch (error) {
       console.error('Testimony export failed:', error);
       toast({ title: 'Export failed', description: `Could not generate the ${format.toUpperCase()} file.`, variant: 'destructive' });
@@ -79,7 +82,7 @@ export function TestimonyExportStep({ bill, form, contentJson, onBack, onNext }:
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Review your testimony, then copy the text or download a file. The PDF uses a standard font; the DOCX keeps your chosen fonts.
+          Review your testimony, then download a file or copy the text. You&apos;ll upload or paste it on the Capitol website in the next step. The PDF uses a standard font; the DOCX keeps your chosen fonts.
         </p>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={handleCopy} aria-live="polite">
@@ -105,7 +108,7 @@ export function TestimonyExportStep({ bill, form, contentJson, onBack, onNext }:
           Back: Write
         </Button>
         <Button onClick={onNext}>
-          Next: Submit
+          Next: How to submit
           <ArrowRight className="ml-1.5 h-4 w-4" />
         </Button>
       </div>

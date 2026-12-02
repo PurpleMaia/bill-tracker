@@ -9,7 +9,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Plus, X } from 'lucide-react';
-import { getAllTags, getBillTags, updateBillTags } from '@/db/queries/tags';
+import { getTagsAction, getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
 import type { Tag } from '@/types/legislation';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -42,7 +42,7 @@ export function CardTagSelector({ billId, billTags = [], onTagsChange }: CardTag
       const loadData = async () => {
         setLoading(true);
         try {
-          const tags = await getAllTags(activeTenant.tenantId);
+          const tags = await getTagsAction({ tenantId: activeTenant.tenantId });
           setAllTags(tags);
         } catch (error) {
           console.error('Failed to load tags:', error);
@@ -72,11 +72,11 @@ export function CardTagSelector({ billId, billTags = [], onTagsChange }: CardTag
     setSaving(true);
 
     try {
-      const updatedTags = await updateBillTags(
+      const updatedTags = await updateBillTagsAction({
         billId,
-        newSelectedTags.map(t => t.id),
-        activeTenant.tenantId
-      );
+        tagIds: newSelectedTags.map(t => t.id),
+        tenantId: activeTenant.tenantId,
+      });
       toast({
         title: 'Success',
         description: 'Tags updated successfully',
@@ -112,10 +112,9 @@ export function CardTagSelector({ billId, billTags = [], onTagsChange }: CardTag
             style={{
               backgroundColor: tag.color || '#3b82f6',
               color: 'white',
-              fontSize: '10px',
               padding: '2px 6px',
             }}
-            className="text-[10px] rounded-md"
+            className="text-xs rounded-md"
           >
             {tag.name}
           </Badge>
@@ -137,10 +136,9 @@ export function CardTagSelector({ billId, billTags = [], onTagsChange }: CardTag
               style={{
                 backgroundColor: tag.color || '#3b82f6',
                 color: 'white',
-                fontSize: '10px',
                 padding: '2px 6px',
               }}
-              className="text-[10px] rounded-md"
+              className="text-xs rounded-md"
             >
               {tag.name}
               <X
@@ -160,7 +158,7 @@ export function CardTagSelector({ billId, billTags = [], onTagsChange }: CardTag
         <PopoverTrigger asChild>
           <Button            
             variant="ghost"
-            className="h-5 border px-2 py-0.5 text-[10px] rounded-md "
+            className="h-5 border px-2 py-0.5 text-xs rounded-md "
             onClick={(e) => e.stopPropagation()}
           >
             <Plus className="h-1 w-1" />
@@ -187,11 +185,10 @@ export function CardTagSelector({ billId, billTags = [], onTagsChange }: CardTag
                         color: isSelected ? 'white' : undefined,
                         cursor: saving ? 'not-allowed' : 'pointer',
                         opacity: saving ? 0.6 : 1,
-                        fontSize: '10px',
                         padding: '2px 6px',
                       }}
                       onClick={() => !saving && handleToggleTag(tag)}
-                      className="cursor-pointer text-[10px]"
+                      className="cursor-pointer text-xs"
                     >
                       {tag.name}
                     </Badge>

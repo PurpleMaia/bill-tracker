@@ -41,6 +41,12 @@ export interface AuthKey {
   user_id: string | null;
 }
 
+export interface BillIntroducers {
+  bill_id: string;
+  legislator_id: string;
+  position: number;
+}
+
 export interface Bills {
   ai_misclassification_type: AiMisclassification | null;
   ai_status: BillStatus | null;
@@ -51,6 +57,7 @@ export interface Bills {
   bill_url: string;
   committee_assignment: string | null;
   created_at: Generated<Timestamp | null>;
+  current_committee: string[] | null;
   current_status_string: string;
   dead: Generated<boolean>;
   description: string;
@@ -130,6 +137,18 @@ export interface InviteTokens {
   status: Generated<string>;
   tenant_id: string;
   token: string;
+}
+
+export interface LegislatorContacts {
+  bill_id: string;
+  contacted_at: Generated<Timestamp>;
+  id: Generated<string>;
+  method: Generated<string>;
+  note: string | null;
+  recipient: string;
+  stage: string;
+  tenant_id: string | null;
+  user_id: string;
 }
 
 export interface Legislators {
@@ -254,6 +273,8 @@ export interface Tenants {
 export interface Testimonies {
   author_name: Generated<string>;
   bill_id: string;
+  chamber: string | null;
+  committee: string | null;
   content_json: Generated<Json>;
   created_at: Generated<Timestamp>;
   id: Generated<string>;
@@ -263,6 +284,17 @@ export interface Testimonies {
   tenant_id: string | null;
   updated_at: Generated<Timestamp>;
   user_id: string;
+}
+
+export interface UsageEvents {
+  anon_id: string | null;
+  created_at: Generated<Timestamp>;
+  event: string;
+  id: Generated<string>;
+  path: string | null;
+  props: Generated<Json>;
+  tenant_id: string | null;
+  user_id: string | null;
 }
 
 export interface User {
@@ -304,13 +336,17 @@ export interface UserBills {
 export interface UserPreferences {
   ai_opt_in: Generated<boolean>;
   created_at: Generated<Timestamp>;
+  interest_keywords: Generated<string[]>;
+  interest_topics: Generated<string[]>;
   kanban_detailed_view: Generated<boolean>;
+  onboarded_at: Timestamp | null;
   updated_at: Generated<Timestamp>;
   user_id: string;
 }
 
 export interface DB {
   auth_key: AuthKey;
+  bill_introducers: BillIntroducers;
   bill_tags: BillTags;
   bill_versions: BillVersions;
   bills: Bills;
@@ -318,6 +354,7 @@ export interface DB {
   committee_reports: CommitteeReports;
   committees: Committees;
   invite_tokens: InviteTokens;
+  legislator_contacts: LegislatorContacts;
   legislators: Legislators;
   members: Members;
   org_bills: OrgBills;
@@ -332,6 +369,7 @@ export interface DB {
   tags: Tags;
   tenants: Tenants;
   testimonies: Testimonies;
+  usage_events: UsageEvents;
   user: User;
   user_bill_preferences: UserBillPreferences;
   user_bills: UserBills;

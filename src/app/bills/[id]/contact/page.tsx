@@ -1,12 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import type { BillDetails } from '@/types/legislation';
-import { getBillDetails } from '@/db/queries/bills-read';
 import { data } from '@/lib/data-client';
 import { safeReturnPath } from '@/lib/core/safe-return-path';
 import { RETURN_TO_PARAM } from '@/lib/bills/bill-dialog-url';
+import { takeActionBackHref } from '@/lib/take-action/routes';
 import type { CommitteeChair } from '@/db/queries/committee-chairs';
 import type { Conferee } from '@/db/queries/conferees';
 import {
@@ -24,28 +24,38 @@ import {
   buildGovernorCallScript,
   GOVERNOR_COMMENTS_URL,
   GOVERNOR_CONTACT_URL,
+  GOVERNOR_OFFICE_RECIPIENT,
   GOVERNOR_PHONE,
   getGovernorStage,
   parseIntroducers,
 } from '@/lib/legislators/governor-contact';
 import {
   committeeFullName,
-  inferCurrentCommittee,
   hasJointReferral,
-  jointReferralPartners,
+  resolveContactCommitteeStep,
   JOINT_REFERRAL_NOTE,
 } from '@/lib/testimony/committees';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
+import { useAuth } from '@/hooks/contexts/auth-context';
+import { LoginLink } from '@/components/auth/login-link';
+import { LogContactDialog } from '@/components/take-action/log-contact-dialog';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
+import { ClampText } from '@/components/ui/clamp-text';
 import { Textarea } from '@/components/ui/textarea';
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BillReferencePanel } from '@/components/bills/bill-reference-panel';
+import { BillInfoFab } from '@/components/bills/bill-info-fab';
+import { FlowWalkthrough } from '@/components/tour/flow-walkthrough';
+import { CONTACT_WALKTHROUGH_KEY, REQUESTS_MATTER, contactWalkthrough, type ContactStage } from '@/lib/tour/flow-walkthroughs';
 import { isEnacted } from '@/lib/bills/dead-bill';
+import { cn } from '@/lib/core/utils';
+import { RISE_IN, riseDelay } from '@/lib/core/motion';
 import {
   ArrowLeft,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -54,13 +64,17 @@ import {
   Info,
   Landmark,
   Loader2,
+  Lock,
+  LogIn,
   MessageSquareText,
   Mail,
+  Megaphone,
   PanelLeftClose,
   PanelLeftOpen,
   Phone,
   ShieldCheck,
 } from 'lucide-react';
+import { NewTabHint } from '@/components/ui/new-tab-hint';
 
 interface CommitteeGroup {
   code: string;
@@ -89,11 +103,13 @@ export default function ContactLegislatorPage() {
   const searchParams = useSearchParams();
   const isMobile = useIsMobile();
   const committeeNames = useCommitteeNames();
+  const { user, loading: authLoading } = useAuth();
+  const [logOpen, setLogOpen] = useState(false);
 
   // Back returns to where the user came from: the bill dialog's host page
-  // (`returnTo`, validated), else the testimonies list, else home.
+  // (`returnTo`, validated), else the Take Action tab it came from, else home.
   const backHref = safeReturnPath(searchParams.get(RETURN_TO_PARAM))
-    ?? (searchParams.get('from') === 'testimonies' ? '/testimonies' : '/');
+    ?? takeActionBackHref(searchParams.get('from'));
 
   const [bill, setBill] = useState<BillDetails | null>(null);
   const [chairs, setChairs] = useState<CommitteeChair[]>([]);
@@ -114,7 +130,7 @@ export default function ContactLegislatorPage() {
     let cancelled = false;
     (async () => {
       try {
-        const details = await getBillDetails(billId);
+        const details = await data.bills.getBillDetails({ billId });
         if (cancelled) return;
         setBill(details);
         const stage = getGovernorStage(details?.current_bill_status, details?.updates);
@@ -154,26 +170,14 @@ export default function ContactLegislatorPage() {
   const groups = useMemo(() => groupByCommittee(chairs), [chairs]);
   const hasChairs = chairs.length > 0;
 
-  // The committee the bill is currently awaiting a hearing before — inferred
-  // once, then reused to both foreground its chairs and word the script.
-  const currentCode = useMemo(
-    () => inferCurrentCommittee(bill?.committee_assignment ?? null, bill?.updates),
-    [bill],
-  );
+  // The committee step the bill is currently in: the stored value when present,
+  // else computed live. For a JOINT referral (HHS/WAE) both committees hear it
+  // together, so BOTH are foregrounded; null when out of committee.
+  const step = useMemo(() => (bill ? resolveContactCommitteeStep(bill) : null), [bill]);
 
-  // The committee(s) currently holding the bill. For a JOINT referral (HHS/WAE)
-  // both committees hear it together, so BOTH are foregrounded — neither drops
-  // into the collapsed "other committees" list. For a normal referral this is
-  // just the one inferred group.
-  const currentCodes = useMemo(
-    () =>
-      new Set(
-        currentCode
-          ? jointReferralPartners(bill?.committee_assignment ?? null, currentCode)
-          : [],
-      ),
-    [bill?.committee_assignment, currentCode],
-  );
+  // Primary code for the script wording: the furthest-along committee of a joint step.
+  const currentCode = step ? step[step.length - 1] : null;
+  const currentCodes = useMemo(() => new Set(step ?? []), [step]);
   const currentGroups = useMemo(() => {
     const matched = groups.filter((g) => currentCodes.has(g.code));
     // Fall back to the first group so a bill whose inference misses still shows
@@ -226,6 +230,35 @@ export default function ContactLegislatorPage() {
 
   const referencePanel = bill ? <BillReferencePanel bill={bill} /> : null;
 
+  // Contacting is for signed-in users (the bill dialog already gates its
+  // button); a pasted URL gets the same wall.
+  if (!authLoading && !user) {
+    return (
+      <div className={cn('flex h-dvh flex-col items-center justify-center gap-4 p-8 text-center', RISE_IN)}>
+        <Lock className="h-10 w-10 text-muted-foreground" aria-hidden="true" />
+        <div className="space-y-1">
+          <h1 className="text-lg font-semibold">Login to contact legislators</h1>
+          <p className="max-w-sm text-sm text-muted-foreground">
+            Get a ready-to-send email and call script for the people who can act on this bill, and
+            keep track of who you have contacted.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => router.push(backHref)}>
+            <ArrowLeft className="mr-1.5 h-4 w-4" />
+            Back
+          </Button>
+          <Button asChild>
+            <LoginLink>
+              <LogIn className="mr-1.5 h-4 w-4" />
+              Login
+            </LoginLink>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (loading) {
     return <ContactSkeleton onBack={() => router.push(backHref)} />;
   }
@@ -234,7 +267,7 @@ export default function ContactLegislatorPage() {
   // the route so a directly-pasted URL can't bypass the disabled Contact button.
   if (bill && isEnacted(bill.current_bill_status)) {
     return (
-      <div className="flex h-dvh flex-col items-center justify-center gap-4 p-8 text-center">
+      <div className={cn('flex h-dvh flex-col items-center justify-center gap-4 p-8 text-center', RISE_IN)}>
         <ShieldCheck className="h-10 w-10 text-green-700" aria-hidden="true" />
         <div className="space-y-1">
           <h1 className="text-lg font-semibold">This bill has become law</h1>
@@ -251,11 +284,11 @@ export default function ContactLegislatorPage() {
     );
   }
 
-  // A failed bill in the governor phase has no one left to ask — matches the
-  // briefing (no Governor/override step) and the dialog's disabled Contact.
-  if (bill && governorStage && bill.dead) {
+  // A failed bill has no one left to ask at any stage — matches the briefing
+  // (no contact step) and the dialog's disabled Contact.
+  if (bill?.dead) {
     return (
-      <div className="flex h-dvh flex-col items-center justify-center gap-4 p-8 text-center">
+      <div className={cn('flex h-dvh flex-col items-center justify-center gap-4 p-8 text-center', RISE_IN)}>
         <Landmark className="h-10 w-10 text-muted-foreground" aria-hidden="true" />
         <div className="space-y-1">
           <h1 className="text-lg font-semibold">This bill is no longer moving</h1>
@@ -279,13 +312,35 @@ export default function ContactLegislatorPage() {
         : atConference
           ? 'Contact Conferees'
           : 'Request a Hearing';
+  const contactStage: ContactStage =
+    governorStage === 'vetoed'
+      ? 'override'
+      : governorStage === 'intentToVeto'
+        ? 'intentToVeto'
+        : governorStage
+          ? 'governor'
+          : atConference
+            ? 'conference'
+            : 'hearing';
+  // Mirrors the render below: everything but the two empty states has contacts.
+  const hasContacts = governorStage !== null || (atConference ? conferees.length > 0 : hasChairs);
+  // Who "Mark as contacted" offers, matching the cards on screen.
+  const suggestedRecipients =
+    contactStage === 'override'
+      ? introducers.map((c) => c.legislatorName)
+      : governorStage
+        ? [GOVERNOR_OFFICE_RECIPIENT]
+        : atConference
+          ? conferees.map((c) => c.legislatorName)
+          : [...currentGroups, ...otherGroups].flatMap((g) => g.chairs.map((c) => c.legislatorName));
+  const uniqueRecipients = [...new Set(suggestedRecipients.filter(Boolean))];
 
   return (
     <div className="flex h-dvh flex-col">
       {/* Top bar */}
       <header className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
-          <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => router.push(backHref)}>
+          <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => router.push(backHref)} aria-label="Back">
             <ArrowLeft className="h-4 w-4" />
             <span className="ml-1 hidden sm:inline">Back</span>
           </Button>
@@ -293,20 +348,47 @@ export default function ContactLegislatorPage() {
             <h1 className="truncate text-sm font-semibold">
               {pageTitle}{bill ? ` — ${bill.bill_number}` : ''}
             </h1>
-            {bill?.bill_title && <p className="truncate text-xs text-muted-foreground">{bill.bill_title}</p>}
+            {bill?.bill_title && <ClampText lines={1} className="text-xs text-muted-foreground">{bill.bill_title}</ClampText>}
           </div>
         </div>
+        {/* Only where there's someone to contact: the empty states have no scripts or
+            recipients to tour, and running it there would use up the first-visit tour. */}
+        {bill && hasContacts && (
+          <div className="flex shrink-0 items-center gap-2">
+            <Button size="sm" variant="outline" className="h-8" onClick={() => setLogOpen(true)}>
+              <CheckCircle2 className="h-4 w-4" />
+              <span className="ml-1.5 hidden sm:inline">Mark as contacted</span>
+              <span className="sr-only sm:hidden">Mark as contacted</span>
+            </Button>
+            <FlowWalkthrough
+              walkthrough={contactWalkthrough({
+                stage: contactStage,
+                billNumber: bill.bill_number,
+                committeeName: currentCommitteeName,
+              })}
+              storageKey={CONTACT_WALKTHROUGH_KEY}
+            />
+            <LogContactDialog
+              open={logOpen}
+              onOpenChange={setLogOpen}
+              billId={bill.id}
+              billNumber={bill.bill_number}
+              stage={contactStage}
+              suggestedRecipients={uniqueRecipients}
+              defaultMethod={governorStage && governorStage !== 'vetoed' ? 'form' : 'email'}
+            />
+          </div>
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1">
         {/* Reference panel — collapsible sidebar on desktop, sheet on mobile */}
         {!isMobile && referencePanel && (
           panelCollapsed ? (
-            <aside className="flex w-10 shrink-0 flex-col items-center border-r bg-muted/20 py-2">
+            <aside className={cn('flex w-10 shrink-0 flex-col items-center border-r bg-muted/20 py-2', RISE_IN)} style={riseDelay(1)} data-flow-tour="reference">
               <Button
                 variant="ghost"
-                size="icon"
-                className="h-8 w-8"
+                size="icon-sm"
                 onClick={() => setPanelCollapsed(false)}
                 aria-label="Show bill information"
                 title="Show bill information"
@@ -315,13 +397,12 @@ export default function ContactLegislatorPage() {
               </Button>
             </aside>
           ) : (
-            <aside className="flex w-[340px] shrink-0 flex-col border-r bg-muted/20">
+            <aside className={cn('flex w-[340px] shrink-0 flex-col border-r bg-muted/20', RISE_IN)} style={riseDelay(1)} data-flow-tour="reference">
               <div className="flex items-center justify-between border-b px-3 py-2">
                 <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Bill info</span>
                 <Button
                   variant="ghost"
-                  size="icon"
-                  className="h-7 w-7"
+                  size="icon-sm"
                   onClick={() => setPanelCollapsed(true)}
                   aria-label="Hide bill information"
                   title="Hide bill information"
@@ -337,55 +418,22 @@ export default function ContactLegislatorPage() {
         <main className="min-w-0 flex-1 overflow-y-auto">
           <div
             className={[
-              'mx-auto space-y-4 p-4 sm:p-6',
+              'mx-auto space-y-4 px-4 pt-3 sm:px-6 sm:pt-4',
               panelCollapsed ? 'max-w-6xl' : 'max-w-5xl',
+              // Phones: keep the last card clear of the floating Bill info button. Keyed on
+              // isMobile alone (not sm:), which runs past the sm breakpoint.
+              isMobile ? 'pb-20' : 'pb-4 sm:pb-6',
             ].join(' ')}
           >
-            {isMobile && referencePanel && (
-              <Sheet>
-                <SheetTrigger asChild>
-                  <Button variant="outline" size="sm">
-                    <Info className="mr-1.5 h-3.5 w-3.5" />
-                    Bill info
-                  </Button>
-                </SheetTrigger>
-                <SheetContent side="left" className="w-[85vw] p-0 sm:w-[380px]">
-                  <SheetHeader className="border-b px-4 py-3">
-                    <SheetTitle className="text-sm">Bill reference</SheetTitle>
-                  </SheetHeader>
-                  <div className="h-[calc(100dvh-57px)]">{referencePanel}</div>
-                </SheetContent>
-              </Sheet>
-            )}
+            {isMobile && referencePanel && <BillInfoFab panel={referencePanel} />}
 
-            {governorStage === 'vetoed' ? (
-              <ComposeConference
-                variant="override"
-                conferees={introducers}
-                subject={scriptSubject}
-                body={scriptBody}
-                onChange={setScriptBody}
-                callScript={callScript}
-                onCallChange={setCallScript}
-                panelCollapsed={panelCollapsed}
-              />
-            ) : governorStage ? (
-              <ComposeGovernor
-                intentToVeto={governorStage === 'intentToVeto'}
-                subject={scriptSubject}
-                body={scriptBody}
-                onChange={setScriptBody}
-                callScript={callScript}
-                onCallChange={setCallScript}
-                panelCollapsed={panelCollapsed}
-              />
-            ) : atConference ? (
-              conferees.length === 0 ? (
-                <ConfereesAwaitingState />
-              ) : (
+            {/* Its own wrapper so the fixed Bill info button above isn't inside
+                the transform (a transformed ancestor unpins position: fixed). */}
+            <div className={RISE_IN}>
+              {governorStage === 'vetoed' ? (
                 <ComposeConference
-                  variant="conference"
-                  conferees={conferees}
+                  variant="override"
+                  conferees={introducers}
                   subject={scriptSubject}
                   body={scriptBody}
                   onChange={setScriptBody}
@@ -393,26 +441,161 @@ export default function ContactLegislatorPage() {
                   onCallChange={setCallScript}
                   panelCollapsed={panelCollapsed}
                 />
-              )
-            ) : !hasChairs ? (
-              <EmptyState />
-            ) : (
-              <Compose
-                currentGroups={currentGroups}
-                otherGroups={otherGroups}
-                isJointReferral={hasJointReferral(bill?.committee_assignment)}
-                subject={scriptSubject}
-                body={scriptBody}
-                onChange={setScriptBody}
-                callScript={callScript}
-                onCallChange={setCallScript}
-                panelCollapsed={panelCollapsed}
-              />
-            )}
+              ) : governorStage ? (
+                <ComposeGovernor
+                  intentToVeto={governorStage === 'intentToVeto'}
+                  subject={scriptSubject}
+                  body={scriptBody}
+                  onChange={setScriptBody}
+                  callScript={callScript}
+                  onCallChange={setCallScript}
+                  panelCollapsed={panelCollapsed}
+                />
+              ) : atConference ? (
+                conferees.length === 0 ? (
+                  <ConfereesAwaitingState />
+                ) : (
+                  <ComposeConference
+                    variant="conference"
+                    conferees={conferees}
+                    subject={scriptSubject}
+                    body={scriptBody}
+                    onChange={setScriptBody}
+                    callScript={callScript}
+                    onCallChange={setCallScript}
+                    panelCollapsed={panelCollapsed}
+                  />
+                )
+              ) : !hasChairs ? (
+                <EmptyState />
+              ) : (
+                <Compose
+                  currentGroups={currentGroups}
+                  otherGroups={otherGroups}
+                  isJointReferral={hasJointReferral(bill?.committee_assignment)}
+                  subject={scriptSubject}
+                  body={scriptBody}
+                  onChange={setScriptBody}
+                  callScript={callScript}
+                  onCallChange={setCallScript}
+                  panelCollapsed={panelCollapsed}
+                />
+              )}
+            </div>
           </div>
         </main>
       </div>
     </div>
+  );
+}
+
+/* ----------------------------- Script tabs ----------------------------- */
+
+/** Underline tabs across the top of the scripts card; the active one is marked in teal. */
+const SCRIPT_TAB =
+  '-mb-px flex-1 gap-1.5 rounded-none rounded-t-lg border-b-2 border-transparent px-4 py-2.5 text-sm text-muted-foreground hover:text-foreground sm:flex-none data-[state=active]:border-primary data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-none';
+
+/** Both script boxes share one height, so switching tabs doesn't make the card jump. */
+const SCRIPT_BOX = 'h-48 min-h-[8rem] resize-y font-mono text-sm leading-relaxed lg:h-[24rem]';
+
+/** Space left under the scripts card when its box is stretched to the window. */
+const FILL_BUFFER = 24;
+/** Never shrink the box below its phone height (h-48). */
+const FILL_MIN = 192;
+
+/**
+ * On desktop, stretch the active tab's text box so the card ends just above the
+ * bottom of the window. The space above it varies (the intro wraps, joint
+ * referrals add a note), so it's measured rather than set in CSS. Measured as if
+ * the page were unscrolled; phones keep the fixed CSS height.
+ */
+function useFillRemainingHeight(rootRef: React.RefObject<HTMLDivElement | null>, tab: string) {
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const scroller = root.closest('main');
+
+    const fit = () => {
+      // Looked up each time: Radix mounts a newly selected panel a render later.
+      const box = root.querySelector<HTMLTextAreaElement>('[role="tabpanel"][data-state="active"] textarea');
+      if (!box) return;
+      if (!window.matchMedia('(min-width: 1024px)').matches) {
+        box.style.height = '';
+        return;
+      }
+      const boxRect = box.getBoundingClientRect();
+      // Card padding (and the tip line) below the box stays below it.
+      const below = root.getBoundingClientRect().bottom - boxRect.bottom;
+      const top = boxRect.top + (scroller?.scrollTop ?? 0);
+      const height = Math.max(FILL_MIN, Math.round(window.innerHeight - top - below - FILL_BUFFER));
+      if (box.style.height !== `${height}px`) box.style.height = `${height}px`;
+    };
+
+    fit();
+    const frame = requestAnimationFrame(fit);
+    window.addEventListener('resize', fit);
+    // An entrance animation shifts the box while it measures; a transform
+    // doesn't resize anything, so re-fit once the animation settles.
+    scroller?.addEventListener('animationend', fit);
+    // Re-fit when the content above reflows (e.g. the bill panel is collapsed).
+    const observer = new ResizeObserver(fit);
+    const content = scroller?.firstElementChild;
+    if (content) observer.observe(content);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', fit);
+      scroller?.removeEventListener('animationend', fit);
+      observer.disconnect();
+    };
+  }, [rootRef, tab]);
+}
+
+/** The written + call scripts as tabs, so only one editor takes up the column. */
+function ScriptTabs({
+  writtenLabel,
+  written,
+  callScript,
+  onCallChange,
+}: {
+  writtenLabel: string;
+  written: React.ReactNode;
+  callScript: string;
+  onCallChange: (v: string) => void;
+}) {
+  const [tab, setTab] = useState('written');
+  const rootRef = useRef<HTMLDivElement>(null);
+  useFillRemainingHeight(rootRef, tab);
+
+  return (
+    <Tabs
+      ref={rootRef}
+      value={tab}
+      onValueChange={setTab}
+      className="flex flex-col rounded-lg border bg-card"
+      data-flow-tour="email"
+    >
+      <TabsList className="h-auto w-full justify-start rounded-none rounded-t-lg border-b bg-muted/40 p-0">
+        <TabsTrigger value="written" className={SCRIPT_TAB}>
+          <Mail className="h-4 w-4" />
+          {writtenLabel}
+        </TabsTrigger>
+        <TabsTrigger value="call" className={SCRIPT_TAB} data-flow-tour="call">
+          <Phone className="h-4 w-4" />
+          Call script
+        </TabsTrigger>
+      </TabsList>
+      <TabsContent value="written" className={cn('mt-0 p-4', RISE_IN)}>
+        {written}
+      </TabsContent>
+      <TabsContent value="call" className={cn('mt-0 p-4', RISE_IN)}>
+        <Textarea
+          value={callScript}
+          onChange={(e) => onCallChange(e.target.value)}
+          className={SCRIPT_BOX}
+          aria-label="Phone call script"
+        />
+      </TabsContent>
+    </Tabs>
   );
 }
 
@@ -455,19 +638,24 @@ function Compose({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border bg-card p-4">
-        <div className="mb-1 flex items-center gap-1.5">
+      {/* Phones show only the blurb (no heading, description, or card frame) to keep the send buttons in view. */}
+      <div className="lg:rounded-lg lg:border lg:bg-card lg:p-4" data-flow-tour="goal">
+        <div className="mb-1 hidden items-center gap-1.5 lg:flex">
           <Gavel className="h-3.5 w-3.5 text-muted-foreground" />
           <h2 className="text-sm font-semibold">Ask for a hearing</h2>
         </div>
-        <p className="text-xs text-muted-foreground">
-          This bill is waiting on a committee to schedule a hearing. Send the message below to that committee&apos;s
-          chair and vice-chair. The more requests they get, the more likely they are to put it on the agenda.
+        <p className="hidden text-xs text-muted-foreground lg:block">
+          The goal is to get legislators to act. This bill is waiting on a committee to schedule a hearing, so ask
+          that committee&apos;s chair and vice-chair to put it on the agenda, or to meet with you about it.
         </p>
+        <div className="flex items-center gap-2 rounded-md border border-primary/30 bg-primary/10 px-3 py-2 lg:mt-2">
+          <Megaphone className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <p className="text-sm font-semibold">{REQUESTS_MATTER}</p>
+        </div>
         {isJointReferral && (
           <div className="mt-2 flex items-start gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-2">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               {JOINT_REFERRAL_NOTE} Contact the chair and vice-chair of both committees.
             </p>
           </div>
@@ -475,88 +663,64 @@ function Compose({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-8">
-        {/* Left — the editable email + call scripts, equal height */}
-        <div
-          className={[
-            'grid grid-cols-1 gap-4 lg:sticky lg:top-0 lg:self-start lg:grid-rows-2',
-            scriptSpan,
-          ].join(' ')}
-        >
-          {/* Email script */}
-          <div className="flex flex-col rounded-lg border bg-card p-4">
-            <div className="mb-1 flex items-center gap-1.5">
-              <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-              <h2 className="text-sm font-semibold">Email script</h2>
-            </div>
-            <p className="mb-3 text-xs text-muted-foreground">
-              One message goes to every chair. You may edit it freely. The greeting (&ldquo;Dear Chair&rdquo;) is filled in for each legislator when you
-              send.
-            </p>
-            <div className="mb-2 rounded-md bg-muted/50 px-3 py-2 text-xs">
-              <span className="text-muted-foreground">Subject: </span>
-              <span className="font-medium">{subject}</span>
-            </div>
-            <Textarea
-              value={body}
-              onChange={(e) => onChange(e.target.value)}
-              rows={12}
-              className="min-h-[8rem] flex-1 resize-y font-mono text-sm leading-relaxed"
-              aria-label="Email message to legislators"
-            />
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              Tip: replace <span className="font-medium">&lt;your-name&gt;</span> and add a sentence about why this bill
-              matters to you.
-            </p>
-          </div>
-
-          {/* Call script */}
-          <div className="flex flex-col rounded-lg border bg-card p-4">
-            <div className="mb-1 flex items-center gap-1.5">
-              <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-              <h2 className="text-sm font-semibold">Call script</h2>
-            </div>
-            <p className="mb-3 text-xs text-muted-foreground">
-              What to say when you call an office.
-            </p>
-            <Textarea
-              value={callScript}
-              onChange={(e) => onCallChange(e.target.value)}
-              rows={7}
-              className="min-h-[8rem] flex-1 resize-y font-mono text-sm leading-relaxed"
-              aria-label="Phone call script"
-            />
-          </div>
+        {/* Left — the editable scripts, one tab at a time so the send buttons stay on screen */}
+        <div className={['lg:sticky lg:top-0 lg:self-start', scriptSpan].join(' ')}>
+          <ScriptTabs
+            writtenLabel="Email script"
+            callScript={callScript}
+            onCallChange={onCallChange}
+            written={
+              <>
+                <div className="mb-2 rounded-md bg-muted/50 px-3 py-2 text-xs">
+                  <span className="text-muted-foreground">Subject: </span>
+                  <span className="font-medium">{subject}</span>
+                </div>
+                <Textarea
+                  value={body}
+                  onChange={(e) => onChange(e.target.value)}
+                  className={SCRIPT_BOX}
+                  aria-label="Email message to legislators"
+                />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Tip: replace <span className="font-medium">&lt;your-name&gt;</span> and add a sentence about why this bill
+                  matters to you.
+                </p>
+              </>
+            }
+          />
         </div>
 
         {/* Right — the contact list, current committee(s) foregrounded */}
-        <div className={['space-y-4', contactSpan].join(' ')}>
-          {isJoint && (
-            <p className="flex items-center gap-1.5 text-[11px] font-medium text-primary">
-              <Gavel className="h-3.5 w-3.5" />
-              Joint hearing — contact both committees below.
-            </p>
-          )}
-          {currentGroups.map((group) => (
-            <div key={group.code}>
-              <div className="mb-2 flex items-center gap-2 border-b pb-1.5">
-                <span className="inline-flex items-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">
-                  {group.code}
-                </span>
-                <h3 className="truncate text-sm font-semibold">{group.name}</h3>
-                <span className="ml-auto inline-flex shrink-0 items-center rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
-                  Awaiting hearing
-                </span>
+        <div data-flow-tour="contacts" className={['space-y-4 lg:self-start', contactSpan].join(' ')}>
+          <div className="space-y-4" data-flow-tour="committee">
+            {isJoint && (
+              <p className="flex items-center gap-1.5 text-xs font-medium text-primary">
+                <Gavel className="h-3.5 w-3.5" />
+                Joint hearing — contact both committees below.
+              </p>
+            )}
+            {currentGroups.map((group) => (
+              <div key={group.code}>
+                <div className="mb-2 flex items-center gap-2 border-b pb-1.5">
+                  <span className="inline-flex items-center rounded bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary">
+                    {group.code}
+                  </span>
+                  <ClampText as="h3" className="text-sm font-semibold">{group.name}</ClampText>
+                  <span className="ml-auto inline-flex shrink-0 items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                    Awaiting hearing
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {group.chairs.map((chair) => (
+                    <ChairCard key={chairKey(chair)} chair={chair} subject={subject} body={body} />
+                  ))}
+                </div>
               </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {group.chairs.map((chair) => (
-                  <ChairCard key={chairKey(chair)} chair={chair} subject={subject} body={body} />
-                ))}
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
 
           {otherGroups.length > 0 && (
-            <div className="rounded-lg border bg-muted/20">
+            <div className="rounded-lg border bg-muted/20" data-flow-tour="other-committees">
               <button
                 type="button"
                 onClick={() => setShowOthers((v) => !v)}
@@ -568,7 +732,7 @@ function Compose({
               </button>
               {showOthers && (
                 <div className="space-y-4 px-3 pb-3 opacity-80">
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     These committees are also on this bill&apos;s referral path but aren&apos;t the one currently
                     holding it. Contact them only if the bill has already moved on.
                   </p>
@@ -578,7 +742,7 @@ function Compose({
                         <span className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-xs font-bold text-muted-foreground">
                           {group.code}
                         </span>
-                        <h3 className="truncate text-sm font-semibold">{group.name}</h3>
+                        <ClampText as="h3" className="text-sm font-semibold">{group.name}</ClampText>
                       </div>
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {group.chairs.map((chair) => (
@@ -641,12 +805,12 @@ function ChairCard({
           <RoleIcon className="h-3 w-3" />
         </span>
         <div className="min-w-0">
-          <p className="truncate text-xs font-semibold">{chair.legislatorName}</p>
-          <p className="truncate text-[11px] text-muted-foreground">{roleLabel}</p>
+          <ClampText className="text-xs font-semibold">{chair.legislatorName}</ClampText>
+          <ClampText className="text-xs text-muted-foreground">{roleLabel}</ClampText>
         </div>
       </div>
 
-      <div className="mt-1.5 space-y-0.5 text-[11px]">
+      <div className="mt-1.5 space-y-0.5 text-xs">
         {chair.email && (
           <a
             href={`mailto:${chair.email}`}
@@ -667,23 +831,24 @@ function ChairCard({
 
       <div className="mt-auto flex items-center gap-1 pt-2">
         {mailto && (
-          <Button asChild size="sm" className="h-7 flex-1 px-2 text-[11px]">
+          <Button asChild size="xs" className="flex-1 px-2">
             <a href={mailto}>
               <Mail className="mr-1 h-3 w-3" /> Email
             </a>
           </Button>
         )}
         {gmail && (
-          <Button asChild size="sm" variant="outline" className="h-7 flex-1 px-2 text-[11px]">
+          <Button asChild size="xs" variant="outline" className="flex-1 px-2">
             <a href={gmail} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="mr-1 h-3 w-3" /> Gmail
+              <NewTabHint />
             </a>
           </Button>
         )}
         <Button
-          size="icon"
+          size="icon-sm"
           variant="ghost"
-          className="h-7 w-7 shrink-0"
+          className="shrink-0"
           onClick={copyScript}
           aria-label="Copy message"
           title="Copy message"
@@ -758,7 +923,7 @@ function ComposeConference({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border bg-card p-4">
+      <div className="rounded-lg border bg-card p-4" data-flow-tour="goal">
         <div className="mb-1 flex items-center gap-1.5">
           <Gavel className="h-3.5 w-3.5 text-muted-foreground" />
           <h2 className="text-sm font-semibold">{copy.title}</h2>
@@ -774,6 +939,7 @@ function ComposeConference({
               className="underline hover:text-foreground"
             >
               Capitol member directory
+              <NewTabHint />
             </a>
             .
           </p>
@@ -781,64 +947,40 @@ function ComposeConference({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-8">
-        {/* Left — the editable email + call scripts */}
-        <div
-          className={[
-            'grid grid-cols-1 gap-4 lg:sticky lg:top-0 lg:self-start lg:grid-rows-2',
-            scriptSpan,
-          ].join(' ')}
-        >
-          <div className="flex flex-col rounded-lg border bg-card p-4">
-            <div className="mb-1 flex items-center gap-1.5">
-              <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-              <h2 className="text-sm font-semibold">Email script</h2>
-            </div>
-            <p className="mb-3 text-xs text-muted-foreground">
-              One message goes to every {copy.recipients}. Edit it freely — the greeting is filled in for each legislator
-              when you send.
-            </p>
-            <div className="mb-2 rounded-md bg-muted/50 px-3 py-2 text-xs">
-              <span className="text-muted-foreground">Subject: </span>
-              <span className="font-medium">{subject}</span>
-            </div>
-            <Textarea
-              value={body}
-              onChange={(e) => onChange(e.target.value)}
-              rows={12}
-              className="min-h-[8rem] flex-1 resize-y font-mono text-sm leading-relaxed"
-              aria-label={`Email message to ${copy.recipients}s`}
-            />
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              Tip: replace <span className="font-medium">&lt;your-name&gt;</span> and add a sentence about why this bill
-              matters to you.
-            </p>
-          </div>
-
-          <div className="flex flex-col rounded-lg border bg-card p-4">
-            <div className="mb-1 flex items-center gap-1.5">
-              <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-              <h2 className="text-sm font-semibold">Call script</h2>
-            </div>
-            <p className="mb-3 text-xs text-muted-foreground">
-              What to say when you call an office. Keep it short — staff just note your request.
-            </p>
-            <Textarea
-              value={callScript}
-              onChange={(e) => onCallChange(e.target.value)}
-              rows={7}
-              className="min-h-[8rem] flex-1 resize-y font-mono text-sm leading-relaxed"
-              aria-label="Phone call script"
-            />
-          </div>
+        {/* Left — the editable scripts, one tab at a time so the send buttons stay on screen */}
+        <div className={['lg:sticky lg:top-0 lg:self-start', scriptSpan].join(' ')}>
+          <ScriptTabs
+            writtenLabel="Email script"
+            callScript={callScript}
+            onCallChange={onCallChange}
+            written={
+              <>
+                <div className="mb-2 rounded-md bg-muted/50 px-3 py-2 text-xs">
+                  <span className="text-muted-foreground">Subject: </span>
+                  <span className="font-medium">{subject}</span>
+                </div>
+                <Textarea
+                  value={body}
+                  onChange={(e) => onChange(e.target.value)}
+                  className={SCRIPT_BOX}
+                  aria-label={`Email message to ${copy.recipients}s`}
+                />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Tip: replace <span className="font-medium">&lt;your-name&gt;</span> and add a sentence about why this bill
+                  matters to you.
+                </p>
+              </>
+            }
+          />
         </div>
 
         {/* Right — the conferee list, grouped by chamber */}
-        <div className={['space-y-4', contactSpan].join(' ')}>
+        <div data-flow-tour="contacts" className={['space-y-4 lg:self-start', contactSpan].join(' ')}>
           {chamberGroups.map((group) => (
             <div key={group.chamber}>
               <div className="mb-2 flex items-center gap-2 border-b pb-1.5">
                 <h3 className="truncate text-sm font-semibold">{copy.groupLabel(group.chamber)}</h3>
-                <span className="ml-auto inline-flex shrink-0 items-center rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                <span className="ml-auto inline-flex shrink-0 items-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                   {group.members.length}
                 </span>
               </div>
@@ -857,7 +999,7 @@ function ComposeConference({
           ))}
 
           {conferees.length === 0 && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               No legislators on file for this bill. Look up members on the{' '}
               <a
                 href="https://www.capitol.hawaii.gov/members/legislators.aspx"
@@ -866,13 +1008,14 @@ function ComposeConference({
                 className="underline hover:text-foreground"
               >
                 Capitol member directory
+                <NewTabHint />
               </a>
               .
             </p>
           )}
 
           {unresolved > 0 && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {unresolved} {copy.recipients}{unresolved !== 1 ? 's' : ''} couldn&apos;t be matched to a legislator record, so no
               email or phone is shown. Look them up on the{' '}
               <a
@@ -882,6 +1025,7 @@ function ComposeConference({
                 className="underline hover:text-foreground"
               >
                 Capitol member directory
+                <NewTabHint />
               </a>
               .
             </p>
@@ -934,14 +1078,14 @@ function ConfereeCard({
           <Gavel className="h-3 w-3" />
         </span>
         <div className="min-w-0">
-          <p className="truncate text-xs font-semibold">{conferee.legislatorName}</p>
-          <p className="truncate text-[11px] text-muted-foreground">{roleLabel}</p>
+          <ClampText className="text-xs font-semibold">{conferee.legislatorName}</ClampText>
+          <ClampText className="text-xs text-muted-foreground">{roleLabel}</ClampText>
         </div>
       </div>
 
       {conferee.matched ? (
         <>
-          <div className="mt-1.5 space-y-0.5 text-[11px]">
+          <div className="mt-1.5 space-y-0.5 text-xs">
             {conferee.email && (
               <a
                 href={`mailto:${conferee.email}`}
@@ -962,23 +1106,24 @@ function ConfereeCard({
 
           <div className="mt-auto flex items-center gap-1 pt-2">
             {mailto && (
-              <Button asChild size="sm" className="h-7 flex-1 px-2 text-[11px]">
+              <Button asChild size="xs" className="flex-1 px-2">
                 <a href={mailto}>
                   <Mail className="mr-1 h-3 w-3" /> Email
                 </a>
               </Button>
             )}
             {gmail && (
-              <Button asChild size="sm" variant="outline" className="h-7 flex-1 px-2 text-[11px]">
+              <Button asChild size="xs" variant="outline" className="flex-1 px-2">
                 <a href={gmail} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="mr-1 h-3 w-3" /> Gmail
+                  <NewTabHint />
                 </a>
               </Button>
             )}
             <Button
-              size="icon"
+              size="icon-sm"
               variant="ghost"
-              className="h-7 w-7 shrink-0"
+              className="shrink-0"
               onClick={copyScript}
               aria-label="Copy message"
               title="Copy message"
@@ -988,7 +1133,7 @@ function ConfereeCard({
           </div>
         </>
       ) : (
-        <p className="mt-1.5 text-[11px] text-muted-foreground">
+        <p className="mt-1.5 text-xs text-muted-foreground">
           No contact record on file — look up this legislator in the Capitol directory.
         </p>
       )}
@@ -1060,7 +1205,7 @@ function ComposeGovernor({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border bg-card p-4">
+      <div className="rounded-lg border bg-card p-4" data-flow-tour="goal">
         <div className="mb-1 flex items-center gap-1.5">
           <Landmark className="h-3.5 w-3.5 text-muted-foreground" />
           <h2 className="text-sm font-semibold">{intentToVeto ? 'Ask the Governor to reconsider' : 'Ask the Governor to sign'}</h2>
@@ -1073,70 +1218,47 @@ function ComposeGovernor({
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-8">
-        {/* Left — the editable written + call scripts */}
-        <div
-          className={[
-            'grid grid-cols-1 gap-4 lg:sticky lg:top-0 lg:self-start lg:grid-rows-2',
-            scriptSpan,
-          ].join(' ')}
-        >
-          <div className="flex flex-col rounded-lg border bg-card p-4">
-            <div className="mb-1 flex items-center gap-1.5">
-              <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-              <h2 className="text-sm font-semibold">Message script</h2>
-            </div>
-            <p className="mb-3 text-xs text-muted-foreground">
-              Edit it freely, then copy it into either of the Governor&apos;s forms.
-            </p>
-            <div className="mb-2 flex items-center gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs">
-              <span className="min-w-0 flex-1">
-                <span className="text-muted-foreground">Subject: </span>
-                <span className="font-medium">{subject}</span>
-              </span>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-6 w-6 shrink-0"
-                onClick={() => subjectCopy.copy(subject, 'Paste the subject into the Governor’s form.')}
-                aria-label="Copy subject"
-                title="Copy subject"
-              >
-                {subjectCopy.copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              </Button>
-            </div>
-            <Textarea
-              value={body}
-              onChange={(e) => onChange(e.target.value)}
-              rows={12}
-              className="min-h-[8rem] flex-1 resize-y font-mono text-sm leading-relaxed"
-              aria-label="Message to the Governor"
-            />
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              Tip: replace <span className="font-medium">&lt;your-name&gt;</span> and add a sentence about why this bill
-              matters to you.
-            </p>
-          </div>
-
-          <div className="flex flex-col rounded-lg border bg-card p-4">
-            <div className="mb-1 flex items-center gap-1.5">
-              <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-              <h2 className="text-sm font-semibold">Call script</h2>
-            </div>
-            <p className="mb-3 text-xs text-muted-foreground">
-              What to say when you call the Governor&apos;s office. Keep it short — staff just note your position.
-            </p>
-            <Textarea
-              value={callScript}
-              onChange={(e) => onCallChange(e.target.value)}
-              rows={7}
-              className="min-h-[8rem] flex-1 resize-y font-mono text-sm leading-relaxed"
-              aria-label="Phone call script"
-            />
-          </div>
+        {/* Left — the editable scripts, one tab at a time so the send buttons stay on screen */}
+        <div className={['lg:sticky lg:top-0 lg:self-start', scriptSpan].join(' ')}>
+          <ScriptTabs
+            writtenLabel="Message script"
+            callScript={callScript}
+            onCallChange={onCallChange}
+            written={
+              <>
+                <div className="mb-2 flex items-center gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs">
+                  <span className="min-w-0 flex-1">
+                    <span className="text-muted-foreground">Subject: </span>
+                    <span className="font-medium">{subject}</span>
+                  </span>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    className="shrink-0"
+                    onClick={() => subjectCopy.copy(subject, 'Paste the subject into the Governor’s form.')}
+                    aria-label="Copy subject"
+                    title="Copy subject"
+                  >
+                    {subjectCopy.copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  </Button>
+                </div>
+                <Textarea
+                  value={body}
+                  onChange={(e) => onChange(e.target.value)}
+                  className={SCRIPT_BOX}
+                  aria-label="Message to the Governor"
+                />
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Tip: replace <span className="font-medium">&lt;your-name&gt;</span> and add a sentence about why this bill
+                  matters to you.
+                </p>
+              </>
+            }
+          />
         </div>
 
         {/* Right — the two contact routes + phone */}
-        <div className={['space-y-2', contactSpan].join(' ')}>
+        <div data-flow-tour="contacts" className={['space-y-2 lg:self-start', contactSpan].join(' ')}>
           <div className="mb-2 flex items-center gap-2 border-b pb-1.5">
             <h3 className="truncate text-sm font-semibold">Office of the Governor</h3>
           </div>
@@ -1165,7 +1287,7 @@ function ComposeGovernor({
             </div>
             <a
               href={`tel:${GOVERNOR_PHONE.replace(/[^\d+]/g, '')}`}
-              className="mt-1.5 flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+              className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
             >
               <Phone className="h-3 w-3 shrink-0" /> {GOVERNOR_PHONE}
             </a>
@@ -1174,7 +1296,7 @@ function ComposeGovernor({
           <Button
             size="sm"
             variant="outline"
-            className="h-8 w-full text-[11px]"
+            className="h-8 w-full text-xs"
             onClick={() => messageCopy.copy(body, 'Paste the message into the Governor’s form.')}
           >
             {messageCopy.copied ? <Check className="mr-1 h-3.5 w-3.5" /> : <Copy className="mr-1 h-3.5 w-3.5" />}
@@ -1207,11 +1329,12 @@ function GovernorOption({
         </span>
         <p className="text-xs font-semibold">{title}</p>
       </div>
-      <p className="mt-1.5 text-[11px] text-muted-foreground">{description}</p>
+      <p className="mt-1.5 text-xs text-muted-foreground">{description}</p>
       <div className="mt-auto pt-2">
-        <Button asChild size="sm" className="h-7 w-full px-2 text-[11px]">
+        <Button asChild size="xs" className="w-full px-2">
           <a href={href} target="_blank" rel="noopener noreferrer">
             <ExternalLink className="mr-1 h-3 w-3" /> {cta}
+            <NewTabHint />
           </a>
         </Button>
       </div>
@@ -1238,7 +1361,7 @@ function ContactSkeleton({ onBack }: { onBack: () => void }) {
   return (
     <div className="flex h-dvh flex-col">
       <header className="flex shrink-0 items-center gap-3 border-b px-4 py-3">
-        <Button variant="ghost" size="sm" className="h-8 px-2" onClick={onBack}>
+        <Button variant="ghost" size="sm" className="h-8 px-2" onClick={onBack} aria-label="Back">
           <ArrowLeft className="h-4 w-4" />
           <span className="ml-1 hidden sm:inline">Back</span>
         </Button>
