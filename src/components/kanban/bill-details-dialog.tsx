@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useTrack } from '@/hooks/use-track';
+import { sectionForPath } from '@/lib/analytics/paths';
 import { billActionHref } from '@/lib/bills/bill-dialog-url';
 import type { Bill, BillStatus, BillDetails, StatusUpdate } from '@/types/legislation';
 import {
@@ -14,13 +16,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn, parseLocalDate, todayHawaii } from '@/lib/core/utils';
-import { FileText, Loader2, ExternalLink, Clock, PenLine, LayoutDashboard, Files, Users } from 'lucide-react';
+import { FADE_IN } from '@/lib/core/motion';
+import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMemo, useState } from 'react';
 import RefreshStatusesButton from '../scraper/scrape-updates-button';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { useTrackedBills } from '@/hooks/use-tracked-bills';
+import { RemoveFromBoardDialog } from './remove-from-board-dialog';
 import { LoginLink } from '@/components/auth/login-link';
 import { COLUMN_TITLES, KANBAN_COLUMNS } from '@/lib/bills/kanban-columns';
 import {
@@ -31,24 +36,26 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from '@/hooks/use-toast';
-import { updateBillStatus } from '@/db/queries/bills-write';
-import { getBillDetails } from '@/db/queries/bills-read';
+import { data } from '@/lib/data-client';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { TagSelector } from '../tags/tag-selector';
+import { BillDescription } from './bill-description';
 import { BillBriefing } from './bill-briefing';
+import { explainDeadBill } from '@/lib/bills/dead-bill-explanation';
 import { VersionsReportsTab } from './versions-reports-tab';
 import { PROGRESS_STAGES, getProgressValue, getCurrentStageName } from '@/lib/bills/progress-stages';
 import { Term } from '@/components/ui/term';
 import { resolveDeadlineTerm } from '@/lib/glossary/resolvers';
 import { BillBreakdownButton } from './bill-breakdown';
-import { isBillDead, getNextDeadline, isFiscalBill, isEnacted } from '@/lib/bills/dead-bill';
+import { getNextDeadline, isFiscalBill, isEnacted } from '@/lib/bills/dead-bill';
 import { getGovernorStage } from '@/lib/legislators/governor-contact';
 import { getTestimonyEligibility, isTestimonyUrgent } from '@/lib/testimony/testimony-eligibility';
-import { getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
+import { HAWAII_TIME_ZONE, getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import type { BoardMode } from '@/lib/bills/board-display';
 import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
+import { NewTabHint } from '@/components/ui/new-tab-hint';
 
 export interface BillDetailsDialogProps {
   billID: string | null;
@@ -64,6 +71,19 @@ export interface BillDetailsDialogProps {
    * agnostic about where it was opened from.
    */
   trackSlot?: React.ReactNode;
+  /**
+   * Whether the bill in `trackSlot` is already tracked. With a trackSlot and
+   * not tracked, the dialog is a preview pitched at tracking: a compact
+   * briefing plus a line on what tracking gets you. Ignored without trackSlot
+   * (a bill opened from a board is tracked).
+   */
+  isTracked?: boolean;
+  /**
+   * Set by the user's own board views (kanban, spreadsheet) to show Remove from
+   * board / Untrack. Explicit rather than inferred from `trackSlot`, which Search
+   * omits when the opened bill isn't in its loaded results.
+   */
+  allowBoardRemoval?: boolean;
 }
 
 interface DialogTab {
@@ -90,11 +110,16 @@ const TABS: readonly DialogTab[] = [
   { id: 'updates', label: 'Status Updates', shortLabel: 'Updates', icon: Clock, mobileOnly: true },
 ];
 
-export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', returnTo, trackSlot }: BillDetailsDialogProps) {
+export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', returnTo, trackSlot, isTracked = false, allowBoardRemoval = false }: BillDetailsDialogProps) {
+  // Opened from Find Bills and not tracked yet: pitch tracking (see isTracked).
+  const isPreview = !!trackSlot && !isTracked;
   const { bills, setBills, setTempBills, proposeStatusChange, updateBill, viewMode } = useBills();
   const { user, activeTenant } = useAuth();
+  const { untrackBill } = useTrackedBills();
   const isMobile = useIsMobile();
   const router = useRouter();
+  const pathname = usePathname();
+  const track = useTrack();
   // Hosts may pass billID null the moment the dialog closes; keep showing the
   // last bill until the close animation (200ms) has played — see the reset
   // effect below — then drop it so a closed dialog renders nothing.
@@ -105,6 +130,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   // next page renders, so show progress and ignore dismissals meanwhile
   // (closing would pop the history entry the user is about to come back to).
   const [navigatingTo, setNavigatingTo] = useState<'testimony' | 'contact' | null>(null);
+  const [isUntracking, setIsUntracking] = useState(false);
   useEffect(() => {
     if (!navigatingTo) return;
     // Browser back/forward mid-navigation abandons it.
@@ -138,7 +164,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
       setBillDetails((prev) => (prev?.id === billID ? prev : null));
       setLoadingDetails(true);
       setDetailsError(null);
-      getBillDetails(billID)
+      track('bill_opened', { billId: billID, section: sectionForPath(pathname) });
+      data.bills.getBillDetails({ billId: billID })
         .then((details) => {
           if (details.updates) {
             details.updates = [...details.updates].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -152,6 +179,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
         })
         .finally(() => setLoadingDetails(false));
     }
+  // track/pathname are read at open time only; re-running on them would re-log.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, billID]);
 
   useEffect(() => {
@@ -225,22 +254,68 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   const canSeeTracking = boardMode !== 'active-boards' && activeTenant?.orgRole === 'admin';
   // Only org admins may change a bill's org status; workers and public users don't see the control.
   const canChangeStatus = activeTenant?.orgRole === 'admin';
+  // Remove/Untrack only on the user's own board: not Search, Calendar, Active Boards, or signed out.
+  const onOwnBoard = allowBoardRemoval && boardMode !== 'active-boards' && !!user;
+  const canRemoveFromBoard = onOwnBoard && activeTenant?.orgRole === 'admin';
+  // Mirrors protected-kanban-board's shouldShowUnadoptButton for non-admins.
+  const canUntrack = onOwnBoard && !canRemoveFromBoard && viewMode === 'my-bills';
+  const removeActionClass = 'border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive';
+  const renderRemoveAction = (mobile: boolean) => {
+    const cls = cn(removeActionClass, mobile && 'h-11 w-full');
+    const size = mobile ? 'default' : 'sm';
+    if (canRemoveFromBoard) {
+      return (
+        <RemoveFromBoardDialog
+          bill={bill}
+          onRemoved={onClose}
+          trigger={
+            <Button size={size} variant="outline" className={cls}>
+              <X className={cn('mr-1.5 shrink-0', mobile ? 'h-4 w-4' : 'h-3.5 w-3.5')} />
+              Remove from board
+            </Button>
+          }
+        />
+      );
+    }
+    if (canUntrack) {
+      return (
+        <Button
+          size={size}
+          variant="outline"
+          className={cls}
+          disabled={isUntracking}
+          onClick={async () => {
+            setIsUntracking(true);
+            try {
+              if (await untrackBill(bill.id)) onClose();
+            } finally {
+              setIsUntracking(false);
+            }
+          }}
+        >
+          <X className={cn('mr-1.5 shrink-0', mobile ? 'h-4 w-4' : 'h-3.5 w-3.5')} />
+          Untrack
+        </Button>
+      );
+    }
+    return null;
+  };
 
-  // Derive dead reason and deadline
+  // Derive the failure explanation and next deadline
   const committeeAssign = billDetails?.committee_assignment || bill.committee_assignment;
   const today = todayHawaii();
 
-  const deadReason = (bill.dead && committeeAssign && billDetails)
-    ? isBillDead(
+  const deadExplanation = (bill.dead && billDetails)
+    ? explainDeadBill(
         {
-          bill_number: billDetails.bill_number || bill.bill_number,
-          bill_status: (billDetails.current_bill_status || bill.current_bill_status) as DBBillStatus,
-          committee_assignment: committeeAssign,
+          billNumber: billDetails.bill_number || bill.bill_number,
+          billStatus: billDetails.current_bill_status || bill.current_bill_status,
+          committeeAssignment: committeeAssign ?? null,
         },
         (billDetails.updates || []).map(u => ({ statustext: u.statustext, date: u.date, chamber: u.chamber })),
         SESSION_DEADLINES,
         today,
-      ).reason
+      )
     : null;
 
   const nextDeadline = (!bill.dead && committeeAssign)
@@ -281,16 +356,16 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   const hearingAt = testimonyDeadline.hearingAt;
   const testimonyCountdown = testimonyEligibility.allowed ? testimonyDeadline.countdown : null;
   const urgentTooltip = hearingAt
-    ? `Hearing ${hearingAt.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Submit testimony at least 24 hours before the hearing.`
+    ? `Hearing ${hearingAt.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: HAWAII_TIME_ZONE })}. Submit testimony at least 24 hours before the hearing.`
     : 'Hearing scheduled! Submit testimony at least 24 hours before the hearing.';
 
   // Once a bill is signed into law, legislators can no longer act on it — the
   // same enacted check that closes testimony also closes Contact Legislator.
-  // A failed bill in the governor phase has no one left to ask either (the
-  // briefing drops its Governor/override step for the same reason).
+  // A failed bill has no one left to ask at any stage either (the briefing
+  // drops every contact step for the same reason).
   const enacted = isEnacted(currentStatus as DBBillStatus);
   const governorStage = getGovernorStage(currentStatus, billDetails?.updates);
-  const contactDisabled = enacted || (governorStage !== null && bill.dead);
+  const contactDisabled = enacted || bill.dead;
   const contactDisabledReason = enacted
     ? 'This bill has become law! Legislators can no longer act on it.'
     : 'This bill is no longer moving, so there is no one left to contact about it.';
@@ -312,8 +387,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
         onClose();
         return;
       }
-      const updatedBillFromServer = await updateBillStatus(bill.id, selectedStatus);
-      if (!updatedBillFromServer) throw new Error('Failed to update');
+      await data.bills.updateStatus({ billId: bill.id, newStatus: selectedStatus, tenantId: activeTenant?.tenantId });
       setBills(prev => prev.map(b => b.id === bill.id
         ? { ...b, llm_suggested: false, llm_processing: false, previous_status: b.current_bill_status, current_bill_status: selectedStatus }
         : b
@@ -348,17 +422,17 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   badges beside it — text-lg's default line-height made them sit
                   visually low against it. */}
               <div className="flex items-center gap-2 mb-1 flex-wrap">
-                <DialogTitle className="text-lg font-semibold leading-none tracking-tight">
+                <DialogTitle data-bill-tour="number" className="text-lg font-semibold leading-none tracking-tight">
                   {bill.bill_number}
                 </DialogTitle>
                 {bill.dead && (
-                  <Badge variant="destructive" className="text-[10px] h-5 text-white">Failed</Badge>
+                  <Badge variant="destructive" className="text-xs h-5 text-white">Failed</Badge>
                 )}
                 {/* Badge is a DIRECT flex child, with the term trigger inside it —
                     wrapping the badge in the trigger introduced an inline,
                     baseline-aligned button that broke items-center. */}
                 {fiscal && (
-                  <Badge variant="secondary" className="h-5 text-[10px]">
+                  <Badge variant="secondary" className="h-5 text-xs">
                     <Term slug="fiscal" variant="chip" billId={bill.id} className="leading-none">
                       Fiscal
                     </Term>
@@ -372,7 +446,10 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   deadlineName={nextDeadline?.name ?? null}
                 />
               </div>
-              <DialogDescription className="text-sm text-muted-foreground line-clamp-2 sm:line-clamp-1">
+              {/* w-fit so the spotlight tour's highlight hugs the title text
+                  instead of the full header width; max-w-full keeps a long
+                  title wrapping/clamping as before. */}
+              <DialogDescription data-bill-tour="title" className="w-fit max-w-full text-sm text-muted-foreground line-clamp-2 sm:line-clamp-1">
                 {bill.bill_title}
               </DialogDescription>
             </div>
@@ -382,10 +459,11 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 href={billDetails.bill_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden sm:inline-flex align-middle pt-4 text-sm shrink-0 items-center gap-1.5 text-blue-600 hover:text-blue-800 hover:underline whitespace-nowrap"
+                className="hidden sm:inline-flex align-middle pt-4 text-sm shrink-0 items-center gap-1.5 text-primary hover:text-primary/80 hover:underline whitespace-nowrap"
               >
                 <ExternalLink className="h-4 w-4" />
                 View on Hawaii State Legislature
+                <NewTabHint />
               </a>
             )}
           </div>
@@ -433,8 +511,9 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 desktop only. On mobile they live in the sticky bottom action bar.
                 Contact Legislator is always enabled, so it sits in this shared
                 wrapper alongside whichever Write Testimony variant renders. */}
-            <div className="hidden sm:flex shrink-0 items-center gap-2">
+            <div data-bill-tour="actions" className="hidden sm:flex shrink-0 items-center gap-2">
               {trackSlot}
+              {renderRemoveAction(false)}
               {!user ? (
                 /* Logged-out (the dialog is reachable from public search): both
                    CTAs lead to authenticated flows, so they become login prompts
@@ -446,12 +525,14 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       Login to write a testimony
                     </LoginLink>
                   </Button>
-                  <Button asChild size="sm" variant="outline">
-                    <LoginLink next={`/bills/${bill.id}/contact`}>
-                      <Users className="mr-1.5 h-3.5 w-3.5" />
-                      Login to contact a legislator
-                    </LoginLink>
-                  </Button>
+                  {!contactDisabled && (
+                    <Button asChild size="sm" variant="outline">
+                      <LoginLink next={`/bills/${bill.id}/contact`}>
+                        <Landmark className="mr-1.5 h-3.5 w-3.5" />
+                        Login to contact a legislator
+                      </LoginLink>
+                    </Button>
+                  )}
                 </>
               ) : testimonyEligibility.allowed ? (
                 <>
@@ -511,7 +592,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     <TooltipTrigger asChild>
                       <span className="inline-block shrink-0 cursor-not-allowed">
                         <Button size="sm" variant="outline" disabled className="pointer-events-none">
-                          <Users className="mr-1.5 h-3.5 w-3.5" />
+                          <Landmark className="mr-1.5 h-3.5 w-3.5" />
                           {contactLabel}
                         </Button>
                       </span>
@@ -528,7 +609,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   disabled={navigatingTo !== null}
                   onClick={() => goTo('contact')}
                 >
-                  {navigatingTo === 'contact' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Users className="mr-1.5 h-3.5 w-3.5" />}
+                  {navigatingTo === 'contact' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Landmark className="mr-1.5 h-3.5 w-3.5" />}
                   {contactLabel}
                 </Button>
               ))}
@@ -551,7 +632,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               <Button variant="outline" size="sm" className="mt-4" onClick={() => {
                 if (shownId) {
                   setLoadingDetails(true); setDetailsError(null);
-                  getBillDetails(shownId).then(setBillDetails).catch(() => setDetailsError('Failed to load')).finally(() => setLoadingDetails(false));
+                  data.bills.getBillDetails({ billId: shownId }).then(setBillDetails).catch(() => setDetailsError('Failed to load')).finally(() => setLoadingDetails(false));
                 }
               }}>Try Again</Button>
             </div>
@@ -563,15 +644,20 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               <ScrollArea className="flex-1">
                 <div className="p-4 sm:p-5 space-y-4 sm:space-y-5">
 
-                  {/* AI-optional briefing — derived facts render with no AI call */}
+                  {/* AI-optional briefing — derived facts render with no AI call.
+                      What the bill is about leads the card — that's what makes
+                      someone care enough to track it; the procedural facts
+                      follow. Keyed so Read more resets per bill. */}
                   <BillBriefing
                     bill={billForPanels}
                     today={today}
                     dead={bill.dead}
-                    deadReason={deadReason}
+                    deadExplanation={deadExplanation}
                     progressValue={progressValue}
                     progressStages={PROGRESS_STAGES.map(s => s.shortName)}
                     currentStageName={currentStageName}
+                    compact={isPreview}
+                    description={<BillDescription key={bill.id} text={billDetails?.description || bill.description} />}
                     onNextStep={(action) => {
                       if (action === 'diff' || action === 'reports') setActiveTab('versions');
                       else if (action === 'testimony') goTo('testimony');
@@ -581,12 +667,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
 
                   {/* Bill details */}
                   <div className="space-y-4">
-                    <div>
-                      <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Description</h3>
-                      <p className="text-sm leading-relaxed">{billDetails?.description || bill.description}</p>
-                    </div>
-
-                    <div>
+                    <div data-bill-tour="introducers">
                       <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Introducers</h3>
                       <p className="text-sm">{billDetails?.introducer || 'N/A'}</p>
                     </div>
@@ -628,7 +709,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   </div>
                   <div className="flex gap-2">
                     <Select value={selectedStatus} onValueChange={setSelectedStatus} disabled={!canEditBill}>
-                      <SelectTrigger className="flex-1 h-9 text-sm">
+                      <SelectTrigger className="flex-1 h-9 text-sm" aria-label="Change status">
                         <SelectValue placeholder={!canEditBill ? "Only in 'My Bills'" : "Select status"} />
                       </SelectTrigger>
                       <SelectContent>
@@ -650,12 +731,12 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
             );
 
             const activityPanel = (
-            <div className="flex flex-col min-h-0 h-full">
+            <div data-bill-tour="updates" className="flex flex-col min-h-0 h-full">
               <div className="px-4 sm:px-5 pt-4 sm:pt-5 pb-3 border-b shrink-0 flex items-center justify-between">
                 <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Status Updates
                   {billDetails?.updates && (
-                    <span className="ml-1.5 text-muted-foreground/60">({billDetails.updates.length})</span>
+                    <span className="ml-1.5 text-muted-foreground">({billDetails.updates.length})</span>
                   )}
                 </h3>
                 {user && (
@@ -679,11 +760,11 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                           <div className="flex items-center justify-between mb-1.5">
                             {/* A bare "H"/"S" is meaningless without context. */}
                             <Term slug="chamber" variant="chip" billId={bill.id}>
-                              <Badge variant={index === 0 ? "default" : "outline"} className="text-[10px] h-4 px-1.5">
+                              <Badge variant={index === 0 ? "default" : "outline"} className="text-xs h-5 px-1.5">
                                 {update.chamber}
                               </Badge>
                             </Term>
-                            <span className="text-[10px] text-muted-foreground tabular-nums">
+                            <span className="text-xs text-muted-foreground tabular-nums">
                               {parseLocalDate(update.date)?.toLocaleDateString('en-US', {
                                 month: 'short', day: 'numeric', year: 'numeric'
                               })}
@@ -720,39 +801,42 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                         so this holds it to the available height (flex + min-h-0)
                         rather than letting it grow inside an outer overflow-auto —
                         which would nest two scrollers and unpin the footer. */}
-                    <TabsContent value="overview" className="flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden">
+                    <TabsContent value="overview" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
                       {leftPanel}
                     </TabsContent>
-                    <TabsContent value="versions" className="flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden">
+                    <TabsContent value="versions" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
                       <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} />
                     </TabsContent>
-                    <TabsContent value="updates" className="flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden">
+                    <TabsContent value="updates" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
                       {activityPanel}
                     </TabsContent>
                   </Tabs>
 
-                  {/* Sticky action bar — the testimony CTA in thumb reach; the
-                      disabled reason is visible text (tooltips don't work on touch) */}
-                  <div className="shrink-0 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-1.5">
+                  {/* Sticky action bar — the testimony CTA in thumb reach. Closed
+                      testimony/contact just shows as a disabled button; the
+                      reason text was dropped to save vertical space. */}
+                  <div data-bill-tour="actions" className="shrink-0 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-1.5">
                     {/* Two CTAs share a half-width row; Track Bill sits full
                         width beneath them. The labels are shortened here because
                         at half of a 375px screen the full verbiage wraps. */}
                     {!user ? (
                       /* Logged-out: both flows require an account, so the CTAs
                          become login prompts instead of buttons that dead-end. */
-                      <div className="grid grid-cols-2 gap-1.5">
+                      <div className={cn('grid gap-1.5', contactDisabled ? 'grid-cols-1' : 'grid-cols-2')}>
                         <Button asChild variant="outline" className="h-11 w-full px-2">
                           <LoginLink next={`/bills/${bill.id}/testimony`}>
                             <PenLine className="mr-1.5 h-4 w-4 shrink-0" />
                             <span className="truncate">Login to testify</span>
                           </LoginLink>
                         </Button>
-                        <Button asChild variant="outline" className="h-11 w-full px-2">
-                          <LoginLink next={`/bills/${bill.id}/contact`}>
-                            <Users className="mr-1.5 h-4 w-4 shrink-0" />
-                            <span className="truncate">Login to contact</span>
-                          </LoginLink>
-                        </Button>
+                        {!contactDisabled && (
+                          <Button asChild variant="outline" className="h-11 w-full px-2">
+                            <LoginLink next={`/bills/${bill.id}/contact`}>
+                              <Landmark className="mr-1.5 h-4 w-4 shrink-0" />
+                              <span className="truncate">Login to contact</span>
+                            </LoginLink>
+                          </Button>
+                        )}
                       </div>
                     ) : (
                       <>
@@ -772,7 +856,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                             disabled={contactDisabled || navigatingTo !== null}
                             onClick={() => goTo('contact')}
                           >
-                            {navigatingTo === 'contact' ? <Loader2 className="mr-1.5 h-4 w-4 shrink-0 animate-spin" /> : <Users className="mr-1.5 h-4 w-4 shrink-0" />}
+                            {navigatingTo === 'contact' ? <Loader2 className="mr-1.5 h-4 w-4 shrink-0 animate-spin" /> : <Landmark className="mr-1.5 h-4 w-4 shrink-0" />}
                             <span className="truncate">Contact</span>
                           </Button>
                         </div>
@@ -781,27 +865,26 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                             Testimony {testimonyCountdown}
                           </p>
                         )}
-                        {!testimonyEligibility.allowed && (
-                          <p className="text-center text-xs text-muted-foreground">
-                            Testimony is closed! {testimonyEligibility.reason}.
-                          </p>
-                        )}
-                        {contactDisabled && (
-                          <p className="text-center text-xs text-muted-foreground">
-                            {contactDisabledReason}
-                          </p>
-                        )}
                       </>
                     )}
 
-                    {/* The desktop CTA row is hidden below sm:, so the track
-                        control is repeated here to stay reachable. Full width,
-                        below the pair — its label is forced back on because the
-                        search page's button is icon-only at this breakpoint. */}
+                    {/* The desktop CTA row is hidden below sm:, so the remove /
+                        untrack action is repeated here, full width. */}
+                    {renderRemoveAction(true)}
+                    {/* Likewise the track control: full width, below the pair —
+                        its label is forced back on because the search page's
+                        button is icon-only at this breakpoint. */}
                     {trackSlot && (
-                      <div className="[&_button]:h-11 [&_button]:w-full [&_button>span]:inline">
+                      <div className="[&_button]:h-11 [&_button]:w-full [&_button>span]:inline [&_a]:h-11 [&_a]:w-full [&_a>span]:inline">
                         {trackSlot}
                       </div>
+                    )}
+                    {/* Why track — the answer at the moment of deciding. The
+                        update emails are sent by the scraper service, not this app. */}
+                    {isPreview && (
+                      <p className="text-center text-xs text-muted-foreground">
+                        Get email updates when it moves, plus its hearings on your calendar.
+                      </p>
                     )}
                   </div>
                 </>
@@ -811,7 +894,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
             return (
               <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="flex-1 flex flex-col min-h-0">
                 {/* Tab switcher lives in the dialog header */}
-                <TabsContent value="overview" className="flex-1 min-h-0 mt-0 data-[state=inactive]:hidden">
+                <TabsContent value="overview" className={cn('flex-1 min-h-0 mt-0 data-[state=inactive]:hidden', FADE_IN)}>
                   <div className="flex h-full min-h-0">
                     {leftPanel}
                     <div className="flex flex-col bg-muted/20 min-h-0 w-[45%]">
@@ -819,7 +902,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     </div>
                   </div>
                 </TabsContent>
-                <TabsContent value="versions" className="flex-1 min-h-0 mt-0 data-[state=inactive]:hidden">
+                <TabsContent value="versions" className={cn('flex-1 min-h-0 mt-0 data-[state=inactive]:hidden', FADE_IN)}>
                   <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} />
                 </TabsContent>
               </Tabs>

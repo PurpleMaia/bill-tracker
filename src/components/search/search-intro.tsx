@@ -1,5 +1,9 @@
 'use client';
 
+import Link from 'next/link';
+import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { cn } from '@/lib/core/utils';
+
 /**
  * Front-door hero for the search page.
  *
@@ -10,14 +14,22 @@
  * suggestion chips give them a one-click way in, since an empty box offers
  * nothing to act on.
  */
+// A spread of the subjects bills most often cover (2025–26 titles: housing,
+// education, health, UH, AI…), led by the food-system ones this tracker
+// started from.
 const SUGGESTIONS = [
   'agriculture',
-  'food security',
-  'school meals',
-  'aquaculture',
-  'farm to school',
   'water rights',
+  'food security',
+  'housing',
+  'health care',
+  'education',
+  'university of hawaii',
+  'artificial intelligence',
 ];
+
+/** The only suggestions shown on phones, where the full set crowds the hero. */
+const PHONE_SUGGESTIONS = new Set(['agriculture', 'water rights']);
 
 interface SearchIntroProps {
   onSuggestionClick: (term: string) => void;
@@ -55,7 +67,12 @@ export function SearchIntro({
           Search Hawai&#699;i legislation
         </h1>
         <p className="mx-auto mt-1.5 max-w-lg text-sm text-primary-foreground/80">
-          Search by bill number, title, or what the bill actually says, then track the ones you care about to your kanban board.
+          <Link
+            href="/guide"
+            className="whitespace-nowrap font-medium text-primary-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
+          >
+            New here? Quick guide
+          </Link>
         </p>
       </div>
 
@@ -73,7 +90,10 @@ export function SearchIntro({
                 key={term}
                 type="button"
                 onClick={() => onSuggestionClick(term)}
-                className="rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1.5 text-sm text-primary-foreground transition-colors hover:bg-primary-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
+                className={cn(
+                  !PHONE_SUGGESTIONS.has(term) && 'hidden sm:inline-block',
+                  'rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1.5 text-sm text-primary-foreground transition-colors hover:bg-primary-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60',
+                )}
               >
                 {term}
               </button>
@@ -94,6 +114,7 @@ export function SearchIntro({
           className="underline decoration-primary-foreground/30 underline-offset-2 hover:decoration-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
         >
           Hawai&#699;i Food+ Policy
+          <NewTabHint />
         </a>{' '}
         &amp;{' '}
         <a
@@ -103,6 +124,7 @@ export function SearchIntro({
           className="underline decoration-primary-foreground/30 underline-offset-2 hover:decoration-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
         >
           Purple Mai&#699;a Foundation
+          <NewTabHint />
         </a>
       </p>
     </div>

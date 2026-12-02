@@ -17,14 +17,16 @@ import {
   XCircle,
 } from 'lucide-react';
 import { cn, formatBillStatusName } from '@/lib/core/utils';
+import { RISE_IN, riseDelay } from '@/lib/core/motion';
 import { data } from '@/lib/data-client';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useTestimonies } from '@/hooks/use-testimonies';
 import { toast } from '@/hooks/use-toast';
 import { tiptapPlainText } from '@/lib/testimony/tiptap-text';
 import { getTestimonyEligibility } from '@/lib/testimony/testimony-eligibility';
-import { getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
+import { HAWAII_TIME_ZONE, getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
 import { getNextDeadline } from '@/lib/bills/dead-bill';
+import { groupByBill } from '@/lib/testimony/testimony-round';
 import type { DeadlineEntry } from '@/lib/bills/dead-bill';
 import type { BillStatus } from '@/db/types';
 import type { TestimonyListItem, TestimonyPosition, TestimonyProspect } from '@/types/testimony';
@@ -58,6 +60,12 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { TestimoniesSidebar } from './testimonies-sidebar';
+import { MobileHelpSheet } from '@/components/take-action/mobile-help-sheet';
+import { ScrollToTopButton } from '@/components/main/scroll-to-top-button';
+import { NewTestimonyButton } from './new-testimony-dialog';
+import { TestimonyFilterTabs } from './testimony-filter-tabs';
+import { FROM_TESTIMONY, TESTIMONY_FILTER_HREFS } from '@/lib/take-action/routes';
+import { NewTabHint } from '@/components/ui/new-tab-hint';
 
 export type TestimoniesFilter = 'all' | 'drafts' | 'submitted';
 
@@ -88,7 +96,12 @@ function decorate(item: TestimonyListItem, now: Date): DecoratedTestimony {
   let closed = false;
   let closedNote: string | null = null;
 
-  if (isDraft) {
+  if (isDraft && !item.isCurrentRound) {
+    // An earlier round's draft: the bill's latest hearing notice belongs to a
+    // later round, so its countdown/urgency must not show on this testimony.
+    closed = true;
+    closedNote = item.dead ? null : `That hearing has passed — the bill is now at ${item.currentRoundLabel}`;
+  } else if (isDraft) {
     const eligibility = getTestimonyEligibility({
       dead: item.dead,
       billStatus: item.billStatus as BillStatus,
@@ -170,8 +183,18 @@ function compareDrafts(a: DecoratedTestimony, b: DecoratedTestimony): number {
   return (b.item.updatedAt ?? '').localeCompare(a.item.updatedAt ?? '');
 }
 
-export function TestimoniesView({ filter }: { filter: TestimoniesFilter }) {
+export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFilter }) {
   const { user, loading: authLoading } = useAuth();
+
+  // The pills switch the list in place, like Contact Legislators: state, not
+  // navigation, so the heading and sidebar stay put and only the list rises
+  // in. The URL still follows (replaceState) so refresh and shared links
+  // land on the same pill, without stacking history entries per click.
+  const [filter, setFilter] = useState<TestimoniesFilter>(routeFilter);
+  const selectFilter = (next: TestimoniesFilter) => {
+    setFilter(next);
+    window.history.replaceState(null, '', TESTIMONY_FILTER_HREFS[next]);
+  };
   const { items, prospects, error, refetch, removeItem } = useTestimonies();
 
   // Coarse clock so countdowns/urgency/closed states stay live while the
@@ -194,18 +217,41 @@ export function TestimoniesView({ filter }: { filter: TestimoniesFilter }) {
     };
   }, [items, prospects, now]);
 
+  // The All view keeps a bill's hearing rounds on one card: a bill with any
+  // draft round sits under Drafts with its submitted rounds alongside. The
+  // Drafts / Submitted filters show only their own kind.
+  const { listDrafts, listSubmitted } = useMemo(() => {
+    if (filter !== 'all') return { listDrafts: drafts, listSubmitted: submitted };
+    const draftBills = new Set(drafts.map((d) => d.item.billId));
+    return {
+      listDrafts: [...drafts, ...submitted.filter((d) => draftBills.has(d.item.billId))],
+      listSubmitted: submitted.filter((d) => !draftBills.has(d.item.billId)),
+    };
+  }, [filter, drafts, submitted]);
+
   const dueSoonCount = drafts.filter((d) => d.urgent).length;
   const hasAnything = (items?.length ?? 0) > 0 || needed.length > 0;
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 md:py-8">
       {/* Page heading + summary */}
-      <div className="mb-6">
-        <h2 className="text-2xl font-semibold tracking-tight">Your Testimonies</h2>
+      <div className={cn('mb-6', RISE_IN)}>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight">Your Testimonies</h1>
+          <div className="flex shrink-0 items-center gap-2">
+            <MobileHelpSheet
+              title="How testimony works"
+              description="The steps to submit, the official how-to video, and this session's deadlines."
+            >
+              <TestimoniesSidebar />
+            </MobileHelpSheet>
+            {user && <NewTestimonyButton />}
+          </div>
+        </div>
         {items !== null && hasAnything && (
           <p className="mt-1 text-sm text-muted-foreground">
             {needed.length > 0 && (
-              <span className="font-medium text-amber-600">
+              <span className="font-medium text-ochre">
                 {needed.length} bill{needed.length === 1 ? ' needs' : 's need'} testimony ·{' '}
               </span>
             )}
@@ -216,6 +262,7 @@ export function TestimoniesView({ filter }: { filter: TestimoniesFilter }) {
             <span> · {submitted.length} submitted</span>
           </p>
         )}
+        {user && <TestimonyFilterTabs filter={filter} onSelect={selectFilter} className="mt-3" />}
       </div>
 
       {/* Testimony list grounded left; guide rail fills the right */}
@@ -238,44 +285,55 @@ export function TestimoniesView({ filter }: { filter: TestimoniesFilter }) {
             />
           ) : (
             <TooltipProvider delayDuration={300}>
+              {/* Keyed by filter: a pill switch remounts just the list, replaying its rise-in. */}
               <FilteredList
+                key={filter}
                 filter={filter}
+                onSelectFilter={selectFilter}
                 needed={needed}
-                drafts={drafts}
-                submitted={submitted}
+                drafts={listDrafts}
+                submitted={listSubmitted}
                 onDeleted={removeItem}
               />
             </TooltipProvider>
           )}
         </div>
 
-        <aside className="w-full shrink-0 lg:sticky lg:top-24 lg:w-80" aria-label="Testimony help">
+        <aside
+          className={cn('hidden shrink-0 lg:sticky lg:top-24 lg:block lg:w-80', RISE_IN)}
+          style={riseDelay(2)}
+          aria-label="Testimony help"
+        >
           <TestimoniesSidebar />
         </aside>
       </div>
+
+      <ScrollToTopButton label="Scroll back to top" />
     </div>
   );
 }
 
 function FilteredList({
   filter,
+  onSelectFilter,
   needed,
   drafts,
   submitted,
   onDeleted,
 }: {
   filter: TestimoniesFilter;
+  onSelectFilter: (filter: TestimoniesFilter) => void;
   needed: DecoratedProspect[];
   drafts: DecoratedTestimony[];
   submitted: DecoratedTestimony[];
-  onDeleted: (billId: string) => void;
+  onDeleted: (testimonyId: string) => void;
 }) {
   const neededSection = needed.length > 0 && (
     <section aria-label="Needs testimony">
       <SectionHeading icon={CalendarClock} label="Needs testimony" count={needed.length} />
       <ul className="space-y-3">
-        {needed.map((prospect) => (
-          <li key={prospect.item.billId}>
+        {needed.map((prospect, i) => (
+          <li key={prospect.item.billId} className={RISE_IN} style={riseDelay(i)}>
             <ProspectCard prospect={prospect} />
           </li>
         ))}
@@ -290,7 +348,7 @@ function FilteredList({
           icon={PenLine}
           title="No drafts in progress"
           description="Start a testimony from any bill on your board — drafts save automatically and show up here."
-          cta={{ href: '/', label: 'Go to Your Bills' }}
+          cta={{ href: '/tracker', label: 'Go to Your Tracker' }}
         />
       );
     }
@@ -299,8 +357,8 @@ function FilteredList({
         {neededSection}
         {drafts.length > 0 && (
           <section aria-label="Drafts">
-            <SectionHeading icon={PenLine} label="Drafts" count={drafts.length} />
-            <TestimonyCardList entries={drafts} onDeleted={onDeleted} />
+            <SectionHeading icon={PenLine} label="Drafts" count={billCount(drafts)} />
+            <TestimonyCardList entries={drafts} onDeleted={onDeleted} staggerFrom={needed.length} />
           </section>
         )}
       </div>
@@ -313,7 +371,7 @@ function FilteredList({
         icon={Check}
         title="Nothing submitted yet"
         description="When you mark a testimony as submitted on the capitol site, it will appear here."
-        cta={{ href: '/testimonies/drafts', label: 'View your drafts' }}
+        action={{ label: 'View your drafts', onClick: () => onSelectFilter('drafts') }}
       />
     ) : (
       <TestimonyCardList entries={submitted} onDeleted={onDeleted} />
@@ -326,7 +384,7 @@ function FilteredList({
         icon={FileText}
         title="No testimonies yet"
         description="Open a bill on your board and choose Write Testimony — your drafts and submissions will be tracked here."
-        cta={{ href: '/', label: 'Go to Your Bills' }}
+        cta={{ href: '/tracker', label: 'Go to Your Tracker' }}
       />
     );
   }
@@ -336,14 +394,18 @@ function FilteredList({
       {neededSection}
       {drafts.length > 0 && (
         <section aria-label="Drafts">
-          <SectionHeading icon={PenLine} label="Drafts" count={drafts.length} />
-          <TestimonyCardList entries={drafts} onDeleted={onDeleted} />
+          <SectionHeading icon={PenLine} label="Drafts" count={billCount(drafts)} />
+          <TestimonyCardList entries={drafts} onDeleted={onDeleted} staggerFrom={needed.length} />
         </section>
       )}
       {submitted.length > 0 && (
         <section aria-label="Submitted">
-          <SectionHeading icon={Check} label="Submitted" count={submitted.length} />
-          <TestimonyCardList entries={submitted} onDeleted={onDeleted} />
+          <SectionHeading icon={Check} label="Submitted" count={billCount(submitted)} />
+          <TestimonyCardList
+            entries={submitted}
+            onDeleted={onDeleted}
+            staggerFrom={needed.length + billCount(drafts)}
+          />
         </section>
       )}
     </div>
@@ -363,25 +425,36 @@ function SectionHeading({
     <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
       <Icon className="h-3.5 w-3.5" />
       {label}
-      <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-secondary-foreground">
+      <span className="rounded-full bg-secondary px-1.5 py-0.5 text-xs font-medium text-secondary-foreground">
         {count}
       </span>
     </h3>
   );
 }
 
+/** Cards in a section — one per bill, however many hearing rounds it has. */
+function billCount(entries: DecoratedTestimony[]): number {
+  return new Set(entries.map((entry) => entry.item.billId)).size;
+}
+
 function TestimonyCardList({
   entries,
   onDeleted,
+  staggerFrom = 0,
 }: {
   entries: DecoratedTestimony[];
-  onDeleted: (billId: string) => void;
+  onDeleted: (testimonyId: string) => void;
+  /** Cards in the sections above, so the cascade runs top to bottom across
+   *  sections instead of every section starting at once. */
+  staggerFrom?: number;
 }) {
+  // One card per bill; a bill with several hearing-round testimonies gets round pills.
+  const groups = groupByBill(entries.map((entry) => ({ billId: entry.item.billId, entry })));
   return (
     <ul className="space-y-3">
-      {entries.map((entry) => (
-        <li key={entry.item.billId}>
-          <TestimonyCard entry={entry} onDeleted={onDeleted} />
+      {groups.map((group, i) => (
+        <li key={group.billId} className={RISE_IN} style={riseDelay(staggerFrom + i)}>
+          <TestimonyCard entries={group.items.map((g) => g.entry)} onDeleted={onDeleted} />
         </li>
       ))}
     </ul>
@@ -428,7 +501,7 @@ function HearingCountdown({
         <TooltipTrigger asChild>
           <span
             className={cn(
-              'inline-flex cursor-default items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium',
+              'inline-flex cursor-default items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium',
               urgent
                 ? 'border-red-200 bg-red-50 text-red-700'
                 : 'border-amber-200 bg-amber-50 text-amber-700',
@@ -442,7 +515,7 @@ function HearingCountdown({
           Testimony must be submitted at least 24 hours before the hearing.
         </TooltipContent>
       </Tooltip>
-      <span className="text-[11px] text-muted-foreground">Hearing {formatHearing(hearingAt)}</span>
+      <span className="text-xs text-muted-foreground">Hearing {formatHearing(hearingAt)}</span>
     </>
   );
 }
@@ -486,7 +559,7 @@ function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <Link
-              href={`/bills/${item.billId}/testimony?from=testimonies`}
+              href={`/bills/${item.billId}/testimony?from=${FROM_TESTIMONY}&round=current`}
               onClick={(e) => {
                 if (!isModifiedClick(e)) setNavigating(true);
               }}
@@ -496,7 +569,7 @@ function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
               <span className="sr-only"> — start testimony</span>
             </Link>
             {item.year && (
-              <Badge variant="secondary" className="h-4 rounded-md px-1 text-[10px] text-muted-foreground">
+              <Badge variant="secondary" className="h-4 rounded-md px-1 text-xs text-muted-foreground">
                 {item.year}
               </Badge>
             )}
@@ -505,7 +578,7 @@ function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
             </span>
           </div>
           {billLabel && (
-            <p className="mt-0.5 truncate text-sm text-muted-foreground">{billLabel}</p>
+            <p className="mt-0.5 line-clamp-2 sm:line-clamp-1 text-sm text-muted-foreground">{billLabel}</p>
           )}
         </div>
 
@@ -519,7 +592,7 @@ function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
           {countdown && hearingAt ? (
             <HearingCountdown hearingAt={hearingAt} countdown={countdown} urgent={urgent} />
           ) : (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               Hearing scheduled — time not posted yet
             </span>
           )}
@@ -532,12 +605,16 @@ function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
 }
 
 function TestimonyCard({
-  entry,
+  entries,
   onDeleted,
 }: {
-  entry: DecoratedTestimony;
-  onDeleted: (billId: string) => void;
+  /** This bill's testimonies in this section — one per hearing round. */
+  entries: DecoratedTestimony[];
+  onDeleted: (testimonyId: string) => void;
 }) {
+  const [selectedId, setSelectedId] = useState(entries[0].item.id);
+  // Falls back to the first round when the selected one is deleted or filtered out.
+  const entry = entries.find((e) => e.item.id === selectedId) ?? entries[0];
   const { item, isDraft, hearingAt, countdown, urgent, nextDeadline, closed, closedNote } = entry;
   const billLabel = item.nickname || item.billTitle || '';
   const [navigating, setNavigating] = useState(false);
@@ -562,7 +639,7 @@ function TestimonyCard({
             <div className="flex flex-wrap items-center gap-1.5">
               {/* Stretched link — the whole card navigates to the testimony writer */}
               <Link
-                href={`/bills/${item.billId}/testimony?from=testimonies`}
+                href={`/bills/${item.billId}/testimony?from=${FROM_TESTIMONY}&t=${item.id}`}
                 onClick={(e) => {
                   if (!isModifiedClick(e)) setNavigating(true);
                 }}
@@ -578,12 +655,12 @@ function TestimonyCard({
                 </span>
               </Link>
               {item.year && (
-                <Badge variant="secondary" className="h-4 rounded-md px-1 text-[10px] text-muted-foreground">
+                <Badge variant="secondary" className="h-4 rounded-md px-1 text-xs text-muted-foreground">
                   {item.year}
                 </Badge>
               )}
               {item.dead && (
-                <Badge variant="destructive" className="h-4 rounded-full px-1.5 text-[10px] text-white">
+                <Badge variant="destructive" className="h-4 rounded-full px-1.5 text-xs text-white">
                   Failed
                 </Badge>
               )}
@@ -592,11 +669,15 @@ function TestimonyCard({
               </span>
             </div>
             {billLabel && (
-              <p className="mt-0.5 truncate text-sm text-muted-foreground">{billLabel}</p>
+              <p className="mt-0.5 line-clamp-2 sm:line-clamp-1 text-sm text-muted-foreground">{billLabel}</p>
             )}
           </div>
           <PositionBadge position={item.position} />
         </div>
+
+        {entries.length > 1 && (
+          <RoundPills entries={entries} selectedId={entry.item.id} onSelect={setSelectedId} />
+        )}
 
         {/* Testimony excerpt */}
         {item.excerpt ? (
@@ -610,7 +691,7 @@ function TestimonyCard({
           {!isDraft && <SubmittedChip submittedAt={item.submittedAt} />}
 
           {closed && closedNote && (
-            <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
               <XCircle className="h-3 w-3" />
               {closedNote}
             </span>
@@ -623,21 +704,21 @@ function TestimonyCard({
           {!countdown && nextDeadline && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="inline-flex cursor-default items-center gap-1 text-[11px] text-muted-foreground underline decoration-dotted underline-offset-2">
+                <span className="inline-flex cursor-default items-center gap-1 text-xs text-muted-foreground underline decoration-dotted underline-offset-2">
                   <CalendarClock className="h-3 w-3" />
                   Next deadline: {nextDeadline.name} · {formatDate(nextDeadline.date + 'T00:00:00')}
                 </span>
               </TooltipTrigger>
               <TooltipContent className="max-w-64">
                 &ldquo;{nextDeadline.name}&rdquo; is the next procedural deadline this bill must
-                clear to stay alive this session. No hearing is scheduled yet — testimony opens
+                clear to stay active this session. No hearing is scheduled yet — testimony opens
                 once one is.
               </TooltipContent>
             </Tooltip>
           )}
 
           {isDraft && item.updatedAt && (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               Edited {formatDate(item.updatedAt)}
             </span>
           )}
@@ -659,8 +740,47 @@ function TestimonyCard({
 
       {/* Card actions menu — layered above the stretched link */}
       <div className="relative z-10 flex items-start p-2">
-        <TestimonyCardMenu item={item} isDraft={isDraft} onDeleted={onDeleted} />
+        <TestimonyCardMenu item={item} isDraft={isDraft} showRound={entries.length > 1} onDeleted={onDeleted} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * Switches a card between a bill's hearing-round testimonies. Layered above the
+ * card's stretched link so a pill click selects instead of navigating.
+ */
+function RoundPills({
+  entries,
+  selectedId,
+  onSelect,
+}: {
+  entries: DecoratedTestimony[];
+  selectedId: string;
+  onSelect: (testimonyId: string) => void;
+}) {
+  return (
+    <div className="relative z-10 flex flex-wrap gap-1.5" role="group" aria-label="Hearing round">
+      {entries.map(({ item, isDraft }) => {
+        const selected = item.id === selectedId;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onSelect(item.id)}
+            className={cn(
+              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium transition-colors',
+              selected
+                ? 'border-primary/40 bg-primary/10 text-foreground ring-1 ring-primary/30'
+                : 'border-border bg-background text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {isDraft ? <PenLine className="h-3 w-3" /> : <Check className="h-3 w-3 text-green-700" />}
+            {item.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -668,25 +788,29 @@ function TestimonyCard({
 function TestimonyCardMenu({
   item,
   isDraft,
+  showRound,
   onDeleted,
 }: {
   item: TestimonyListItem;
   isDraft: boolean;
-  onDeleted: (billId: string) => void;
+  /** The bill has several testimonies — name the round in messages. */
+  showRound: boolean;
+  onDeleted: (testimonyId: string) => void;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const which = showRound ? `${item.billNumber} (${item.label})` : item.billNumber;
   const [deleting, setDeleting] = useState(false);
 
   const handleCopy = async () => {
     try {
-      const draft = await data.testimony.getDraft(item.billId);
+      const draft = await data.testimony.getById(item.id);
       const text = tiptapPlainText(draft?.contentJson);
       if (!text) {
         toast({ title: 'Nothing to copy', description: 'This testimony has no text yet.' });
         return;
       }
       await navigator.clipboard.writeText(text);
-      toast({ title: 'Copied', description: `Testimony for ${item.billNumber} copied to clipboard.` });
+      toast({ title: 'Copied', description: `Testimony for ${which} copied to clipboard.` });
     } catch {
       toast({ title: 'Copy failed', description: 'Could not copy the testimony text.', variant: 'destructive' });
     }
@@ -695,13 +819,13 @@ function TestimonyCardMenu({
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      await data.testimony.remove(item.billId);
-      onDeleted(item.billId);
+      await data.testimony.removeById(item.id);
+      onDeleted(item.id);
       toast({
         title: isDraft ? 'Draft deleted' : 'Testimony removed',
         description: isDraft
-          ? `Your ${item.billNumber} testimony draft was deleted.`
-          : `Your ${item.billNumber} testimony record was removed.`,
+          ? `Your ${which} testimony draft was deleted.`
+          : `Your ${which} testimony record was removed.`,
       });
       setConfirmOpen(false);
     } catch {
@@ -729,6 +853,7 @@ function TestimonyCardMenu({
             <a href={item.billUrl} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="mr-2 h-4 w-4" />
               Open on Capitol site
+              <NewTabHint />
             </a>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={handleCopy}>
@@ -754,8 +879,8 @@ function TestimonyCardMenu({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {isDraft
-                ? `Your testimony draft for ${item.billNumber} will be permanently deleted. This cannot be undone.`
-                : `Your ${item.billNumber} testimony record will be removed from Food+. This does not withdraw testimony already submitted on the Capitol website, and it cannot be undone.`}
+                ? `Your testimony draft for ${which} will be permanently deleted. This cannot be undone.`
+                : `Your ${which} testimony record will be removed from the Hawaiʻi Bill Tracker. This does not withdraw testimony already submitted on the Capitol website, and it cannot be undone.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -837,7 +962,7 @@ function PositionBadge({ position }: { position: TestimonyPosition }) {
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium',
+        'inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-medium',
         className,
       )}
     >
@@ -848,7 +973,7 @@ function PositionBadge({ position }: { position: TestimonyPosition }) {
 
 function SubmittedChip({ submittedAt }: { submittedAt: string | null }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-[11px] font-medium text-green-700">
+    <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
       <Check className="h-3 w-3" />
       Submitted{submittedAt ? ` ${formatDate(submittedAt)}` : ''}
     </span>
@@ -869,7 +994,7 @@ function EmptyState({
   action?: { label: string; onClick: () => void };
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-16 text-center">
+    <div className={cn('flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-16 text-center', RISE_IN)}>
       <Icon className="h-10 w-10 text-muted-foreground/60" />
       <h3 className="text-lg font-medium">{title}</h3>
       <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
@@ -920,5 +1045,6 @@ function formatHearing(hearingAt: Date): string {
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
+    timeZone: HAWAII_TIME_ZONE,
   });
 }

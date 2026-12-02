@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { BillStatus } from '@/db/types';
 import {
+  getFinalReadingVotes,
   parseCommittees,
   getReferralType,
   getBillChamber,
@@ -500,6 +501,93 @@ describe('isBillDead', () => {
     expect(result.dead).toBe(true);
     expect(result.reason).toContain('Recommendation not adopted');
   });
+
+  // No-committee bills fail after First Lateral (2025-02-27 in MOCK_DEADLINES).
+  describe('no committee assignment', () => {
+    it('is alive before the first deadline', () => {
+      const result = isBillDead(
+        { bill_number: 'HB9', bill_status: 'introduced' as BillStatus, committee_assignment: null },
+        [],
+        MOCK_DEADLINES,
+        '2025-01-20'
+      );
+      expect(result.dead).toBe(false);
+    });
+
+    it('is alive on the day of First Lateral', () => {
+      const result = isBillDead(
+        { bill_number: 'HB9', bill_status: 'introduced' as BillStatus, committee_assignment: null },
+        [],
+        MOCK_DEADLINES,
+        '2025-02-27'
+      );
+      expect(result.dead).toBe(false);
+    });
+
+    it('is dead once First Lateral has passed', () => {
+      const result = isBillDead(
+        { bill_number: 'HB9', bill_status: 'introduced' as BillStatus, committee_assignment: null },
+        [],
+        MOCK_DEADLINES,
+        '2025-02-28'
+      );
+      expect(result.dead).toBe(true);
+      expect(result.reason).toBe('No committee referral by First Lateral deadline (2025-02-27)');
+      expect(result.failedDeadline?.name).toBe('First Lateral');
+      expect(result.failedDeadline?.date).toBe('2025-02-27');
+    });
+
+    it('does not apply the no-referral rule once the bill is scheduled for a hearing', () => {
+      const result = isBillDead(
+        { bill_number: 'HB9', bill_status: 'scheduled1' as BillStatus, committee_assignment: null },
+        [],
+        MOCK_DEADLINES,
+        '2025-02-28'
+      );
+      expect(result.reason).not.toMatch(/^No committee referral/);
+    });
+
+    it('does not apply the no-referral rule to a deferred status (it reached a hearing)', () => {
+      const result = isBillDead(
+        { bill_number: 'HB9', bill_status: 'deferred1' as BillStatus, committee_assignment: null },
+        [],
+        MOCK_DEADLINES,
+        '2025-02-28'
+      );
+      expect(result.reason).not.toMatch(/^No committee referral/);
+    });
+
+    it('applies the no-referral rule to an unassigned bill', () => {
+      const result = isBillDead(
+        { bill_number: 'HB9', bill_status: 'unassigned' as BillStatus, committee_assignment: null },
+        [],
+        MOCK_DEADLINES,
+        '2025-02-28'
+      );
+      expect(result.reason).toBe('No committee referral by First Lateral deadline (2025-02-27)');
+    });
+
+    it('treats an empty string like null', () => {
+      const result = isBillDead(
+        { bill_number: 'SB9', bill_status: 'introduced' as BillStatus, committee_assignment: '  ' },
+        [],
+        MOCK_DEADLINES,
+        '2025-02-28'
+      );
+      expect(result.dead).toBe(true);
+      expect(result.failedDeadline?.name).toBe('First Lateral');
+    });
+
+    it('does not apply to a bill that has already crossed over (missing data, not missing referral)', () => {
+      const result = isBillDead(
+        { bill_number: 'HB9', bill_status: 'crossoverWaiting1' as BillStatus, committee_assignment: null },
+        [],
+        MOCK_DEADLINES,
+        '2025-03-14'
+      );
+      expect(result.dead).toBe(false);
+    });
+  });
 });
 
 describe('getDeadlineTier', () => {
@@ -517,5 +605,50 @@ describe('getDeadlineTier', () => {
   it('is safe beyond 14 days', () => {
     expect(getDeadlineTier(15)).toBe('safe');
     expect(getDeadlineTier(60)).toBe('safe');
+  });
+});
+
+describe('getFinalReadingVotes', () => {
+  it('reads each chamber\'s latest vote and ignores passage notices', () => {
+    expect(getFinalReadingVotes([
+      { statustext: 'Passed Final Reading as amended in CD 1.', date: '5/8/2026', chamber: 'H' },
+      { statustext: 'Failed to pass Final Reading. Ayes, 11; Noes, 12.', date: '5/8/2026', chamber: 'S' },
+      { statustext: 'Received notice of passage on Final Reading in House.', date: '5/8/2026', chamber: 'S' },
+    ])).toEqual({ passed: ['House'], failed: ['Senate'] });
+  });
+
+  it('a new conference draft clears votes on the earlier draft', () => {
+    // House passed CD 1, then the bill went back and CD 2 passed only the Senate.
+    expect(getFinalReadingVotes([
+      { statustext: 'Reported from Conference Committee as amended CD 1.', date: '4/20/2026', chamber: 'H' },
+      { statustext: 'Passed Final Reading as amended in CD 1.', date: '4/22/2026', chamber: 'H' },
+      { statustext: 'Reported from Conference Committee as amended CD 2.', date: '4/24/2026', chamber: 'S' },
+      { statustext: 'Passed Final Reading.', date: '4/27/2026', chamber: 'S' },
+    ])).toEqual({ passed: ['Senate'], failed: [] });
+  });
+
+  it('votes dated the same day as a new report belong to the earlier draft', () => {
+    expect(getFinalReadingVotes([
+      { statustext: 'Reported from Conference Committee as amended CD 2.', date: '4/24/2026', chamber: 'S' },
+      { statustext: 'Passed Final Reading as amended in CD 1.', date: '4/24/2026', chamber: 'H' },
+    ])).toEqual({ passed: [], failed: [] });
+  });
+
+  it('conflicting same-day results in one chamber resolve to failed, in any input order', () => {
+    const pass = { statustext: 'Passed Final Reading.', date: '5/8/2026', chamber: 'S' };
+    const fail = { statustext: 'Failed to pass Final Reading.', date: '5/8/2026', chamber: 'S' };
+    expect(getFinalReadingVotes([pass, fail])).toEqual({ passed: [], failed: ['Senate'] });
+    expect(getFinalReadingVotes([fail, pass])).toEqual({ passed: [], failed: ['Senate'] });
+  });
+
+  it('a later vote supersedes an earlier one in the same chamber', () => {
+    expect(getFinalReadingVotes([
+      { statustext: 'Passed Final Reading.', date: '5/9/2026', chamber: 'S' },
+      { statustext: 'Failed to pass Final Reading.', date: '5/8/2026', chamber: 'S' },
+    ])).toEqual({ passed: ['Senate'], failed: [] });
+  });
+
+  it('no Final Reading updates: empty', () => {
+    expect(getFinalReadingVotes([])).toEqual({ passed: [], failed: [] });
   });
 });

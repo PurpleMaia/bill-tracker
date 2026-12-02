@@ -1,12 +1,3 @@
-For migrations scripts, make them executable:
-
-```bash
-chmod +x scripts/migrations/*
-```
-
-Then run them by:
-
-```bash
-./scripts/migrations/create.sh <migration_name>
-./scripts/migrations/migrate.sh
-```
+These shell scripts wrap the `golang-migrate` CLI. Run them through the
+`pnpm migrate:*` commands. Usage, arguments, and warnings are in
+[`docs/db/migration-guide.md`](../../docs/db/migration-guide.md).

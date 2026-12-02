@@ -12,11 +12,13 @@
  * No DB access — safe for src/lib. Mirrors board-filter-storage.ts.
  */
 
+import { isUuid } from '@/lib/bills/search-params';
 import type {
   SearchFilters,
   Chamber,
   DeadFilter,
   TrackedFilter,
+  SortChoice,
 } from '@/lib/bills/search-params';
 
 const STORAGE_KEY = 'billSearchFilters';
@@ -53,7 +55,26 @@ export function loadSearchFilters(): SearchFilters | null {
       ? (value.trackedFilter as TrackedFilter)
       : 'all';
 
-    return { q, years, chambers, stages, deadFilter, trackedFilter };
+    // Uuid lists; the legacy single-id keys (introducerId/chairId, from before
+    // multi-select) migrate to a one-item list so a returning user keeps it.
+    const idList = (list: unknown, legacy: unknown): string[] => {
+      const raw = Array.isArray(list) ? list : typeof legacy === 'string' ? [legacy] : [];
+      return [...new Set(raw.filter((v): v is string => typeof v === 'string' && isUuid(v)))];
+    };
+    const sort: SortChoice =
+      value.sort === 'relevance' || value.sort === 'title' ? value.sort : 'auto';
+
+    return {
+      q,
+      years,
+      chambers,
+      stages,
+      deadFilter,
+      trackedFilter,
+      introducerIds: idList(value.introducerIds, value.introducerId),
+      chairIds: idList(value.chairIds, value.chairId),
+      sort,
+    };
   } catch {
     return null;
   }

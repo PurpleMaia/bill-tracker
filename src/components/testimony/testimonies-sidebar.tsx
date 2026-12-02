@@ -4,6 +4,7 @@ import { CalendarDays, CheckCircle2, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { SessionDeadlines } from '@/lib/bills/dead-bill';
 import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
+import { NewTabHint } from '@/components/ui/new-tab-hint';
 
 // Official video by the Hawai'i State Senate: "Participate in the
 // Legislative Process" — https://www.youtube.com/watch?v=88kLYLFaCOU
@@ -21,7 +22,7 @@ const GUIDE_STEPS: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Draft it here, submit it there',
-    body: 'Write and refine your testimony in Food+, then paste or upload it on their Submit Testimony form.',
+    body: 'Write and refine your testimony in the Hawaiʻi Bill Tracker, then paste or upload it on their Submit Testimony form.',
   },
   {
     title: 'Beat the 24-hour deadline',
@@ -61,8 +62,8 @@ function flattenDeadlines(deadlines: SessionDeadlines): FlatDeadline[] {
 }
 
 /**
- * Right rail for the Testimonies pages: the official how-to video, a
- * condensed submission guide, and the session's upcoming deadlines.
+ * Right rail for the Testimonies pages: a condensed submission guide, the
+ * official how-to video, and the session's upcoming deadlines.
  */
 export function TestimoniesSidebar() {
   const deadlines = flattenDeadlines(SESSION_DEADLINES);
@@ -72,27 +73,6 @@ export function TestimoniesSidebar() {
 
   return (
     <div className="space-y-4">
-      {/* Official how-to video */}
-      <section className="overflow-hidden rounded-lg border bg-card" aria-label="Video guide">
-        <div className="aspect-video w-full">
-          <iframe
-            className="h-full w-full"
-            src={`https://www.youtube-nocookie.com/embed/${VIDEO_ID}`}
-            title={VIDEO_TITLE}
-            loading="lazy"
-            allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allowFullScreen
-          />
-        </div>
-        <div className="p-3">
-          <p className="text-sm font-medium leading-snug">{VIDEO_TITLE}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Official video by the Hawai&lsquo;i State Senate.
-          </p>
-        </div>
-      </section>
-
       {/* Condensed submission guide */}
       <section className="rounded-lg border bg-card p-4" aria-label="How testimony works">
         <h3 className="mb-3 text-sm font-semibold">How testimony works</h3>
@@ -117,8 +97,30 @@ export function TestimoniesSidebar() {
           >
             <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
             Submit Testimony on capitol.hawaii.gov
+            <NewTabHint />
           </a>
         </Button>
+      </section>
+
+      {/* Official how-to video */}
+      <section className="overflow-hidden rounded-lg border bg-card" aria-label="Video guide">
+        <div className="aspect-video w-full">
+          <iframe
+            className="h-full w-full"
+            src={`https://www.youtube-nocookie.com/embed/${VIDEO_ID}`}
+            title={VIDEO_TITLE}
+            loading="lazy"
+            allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allowFullScreen
+          />
+        </div>
+        <div className="p-3">
+          <p className="text-sm font-medium leading-snug">{VIDEO_TITLE}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Official video by the Hawai&lsquo;i State Senate.
+          </p>
+        </div>
       </section>
 
       {/* Session deadlines */}

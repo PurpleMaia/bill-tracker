@@ -20,19 +20,21 @@ function ChipTooltip({ content, children }: { content: React.ReactNode; children
     </TooltipProvider>
   );
 }
-import { Sparkles, X, Check, Users, Info, PenLine, UserPlus, Hourglass, AlarmClock, History, Loader2, Plus } from 'lucide-react';
+import { Sparkles, X, Check, Users, PenLine, UserPlus, Hourglass, AlarmClock, History, Loader2, Plus } from 'lucide-react';
 import { Badge } from '../ui/badge';
 import { Button } from '@/components/ui/button';
 import { CardTagSelector } from '../tags/card-tag-selector';
 import { getNextDeadline, getDeadlineTier, formatDeadlineStanding } from '@/lib/bills/dead-bill';
 import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
-import { getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
+import { HAWAII_TIME_ZONE, getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
 import { hasCommitteeRecommendation } from '@/lib/testimony/testimony-eligibility';
 import { DeadBillInfoPopover } from './dead-bill-info-popover';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { AssignBillDialog } from './assign-bill-dialog';
+import { RemoveFromBoardDialog } from './remove-from-board-dialog';
+import { useFirstFailedPulse } from '@/hooks/use-first-failed-pulse';
 import type { Bill } from '@/types/legislation';
 import {
   AlertDialog,
@@ -45,9 +47,50 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { removeBillFromOrg } from '@/db/queries/bills-write';
-import { toast } from '@/hooks/use-toast';
 import { cardVisibility } from '@/lib/bills/board-display';
+
+/** Grays out a failed card's content; the corner X and "Why?" pill stay sharp. */
+const deadDim = 'opacity-50 grayscale-[50%]';
+
+/** The always-visible corner X on a failed card. */
+function failedCornerX(ariaLabel: string, title: string, onActivate?: () => void) {
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="cursor-pointer h-6 w-6 p-0 shrink-0 bg-white border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
+      onClick={(e) => { e.stopPropagation(); onActivate?.(); }}
+      title={title}
+      aria-label={ariaLabel}
+    >
+      <X className="h-3.5 w-3.5" />
+    </Button>
+  );
+}
+
+/**
+ * The failed card's "Failed | Why? ›" pill: opens the dead-bill explanation.
+ * Its own component so the one-time pulse hook only runs for failed cards.
+ */
+function FailedWhyPill(props: Omit<React.ComponentProps<typeof DeadBillInfoPopover>, 'children'>) {
+  const pulse = useFirstFailedPulse();
+  return (
+    <DeadBillInfoPopover {...props}>
+      <button
+        type="button"
+        className={cn(
+          'inline-flex h-[22px] shrink-0 items-stretch overflow-hidden rounded-full border border-destructive text-xs font-semibold leading-none',
+          pulse && 'motion-safe:animate-why-ring'
+        )}
+        onClick={(e) => e.stopPropagation()}
+        aria-label="Failed. Why did this bill fail?"
+      >
+        <span className="flex items-center bg-destructive px-2 text-white">Failed</span>
+        <span className="flex items-center bg-white px-2 text-destructive">Why? ›</span>
+      </button>
+    </DeadBillInfoPopover>
+  );
+}
 
 interface KanbanCardProps extends React.HTMLAttributes<HTMLDivElement> {
   bill: Bill;
@@ -86,26 +129,24 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const touchTapAt = useRef(0);
 
     const [isProcessing, setIsProcessing] = useState(false);
-    const [isRemoving, setIsRemoving] = useState(false);
-    const [showRemoveDialog, setShowRemoveDialog] = useState(false);
     const [isTracking, setIsTracking] = useState(false);
     const [showTrackDialog, setShowTrackDialog] = useState(false);
-    const { acceptLLMChange, rejectLLMChange, removeBill, testimonyStatuses, showArchived } = useBills();
+    const { acceptLLMChange, rejectLLMChange, testimonyStatuses, showArchived } = useBills();
     const { user, activeTenant } = useAuth();
     const committeeNames = useCommitteeNames();
-    const vis = cardVisibility(boardMode);
+    const vis = cardVisibility(boardMode, { signedIn: !!user });
 
     const canSeeTracking = activeTenant?.orgRole === 'admin';
     const trackedBy = bill.tracked_by ?? [];
     const trackedCount = bill.tracked_count ?? trackedBy.length;
 
-    const canAssign = canAssignBills(user, activeTenant?.orgRole);
+    const canAssign = vis.showRemoveAssign && canAssignBills(user, activeTenant?.orgRole);
     // Removing a bill takes it off the board for EVERYONE in the org, so it is
     // restricted to org admins (not merely anyone who can assign bills).
-    const canRemoveFromBoard = activeTenant?.orgRole === 'admin';
+    const canRemoveFromBoard = vis.showRemoveAssign && activeTenant?.orgRole === 'admin';
     // Anyone who can't remove the bill org-wide can still stop tracking it
     // themselves (org workers, and default/no-org users removing their own list).
-    const canUntrack = !canRemoveFromBoard && showUnadoptButton && !!onUnadopt;
+    const canUntrack = vis.showRemoveAssign && !canRemoveFromBoard && showUnadoptButton && !!onUnadopt;
 
     const headline = formatBillHeadline(bill);
     const committeeReferrals = bill.committee_assignment ? parseCommittees(bill.committee_assignment) : [];
@@ -174,30 +215,6 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
       try { await rejectLLMChange(bill.id); } finally { setIsProcessing(false); }
     };
 
-    const handleRemoveBill = async () => {
-      // Org-wide removal deletes every member's tracking row for this bill in the
-      // tenant, so it requires an active org context and admin role. Without a
-      // tenant there is no org board to remove from.
-      if (!activeTenant?.tenantId) {
-        console.error('Cannot remove bill: no active organization.');
-        return;
-      }
-      setIsRemoving(true);
-      try {
-        // Pass the acting user's id so their own NULL-tenant tracking row for
-        // this bill is cleared too — otherwise a bill tracked before joining the
-        // org survives the tenant-scoped delete and reappears on reload.
-        await removeBillFromOrg(bill.id, activeTenant.tenantId, user?.id);
-        removeBill(bill.id);
-        toast({ title: 'Bill Removed', description: `${bill.bill_number} removed from the board.`, duration: 5000 });
-        setShowRemoveDialog(false);
-      } catch (error) {
-        console.error('Error removing bill from board:', error);
-      } finally {
-        setIsRemoving(false);
-      }
-    };
-
     const handleTrackForSelf = async () => {
       setIsTracking(true);
       try {
@@ -254,10 +271,10 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
       isAwaitingHearing(bill.current_bill_status);
     const deadlineTier = deadlineDaysAway !== null ? getDeadlineTier(deadlineDaysAway) : null;
     const testimonyChipTitle = hearingAt
-      ? `Hearing ${hearingAt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} — submit testimony at least 24 hours before the hearing`
+      ? `Hearing ${hearingAt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: HAWAII_TIME_ZONE })} — submit testimony at least 24 hours before the hearing`
       : 'Hearing scheduled — submit testimony at least 24 hours before the hearing';
     const testimonyClosedTitle = hearingAt
-      ? `Hearing was held ${hearingAt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} — the testimony submission window has closed`
+      ? `Hearing was held ${hearingAt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: HAWAII_TIME_ZONE })} — the testimony submission window has closed`
       : 'The testimony submission window has closed';
 
     return (
@@ -276,7 +293,10 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 isDragging
                   ? "opacity-80 shadow-xl rotate-2 scale-105 cursor-grabbing"
                   : "shadow-sm hover:shadow-md cursor-grab",
-                isHighlighted && "ring-2 ring-ring ring-offset-2",
+                // A pulsing teal halo (not the focus ring, which means
+                // keyboard focus): reduced-motion users get a still glow.
+                isHighlighted &&
+                  "border-primary motion-safe:animate-focus-pulse motion-reduce:shadow-[0_0_0_3px_hsl(var(--primary)/0.35)]",
                 className
             )}
             style={style}
@@ -293,6 +313,8 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
             onPointerUp={(e) => {
                 (restProps.onPointerUp as React.PointerEventHandler<HTMLDivElement> | undefined)?.(e);
                 if (e.pointerType !== 'touch') return;
+                // Portaled popover/dialog content bubbles here through React.
+                if (!e.currentTarget.contains(e.target as Node)) return;
                 const start = tapStart.current;
                 tapStart.current = null;
                 if (!start) return;
@@ -323,6 +345,8 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
             onKeyDown={(e) => {
                 dragHandleKeyDown?.(e);
                 if (e.defaultPrevented) return;
+                // Let inner buttons (pill, corner X, ...) handle their own keys.
+                if (e.target !== e.currentTarget) return;
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     handleCardClick(e as unknown as React.MouseEvent<HTMLDivElement>);
@@ -332,43 +356,55 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
             aria-label={`View details for ${bill.bill_number}: ${bill.bill_title}`}
             tabIndex={0}
         >
-            {/* Grayed-out content layer for dead bills */}
-            <div className={cn(
-              "flex flex-col",
-              bill.dead && "opacity-50 grayscale-[50%]"
-            )}>
+            {/* Content layer. On dead bills the content is grayed out piece by
+                piece (see deadDim) so the corner X and the "Why?" pill can stay
+                sharp; opacity on a parent can't be undone by a child. */}
+            <div className="flex flex-col">
 
             {/* Main content area */}
             <div
                 className="flex flex-col w-full cursor-pointer p-3 pb-2"
             >
-                {/* Tags row + dead badge */}
-                <div className="flex items-start justify-between gap-1">
-                  <div className="flex-1 min-w-0">
-                    <CardTagSelector billId={bill.id} billTags={bill.tags} />
-                  </div>                  
+                {/* Tags row (renders nothing for users without an org) */}
+                <div className={cn("min-w-0", bill.dead && deadDim)}>
+                  <CardTagSelector billId={bill.id} billTags={bill.tags} />
                 </div>
 
                 {/* Bill number + year + X remove button */}
                 <div className="flex items-center gap-1.5 mt-1">
-                  {/* Reference label — the headline below is the card's primary text */}
-                  <span className="text-xs font-medium tracking-wide text-muted-foreground">
-                    {bill.bill_number}
-                  </span>
-                  {/* Year only matters when archived (older-session) bills are
-                      mixed into the board — redundant on a single-session view */}
-                  {bill.year && showArchived && (
-                    <Badge variant="secondary" className="text-[10px] h-4 px-1 rounded-md text-muted-foreground">
-                      {bill.year}
-                    </Badge>
+                  <div className={cn("flex items-center gap-1.5 min-w-0", bill.dead && deadDim)}>
+                    {/* Reference label — the headline below is the card's primary text */}
+                    <span className="text-xs font-medium tracking-wide text-muted-foreground">
+                      {bill.bill_number}
+                    </span>
+                    {/* Year only matters when archived (older-session) bills are
+                        mixed into the board — redundant on a single-session view */}
+                    {bill.year && showArchived && (
+                      <Badge variant="secondary" className="text-xs h-5 px-1.5 rounded-md text-muted-foreground">
+                        {bill.year}
+                      </Badge>
+                    )}
+                  </div>
+                  {/* Failed cards: always visible (phones have no hover) and
+                      outside the grayed content so it isn't dimmed. */}
+                  {bill.dead && (canRemoveFromBoard || canUntrack) && (
+                    <div className="ml-auto flex items-center shrink-0">
+                      {canRemoveFromBoard && (
+                        <RemoveFromBoardDialog bill={bill} trigger={failedCornerX(`Remove ${bill.bill_number} from the board`, 'Remove from board')} />
+                      )}
+                      {canUntrack && failedCornerX(`Untrack ${bill.bill_number}`, 'Untrack bill', () => onUnadopt?.(bill.id))}
+                    </div>
                   )}
-                  {(canAssign || canUntrack || canRemoveFromBoard) && (
-                    <div className="ml-auto flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                  {/* Hover-revealed on desktop, but also shown while a button inside has
+                      keyboard focus (so focus never lands on an invisible control) and
+                      always on touch screens, which have no hover. */}
+                  {!bill.dead && (canAssign || canUntrack || canRemoveFromBoard) && (
+                    <div className="ml-auto flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
                       {canUntrack && (
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="cursor-pointer h-5 w-5 p-0 text-muted-foreground hover:bg-secondary hover:text-destructive"
+                          className="cursor-pointer h-6 w-6 p-0 text-muted-foreground hover:bg-secondary hover:text-destructive"
                           onClick={(e) => { e.stopPropagation(); onUnadopt?.(bill.id); }}
                           title="Untrack bill"
                           aria-label={`Untrack ${bill.bill_number}`}
@@ -376,14 +412,14 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                           <X className="h-3 w-3" />
                         </Button>
                       )}
-                      {canAssign && !bill.dead && (
+                      {canAssign && (
                         <AssignBillDialog
                           bill={bill}
                           trigger={
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="cursor-pointer h-5 w-5 p-0 text-muted-foreground hover:bg-secondary hover:text-primary"
+                              className="cursor-pointer h-6 w-6 p-0 text-muted-foreground hover:bg-secondary hover:text-primary"
                               onClick={(e) => e.stopPropagation()}
                               title="Assign to user"
                               aria-label={`Assign ${bill.bill_number} to a user`}
@@ -393,47 +429,28 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                           }
                         />
                       )}
-                      {canRemoveFromBoard && !bill.dead && (
-                      <AlertDialog open={showRemoveDialog} onOpenChange={setShowRemoveDialog}>
-                        <AlertDialogTrigger asChild>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="cursor-pointer h-5 w-5 p-0 text-muted-foreground hover:bg-secondary hover:text-destructive"
-                            onClick={(e) => { e.stopPropagation(); setShowRemoveDialog(true); }}
-                            disabled={isRemoving}
-                            title="Remove from board"
-                            aria-label={`Remove ${bill.bill_number} from the board`}
-                          >
-                            <X className="h-3 w-3" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent onClick={(e) => e.stopPropagation()}>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Remove Bill from Board?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              {activeTenant
-                                ? `This bill will be removed from your organization's list, including for anyone else in ${activeTenant.name} tracking it. You can track it again anytime using the Track Bill button.`
-                                : 'This bill will no longer be tracked on your list, and it will be removed for anyone else tracking it. You can track it again anytime using the Track Bill button.'}
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel onClick={(e) => e.stopPropagation()}>Cancel</AlertDialogCancel>
-                            <AlertDialogAction
-                              onClick={(e) => { e.stopPropagation(); handleRemoveBill(); }}
-                              className="bg-destructive hover:bg-destructive/90"
-                              disabled={isRemoving}
+                      {canRemoveFromBoard && (
+                        <RemoveFromBoardDialog
+                          bill={bill}
+                          trigger={
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="cursor-pointer h-6 w-6 p-0 text-muted-foreground hover:bg-secondary hover:text-destructive"
+                              onClick={(e) => e.stopPropagation()}
+                              title="Remove from board"
+                              aria-label={`Remove ${bill.bill_number} from the board`}
                             >
-                              {isRemoving ? 'Removing...' : 'Remove'}
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
+                              <X className="h-3 w-3" />
+                            </Button>
+                          }
+                        />
                       )}
                     </div>
                   )}
                 </div>
 
+                <div className={bill.dead ? cn("flex flex-col", deadDim) : "contents"}>
                 {/* Headline — curated nickname or cleaned-up official title */}
                 {headline && (
                   <p className="mt-1 text-sm font-semibold leading-snug truncate" title={headline}>
@@ -467,21 +484,23 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       <span className="shrink-0 text-xs font-medium text-foreground/70">
                         {formatRelativeDate(bill.latest_update.date)}
                       </span>
-                      <p className="min-w-0 truncate text-xs text-muted-foreground">
+                      <p className="min-w-0 line-clamp-2 sm:line-clamp-1 text-xs text-muted-foreground">
                         &mdash; {bill.latest_update.statustext}
                       </p>
                     </div>
                   </ChipTooltip>
                 )}
+                </div>{/* end grayed headline/description/activity */}
 
                 {/* Status badges footer.
                     Bottom-left: committee identity, superseded by testimony
                     progress chips when there's testimony state.
                     Bottom-right: deadline countdown, superseded by Failed. */}
                 <div className="flex items-center flex-wrap gap-1.5 mt-2.5">
+                  <div className={bill.dead ? cn("flex items-center flex-wrap gap-1.5 min-w-0", deadDim) : "contents"}>
                     {testimonyState === 'submitted' && (
                       <ChipTooltip content="You submitted testimony for this bill">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 h-5 text-[10px] font-medium text-primary shrink-0">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 h-5 text-xs font-medium text-primary shrink-0">
                           <Check className="h-2.5 w-2.5" />
                           Submitted
                         </span>
@@ -489,7 +508,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     )}
                     {testimonyState === 'draft' && (
                       <ChipTooltip content="You have a testimony draft for this bill">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary px-2 h-5 text-[10px] font-medium text-secondary-foreground shrink-0">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary px-2 h-5 text-xs font-medium text-secondary-foreground shrink-0">
                           <PenLine className="h-2.5 w-2.5" />
                           Draft written
                         </span>
@@ -497,7 +516,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     )}
                     {testimonyDue && (
                       <ChipTooltip content={testimonyChipTitle}>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 h-5 text-[10px] font-medium text-destructive shrink-0">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 h-5 text-xs font-medium text-destructive shrink-0">
                           <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
                             <span className="absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75 motion-safe:animate-ping" />
                             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-destructive" />
@@ -509,7 +528,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     )}
                     {testimonyClosed && (
                       <ChipTooltip content={testimonyClosedTitle}>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 h-5 text-[10px] font-medium text-muted-foreground shrink-0">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 h-5 text-xs font-medium text-muted-foreground shrink-0">
                           <History className="h-2.5 w-2.5" />
                           Testimony closed
                         </span>
@@ -521,20 +540,21 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                          hover; it opens nothing, so a tap just falls through to
                          the card. */
                       <ChipTooltip content={committeeTooltip}>
-                        <span className="inline-flex items-center rounded-full border border-border bg-secondary/60 px-2 h-5 text-[10px] font-medium text-secondary-foreground shrink-0">
+                        <span className="inline-flex items-center rounded-full border border-border bg-secondary/60 px-2 h-5 text-xs font-medium text-secondary-foreground shrink-0">
                           {committeeCodes}
                         </span>
                       </ChipTooltip>
                     )}
-                    {/* <Badge variant="outline" className="text-[10px] h-5 px-2 text-muted-foreground rounded-full">
+                    {/* <Badge variant="outline" className="text-xs h-5 px-2 text-muted-foreground rounded-full">
                       {formatBillStatusName(bill.current_bill_status)}
                     </Badge> */}
                     {vis.showTrackedCount && canSeeTracking && (
-                      <div className="flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                      <div className="flex items-center gap-0.5 text-xs text-muted-foreground">
                         <Users className="h-2.5 w-2.5" />
                         <span>{trackedCount}</span>
                       </div>
                     )}
+                  </div>
 
                   {/* Bottom-right: tiered deadline countdown for any bill with an
                       upcoming deadline — Failed takes over the corner when the
@@ -542,9 +562,30 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       framing in the tooltip; later stages a neutral one. */}
                   <div className="flex items-center gap-2 ml-auto">
                     {bill.dead ? (
-                      <Badge variant="destructive" className="text-[10px] h-5 px-2 text-white rounded-full shrink-0">
-                        Failed
-                      </Badge>
+                      <FailedWhyPill
+                        billNumber={bill.bill_number}
+                        billStatus={bill.current_bill_status}
+                        billUrl={bill.bill_url}
+                        committeeAssignment={bill.committee_assignment}
+                        latestUpdate={bill.latest_update}
+                        removeSlot={canRemoveFromBoard ? (
+                          <RemoveFromBoardDialog
+                            bill={bill}
+                            trigger={
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="w-full h-8 text-xs border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                onClick={(e) => e.stopPropagation()}
+                                aria-label={`Remove ${bill.bill_number} from the board`}
+                              >
+                                <X className="h-3.5 w-3.5 mr-1.5" />
+                                Remove from board
+                              </Button>
+                            }
+                          />
+                        ) : undefined}
+                      />
                     ) : nextDeadline && deadlineDaysAway !== null && (
                       /* Original concise tooltip, deliberately NOT a glossary
                          term: appending the deadline-jargon definition here
@@ -555,7 +596,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       >
                         <span
                           className={cn(
-                            'inline-flex items-center gap-1 rounded-full border px-2 h-5 text-[10px] font-medium shrink-0',
+                            'inline-flex items-center gap-1 rounded-full border px-2 h-5 text-xs font-medium shrink-0',
                             deadlineTier === 'urgent' && 'border-destructive/30 bg-destructive/10 text-destructive',
                             deadlineTier === 'warning' && 'border-ochre/40 bg-ochre-soft text-ochre',
                             deadlineTier === 'safe' && 'border-border bg-secondary/60 text-muted-foreground'
@@ -576,18 +617,19 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 </div>
             </div>
 
+            <div className={bill.dead ? cn("flex flex-col", deadDim) : "contents"}>
             {/* LLM Action Buttons */}
             {vis.showLlmActions && bill.llm_suggested && !bill.llm_processing && (
               <div className="px-3 pb-3 flex gap-2 pt-2 border-t border-border">
                 <Button
-                  size="sm" variant="outline" onClick={handleAccept} disabled={isProcessing}
-                  className="flex-1 text-xs h-7 bg-olive-soft border-olive/60 text-foreground hover:bg-olive/30"
+                  size="xs" variant="outline" onClick={handleAccept} disabled={isProcessing}
+                  className="flex-1 bg-olive-soft border-olive/60 text-foreground hover:bg-olive/30"
                 >
                   <Check className="h-3 w-3 mr-1" /> Accept
                 </Button>
                 <Button
-                  size="sm" variant="outline" onClick={handleReject} disabled={isProcessing}
-                  className="flex-1 text-xs h-7 bg-destructive/10 border-destructive/30 text-destructive hover:bg-destructive/20"
+                  size="xs" variant="outline" onClick={handleReject} disabled={isProcessing}
+                  className="flex-1 bg-destructive/10 border-destructive/30 text-destructive hover:bg-destructive/20"
                 >
                   <X className="h-3 w-3 mr-1" /> Reject
                 </Button>
@@ -603,7 +645,8 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
               </div>
             )}
 
-            {vis.showTrackForSelf && (
+            {/* No handler = nothing to track into (e.g. previewing your own org). */}
+            {vis.showTrackForSelf && onTrackForSelf && (
               <div className="px-3 pb-3 pt-2 border-t border-border">
                 {isTracked ? (
                   <button
@@ -667,65 +710,8 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 )}
               </div>
             )}
-            </div>{/* end grayed-out content layer */}
-
-            {/* Dead info popover — bottom-right, layered on top of grayed content */}
-            {bill.dead && (
-              <div className="absolute top-3 right-2 z-10">
-              <DeadBillInfoPopover
-                  billNumber={bill.bill_number}
-                  billStatus={bill.current_bill_status}
-                  billUrl={bill.bill_url}
-                  committeeAssignment={bill.committee_assignment}
-                  latestUpdate={bill.latest_update}
-                  removeSlot={canRemoveFromBoard ? (
-                    <AlertDialog open={showRemoveDialog} onOpenChange={setShowRemoveDialog}>
-                      <AlertDialogTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="w-full h-8 text-xs border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          onClick={(e) => { e.stopPropagation(); setShowRemoveDialog(true); }}
-                          disabled={isRemoving}
-                          aria-label={`Remove ${bill.bill_number} from the board`}
-                        >
-                          <X className="h-3.5 w-3.5 mr-1.5" />
-                          Remove from board
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent onClick={(e) => e.stopPropagation()}>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Remove Bill from Board?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            {activeTenant
-                              ? `This bill will be removed from your organization's list, including for anyone else in ${activeTenant.name} tracking it. You can track it again anytime using the Track Bill button.`
-                              : 'This bill will no longer be tracked on your list, and it will be removed for anyone else tracking it. You can track it again anytime using the Track Bill button.'}
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel onClick={(e) => e.stopPropagation()}>Cancel</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={(e) => { e.stopPropagation(); handleRemoveBill(); }}
-                            className="bg-destructive hover:bg-destructive/90"
-                            disabled={isRemoving}
-                          >
-                            {isRemoving ? 'Removing...' : 'Remove'}
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  ) : undefined}
-                >
-                  <button
-                    className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors shadow-sm"
-                    onClick={(e) => e.stopPropagation()}
-                    aria-label="Why did this bill fail?"
-                  >
-                    <Info className="h-5 w-5" />
-                  </button>
-                </DeadBillInfoPopover>
-              </div>
-            )}
+            </div>{/* end grayed trailing sections */}
+            </div>{/* end content layer */}
       </div>
     );
 });

@@ -7,10 +7,14 @@ import { Button } from '@/components/ui/button';
 import { data } from '@/lib/data-client';
 import { invalidateTestimonies } from '@/hooks/use-testimonies';
 import { toast } from '@/hooks/use-toast';
-import { ArrowLeft, Check, CheckCircle2, ExternalLink, FileText, Loader2, SquareKanban } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, ExternalLink, FileText, Loader2, SquareKanban, TriangleAlert } from 'lucide-react';
+import { TESTIMONY_HREF } from '@/lib/take-action/routes';
+import { NewTabHint } from '@/components/ui/new-tab-hint';
 
 interface TestimonySubmitGuideProps {
   bill: BillDetails;
+  /** The testimony (hearing round) being marked submitted; null until its first save lands. */
+  testimonyId: string | null;
   /** Whether the user already marked this testimony as submitted. */
   submitted: boolean;
   onMarkSubmitted: () => void;
@@ -44,6 +48,7 @@ const STEPS: Array<{ title: string; body: string }> = [
 
 export function TestimonySubmitGuide({
   bill,
+  testimonyId,
   submitted,
   onMarkSubmitted,
   onBack,
@@ -51,12 +56,13 @@ export function TestimonySubmitGuide({
 }: TestimonySubmitGuideProps) {
   const router = useRouter();
   const [marking, setMarking] = useState(false);
-  const fromTestimonies = doneHref === '/testimonies';
+  const fromTestimonies = doneHref === TESTIMONY_HREF;
 
   const handleMarkSubmitted = async () => {
+    if (!testimonyId) return;
     setMarking(true);
     try {
-      await data.testimony.markSubmitted(bill.id);
+      await data.testimony.markSubmittedById(testimonyId);
       invalidateTestimonies();
       onMarkSubmitted();
       toast({ title: 'Testimony submitted', description: `Marked your ${bill.bill_number} testimony as submitted.` });
@@ -69,9 +75,23 @@ export function TestimonySubmitGuide({
 
   return (
     <div className="space-y-4">
+      {/* The one thing users must not miss: this app never submits on their behalf. */}
+      {!submitted && (
+        <div className="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 dark:border-amber-500/40 dark:bg-amber-500/10">
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          <div>
+            <p className="text-sm font-semibold">Your testimony has not been sent yet</p>
+            <p className="text-sm text-muted-foreground">
+              The Hawaiʻi Bill Tracker cannot submit testimony for you. It only reaches the committee once you submit it yourself on
+              capitol.hawaii.gov, following the steps below.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="rounded-lg border bg-card p-5">
         <h2 className="mb-4 text-sm font-semibold">
-          How to submit your testimony for {bill.bill_number}
+          How to submit your {bill.bill_number} testimony on capitol.hawaii.gov
         </h2>
         <ol className="space-y-4">
           {STEPS.map((step, index) => (
@@ -93,6 +113,7 @@ export function TestimonySubmitGuide({
               <a href={bill.bill_url} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
                 Open {bill.bill_number} on capitol.hawaii.gov
+                <NewTabHint />
               </a>
             </Button>
           )}
@@ -100,6 +121,7 @@ export function TestimonySubmitGuide({
             <a href="https://www.capitol.hawaii.gov/submittestimony.aspx" target="_blank" rel="noopener noreferrer">
               <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
               Go to Submit Testimony
+              <NewTabHint />
             </a>
           </Button>
         </div>
@@ -109,7 +131,7 @@ export function TestimonySubmitGuide({
           <p className="text-sm text-muted-foreground">
             {submitted
               ? `Your ${bill.bill_number} testimony is marked as submitted.`
-              : 'Finished submitting on the capitol website?'}
+              : 'Finished submitting on the capitol website? Mark it here to keep track. This does not send anything.'}
           </p>
           {submitted ? (
             <span className="inline-flex items-center gap-1.5 text-sm font-medium text-green-700">
@@ -117,9 +139,9 @@ export function TestimonySubmitGuide({
               Submitted
             </span>
           ) : (
-            <Button size="sm" onClick={handleMarkSubmitted} disabled={marking}>
+            <Button size="sm" onClick={handleMarkSubmitted} disabled={marking || !testimonyId}>
               {marking ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Check className="mr-1.5 h-3.5 w-3.5" />}
-              I submitted my testimony
+              I submitted it on the Capitol site
             </Button>
           )}
         </div>
@@ -136,7 +158,7 @@ export function TestimonySubmitGuide({
           ) : (
             <SquareKanban className="mr-1.5 h-4 w-4" />
           )}
-          {fromTestimonies ? 'Back to Testimonies' : 'Back to Kanban Board'}
+          {fromTestimonies ? 'Back to Take Action' : 'Back to Kanban Board'}
         </Button>
       </div>
     </div>

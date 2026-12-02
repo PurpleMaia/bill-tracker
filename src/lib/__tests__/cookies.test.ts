@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { setSessionCookie, getClearSessionCookie } from '../auth/cookies';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe('setSessionCookie', () => {
   it('sets the session cookie with the token value', () => {
@@ -44,5 +48,19 @@ describe('getClearSessionCookie', () => {
     const cookie = getClearSessionCookie();
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Lax');
+  });
+});
+
+describe('Secure flag', () => {
+  it('is set on both cookies in production', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(setSessionCookie('token')).toMatch(/; Secure$/);
+    expect(getClearSessionCookie()).toMatch(/; Secure$/);
+  });
+
+  it('is omitted outside production so http://localhost logins still work', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    expect(setSessionCookie('token')).not.toContain('Secure');
+    expect(getClearSessionCookie()).not.toContain('Secure');
   });
 });

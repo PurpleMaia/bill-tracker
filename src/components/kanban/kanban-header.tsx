@@ -7,17 +7,19 @@ import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 // certain types of bills to an org's liking. We are not implementing this
 // feature further; left commented out rather than deleted.
 // import NewBillButton from './new-bill/new-bill-button';
-import { TrackBillDialog } from './track-bill-dialog';
-import { ExportCsvDialog } from './export-csv-dialog';
+import { KanbanPillStrip } from './kanban-pill-strip';
 import { ViewScopeToggle } from './view-scope-toggle';
 import { FilterChipsRow } from './filter-chips-row';
 import { useBills } from '@/hooks/contexts/bills-context';
+import { useTrack } from '@/hooks/use-track';
+import { searchBillsLocal } from '@/lib/bills/bill-search';
+import { TrackBillDialog } from './track-bill-dialog';
 import { TagFilterList } from '../tags/tag-filter-list';
+import { TagsDialog } from '../tags/tags-dialog';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
-import { Download, Globe, Search, UserPlus } from 'lucide-react';
-import { getAllTags } from '@/db/queries/tags';
+import { Globe, Search, Tags, UserPlus } from 'lucide-react';
+import { getTagsAction } from '@/app/actions/tags';
 import type { Tag } from '@/types/legislation';
 
 interface KanbanHeaderProps {
@@ -34,7 +36,7 @@ interface KanbanHeaderProps {
 export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
   const { user, activeTenant } = useAuth();
   const { showArchived, toggleShowArchived, bills } = useBills();
-  const { view, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, deadFilter, setDeadFilter, searchQuery, setSearchQuery } = useKanbanBoard();
+  const { view, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, deadFilter, setDeadFilter, searchQuery, setSearchQuery, scrollToPhase, phaseScrollAvailable } = useKanbanBoard();
 
   const isActiveBoards = variant === 'active-boards';
   // Active Boards is a read-only view of another org's board: no public branch,
@@ -46,6 +48,11 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
   // Tag state lives here so both the filter popover and the chips row share it.
   const [tags, setTags] = useState<Tag[]>([]);
   const [loadingTags, setLoadingTags] = useState(false);
+  // One Tags dialog (create/edit + bulk tag) for org admins on their own board.
+  const canManageTags = !isActiveBoards && activeTenant?.orgRole === 'admin';
+  const [tagsDialogOpen, setTagsDialogOpen] = useState(false);
+  // Spreadsheet and calendar have no column footers to track from.
+  const showHeaderTrack = !isActiveBoards && !isPublic && (view === 'spreadsheet' || view === 'calendar');
 
   const loadTags = useCallback(async () => {
     if (!activeTenant) {
@@ -54,7 +61,7 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
     }
     setLoadingTags(true);
     try {
-      setTags(await getAllTags(activeTenant.tenantId));
+      setTags(await getTagsAction({ tenantId: activeTenant.tenantId }));
     } catch (error) {
       console.error('Failed to load tags:', error);
     } finally {
@@ -114,7 +121,24 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  // One bill_search event per distinct query the user typed, once typing has
+  // settled. Only typed queries count — a query restored from storage on mount
+  // is not a new search.
+  const track = useTrack();
+  const userTypedRef = useRef(false);
+  const lastTrackedQuery = useRef<string | null>(null);
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!userTypedRef.current || !q || lastTrackedQuery.current === q) return;
+    const timer = setTimeout(() => {
+      lastTrackedQuery.current = q;
+      track('bill_search', { query: q, resultCount: searchBillsLocal(bills, q).length });
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [searchQuery, bills, track]);
+
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    userTypedRef.current = true;
     setSearchQuery(event.target.value);
   };
 
@@ -140,19 +164,31 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
     setDeadFilter('all');
   };
 
-  // Chips-row variant also resets archived (the popover handles that itself).
+  // Chips-row variant also resets archived (the popover handles that itself)
+  // and the search: on phones the search box is tucked inside the Filters
+  // panel, so leaving it would keep the board narrowed by a query nobody can
+  // see once the chips are gone. On desktop it's "all" too, in plain view.
   const clearAllFilters = () => {
     clearPopoverFilters();
+    setSearchQuery('');
     if (!isPublic && showArchived) {
       toggleShowArchived();
     }
   };
 
-  const filterControls = (
+  // Phones put the search inside the filter panel, so its Clear All clears the
+  // search too (desktop's search box sits in plain view and keeps its own).
+  const clearMobileFilters = () => {
+    clearPopoverFilters();
+    setSearchQuery('');
+  };
+
+  const renderFilterControls = (mobile: boolean) => (
     <TagFilterList
       tags={effectiveTags}
       loadingTags={isActiveBoards ? false : loadingTags}
-      onTagsChanged={isActiveBoards ? () => {} : loadTags}
+      onManageTags={canManageTags ? () => setTagsDialogOpen(true) : undefined}
+      merged={mobile}
       selectedTagIds={selectedTagIds}
       onTagToggle={handleTagToggle}
       selectedYears={selectedYears}
@@ -163,24 +199,35 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
       showArchivedFilter={!isActiveBoards && !isPublic}
       showArchived={showArchived}
       onShowArchivedChange={toggleShowArchived}
-      onClearFilters={clearPopoverFilters}
+      onClearFilters={mobile ? clearMobileFilters : clearPopoverFilters}
+      searchSlot={mobile ? renderSearchInput(mobileSearchRef, false) : undefined}
+      scopeSlot={mobile && !isActiveBoards && activeTenant ? (
+        <div className="space-y-1.5">
+          <h4 className="text-xs font-medium text-muted-foreground">VIEWING</h4>
+          <ViewScopeToggle className="w-full [&>button]:min-w-0 [&>button]:flex-1 [&>button]:justify-center" />
+        </div>
+      ) : undefined}
+      searchActive={mobile && searchQuery.trim() !== ''}
+      triggerClassName={mobile ? 'h-8 px-2.5' : undefined}
     />
   );
 
-  const renderSearchInput = (ref: React.RefObject<HTMLInputElement>, withHint: boolean) => (
+  // `desktop` adds the ⌘K hint and the full placeholder; the phone copy lives
+  // in the narrow filter panel, where only a short placeholder fits.
+  const renderSearchInput = (ref: React.RefObject<HTMLInputElement>, desktop: boolean) => (
     <div className="relative flex-1 max-w-xl">
       <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
       <Input
         ref={ref}
         type="search"
-        placeholder="Search bills by number, title, or keyword..."
-        className={withHint ? 'pl-9 pr-16' : 'pl-9'}
+        placeholder={desktop ? 'Search bills by number, title, or keyword...' : 'Bill number, title, or keyword'}
+        className={desktop ? 'pl-9 pr-16' : 'pl-9'}
         value={searchQuery}
         onChange={handleSearchChange}
         aria-label="Search bills"
       />
-      {withHint && (
-        <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+      {desktop && (
+        <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
           {shortcutHint}
         </kbd>
       )}
@@ -189,24 +236,23 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
 
   return (
     <div className="border-b bg-white shadow-md">
-      {/* Mobile: search + filter + action row. */}
-      <div className="md:hidden flex items-center gap-2 p-2 px-4">
-        {renderSearchInput(mobileSearchRef, false)}
-        {filterControls}
-        {!isActiveBoards && !isPublic && (
-          <>
+      {/* Mobile: one Trello-style toolbar row — phase jump pills, then
+          Filters pinned right (search lives inside its panel). Tracking lives
+          in each column's footer; spreadsheet and calendar have no columns
+          (and no pills), so Track Bill takes that slot there. Export is in
+          the avatar menu. */}
+      <div className="md:hidden flex items-center gap-2 px-3 py-2">
+        <div className="min-w-0 flex-1">
+          {phaseScrollAvailable && <KanbanPillStrip onScrollTo={scrollToPhase} />}
+          {showHeaderTrack && (
             <TrackBillDialog>
-              <Button size="icon" className="shrink-0" aria-label="Track a new bill">
-                <UserPlus className="h-4 w-4" />
+              <Button size="sm" className="h-8 px-2.5">
+                <UserPlus /> Track Bill
               </Button>
             </TrackBillDialog>
-            <ExportCsvDialog>
-              <Button variant="outline" size="icon" className="shrink-0" aria-label="Export bills (CSV or Excel)">
-                <Download className="h-4 w-4" />
-              </Button>
-            </ExportCsvDialog>
-          </>
-        )}
+          )}
+        </div>
+        {renderFilterControls(true)}
       </div>
 
       {/* Desktop */}
@@ -227,34 +273,34 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
         {/* Find group: search + filters narrow the same result set */}
         <div className="flex items-center gap-2 flex-1">
           {renderSearchInput(desktopSearchRef, true)}
-          {filterControls}
+          {renderFilterControls(false)}
         </div>
 
-        <div className="flex items-center gap-2 ml-auto">
-          {!isActiveBoards && !isPublic && (
-            <>
-              {/* Track a bill: opens a dialog that sends the user to the search
-                  page, where bills are found and tracked in one click. */}
-              <TrackBillDialog />
-              {/* LEGACY FEATURE — "Manage Bills" button. This dates from when AI
-                  was used to add certain types of bills to an org's liking. We are
-                  not implementing this feature further, so it's hidden for now. */}
-              {/* {canAddRemoveBills && <NewBillButton />} */}
-              <TooltipProvider delayDuration={300}>
-                <Tooltip>
-                  <ExportCsvDialog>
-                    <TooltipTrigger asChild>
-                      <Button variant="outline" size="icon" aria-label="Export bills (CSV or Excel)">
-                        <Download className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                  </ExportCsvDialog>
-                  <TooltipContent>Export bills (CSV / Excel)</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </>
-          )}
-        </div>
+        {/* Action group, pinned right. Tags changes the org's data rather than
+            narrowing the view, so it sits apart from search + filters. Track
+            Bill only shows where there are no kanban columns (spreadsheet,
+            calendar): on the board, each column's footer is the track action. */}
+        {(canManageTags || showHeaderTrack) && (
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {showHeaderTrack && <TrackBillDialog />}
+            {canManageTags && (
+              <Button
+                onClick={() => setTagsDialogOpen(true)}
+                className="shrink-0 gap-1 [&_svg]:size-[18px] bg-olive-dark text-white hover:bg-olive-dark/90 hover:text-white"
+              >
+                <Tags className='mr-1 h-12 w-12' />
+                Tags
+              </Button>
+            )}
+          </div>
+        )}
+
+        {/* No header Export button: export lives in the avatar menu, the same
+            on desktop and phones. */}
+        {/* LEGACY FEATURE — "Manage Bills" button. This dates from when AI
+            was used to add certain types of bills to an org's liking. We are
+            not implementing this feature further, so it's hidden for now. */}
+        {/* {canAddRemoveBills && <NewBillButton />} */}
       </div>
 
       <FilterChipsRow
@@ -269,6 +315,16 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
         onShowArchivedChange={toggleShowArchived}
         onClearAll={clearAllFilters}
       />
+
+      {canManageTags && (
+        <TagsDialog
+          isOpen={tagsDialogOpen}
+          onClose={() => {
+            setTagsDialogOpen(false);
+            loadTags(); // new/renamed tags show up in Filters and the chips row
+          }}
+        />
+      )}
     </div>
   );
 }
