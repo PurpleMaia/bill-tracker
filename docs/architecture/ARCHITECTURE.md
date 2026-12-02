@@ -143,7 +143,7 @@ src/
 │   ├── embed/[slug]/           Public board in an iframe-friendly shell
 │   ├── login/ register/ reset-password/ verify-email/ learn/
 │   ├── actions/                Server Actions ('use server'), one file per domain (19)
-│   └── api/                    REST route handlers (59 route files)
+│   └── api/                    REST route handlers (60 route files)
 │
 ├── components/                 React components by area
 │   ├── ui/                     shadcn/ui primitives
@@ -737,6 +737,10 @@ Things worth knowing about a few of these:
   arrive at `POST /api/events` by `sendBeacon`, which always answers 204.
 - **Rate limiting** is an in-memory fixed window (`lib/core/ratelimit-memory.ts`),
   so limits are per server process.
+- **Health check.** `GET /api/health` is public and unauthenticated, for uptime
+  monitors. It runs one cheap query (`pingDatabase` in `db/queries/health.ts`)
+  and answers 200 `{ status: 'ok', database: 'ok' }`, or 503 when Postgres is
+  unreachable or slower than 5 seconds. It reports nothing else by design.
 
 The dated design documents in `docs/superpowers/specs/` record why each feature
 was built the way it was. They describe the plan at the time, not necessarily
