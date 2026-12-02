@@ -363,7 +363,7 @@ createSession(userId)
    │  random token → SHA-256 → stored in sessions.session_token
    │  expires in 7 days
    ▼
-Set-Cookie: the raw token, HttpOnly                 src/lib/auth/cookies.ts
+Set-Cookie: the raw token, HttpOnly (+ Secure in prod)              src/lib/auth/cookies.ts
 ```
 
 Each later request sends the cookie. `validateSession` hashes it and looks up
