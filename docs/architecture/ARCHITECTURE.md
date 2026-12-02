@@ -752,9 +752,14 @@ Things worth knowing about a few of these:
   - Privacy: `scrubEvent` in `lib/core/error-scrub.ts` runs on every report and
     removes the user, cookies, headers, request body, query strings (invite and
     reset tokens) and email addresses. Of a `console.error` call only the
-    first argument (the label) is sent; values logged after it are dropped, so
-    write `console.error('Label:', value)` and never build personal data into
-    the label itself. Tracing and session replay are off.
+    first argument (the label) is sent; plain values logged after it are
+    dropped, so write `console.error('Label:', value)` and never build personal
+    data into the label itself. The exception is an `Error` object: when one is
+    logged, its type, message and stack trace are sent (emails redacted),
+    because the message is what makes the report usable. So never put personal
+    data in an error message you throw, and be aware that database and upstream
+    errors are sent with whatever text they carry. Tracing and session replay
+    are off.
   - Each report is labelled with the hostname of `NEXT_PUBLIC_APP_URL`, which
     is how production and dev are told apart.
 - **Health check.** `GET /api/health` is public and unauthenticated, for uptime

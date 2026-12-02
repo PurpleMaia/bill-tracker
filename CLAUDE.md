@@ -32,7 +32,7 @@ summaries, `bill_introducers`).
 - **UI:** shadcn/ui + Tailwind CSS
 - **Drag-and-drop:** @hello-pangea/dnd
 - **Testing:** Vitest
-- **Error tracking:** Sentry SDK reporting to Better Stack (`src/services/error-tracking.ts`, `src/instrumentation.ts`, `src/instrumentation-client.ts`). Off unless `NEXT_PUBLIC_SENTRY_DSN` is set. Every report passes through `scrubEvent` (`src/lib/core/error-scrub.ts`); server `console.error` calls are reported (first argument only), so log expected outcomes with `console.warn` and keep personal data out of the first argument.
+- **Error tracking:** Sentry SDK reporting to Better Stack (`src/services/error-tracking.ts`, `src/instrumentation.ts`, `src/instrumentation-client.ts`). Off unless `NEXT_PUBLIC_SENTRY_DSN` is set. Every report passes through `scrubEvent` (`src/lib/core/error-scrub.ts`); server `console.error` calls are reported (the first argument, plus the type, message and stack trace of any `Error` logged with it; other values are dropped), so log expected outcomes with `console.warn` and keep personal data out of the first argument and out of thrown error messages.
 - **AI:** OpenAI (`src/services/llm.ts`) for bill-status classification and version/report summaries. Prompts live in `src/lib/ai/summary-prompts.ts`. Config via `OPENAI_API_KEY` / `OPENAI_BASE_URL`, with the model name in `VLLM` or `LLM` (nothing is generated if neither is set).
 
 ## Commands

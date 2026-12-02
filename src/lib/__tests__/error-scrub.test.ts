@@ -108,6 +108,22 @@ describe('scrubEvent', () => {
     expect(out.exception?.values?.[0].value).toBe('No auth key for user ID:');
   });
 
+  it('keeps the message of an Error logged through console.error, minus emails and other arguments', () => {
+    // The SDK reports the Error itself here: no joined message, the error text is the exception value.
+    const event: ScrubbableEvent = {
+      logger: 'console',
+      extra: { arguments: ['Registration error:', { name: 'Error' }, 'jdoe'] },
+      exception: {
+        values: [{ type: 'Error', value: 'connect ECONNREFUSED for a@example.org', stacktrace: { frames: [] } }],
+      },
+    };
+    const out = scrubEvent(event);
+
+    expect(out.message).toBe('Registration error:');
+    expect(out.exception?.values?.[0].value).toBe('connect ECONNREFUSED for [email]');
+    expect(JSON.stringify(out)).not.toMatch(/jdoe|example\.org/);
+  });
+
   it('redacts an email written into a console label', () => {
     const out = scrubEvent({
       logger: 'console',

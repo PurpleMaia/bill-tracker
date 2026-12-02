@@ -15,6 +15,13 @@
  * What is kept: the error type, message, stack trace, the request method and
  * path, and navigation/network breadcrumbs (with their URLs cleaned the same
  * way). Console breadcrumbs are dropped.
+ *
+ * Known limit, kept on purpose: when an `Error` object is passed to
+ * `console.error`, the SDK reports that error itself, and its message is sent
+ * with only emails redacted. The message is what makes a report usable, so it
+ * is not replaced by the label. Whatever a database or upstream error puts in
+ * its message therefore leaves the app; do not throw errors whose message
+ * holds personal data.
  */
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
