@@ -2,10 +2,7 @@
 
 import { useMemo } from 'react';
 import { generateHTML } from '@tiptap/core';
-import StarterKit from '@tiptap/starter-kit';
-import Underline from '@tiptap/extension-underline';
-import TextStyle from '@tiptap/extension-text-style';
-import FontFamily from '@tiptap/extension-font-family';
+import { testimonyExtensions } from '@/lib/testimony/tiptap-extensions';
 import type { TestimonyMeta } from '@/lib/testimony-export/blocks';
 import { composeHeaderLines } from '@/lib/testimony-export/blocks';
 import { cn } from '@/lib/core/utils';
@@ -18,12 +15,7 @@ interface TestimonyPreviewProps {
 export function TestimonyPreview({ meta, contentJson }: TestimonyPreviewProps) {
   const bodyHtml = useMemo(() => {
     try {
-      return generateHTML(contentJson as Record<string, unknown>, [
-        StarterKit.configure({ blockquote: false, codeBlock: false, code: false, horizontalRule: false }),
-        Underline,
-        TextStyle,
-        FontFamily,
-      ]);
+      return generateHTML(contentJson as Record<string, unknown>, testimonyExtensions);
     } catch {
       return '<p></p>';
     }
