@@ -20,6 +20,9 @@
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const REDACTED_EMAIL = '[email]';
 
+/** Context keys that hold a URL or path (`request_path`, `url`, …). */
+const URL_LIKE_KEY = /url|path/i;
+
 /** Breadcrumb `data` keys that hold a URL. */
 const URL_KEYS = ['url', 'from', 'to'] as const;
 
@@ -36,6 +39,8 @@ export interface ScrubbableEvent {
     data?: unknown;
     [key: string]: unknown;
   };
+  /** Extra context blocks, e.g. `contexts.nextjs.request_path` on uncaught request errors. */
+  contexts?: Record<string, Record<string, unknown> | undefined>;
   exception?: { values?: Array<{ value?: string; [key: string]: unknown }> };
   breadcrumbs?: Array<{ category?: string; message?: string; data?: Record<string, unknown>; [key: string]: unknown }>;
   extra?: Record<string, unknown>;
@@ -69,6 +74,17 @@ export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
     delete event.request.query_string;
     if (typeof event.request.url === 'string') {
       event.request.url = stripUrlQuery(event.request.url);
+    }
+  }
+
+  // Context blocks repeat the request URL (Next.js puts the full path, query
+  // string included, in `contexts.nextjs.request_path`).
+  for (const context of Object.values(event.contexts ?? {})) {
+    if (!context || typeof context !== 'object') continue;
+    for (const [key, value] of Object.entries(context)) {
+      if (typeof value === 'string' && URL_LIKE_KEY.test(key)) {
+        context[key] = redactEmails(stripUrlQuery(value));
+      }
     }
   }
 

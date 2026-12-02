@@ -136,6 +136,26 @@ describe('scrubEvent', () => {
     expect(out.extra).toEqual({ route: '/api/bills' });
   });
 
+  it('strips the query string from URL and path fields in contexts', () => {
+    const out = scrubEvent({
+      contexts: {
+        nextjs: {
+          request_path: '/reset-password?token=SECRET',
+          router_kind: 'App Router',
+          router_path: '/reset-password',
+        },
+        other: { url: 'https://x.org/register?invite=SECRET#top', count: 3 },
+        empty: undefined,
+      },
+    });
+
+    expect(out.contexts).toEqual({
+      nextjs: { request_path: '/reset-password', router_kind: 'App Router', router_path: '/reset-password' },
+      other: { url: 'https://x.org/register', count: 3 },
+      empty: undefined,
+    });
+  });
+
   it('handles an event with none of the optional parts', () => {
     expect(scrubEvent({})).toEqual({});
   });
