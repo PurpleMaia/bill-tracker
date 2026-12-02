@@ -126,6 +126,11 @@ export async function POST(req: NextRequest) {
       }
     );
   } catch (error: any) {
+    // Expected outcomes (e.g. the email or username is taken, 409) are not
+    // failures: answer with their own status and keep them out of the error log.
+    if (typeof error?.statusCode === 'number' && error.statusCode < 500) {
+      return NextResponse.json({ error: error.message }, { status: error.statusCode });
+    }
     console.error('Registration error:', error);
     return NextResponse.json({ error: error?.message ?? 'Registration failed' }, { status: 500 });
   }

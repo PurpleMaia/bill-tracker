@@ -126,6 +126,7 @@ so where they disagree with it, trust this text and the code.
 | Validation | Zod |
 | AI | OpenAI SDK (`src/services/llm.ts`), any OpenAI-compatible endpoint |
 | Email | Resend (`src/services/email.ts`) |
+| Error tracking | Sentry SDK reporting to Better Stack (`src/services/error-tracking.ts`), off unless `NEXT_PUBLIC_SENTRY_DSN` is set |
 | Rich text | Tiptap (testimony editor) |
 | Exports | `pdfmake` and `docx` (testimony), `xlsx` and `csv-writer` (bill lists) |
 | Bill diffing | `hawaii-bill-diff` |
@@ -186,6 +187,7 @@ src/
 │   ├── email.ts                Resend
 │   ├── scraper.ts              bill-scraper client
 │   ├── google-oauth.ts, oauth/ Google sign-in behind a provider registry
+│   ├── error-tracking.ts       Error-tracking SDK settings (shared by server and browser)
 │   └── bill-html.ts, bill-diff.ts   Fetch and diff bill text from capitol.hawaii.gov
 │
 ├── types/                      Shared TypeScript types (legislation, user, tenant, …)
@@ -737,6 +739,29 @@ Things worth knowing about a few of these:
   arrive at `POST /api/events` by `sendBeacon`, which always answers 204.
 - **Rate limiting** is an in-memory fixed window (`lib/core/ratelimit-memory.ts`),
   so limits are per server process.
+- **Error tracking** sends crashes to Better Stack through the Sentry SDK. It is
+  off unless `NEXT_PUBLIC_SENTRY_DSN` is set (a build-time value, like every
+  `NEXT_PUBLIC_*`).
+  - Server: `src/instrumentation.ts` reports uncaught request errors and every
+    `console.error`, because routes and actions catch their own errors, log
+    them and answer 500. An expected outcome (wrong password, duplicate
+    sign-up) must log with `console.warn`, not `console.error`, or it is
+    reported as an error.
+  - Browser: `src/instrumentation-client.ts` reports uncaught errors and
+    unhandled rejections; `src/app/global-error.tsx` is the crash screen.
+  - Privacy: `scrubEvent` in `lib/core/error-scrub.ts` runs on every report and
+    removes the user, cookies, headers, request body, query strings (invite and
+    reset tokens) and email addresses. Of a `console.error` call only the
+    first argument (the label) is sent; plain values logged after it are
+    dropped, so write `console.error('Label:', value)` and never build personal
+    data into the label itself. The exception is an `Error` object: when one is
+    logged, its type, message and stack trace are sent (emails redacted),
+    because the message is what makes the report usable. So never put personal
+    data in an error message you throw, and be aware that database and upstream
+    errors are sent with whatever text they carry. Tracing and session replay
+    are off.
+  - Each report is labelled with the hostname of `NEXT_PUBLIC_APP_URL`, which
+    is how production and dev are told apart.
 - **Health check.** `GET /api/health` is public and unauthenticated, for uptime
   monitors. It runs one cheap query (`pingDatabase` in `db/queries/health.ts`)
   and answers 200 `{ status: 'ok', database: 'ok' }`, or 503 when Postgres is
