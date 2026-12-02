@@ -32,7 +32,7 @@ export type TrackInput = {
 // would otherwise slip several times the cap past it.
 const utf8 = new TextEncoder();
 const propsSchema = z
-  .record(z.unknown())
+  .record(z.string(), z.unknown())
   .refine((p) => utf8.encode(JSON.stringify(p)).length <= MAX_PROPS_BYTES, 'props too large');
 
 const clientEventSchema = z.object({
