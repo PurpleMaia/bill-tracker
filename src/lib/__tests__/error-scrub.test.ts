@@ -70,20 +70,65 @@ describe('scrubEvent', () => {
     });
   });
 
-  it('cleans breadcrumb URLs, messages and console arguments', () => {
+  it('cleans breadcrumb URLs and messages, and drops console breadcrumbs', () => {
     const out = scrubEvent({
       breadcrumbs: [
         { category: 'fetch', data: { url: '/api/auth/reset-password?token=abc', status_code: 500 } },
         { category: 'navigation', data: { from: '/login?next=/tracker', to: '/tracker#top' } },
-        { category: 'console', message: 'failed for a@example.org', data: { arguments: [{ secret: 1 }] } },
+        { category: 'ui.click', message: 'button for a@example.org' },
+        { category: 'console', message: 'Password mismatch for user: jdoe', data: { arguments: ['jdoe'] } },
       ],
     });
 
     expect(out.breadcrumbs).toEqual([
       { category: 'fetch', data: { url: '/api/auth/reset-password', status_code: 500 } },
       { category: 'navigation', data: { from: '/login', to: '/tracker' } },
-      { category: 'console', message: 'failed for [email]', data: {} },
+      { category: 'ui.click', message: 'button for [email]' },
     ]);
+  });
+
+  it('keeps only the label of a captured console call', () => {
+    const out = scrubEvent({
+      logger: 'console',
+      message: '[createSession] Failed to create session in database for user ID: u_123 jdoe',
+      extra: { arguments: ['[createSession] Failed to create session in database for user ID:', 'u_123', 'jdoe'] },
+    });
+
+    expect(out.message).toBe('[createSession] Failed to create session in database for user ID:');
+    expect(JSON.stringify(out)).not.toMatch(/u_123|jdoe/);
+  });
+
+  it('also cleans the copy of a console message the SDK attaches as an exception', () => {
+    const out = scrubEvent({
+      logger: 'console',
+      message: 'No auth key for user ID: u_123',
+      extra: { arguments: ['No auth key for user ID:', 'u_123'] },
+      exception: { values: [{ type: 'Error', value: 'No auth key for user ID: u_123' }] },
+    });
+    expect(out.exception?.values?.[0].value).toBe('No auth key for user ID:');
+  });
+
+  it('redacts an email written into a console label', () => {
+    const out = scrubEvent({
+      logger: 'console',
+      message: 'Failed to update user status for: a@example.org',
+      extra: { arguments: ['Failed to update user status for: a@example.org'] },
+    });
+    expect(out.message).toBe('Failed to update user status for: [email]');
+  });
+
+  it('replaces a console message whose first argument is not text', () => {
+    const out = scrubEvent({
+      logger: 'console',
+      message: '{ user: "jdoe" }',
+      extra: { arguments: [{ user: 'jdoe' }] },
+    });
+    expect(out.message).toBe('console.error (details removed)');
+  });
+
+  it('leaves a non-console message intact apart from emails', () => {
+    const out = scrubEvent({ message: 'Order 42 failed', extra: { arguments: ['x'] } });
+    expect(out.message).toBe('Order 42 failed');
   });
 
   it('drops raw console arguments from extra and keeps other extra data', () => {

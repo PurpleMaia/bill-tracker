@@ -138,7 +138,7 @@ export async function authenticateUser(identifier: string, password: string): Pr
     ]))
     .executeTakeFirst();      
   if (!userResult) {
-    console.error('[authenticateUser] No user found with identifier:', identifier);
+    console.warn('[authenticateUser] No user found with identifier:', identifier);
     throw Errors.INVALID_CREDENTIALS;
   }
   
@@ -149,15 +149,15 @@ export async function authenticateUser(identifier: string, password: string): Pr
     // For new accounts: check if email is verified (for better error message)
     if (userResult.account_status === 'unverified' || userResult.account_status === 'pending') {
       if (!userResult.email_verified) {
-        console.error('[authenticateUser] Email not verified for user:', userResult.email);
+        console.warn('[authenticateUser] Email not verified for user:', userResult.email);
         // throw Errors.EMAIL_NOT_VERIFIED;
       }
       // Email is verified but account is pending admin approval
-      console.error('[authenticateUser] Email is verified BUT account pending admin approval for user:', userResult.email);
+      console.warn('[authenticateUser] Email is verified BUT account pending admin approval for user:', userResult.email);
       throw Errors.ACCOUNT_INACTIVE;
     }
     // Any other non-active status (denied, etc.)
-    console.error('[authenticateUser] Account not active for user:', userResult.email, 'Status:', userResult.account_status);
+    console.warn('[authenticateUser] Account not active for user:', userResult.email, 'Status:', userResult.account_status);
     throw Errors.ACCOUNT_INACTIVE;
   }
   
@@ -179,7 +179,7 @@ export async function authenticateUser(identifier: string, password: string): Pr
 
   //3. Compares password using bycrypt (hashed)
   if (!keyResult.hashed_password || !(await bcrypt.compare(password, keyResult.hashed_password))) {
-    console.error('[authenticateUser] Password mismatch for user:', identifier);
+    console.warn('[authenticateUser] Password mismatch for user:', identifier);
     throw Errors.INVALID_CREDENTIALS;
   }
 
@@ -208,7 +208,7 @@ export async function registerUser(
       .executeTakeFirst();
 
     if (existingUser) {
-      console.error('[registerUser] User already exists with email or username:', email, username);
+      console.warn('[registerUser] User already exists with email or username:', email, username);
       throw Errors.USER_ALREADY_EXISTS;
     }
 

@@ -7,11 +7,14 @@
  *    and testimony text travel in these;
  *  - query strings and URL fragments: invite and password-reset tokens live in
  *    them (`/register?invite=…`, `/reset-password?token=…`);
- *  - raw console arguments: whole objects logged next to an error;
+ *  - everything after the first argument of a captured `console.error`: the
+ *    first is the fixed label, the rest are the values logged beside it
+ *    (usernames, ids, whole objects);
  *  - email addresses anywhere in the remaining text.
  *
  * What is kept: the error type, message, stack trace, the request method and
- * path, and breadcrumbs (with their URLs cleaned the same way).
+ * path, and navigation/network breadcrumbs (with their URLs cleaned the same
+ * way). Console breadcrumbs are dropped.
  */
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
@@ -22,6 +25,8 @@ const URL_KEYS = ['url', 'from', 'to'] as const;
 
 export interface ScrubbableEvent {
   user?: unknown;
+  /** `'console'` when the report came from a captured console call. */
+  logger?: string;
   message?: string;
   request?: {
     url?: string;
@@ -32,7 +37,7 @@ export interface ScrubbableEvent {
     [key: string]: unknown;
   };
   exception?: { values?: Array<{ value?: string; [key: string]: unknown }> };
-  breadcrumbs?: Array<{ message?: string; data?: Record<string, unknown>; [key: string]: unknown }>;
+  breadcrumbs?: Array<{ category?: string; message?: string; data?: Record<string, unknown>; [key: string]: unknown }>;
   extra?: Record<string, unknown>;
   [key: string]: unknown;
 }
@@ -50,6 +55,11 @@ export function stripUrlQuery(url: string): string {
 
 /** Returns the same event object, cleaned in place. */
 export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
+  // Console output from earlier in the request can hold anything that was logged.
+  if (event.breadcrumbs) {
+    event.breadcrumbs = event.breadcrumbs.filter((crumb) => crumb.category !== 'console');
+  }
+
   delete event.user;
 
   if (event.request) {
@@ -59,6 +69,19 @@ export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
     delete event.request.query_string;
     if (typeof event.request.url === 'string') {
       event.request.url = stripUrlQuery(event.request.url);
+    }
+  }
+
+  // A captured console call arrives with every argument joined into the message.
+  // Keep only the first one: `console.error('Label:', username)` -> `Label:`.
+  if (event.logger === 'console') {
+    const joined = event.message;
+    const first = Array.isArray(event.extra?.arguments) ? event.extra.arguments[0] : undefined;
+    const label = typeof first === 'string' ? first.trim() : 'console.error (details removed)';
+    event.message = label;
+    // With stack traces attached, the SDK repeats the joined text as an exception.
+    for (const exception of event.exception?.values ?? []) {
+      if (joined !== undefined && exception.value === joined) exception.value = label;
     }
   }
 
@@ -77,8 +100,6 @@ export function scrubEvent<T extends ScrubbableEvent>(event: T): T {
       crumb.message = redactEmails(crumb.message);
     }
     if (crumb.data) {
-      // Console breadcrumbs keep the logged values here.
-      delete crumb.data.arguments;
       for (const key of URL_KEYS) {
         const value = crumb.data[key];
         if (typeof value === 'string') crumb.data[key] = redactEmails(stripUrlQuery(value));

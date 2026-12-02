@@ -744,15 +744,17 @@ Things worth knowing about a few of these:
   `NEXT_PUBLIC_*`).
   - Server: `src/instrumentation.ts` reports uncaught request errors and every
     `console.error`, because routes and actions catch their own errors, log
-    them and answer 500. Expected 4xx (`ApiError`) paths do not log, so they
-    are not reported.
+    them and answer 500. An expected outcome (wrong password, duplicate
+    sign-up) must log with `console.warn`, not `console.error`, or it is
+    reported as an error.
   - Browser: `src/instrumentation-client.ts` reports uncaught errors and
     unhandled rejections; `src/app/global-error.tsx` is the crash screen.
   - Privacy: `scrubEvent` in `lib/core/error-scrub.ts` runs on every report and
     removes the user, cookies, headers, request body, query strings (invite and
-    reset tokens) and email addresses. Tracing and session replay are off. If
-    you log an object with `console.error`, only its text form is sent, so
-    never put secrets or testimony text in an error message.
+    reset tokens) and email addresses. Of a `console.error` call only the
+    first argument (the label) is sent; values logged after it are dropped, so
+    write `console.error('Label:', value)` and never build personal data into
+    the label itself. Tracing and session replay are off.
   - Each report is labelled with the hostname of `NEXT_PUBLIC_APP_URL`, which
     is how production and dev are told apart.
 - **Health check.** `GET /api/health` is public and unauthenticated, for uptime

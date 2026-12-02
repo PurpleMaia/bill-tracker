@@ -14,7 +14,8 @@ export async function register() {
     integrations: [
       // Routes and actions catch their own errors, log them with console.error
       // and answer 500, so nothing reaches the uncaught-error hook below. Report
-      // those logged errors too; expected 4xx (ApiError) paths do not log.
+      // those logged errors too. An expected outcome (wrong password, duplicate
+      // sign-up) must log with console.warn, or it is reported as an error.
       Sentry.captureConsoleIntegration({ levels: ['error'] }),
     ],
   });
