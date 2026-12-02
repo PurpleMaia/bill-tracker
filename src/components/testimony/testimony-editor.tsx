@@ -1,10 +1,7 @@
 'use client';
 
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import Underline from '@tiptap/extension-underline';
-import TextStyle from '@tiptap/extension-text-style';
-import FontFamily from '@tiptap/extension-font-family';
+import { testimonyExtensions } from '@/lib/testimony/tiptap-extensions';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -78,14 +75,12 @@ function MarkButton({
 
 export function TestimonyEditor({ initialContent, onChange }: TestimonyEditorProps) {
   const editor = useEditor({
-    extensions: [
-      StarterKit.configure({ blockquote: false, codeBlock: false, code: false, horizontalRule: false }),
-      Underline,
-      TextStyle,
-      FontFamily,
-    ],
+    extensions: testimonyExtensions,
     content: (initialContent as object) ?? '',
     immediatelyRender: false,
+    // v3 stopped re-rendering on every transaction by default; the toolbar reads
+    // editor.isActive() during render, so without this its buttons go stale.
+    shouldRerenderOnTransaction: true,
     onUpdate: ({ editor: instance }) => onChange(instance.getJSON()),
     editorProps: {
       attributes: {
