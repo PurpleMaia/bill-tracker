@@ -32,6 +32,7 @@ summaries, `bill_introducers`).
 - **UI:** shadcn/ui + Tailwind CSS
 - **Drag-and-drop:** @hello-pangea/dnd
 - **Testing:** Vitest
+- **Error tracking:** Sentry SDK reporting to Better Stack (`src/services/error-tracking.ts`, `src/instrumentation.ts`, `src/instrumentation-client.ts`). Off unless `NEXT_PUBLIC_SENTRY_DSN` is set. Every report passes through `scrubEvent` (`src/lib/core/error-scrub.ts`); server `console.error` calls are reported, so keep personal data out of error messages.
 - **AI:** OpenAI (`src/services/llm.ts`) for bill-status classification and version/report summaries. Prompts live in `src/lib/ai/summary-prompts.ts`. Config via `OPENAI_API_KEY` / `OPENAI_BASE_URL`, with the model name in `VLLM` or `LLM` (nothing is generated if neither is set).
 
 ## Commands
@@ -134,7 +135,8 @@ src/
     types.ts        # Generated Kysely DB types
     queries/        # THE data-access layer — all Kysely queries live here (the single source of truth)
   services/         # EXTERNAL-integration wrappers ONLY: llm.ts, email.ts (Resend), scraper.ts,
-                    #   google-oauth.ts + oauth/ (provider registry), bill-html.ts, bill-diff.ts
+                    #   google-oauth.ts + oauth/ (provider registry), bill-html.ts, bill-diff.ts,
+                    #   error-tracking.ts (Sentry SDK settings)
   types/            # TypeScript type definitions
 ```
 
