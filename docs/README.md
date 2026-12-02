@@ -29,6 +29,7 @@ in the same pull request.
 | [`logic/board-population/role-views.md`](logic/board-population/role-views.md) | What each kind of user can see and do |
 | [`capitol-api-reference.md`](capitol-api-reference.md) | The Hawaiʻi Capitol website API (spec in `src/data/v1.json`). Reference only: the app does not call this API |
 | [`playbooks/dependabot-automerge-playbook.md`](playbooks/dependabot-automerge-playbook.md) | How Dependabot security PRs are tested, reviewed, and auto-merged (`.docx` is an export of the same text) |
+| [`playbooks/uptime-monitoring.md`](playbooks/uptime-monitoring.md) | The `/api/health` endpoint, the Better Stack monitors that call it, and what to do when an alert fires |
 
 ## Diagrams
 
