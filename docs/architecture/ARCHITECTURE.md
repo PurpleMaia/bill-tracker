@@ -523,7 +523,7 @@ of confusion.
 | `bills.bill_status` (public) | `recomputeDerivedStatus()`; also the no-tenant branch of `updateBillStatus` and `scripts/reclassify-dead-bills.ts` | See below |
 | `bills.dead` | `scripts/update-dead-flags.ts`, `scripts/reclassify-dead-bills.ts` | Only when someone runs the script |
 | `bills.current_committee` | `recomputeCurrentCommittee` in `db/queries/legislator-links.ts` | After any status change made in this app, and from the dead-flag sweep and backfill scripts |
-| `bills.archived` | Nothing in this repo | |
+| `bills.archived` | Migration `000040_archive_2026_bills` (2025 was set by hand) | Once per session, when the Legislature stops serving it. Archived bills can't be scraped: the Refresh button is disabled, column refresh skips them, and bill-scraper answers 409 |
 
 Whether bill-scraper also writes `bills.bill_status`, `dead` or `archived`
 cannot be seen from this repository. Check that repo before assuming.

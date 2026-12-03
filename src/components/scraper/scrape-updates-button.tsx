@@ -1,7 +1,8 @@
 'use client'
 import { useState } from "react"
 import { Button } from "../ui/button"
-import { ListRestart, RefreshCw } from "lucide-react";
+import { Archive, ListRestart, RefreshCw } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "@/hooks/use-toast";
 import { Bill, StatusUpdate } from "@/types/legislation";
 import { scrapeForUpdatesAction } from "@/app/actions/scraper";
@@ -15,6 +16,10 @@ interface Props {
         updates: StatusUpdate[]) => void
 }
 
+/** Why archived bills can't be refreshed (the scraper also refuses them, with a 409). */
+export const ARCHIVED_REFRESH_HINT =
+    "We cannot refresh status updates for bills that are archived."
+
 // NOTE: This component does not save to the database. It only updates the UI optimistically.
 export default function RefreshStatusesButton({ bill, onRefresh } : Props) {
     const [loading, setLoading] = useState<boolean>(false)
@@ -26,16 +31,10 @@ export default function RefreshStatusesButton({ bill, onRefresh } : Props) {
             variant: 'default',
           });
 
-        const result = await scrapeForUpdatesAction(bill.id) // result is the full json
+        try {
+            const result = await scrapeForUpdatesAction(bill.id) // result is the full json
+            if (!result) throw new Error('Empty scrape result')
 
-        if (!result) {
-            console.log('Error scraping individual bill')
-            toast({
-                title: `Error: ${bill.bill_number}`,
-                description: `Could not scrape individual bill for status updates`,
-                variant: 'destructive',
-            });
-        } else {
             // Update the Details Dialog with updates
             onRefresh(
                 result.individualBill.description,
@@ -49,9 +48,34 @@ export default function RefreshStatusesButton({ bill, onRefresh } : Props) {
                 description: `Successfully updated this bill.`,
                 variant: 'default',
               });
+        } catch (error) {
+            console.warn('Could not scrape individual bill', bill.id, error)
+            toast({
+                title: `Error: ${bill.bill_number}`,
+                description: `Could not scrape individual bill for status updates`,
+                variant: 'destructive',
+            });
+        } finally {
             setLoading(false)
         }
     }
+
+    if (bill.archived) {
+        // A disabled button fires no pointer events, so the tooltip hangs off a focusable wrapper.
+        return (
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span tabIndex={0} aria-label={`Refresh unavailable. ${ARCHIVED_REFRESH_HINT}`}>
+                        <Button size="sm" className="px-6 h-9 pointer-events-none" disabled aria-hidden>
+                            <span className="flex items-center gap-2"><Archive />Archived</span>
+                        </Button>
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">{ARCHIVED_REFRESH_HINT}</TooltipContent>
+            </Tooltip>
+        )
+    }
+
     return (
         <>
             <Button

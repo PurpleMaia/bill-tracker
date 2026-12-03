@@ -11,7 +11,7 @@ export type Chamber = 'house' | 'senate';
 export type TrackedFilter = 'all' | 'tracked' | 'untracked';
 
 /** Sessions treated as live. Single source for DEFAULT_FILTERS.years and current_committee. */
-export const LIVE_SESSION_YEARS: number[] = [2027, 2026];
+export const LIVE_SESSION_YEARS: number[] = [2027];
 
 /** What the user picked; 'auto' is resolved to a SortMode by resolveSortMode. */
 export type SortChoice = 'auto' | 'relevance' | 'title';

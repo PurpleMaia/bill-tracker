@@ -174,7 +174,7 @@ organizations relate to bills through `user_bills` / `org_bills`.
 | ai_misclassification_type| enum `AiMisclassification` \| null | `false_negative` \| `false_positive` (feedback)  |
 | food_related             | boolean \| null (Gen.)    | AI-flagged; public users see only food-related bills     |
 | dead                     | boolean (Generated)       | failed (see `dead-bill.ts`). Written by `scripts/update-dead-flags.ts`, run by hand |
-| archived                 | boolean (Generated)       | hidden from default views. Nothing in this repo sets it  |
+| archived                 | boolean (Generated)       | hidden from default views; whole past sessions, set by data migration (2026: `000040`; 2025 was set by hand). The Legislature stops serving archived sessions, so they can't be scraped: Refresh is disabled and bill-scraper refuses them (409) |
 | nickname                 | text \| null              | the nickname the app displays                            |
 | year                     | integer \| null           | session year                                             |
 | created_at               | timestamp \| null (Gen.)  |                                                          |

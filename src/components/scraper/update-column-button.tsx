@@ -30,14 +30,27 @@ export default function RefreshColumnButton({ bills, onRefreshStart, onRefreshEn
             return;
         }
 
-        for (const bill of bills) {
+        // Archived sessions can't be scraped any more (the Legislature stopped serving them).
+        const refreshable = bills.filter((bill) => !bill.archived);
+        if (refreshable.length === 0) {
+            toast({
+                title: "Nothing to refresh",
+                description: "Every bill in this column is from an archived session.",
+            });
+            return;
+        }
+
+        for (const bill of refreshable) {
             toast({
                 title: `Checking ${bill.bill_number}`,
                 description: `Scraping this bill for status updates...`,
                 variant: 'default',
               });
     
-            const result = await scrapeForUpdatesAction(bill.id) // result is the full json
+            const result = await scrapeForUpdatesAction(bill.id).catch((error) => {
+                console.warn('Could not scrape individual bill', bill.id, error)
+                return null
+            }) // result is the full json
     
             if (!result) {
                 console.log('Error scraping individual bill')
