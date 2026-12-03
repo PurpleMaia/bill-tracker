@@ -18,9 +18,16 @@ export function BillDescription({ text }: { text: string | null | undefined }) {
   const long = text.length > CLAMP_THRESHOLD;
 
   return (
-    // No visible heading: it leads the Bill briefing card, whose heading covers it.
-    <section aria-label="What this bill does">
-      <p className={cn('text-[15px] leading-relaxed sm:text-sm', long && !expanded && 'line-clamp-4 sm:line-clamp-none')}>
+    // Leads the bill briefing card, in full-strength text, so it reads before
+    // the procedural facts below it.
+    <section aria-labelledby="bill-description-heading">
+      <h3
+        id="bill-description-heading"
+        className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+      >
+        What this bill does
+      </h3>
+      <p className={cn('text-base leading-relaxed text-foreground sm:text-[15px]', long && !expanded && 'line-clamp-4 sm:line-clamp-none')}>
         {text}
       </p>
       {long && (

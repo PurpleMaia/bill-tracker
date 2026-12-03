@@ -19,6 +19,11 @@ import { NewTabHint } from '@/components/ui/new-tab-hint';
 
 const STEP_ICON = { testimony: PenLine, diff: GitCompare, reports: ScrollText, contact: Phone } as const;
 
+/** Label for one of the card's question-shaped sections. */
+function SectionLabel({ children }: { children: ReactNode }) {
+  return <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{children}</h3>;
+}
+
 export function BillBriefing({
   bill,
   today,
@@ -46,7 +51,7 @@ export function BillBriefing({
    * (a failed bill still gets its "Bill failed" tile).
    */
   compact?: boolean;
-  /** "What this bill does", shown at the top of the card. */
+  /** "What this bill does" — the lead of the card. */
   description?: ReactNode;
 }) {
   const facts = useMemo(() => deriveBriefingFacts(bill, today), [bill, today]);
@@ -56,15 +61,16 @@ export function BillBriefing({
   const enacted = !dead && isEnacted(bill.current_bill_status);
 
   return (
-    <div className="rounded-lg border bg-card p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bill briefing</h3>
-      </div>
-
+    // One card answering, in reading order: what the bill does, where it is,
+    // what has happened, and what you can do. Dashed rules split the answers;
+    // no card-level heading, so the description is the first thing read.
+    <section aria-label="Bill briefing" className="divide-y divide-dashed rounded-lg border bg-card [&>*]:p-4">
       {description}
 
+      <div className="space-y-3">
+      <SectionLabel>Where it&apos;s at</SectionLabel>
       {/* Progress through the legislative pipeline */}
-      <div data-bill-tour="stage">
+      <div data-bill-tour="stage" className="!mt-0">
         <TooltipProvider delayDuration={100}>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -98,23 +104,26 @@ export function BillBriefing({
       )}
 
       {(!compact || dead) && (
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div
           data-bill-tour="standing"
           className={cn(
             'rounded-md border p-2.5',
-            dead && 'border-red-300 bg-red-50 sm:col-span-3',
+            dead && 'border-red-300 bg-red-50',
             enacted && cn('border-green-700/30', getColumnPhaseBg(bill.current_bill_status)),
           )}
         >
-          <h4
-            className={cn(
-              'mb-1 text-xs font-semibold uppercase tracking-wide',
-              dead ? 'text-red-700' : enacted ? 'text-green-800' : 'text-primary',
-            )}
-          >
-            {dead ? (deadExplanation?.heading === 'Where did this bill end up?' ? 'Where it ended' : 'Bill failed') : enacted ? 'Signed into law' : 'Where it stands'}
-          </h4>
+          {/* Plain standing needs no heading under "Where it's at"; the two
+              terminal states keep one because the label itself is the news. */}
+          {(dead || enacted) && (
+            <h4
+              className={cn(
+                'mb-1 text-xs font-semibold uppercase tracking-wide',
+                dead ? 'text-red-700' : 'text-green-800',
+              )}
+            >
+              {dead ? (deadExplanation?.heading === 'Where did this bill end up?' ? 'Where it ended' : 'Bill failed') : 'Signed into law'}
+            </h4>
+          )}
           {dead ? (
             <div className="space-y-1.5">
               <p className="text-xs text-red-600">
@@ -142,6 +151,13 @@ export function BillBriefing({
             </p>
           )}
         </div>
+      )}
+      </div>
+
+      {!compact && (
+      <div>
+      <SectionLabel>What&apos;s happened</SectionLabel>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div data-bill-tour="version" className="rounded-md border p-2.5">
           <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">Latest version</h4>
           <p className="inline-flex items-center gap-1 text-xs text-foreground/80">
@@ -204,20 +220,20 @@ export function BillBriefing({
           )}
         </div>
       </div>
-
+      </div>
       )}
 
       {compact && !dead && (
         // Desktop only: on phones the same pitch sits under the Track button.
-        <p className="hidden border-t border-dashed pt-3 text-xs text-muted-foreground sm:block">
+        <p className="hidden text-xs text-muted-foreground sm:block">
           Track this bill to get email updates when it moves, see its committee activity and
           suggested next steps, and put its hearings on your calendar.
         </p>
       )}
 
       {!compact && facts.nextSteps.length > 0 && (
-        <div className="border-t border-dashed pt-3">
-          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Suggested next steps</h4>
+        <div>
+          <SectionLabel>What you can do</SectionLabel>
           <div className="space-y-1.5">
             {facts.nextSteps.map((step, i) => {
               const Icon = STEP_ICON[step.action];
@@ -246,6 +262,6 @@ export function BillBriefing({
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

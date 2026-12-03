@@ -648,9 +648,9 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 <div className="p-4 sm:p-5 space-y-4 sm:space-y-5">
 
                   {/* AI-optional briefing — derived facts render with no AI call.
-                      What the bill is about leads the card — that's what makes
-                      someone care enough to track it; the procedural facts
-                      follow. Keyed so Read more resets per bill. */}
+                      What the bill does leads the card, so it's the first thing
+                      read; where it's at, what happened and what to do follow.
+                      Keyed so Read more resets per bill. */}
                   <BillBriefing
                     bill={billForPanels}
                     today={today}
