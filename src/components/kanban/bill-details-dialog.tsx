@@ -434,7 +434,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     wrapping the badge in the trigger introduced an inline,
                     baseline-aligned button that broke items-center. */}
                 {fiscal && (
-                  <Badge variant="secondary" className="h-5 text-xs">
+                  // Green, not the secondary gray the past-session year badge uses.
+                  <Badge className="h-5 text-xs border-transparent bg-[#d6e8d4] text-[#1e4620] hover:bg-[#d6e8d4]/80">
                     <Term slug="fiscal" variant="chip" billId={bill.id} className="leading-none">
                       Fiscal
                     </Term>
