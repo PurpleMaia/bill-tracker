@@ -7,6 +7,7 @@ describe('session years', () => {
     expect(isPastSessionYear(2025)).toBe(true);
     expect(isPastSessionYear(2026)).toBe(true);
     expect(isPastSessionYear(2027)).toBe(false);
+    expect(isPastSessionYear(2028)).toBe(false);
     expect(isPastSessionYear(null)).toBe(false);
     expect(isPastSessionYear(undefined)).toBe(false);
   });
