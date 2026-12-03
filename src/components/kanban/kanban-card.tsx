@@ -21,7 +21,8 @@ function ChipTooltip({ content, children }: { content: React.ReactNode; children
   );
 }
 import { Sparkles, X, Check, Users, PenLine, UserPlus, Hourglass, AlarmClock, History, Loader2, Plus } from 'lucide-react';
-import { Badge } from '../ui/badge';
+import { SessionYearChip } from '@/components/bills/session-year-chip';
+import { isPastSessionYear } from '@/lib/bills/session-years';
 import { Button } from '@/components/ui/button';
 import { CardTagSelector } from '../tags/card-tag-selector';
 import { getNextDeadline, getDeadlineTier, formatDeadlineStanding } from '@/lib/bills/dead-bill';
@@ -377,12 +378,10 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     <span className="text-xs font-medium tracking-wide text-muted-foreground">
                       {bill.bill_number}
                     </span>
-                    {/* Year only matters when archived (older-session) bills are
-                        mixed into the board — redundant on a single-session view */}
-                    {bill.year && showArchived && (
-                      <Badge variant="secondary" className="text-xs h-5 px-1.5 rounded-md text-muted-foreground">
-                        {bill.year}
-                      </Badge>
+                    {/* A past-session bill is always flagged; a live-session year is
+                        only shown when archived bills are mixed into the board. */}
+                    {(showArchived || isPastSessionYear(bill.year)) && (
+                      <SessionYearChip year={bill.year} />
                     )}
                   </div>
                   {/* Failed cards: always visible (phones have no hover) and

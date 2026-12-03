@@ -19,6 +19,7 @@ import { cn, parseLocalDate, todayHawaii } from '@/lib/core/utils';
 import { FADE_IN } from '@/lib/core/motion';
 import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMemo, useState } from 'react';
 import RefreshStatusesButton from '../scraper/scrape-updates-button';
@@ -425,6 +426,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 <DialogTitle data-bill-tour="number" className="text-lg font-semibold leading-none tracking-tight">
                   {bill.bill_number}
                 </DialogTitle>
+                <SessionYearChip year={bill.year} />
                 {bill.dead && (
                   <Badge variant="destructive" className="text-xs h-5 text-white">Failed</Badge>
                 )}
