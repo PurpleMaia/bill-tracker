@@ -86,6 +86,7 @@ terminal. Nothing in the app grants the platform `sysadmin` role (needed for
 | `LLM` or `VLLM` | The model name sent to that endpoint (`VLLM` wins if both are set) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Verification, password-reset and invite emails |
 | `SCRAPER_API_URL` | Asking `bill-scraper` to fetch or refresh a bill |
+| `SCRAPER_SECRET` | Shared secret sent to `bill-scraper` as `Authorization: Bearer` |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in (hidden unless both are set) |
 | `NEXT_PUBLIC_DATA_TRANSPORT` | `fetch` (default) or `action`; see the architecture guide |
 | `NEXT_PUBLIC_DEMO_DEADLINES` | `1` uses demo session deadlines |

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BillSearchCard } from '@/components/search/bill-search-card';
+import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { TrackButton } from '@/components/search/track-button';
 import { InterestPickerDialog } from './interest-picker-dialog';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -97,6 +98,7 @@ function CompactRecommendation({
           <span className="shrink-0 text-xs font-medium tracking-wide text-muted-foreground">
             {bill.bill_number}
           </span>
+          <SessionYearChip year={bill.year} />
           {bill.dead ? (
             <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-destructive/30 bg-destructive/10 px-2 text-xs font-medium text-destructive">
               Failed

@@ -19,6 +19,7 @@ import { cn, parseLocalDate, todayHawaii } from '@/lib/core/utils';
 import { FADE_IN } from '@/lib/core/motion';
 import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMemo, useState } from 'react';
 import RefreshStatusesButton from '../scraper/scrape-updates-button';
@@ -425,6 +426,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 <DialogTitle data-bill-tour="number" className="text-lg font-semibold leading-none tracking-tight">
                   {bill.bill_number}
                 </DialogTitle>
+                <SessionYearChip year={bill.year} />
                 {bill.dead && (
                   <Badge variant="destructive" className="text-xs h-5 text-white">Failed</Badge>
                 )}
@@ -432,7 +434,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     wrapping the badge in the trigger introduced an inline,
                     baseline-aligned button that broke items-center. */}
                 {fiscal && (
-                  <Badge variant="secondary" className="h-5 text-xs">
+                  // Green, not the secondary gray the past-session year badge uses.
+                  <Badge className="h-5 text-xs border-transparent bg-[#d6e8d4] text-[#1e4620] hover:bg-[#d6e8d4]/80">
                     <Term slug="fiscal" variant="chip" billId={bill.id} className="leading-none">
                       Fiscal
                     </Term>
@@ -645,9 +648,9 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 <div className="p-4 sm:p-5 space-y-4 sm:space-y-5">
 
                   {/* AI-optional briefing — derived facts render with no AI call.
-                      What the bill is about leads the card — that's what makes
-                      someone care enough to track it; the procedural facts
-                      follow. Keyed so Read more resets per bill. */}
+                      What the bill does leads the card, so it's the first thing
+                      read; where it's at, what happened and what to do follow.
+                      Keyed so Read more resets per bill. */}
                   <BillBriefing
                     bill={billForPanels}
                     today={today}
