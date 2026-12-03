@@ -6,6 +6,18 @@ import { limitFixedWindow, retryAfterMs } from '@/lib/core/ratelimit-memory';
 
 const SCRAPER_RATE_LIMIT = { limit: 30, windowMs: 60_000 };
 
+/** JSON headers plus the shared secret the scraper requires (Authorization: Bearer). */
+function scraperHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const secret = process.env.SCRAPER_SECRET;
+  if (secret) {
+    headers.Authorization = `Bearer ${secret}`;
+  } else {
+    console.warn('[SCRAPER] SCRAPER_SECRET is not set; calling the scraper without auth');
+  }
+  return headers;
+}
+
 export async function scrapeForUpdates(billID: string) {
     console.log('[SCRAPER FOR UPDATES] calling scraping service with billID classifier:', billID)
     const rl = limitFixedWindow(`scrape:updates:${billID}`, SCRAPER_RATE_LIMIT.limit, SCRAPER_RATE_LIMIT.windowMs);
@@ -15,7 +27,7 @@ export async function scrapeForUpdates(billID: string) {
     }
     const response = await fetch(`${process.env.SCRAPER_API_URL}/scrape-individual`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: scraperHeaders(),
         body: JSON.stringify({classifier: billID})        
       });
   
@@ -48,7 +60,7 @@ export async function findBill(billURL: string) {
   
     const response = await fetch(`${process.env.SCRAPER_API_URL}/scrape-individual`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: scraperHeaders(),
         body: JSON.stringify({classifier: billURL})    
       });
   
