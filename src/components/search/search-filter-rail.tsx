@@ -20,13 +20,15 @@ import { useLegislatorOptions } from '@/hooks/use-legislator-options';
 import { LegislatorCombobox } from './legislator-combobox';
 import {
   activeFilterCount,
+  LIVE_SESSION_YEARS,
+  PAST_SESSION_YEARS,
   type Chamber,
   type DeadFilter,
   type SearchFilters,
   type TrackedFilter,
 } from '@/lib/bills/search-params';
 
-const YEARS = [2027, 2026];
+const YEARS = [...LIVE_SESSION_YEARS, ...PAST_SESSION_YEARS];
 
 const TRACKED_OPTIONS: { value: TrackedFilter; label: string }[] = [
   { value: 'all', label: 'All bills' },
@@ -126,6 +128,9 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
             />
             <Label htmlFor={`year-${year}`} className="cursor-pointer text-sm font-normal">
               {year}
+              {PAST_SESSION_YEARS.includes(year) && (
+                <span className="ml-1.5 text-xs text-muted-foreground">(past session)</span>
+              )}
             </Label>
           </div>
         ))}

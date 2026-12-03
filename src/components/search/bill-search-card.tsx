@@ -3,7 +3,7 @@
 import React from 'react';
 import { History, Info } from 'lucide-react';
 import { DeadBillInfoPopover } from '@/components/kanban/dead-bill-info-popover';
-import { Badge } from '@/components/ui/badge';
+import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { TrackButton } from './track-button';
 import {
   cn,
@@ -106,14 +106,7 @@ function BillSearchCardComponent({
             <span className="text-xs font-medium tracking-wide text-muted-foreground">
               {highlight(bill.bill_number, query)}
             </span>
-            {bill.year !== null && (
-              <Badge
-                variant="secondary"
-                className="h-4 rounded-md px-1 text-xs text-muted-foreground"
-              >
-                {bill.year}
-              </Badge>
-            )}
+            <SessionYearChip year={bill.year} />
             {bill.dead ? (
               <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-destructive/30 bg-destructive/10 px-2 text-xs font-medium text-destructive">
                 Failed

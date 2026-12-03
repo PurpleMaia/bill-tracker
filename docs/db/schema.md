@@ -32,7 +32,7 @@ gen_random_uuid()`, `DEFAULT now()`), so inserts may omit them.
 - [Bill versions & reports](#bill-versions--reports): `bill_versions`, `committee_reports`
 - [Legislators & committees](#legislators--committees): `legislators`, `committees`, `committee_chairs`, `bill_introducers`, `legislator_contacts`
 - [Testimony](#testimony): `testimonies`
-- [Operational](#operational): `usage_events`, `scraping_stats`, `schema_migrations`
+- [Operational](#operational): `usage_events`, `scraping_stats`, `archived_current_committee_backup`, `schema_migrations`
 - [Foreign keys summary](#foreign-keys-summary)
 - [Enumerated types](#enumerated-types)
 
@@ -174,7 +174,7 @@ organizations relate to bills through `user_bills` / `org_bills`.
 | ai_misclassification_type| enum `AiMisclassification` \| null | `false_negative` \| `false_positive` (feedback)  |
 | food_related             | boolean \| null (Gen.)    | AI-flagged; public users see only food-related bills     |
 | dead                     | boolean (Generated)       | failed (see `dead-bill.ts`). Written by `scripts/update-dead-flags.ts`, run by hand |
-| archived                 | boolean (Generated)       | hidden from default views. Nothing in this repo sets it  |
+| archived                 | boolean (Generated)       | hidden from default views; whole past sessions, set by data migration (2026: `000040`; 2025 was set by hand). The Legislature stops serving archived sessions, so they can't be scraped: Refresh is disabled and bill-scraper refuses them (409). `000041` clears `current_committee` on archived bills (kept in `archived_current_committee_backup` for rollback) |
 | nickname                 | text \| null              | the nickname the app displays                            |
 | year                     | integer \| null           | session year                                             |
 | created_at               | timestamp \| null (Gen.)  |                                                          |
@@ -493,6 +493,15 @@ One row per scrape run (health/telemetry for the ingest job).
 | success          | boolean \| null (Gen.)   |               |
 | error_message    | text \| null             |               |
 | created_at       | timestamp \| null (Gen.) |               |
+
+### archived_current_committee_backup
+The `bills.current_committee` values migration `000041` cleared from archived bills, kept
+only so its down can restore them. Nothing in the app reads it.
+
+| Column            | Type                           | Notes |
+| ----------------- | ------------------------------ | ----- |
+| bill_id           | uuid PK → `bills.id` (cascade) |       |
+| current_committee | text[]                         |       |
 
 ### schema_migrations
 Managed by the `golang-migrate` CLI — **do not edit by hand.**

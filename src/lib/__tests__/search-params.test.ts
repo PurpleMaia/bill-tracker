@@ -96,8 +96,8 @@ describe('normalizeFilters', () => {
     expect(n.stages).toEqual(['simpleScheduled', 'simpleWaiting']);
   });
 
-  it('defaults to the 2027 sim + 2026 live sessions', () => {
-    expect(DEFAULT_FILTERS.years).toEqual([2027, 2026]);
+  it('defaults to the 2027 session only (2026 and 2025 are archived)', () => {
+    expect(DEFAULT_FILTERS.years).toEqual([2027]);
     expect(DEFAULT_FILTERS.deadFilter).toBe('all');
   });
 
@@ -230,8 +230,8 @@ describe('isUuid', () => {
 });
 
 describe('LIVE_SESSION_YEARS', () => {
-  it('is [2027, 2026] and backs DEFAULT_FILTERS.years', () => {
-    expect(LIVE_SESSION_YEARS).toEqual([2027, 2026]);
+  it('is [2027] and backs DEFAULT_FILTERS.years', () => {
+    expect(LIVE_SESSION_YEARS).toEqual([2027]);
     expect(DEFAULT_FILTERS.years).toEqual(LIVE_SESSION_YEARS);
   });
 });

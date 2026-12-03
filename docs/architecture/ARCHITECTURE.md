@@ -523,7 +523,7 @@ of confusion.
 | `bills.bill_status` (public) | `recomputeDerivedStatus()`; also the no-tenant branch of `updateBillStatus` and `scripts/reclassify-dead-bills.ts` | See below |
 | `bills.dead` | `scripts/update-dead-flags.ts`, `scripts/reclassify-dead-bills.ts` | Only when someone runs the script |
 | `bills.current_committee` | `recomputeCurrentCommittee` in `db/queries/legislator-links.ts` | After any status change made in this app, and from the dead-flag sweep and backfill scripts |
-| `bills.archived` | Nothing in this repo | |
+| `bills.archived` | Migration `000040_archive_2026_bills` (2025 was set by hand) | Once per session, when the Legislature stops serving it. Archived bills can't be scraped: the Refresh button is disabled, column refresh skips them, and bill-scraper answers 409 |
 
 Whether bill-scraper also writes `bills.bill_status`, `dead` or `archived`
 cannot be seen from this repository. Check that repo before assuming.
@@ -985,9 +985,15 @@ automatically:
 
 Session years are hard-coded. For a new year, change all of:
 
-- `SESSION_YEARS` in `src/lib/bills/session-years.ts`.
 - `LIVE_SESSION_YEARS` in `src/lib/bills/search-params.ts` and its test.
-- `YEARS` in `src/components/search/search-filter-rail.tsx`.
+  `SESSION_YEARS` (search intro), `RECOMMENDATION_YEARS` (live + past, newest
+  ranked first) and `isPastSessionYear` (the "Past session" chip on cards, the
+  recommendations list and the bill dialog) in `src/lib/bills/session-years.ts`
+  follow it.
+- `PAST_SESSION_YEARS` in `src/lib/bills/search-params.ts` (add the year that just
+  ended; it is offered unticked in the Find Bills session filter).
+- Archive the year that ended with a data migration, like `000040_archive_2026_bills`
+  (and `000041` for its `current_committee`): the Legislature stops serving it.
 - A new `src/data/session-deadlines-<year>.json`, generated from the
   Legislature's calendar PDF by `scripts/parse-session-calendar.ts`, and the
   import in `src/lib/testimony/session-deadlines.ts`.
