@@ -33,6 +33,11 @@ export type Sysrole = "sysadmin" | "user";
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface ArchivedCurrentCommitteeBackup {
+  bill_id: string;
+  current_committee: string[];
+}
+
 export interface AuthKey {
   created_at: Generated<Timestamp | null>;
   google_refresh_token: string | null;
@@ -65,6 +70,7 @@ export interface Bills {
   id: Generated<string>;
   introducer: string | null;
   nickname: string | null;
+  search_vector: Generated<string | null>;
   updated_at: Generated<Timestamp | null>;
   year: number | null;
 }
@@ -345,6 +351,7 @@ export interface UserPreferences {
 }
 
 export interface DB {
+  archived_current_committee_backup: ArchivedCurrentCommitteeBackup;
   auth_key: AuthKey;
   bill_introducers: BillIntroducers;
   bill_tags: BillTags;
