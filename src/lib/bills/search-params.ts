@@ -33,9 +33,10 @@ export interface SearchFilters {
 }
 
 /**
- * 2026 is the live session. Defaulting here (rather than to all 6,126 bills)
- * keeps the first screen relevant; 93% of the corpus is dead and all of 2025
- * is archived. 2027 is the user-testing simulation session (see
+ * Defaults to the live session(s) rather than every bill, to keep the first
+ * screen relevant. 2025 and 2026 are archived (the Legislature no longer serves
+ * their pages) and are offered as past sessions in the filter rail. 2027 is the
+ * user-testing simulation session until the real 2027 session is scraped (see
  * docs/superpowers/specs/2026-08-26-sim-2027-user-testing-design.md).
  */
 export const DEFAULT_FILTERS: SearchFilters = {
