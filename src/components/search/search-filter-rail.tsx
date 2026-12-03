@@ -21,14 +21,13 @@ import { LegislatorCombobox } from './legislator-combobox';
 import {
   activeFilterCount,
   LIVE_SESSION_YEARS,
+  PAST_SESSION_YEARS,
   type Chamber,
   type DeadFilter,
   type SearchFilters,
   type TrackedFilter,
 } from '@/lib/bills/search-params';
 
-/** Past sessions offered in the Session filter but not selected by default. */
-const PAST_SESSION_YEARS = [2026, 2025];
 const YEARS = [...LIVE_SESSION_YEARS, ...PAST_SESSION_YEARS];
 
 const TRACKED_OPTIONS: { value: TrackedFilter; label: string }[] = [

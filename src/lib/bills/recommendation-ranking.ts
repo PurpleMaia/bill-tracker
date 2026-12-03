@@ -36,9 +36,10 @@ function activityTime(b: BillSearchResult): number {
 }
 
 /**
- * Orders matched bills by timing only (never term frequency): alive first,
- * then upcoming hearing (soonest first), then most recent activity, then
- * number of matched interests, then bill number for determinism.
+ * Orders matched bills newest session first (archived past sessions after the
+ * live one), then by timing only (never term frequency): alive first, then
+ * upcoming hearing (soonest first), then most recent activity, then number of
+ * matched interests, then bill number for determinism.
  */
 export function rankRecommendations(
   candidates: Array<BillSearchResult & { matched: string[]; hearing_notices?: string[] }>,
@@ -61,6 +62,9 @@ export function rankRecommendations(
   });
 
   keyed.sort((a, b) => {
+    const ya = a.bill.year ?? -Infinity;
+    const yb = b.bill.year ?? -Infinity;
+    if (ya !== yb) return yb > ya ? 1 : -1;
     if (a.bill.dead !== b.bill.dead) return a.bill.dead ? 1 : -1;
     if ((a.hearingMs === null) !== (b.hearingMs === null)) return a.hearingMs === null ? 1 : -1;
     if (a.hearingMs !== null && b.hearingMs !== null && a.hearingMs !== b.hearingMs) {

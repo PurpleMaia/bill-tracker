@@ -985,9 +985,13 @@ automatically:
 
 Session years are hard-coded. For a new year, change all of:
 
-- `SESSION_YEARS` in `src/lib/bills/session-years.ts`.
 - `LIVE_SESSION_YEARS` in `src/lib/bills/search-params.ts` and its test.
-- `YEARS` in `src/components/search/search-filter-rail.tsx`.
+  `SESSION_YEARS` (`src/lib/bills/session-years.ts`, used by recommendations and
+  the search intro) follows it.
+- `PAST_SESSION_YEARS` in `src/components/search/search-filter-rail.tsx` (add the
+  year that just ended).
+- Archive the year that ended with a data migration, like `000040_archive_2026_bills`
+  (and `000041` for its `current_committee`): the Legislature stops serving it.
 - A new `src/data/session-deadlines-<year>.json`, generated from the
   Legislature's calendar PDF by `scripts/parse-session-calendar.ts`, and the
   import in `src/lib/testimony/session-deadlines.ts`.

@@ -8,7 +8,7 @@ import {
   groupInterestTerms,
   wordMatchPattern,
 } from '@/lib/bills/recommendation-topics';
-import { SESSION_YEARS } from '@/lib/bills/session-years';
+import { RECOMMENDATION_YEARS } from '@/lib/bills/session-years';
 import { rankRecommendations } from '@/lib/bills/recommendation-ranking';
 import type { RecommendedBill } from '@/types/legislation';
 
@@ -90,7 +90,8 @@ export async function getRecommendedBills(
       'nickname',
       'committee_assignment',
     ])
-    .where('year', 'in', SESSION_YEARS)
+    // Includes archived past sessions; newer years are ordered (and ranked) first.
+    .where('year', 'in', RECOMMENDATION_YEARS)
     .where(sql<boolean>`not ${trackedExpr}`);
   groups.forEach(({ term }, i) => {
     const pattern = wordMatchPattern(term);
@@ -107,7 +108,8 @@ export async function getRecommendedBills(
     .selectFrom(inner.offset(0).as('c'))
     .selectAll()
     .where(sql<boolean>`(${anyMatch})`)
-    .orderBy(sql`c.dead asc, c.updated_at desc nulls last`)
+    // Newest session first, so the candidate cap keeps newer bills over archived ones.
+    .orderBy(sql`c.year desc nulls last, c.dead asc, c.updated_at desc nulls last`)
     .limit(CANDIDATE_CAP)
     .execute();
 

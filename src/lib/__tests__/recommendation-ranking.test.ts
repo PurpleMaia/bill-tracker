@@ -102,6 +102,27 @@ describe('rankRecommendations', () => {
     expect(order(r)).toEqual(['HB9', 'HB2', 'HB3']);
   });
 
+  it('ranks newer sessions first, ahead of archived past sessions', () => {
+    const r = rankRecommendations(
+      [
+        bill('HB1', { year: 2025, text: FUTURE('03-10-2026') }),
+        bill('HB2', { year: 2026 }),
+        bill('HB3', { year: 2027, dead: true }),
+        bill('HB4', { year: null }),
+      ],
+      NOW,
+    );
+    expect(order(r)).toEqual(['HB3', 'HB2', 'HB1', 'HB4']);
+  });
+
+  it('keeps the timing order within a session', () => {
+    const r = rankRecommendations(
+      [bill('HB1', { year: 2027, dead: true }), bill('HB2', { year: 2027 })],
+      NOW,
+    );
+    expect(order(r)).toEqual(['HB2', 'HB1']);
+  });
+
   it('gives no advantage for repeated keyword text in the description', () => {
     const r = rankRecommendations(
       [bill('HB2', { description: 'agriculture '.repeat(10) }), bill('HB1')],

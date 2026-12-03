@@ -13,6 +13,9 @@ export type TrackedFilter = 'all' | 'tracked' | 'untracked';
 /** Sessions treated as live. Single source for DEFAULT_FILTERS.years and current_committee. */
 export const LIVE_SESSION_YEARS: number[] = [2027];
 
+/** Archived sessions still offered (unticked) in the filter rail and searched by recommendations. */
+export const PAST_SESSION_YEARS: number[] = [2026, 2025];
+
 /** What the user picked; 'auto' is resolved to a SortMode by resolveSortMode. */
 export type SortChoice = 'auto' | 'relevance' | 'title';
 export type SortMode = 'relevance' | 'title';
