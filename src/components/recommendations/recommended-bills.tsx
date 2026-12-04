@@ -17,7 +17,7 @@ import { cn, formatBillHeadline, formatBillStatusName } from '@/lib/core/utils';
 import { FADE_IN, RISE_IN, riseDelay } from '@/lib/core/motion';
 import { getStatusChipClasses } from '@/components/search/status-chip-classes';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
-import { nextOffset, pageWindow } from '@/lib/bills/recommendation-paging';
+import { nextOffset, pageRangeLabel, pageWindow } from '@/lib/bills/recommendation-paging';
 import type { RecommendedBill } from '@/types/legislation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -321,20 +321,6 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
       <HowRecommendationsWork />
       {user && (
         <>
-          {/* Phones keep Refresh at the bottom so the header has room for the info button. */}
-          {isPanel && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className={HEADER_ICON}
-              aria-label="Refresh recommendations"
-              title="Refresh recommendations"
-              disabled={isFetching}
-              onClick={handleRefresh}
-            >
-              <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} aria-hidden="true" />
-            </Button>
-          )}
           <Button
             variant="ghost"
             size="icon"
@@ -366,6 +352,28 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
       )}
     </div>
   );
+
+  // Below the list on both layouts: how many there are and which are showing,
+  // plus Refresh to step to the next set (there's no scrolling).
+  const hasList = !!user && !isError && !!recs && recs.hasInterests && recs.items.length > 0;
+  const footer = hasList ? (
+    <div className={cn('flex shrink-0 items-center gap-2', isPanel ? 'mt-2 border-t border-primary/15 pt-2' : 'mt-2')}>
+      <p className="text-xs text-muted-foreground" aria-live="polite">
+        {pageRangeLabel(offset, visibleCount, total)} recommended
+      </p>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="ml-auto h-8 px-2 text-muted-foreground"
+        aria-label="Refresh recommendations"
+        disabled={isFetching}
+        onClick={handleRefresh}
+      >
+        <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} aria-hidden="true" />
+        Refresh
+      </Button>
+    </div>
+  ) : null;
 
   let body: React.ReactNode;
   if (!user) {
@@ -461,25 +469,6 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
             </li>
           ))}
         </ul>
-        <div className="mt-2 flex items-center gap-2">
-          {/* The counter tells phone users Refresh has more to show. */}
-          {total > 1 && (
-            <p className="text-xs text-muted-foreground">
-              {(offset % total) + 1} of {total}
-            </p>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto text-muted-foreground"
-            aria-label="Refresh recommendations"
-            disabled={isFetching}
-            onClick={handleRefresh}
-          >
-            <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} aria-hidden="true" />
-            Refresh
-          </Button>
-        </div>
       </>
     );
   }
@@ -500,9 +489,12 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
       {header}
       {isPanel ? (
         // Fills the panel's remaining height; cards that don't fit wait for Refresh.
-        <div ref={fitRef} className="min-h-0 flex-1 overflow-hidden">
-          {body}
-        </div>
+        <>
+          <div ref={fitRef} className="min-h-0 flex-1 overflow-hidden">
+            {body}
+          </div>
+          {footer}
+        </>
       ) : (
         // Phones: the body's height eases between 0 and its content (grid
         // rows 0fr <-> 1fr) and fades, so hiding slides the results up and
@@ -515,7 +507,10 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
           aria-hidden={collapsed || undefined}
           inert={collapsed || undefined}
         >
-          <div className="min-h-0 overflow-hidden">{body}</div>
+          <div className="min-h-0 overflow-hidden">
+            {body}
+            {footer}
+          </div>
         </div>
       )}
       {user && <InterestPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} />}
