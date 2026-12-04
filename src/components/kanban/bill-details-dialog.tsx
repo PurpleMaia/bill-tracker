@@ -123,6 +123,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   const router = useRouter();
   const pathname = usePathname();
   const track = useTrack();
+  // Before any early return: hooks must run in the same order every render.
+  const committeeNames = useCommitteeNames();
   // Hosts may pass billID null the moment the dialog closes; keep showing the
   // last bill until the close animation (200ms) has played — see the reset
   // effect below — then drop it so a closed dialog renders nothing.
@@ -249,7 +251,6 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     reports: [],
   };
 
-  const committeeNames = useCommitteeNames();
   const committeeCodes = parseCommitteeCodes(billForPanels.committee_assignment ?? null);
 
   const currentStatus = billDetails?.current_bill_status || bill.current_bill_status;
