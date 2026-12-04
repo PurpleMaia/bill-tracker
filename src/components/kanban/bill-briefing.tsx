@@ -305,22 +305,20 @@ export function BillBriefing({
       </div>
 
       {/* Plain standing (no failure, not law): readable text under the tiles,
-          no box. A fiscal bill adds why its deadlines differ. */}
+          no box. A fiscal bill adds one sentence on why its deadlines differ. */}
       {!dead && !enacted && (
-        <div data-bill-tour="standing" className="space-y-1.5">
-          <p className="text-sm text-foreground/90">{facts.standing}</p>
+        <p data-bill-tour="standing" className="text-sm text-foreground/90">
+          {facts.standing}
           {facts.fiscal && (
-            <p className="text-sm text-muted-foreground">
-              This is a{' '}
+            <>
+              {' '}This is a{' '}
               <Term slug="fiscal" variant="prose" billId={bill.id}>
                 fiscal bill
-              </Term>
-              : it spends money or affects revenue, so it also has to clear a money committee
-              (Finance in the House, Ways and Means in the Senate). Because of that extra
-              stop, it runs on different deadlines than other bills.
-            </p>
+              </Term>{' '}
+              since it affects revenue, so it runs on different deadlines than other bills.
+            </>
           )}
-        </div>
+        </p>
       )}
       </div>
 
