@@ -200,26 +200,10 @@ interface RecommendedBillsProps {
    * page can show Track in the dialog even when the bill isn't in its search results.
    */
   onOpenBill: (bill: RecommendedBill) => void;
-  /** Collapsed to its header bar (the viewer hid it); the page owns the state. */
+  /** Phones: collapsed to its header bar (the viewer hid it); the page owns the
+   *  state. The desktop page removes the panel column instead. */
   hidden?: boolean;
   onHiddenChange?: (hidden: boolean) => void;
-}
-
-/**
- * The collapsed state: just the title and a Show button. The desktop page
- * drops the side column instead and offers Show by the results count.
- */
-function CollapsedRecommendations({ onShow }: { onShow: () => void }) {
-  return (
-    <section aria-label="Recommended for you" className={cn(SURFACE, FADE_IN, 'flex items-center gap-1.5 px-3 py-1.5')}>
-      <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-      <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">Recommended for you</h2>
-      <Button size="sm" className={cn(SHOW_BUTTON, 'h-8 px-2.5')} onClick={onShow} aria-expanded={false}>
-        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        Show
-      </Button>
-    </section>
-  );
 }
 
 export function RecommendedBills({ variant, onOpenBill, hidden = false, onHiddenChange }: RecommendedBillsProps) {
@@ -241,6 +225,11 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
   }, []);
   const handleHide = () => {
     if (closing || !onHiddenChange) return;
+    // Phones animate the collapse in place (see the body wrapper below).
+    if (!isPanel) {
+      onHiddenChange(true);
+      return;
+    }
     const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (reduce) {
       onHiddenChange(true);
@@ -306,7 +295,24 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
     void refetch();
   };
 
-  const header = (
+  const collapsed = !isPanel && hidden;
+  const header = collapsed ? (
+    <div className="flex items-center">
+      <h2 className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate whitespace-nowrap text-sm font-semibold">
+        <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        Recommended for you
+      </h2>
+      <Button
+        size="sm"
+        className={cn(SHOW_BUTTON, 'h-8 px-2.5')}
+        onClick={() => onHiddenChange?.(false)}
+        aria-expanded={false}
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        Show
+      </Button>
+    </div>
+  ) : (
     <div className="mb-2 flex items-center">
       <h2 className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate whitespace-nowrap text-sm font-semibold">
         <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
@@ -478,8 +484,6 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
     );
   }
 
-  if (hidden) return <CollapsedRecommendations onShow={() => onHiddenChange?.(false)} />;
-
   return (
     <section
       aria-label="Recommended for you"
@@ -487,7 +491,8 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
       className={cn(
         SURFACE,
         FADE_IN,
-        'p-3 transition-opacity duration-200 motion-reduce:transition-none',
+        collapsed ? 'px-3 py-1.5' : 'p-3',
+        'transition-[opacity,padding] duration-200 motion-reduce:transition-none',
         closing && 'pointer-events-none opacity-0',
         isPanel && 'flex h-full flex-col',
       )}
@@ -499,7 +504,19 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
           {body}
         </div>
       ) : (
-        body
+        // Phones: the body's height eases between 0 and its content (grid
+        // rows 0fr <-> 1fr) and fades, so hiding slides the results up and
+        // Show slides them back down.
+        <div
+          className={cn(
+            'grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+            collapsed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100',
+          )}
+          aria-hidden={collapsed || undefined}
+          inert={collapsed || undefined}
+        >
+          <div className="min-h-0 overflow-hidden">{body}</div>
+        </div>
       )}
       {user && <InterestPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} />}
     </section>

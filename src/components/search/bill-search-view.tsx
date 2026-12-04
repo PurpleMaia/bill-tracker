@@ -190,6 +190,11 @@ export function BillSearchView() {
   const showRecommendations = !hasQuery && activeFilterCount(filters) === 0;
   // Viewer collapsed the recommendations (remembered per browser).
   const [recsHidden, setRecsHidden] = useRecommendationsHidden();
+  // Phones: Show pressed during a search/filter keeps it open until the page resets.
+  const [recsOpenedWhileSearching, setRecsOpenedWhileSearching] = useState(false);
+  useEffect(() => {
+    if (showRecommendations) setRecsOpenedWhileSearching(false);
+  }, [showRecommendations]);
   // The full placeholder runs past a phone-width input; phones get the short one.
   const isMobile = useIsMobile();
   // Exactly one recommendations variant is mounted: the side panel at lg+ (1024px),
@@ -271,14 +276,20 @@ export function BillSearchView() {
             {/* Phones/tablets: recommendations sit above the count/sort bar, which
                 governs only the full results below. Laptops and up get the side
                 panel instead (see the right-hand aside). */}
-            {showRecommendations && isDesktop === false && (
+            {/* Always offered on phones, like the desktop panel. While searching
+                or filtering it starts collapsed (unless the viewer opened it),
+                so it doesn't push the results down. */}
+            {isDesktop === false && (
               <div>
                 <div className="mt-6">
                   <RecommendedBills
                     variant="inline"
                     onOpenBill={handleRecommendationOpen}
-                    hidden={recsHidden}
-                    onHiddenChange={setRecsHidden}
+                    hidden={recsHidden || (!showRecommendations && !recsOpenedWhileSearching)}
+                    onHiddenChange={(hide) => {
+                      setRecsHidden(hide);
+                      setRecsOpenedWhileSearching(!hide);
+                    }}
                   />
                 </div>
                 <h2 className="mt-6 text-sm font-semibold">All bills</h2>
