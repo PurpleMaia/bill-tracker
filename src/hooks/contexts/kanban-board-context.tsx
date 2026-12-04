@@ -68,6 +68,10 @@ export function KanbanBoardProvider({ children }: { children: ReactNode }) {
   // The board the current filters belong to. A ref: changing it must not
   // re-render consumers, only (maybe) reset the filters.
   const scopeRef = useRef<string | null>(null);
+  // Bumped when the first scope arrives after hydration, so the persist effect
+  // re-saves the current filters stamped with it (a pre-scoping blob would
+  // otherwise stay unscoped and be trusted again on the next reload).
+  const [scopeStamp, setScopeStamp] = useState(0);
   useEffect(() => {
     const stored = loadBoardFilters();
     // A board's effect runs before this (children's effects fire first), so the
@@ -88,9 +92,13 @@ export function KanbanBoardProvider({ children }: { children: ReactNode }) {
   const setBoardScope = useCallback((scope: string) => {
     const prev = scopeRef.current;
     scopeRef.current = scope;
-    // Before hydration the restore effect does the comparison; a first-ever
-    // scope (prev null) has nothing to reset.
-    if (!hydrated.current || prev === null || prev === scope) return;
+    // Before hydration the restore effect does the comparison.
+    if (!hydrated.current || prev === scope) return;
+    // First scope after hydration: nothing to reset, but persist it.
+    if (prev === null) {
+      setScopeStamp((n) => n + 1);
+      return;
+    }
     setSearchQuery('');
     setSelectedTagIds([]);
     setSelectedYears([]);
@@ -109,7 +117,7 @@ export function KanbanBoardProvider({ children }: { children: ReactNode }) {
       searchQuery, selectedTagIds, selectedYears, deadFilter,
       ...(scopeRef.current ? { scope: scopeRef.current } : {}),
     });
-  }, [searchQuery, selectedTagIds, selectedYears, deadFilter]);
+  }, [searchQuery, selectedTagIds, selectedYears, deadFilter, scopeStamp]);
 
   return (
     <KanbanBoardContext.Provider value={{ searchQuery, setSearchQuery, view, setView, columnView, setColumnView, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, deadFilter, setDeadFilter, registerPhaseScroll, scrollToPhase, phaseScrollAvailable, setBoardScope }}>
