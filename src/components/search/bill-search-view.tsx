@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Search, Target, X } from 'lucide-react';
+import { ChevronLeft, Search, Target, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -329,6 +329,7 @@ export function BillSearchView() {
                   className={cn(SHOW_BUTTON, 'ml-auto h-8 px-2.5 text-xs')}
                   onClick={() => setRecsHidden(false)}
                 >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <Target className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                   Show recommendations
                 </Button>

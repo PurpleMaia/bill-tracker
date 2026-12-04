@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { ChevronDown, ChevronUp, Info, LogIn, Pencil, RefreshCw, Target } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, Info, LogIn, Pencil, RefreshCw, Target } from 'lucide-react';
 import { LoginLink } from '@/components/auth/login-link';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -39,6 +39,9 @@ const INLINE_VISIBLE = 1;
 
 /** Cards the panel lays out before measuring how many fully fit its height. */
 const PANEL_WINDOW = 12;
+
+/** Fade-out length before a hidden section collapses; matches `duration-200`. */
+const FADE_OUT_MS = 200;
 
 /** What it matched, plus the hearing date when one is coming up. */
 function matchSummary(bill: RecommendedBill): string {
@@ -212,8 +215,8 @@ function CollapsedRecommendations({ onShow }: { onShow: () => void }) {
       <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
       <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">Recommended for you</h2>
       <Button size="sm" className={cn(SHOW_BUTTON, 'h-8 px-2.5')} onClick={onShow} aria-expanded={false}>
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         Show
-        <ChevronDown className="h-4 w-4" aria-hidden="true" />
       </Button>
     </section>
   );
@@ -230,6 +233,25 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
   const [refreshCount, setRefreshCount] = useState(0);
   // Panel only: how many cards (of PANEL_WINDOW laid out) fully fit its height.
   const [fitCount, setFitCount] = useState(PANEL_WINDOW);
+  // Hide fades the section out first, then tells the page to collapse it.
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+  }, []);
+  const handleHide = () => {
+    if (closing || !onHiddenChange) return;
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      onHiddenChange(true);
+      return;
+    }
+    setClosing(true);
+    closeTimer.current = setTimeout(() => {
+      setClosing(false);
+      onHiddenChange(true);
+    }, FADE_OUT_MS);
+  };
   const fitRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const isPanel = variant === 'panel';
@@ -327,9 +349,13 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
           aria-label="Hide recommendations"
           title="Hide recommendations"
           aria-expanded={true}
-          onClick={() => onHiddenChange(true)}
+          onClick={handleHide}
         >
-          <ChevronUp className="h-4 w-4" aria-hidden="true" />
+          {/* The panel sits at the right edge, so it tucks away rightward;
+              on phones the inline section folds up. */}
+          {isPanel
+            ? <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            : <ChevronUp className="h-4 w-4" aria-hidden="true" />}
         </Button>
       )}
     </div>
@@ -458,7 +484,13 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
     <section
       aria-label="Recommended for you"
       // Fades in on mount, so Show eases the section back rather than popping it.
-      className={cn(SURFACE, FADE_IN, 'p-3', isPanel && 'flex h-full flex-col')}
+      className={cn(
+        SURFACE,
+        FADE_IN,
+        'p-3 transition-opacity duration-200 motion-reduce:transition-none',
+        closing && 'pointer-events-none opacity-0',
+        isPanel && 'flex h-full flex-col',
+      )}
     >
       {header}
       {isPanel ? (
