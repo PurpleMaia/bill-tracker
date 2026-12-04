@@ -424,20 +424,29 @@ export function BillSearchView() {
           stays purely search results. Stays visible while searching, since it
           no longer pushes results down. Not scrollable: it shows what fits the
           screen height and Refresh moves to the next set. */}
-      {/* Hidden by the viewer: no column at all, so results take its width. */}
-      {!recsHidden && (
-        <aside className="sticky top-8 hidden w-80 shrink-0 lg:block" style={sideColumnStyle}>
-          <div className="h-full min-h-0">
-            {isDesktop && (
-              <RecommendedBills
-                variant="panel"
-                onOpenBill={handleRecommendationOpen}
-                onHiddenChange={setRecsHidden}
-              />
-            )}
-          </div>
-        </aside>
-      )}
+      {/* Always mounted so hiding can slide: the column's width (and the gap
+          before it, cancelled by a matching negative margin) eases to zero and
+          the results widen into the space; Show eases it back. The inner box
+          keeps the full w-80 so the panel never reflows mid-slide. */}
+      <aside
+        aria-hidden={recsHidden || undefined}
+        className={cn(
+          'sticky top-8 hidden shrink-0 overflow-hidden lg:block',
+          'transition-[width,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+          recsHidden ? 'w-0 lg:-ml-8' : 'w-80',
+        )}
+        style={sideColumnStyle}
+      >
+        <div className="h-full min-h-0 w-80">
+          {isDesktop && !recsHidden && (
+            <RecommendedBills
+              variant="panel"
+              onOpenBill={handleRecommendationOpen}
+              onHiddenChange={setRecsHidden}
+            />
+          )}
+        </div>
+      </aside>
 
       {/* Back to the search bar once the hero has scrolled out of reach. */}
       <ScrollToTopButton label="Scroll back to search" />
