@@ -6,11 +6,12 @@ import { deriveBriefingFacts } from '@/lib/bills/bill-briefing-facts';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { PenLine, GitCompare, ScrollText, Phone, Clock, AlertTriangle } from 'lucide-react';
+import { PenLine, GitCompare, ScrollText, Phone, Clock, AlertTriangle, Landmark } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
 import { Term } from '@/components/ui/term';
 import { resolveVersionTerm, resolveCommitteeTerm } from '@/lib/glossary/resolvers';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
+import { committeeFullName, resolveContactCommitteeStep } from '@/lib/testimony/committees';
 import { isEnacted } from '@/lib/bills/dead-bill';
 import { REVIVAL_NOTE } from '@/lib/bills/dead-bill-explanation';
 import type { DeadBillExplanation } from '@/lib/bills/dead-bill-explanation';
@@ -59,6 +60,13 @@ export function BillBriefing({
   // A bill signed into law reads as a positive terminal state — highlight
   // "Where it stands" with the same green the GOVERNOR SIGNED kanban column uses.
   const enacted = !dead && isEnacted(bill.current_bill_status);
+  // The committee step the bill is sitting in now (one code, or both halves of
+  // a joint referral). Null once it's out of committee, dead, or never referred;
+  // archived sessions are over, so "currently in" would be misleading there.
+  const currentCommittee = useMemo(
+    () => (bill.archived ? null : resolveContactCommitteeStep({ ...bill, dead })),
+    [bill, dead],
+  );
 
   return (
     // One card answering, in reading order: what the bill does, where it is,
@@ -84,6 +92,33 @@ export function BillBriefing({
         </div>
         <div className="sm:hidden text-xs text-muted-foreground mt-1">{currentStageName}</div>
       </div>
+
+      {currentCommittee && currentCommittee.length > 0 && (
+        <div data-bill-tour="current-committee" className="flex items-start gap-2.5 rounded-md border p-2.5">
+          <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Landmark className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-primary">
+              {currentCommittee.length > 1 ? 'Currently in joint committees' : 'Currently in committee'}
+            </h4>
+            <p className="mt-0.5 text-[12.5px] text-foreground/90">
+              {currentCommittee.map((code, i) => (
+                <span key={code}>
+                  {i > 0 && (i === currentCommittee.length - 1 ? ' and ' : ', ')}
+                  {/* Name only once the lookup has it; the chip alone until then. */}
+                  {committeeNames[code] && (
+                    <span className="font-medium">{committeeFullName(code, committeeNames)} </span>
+                  )}
+                  <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(code, committeeNames)}>
+                    {code}
+                  </Term>
+                </span>
+              ))}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Derived — always shown, no AI. A failed bill's standing tile below
           carries the explanation, so the testimony line is dropped there. */}
