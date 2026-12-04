@@ -681,7 +681,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     </div>
                     {/* Every committee the bill was referred to, in referral order.
                         Codes are tappable — an acronym alone is opaque. */}
-                    <div>
+                    <div data-bill-tour="committees">
                       <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Committee Assignment</h3>
                       <p className="text-sm">
                         {committeeCodes.length > 0
