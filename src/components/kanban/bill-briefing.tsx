@@ -96,6 +96,67 @@ export function BillBriefing({
         <div className="sm:hidden text-xs text-muted-foreground mt-1">{currentStageName}</div>
       </div>
 
+      {/* The committee is the headline of "Where it's at": it is who holds the
+          bill now, and who to testify to or contact. Full width and tinted so it
+          reads first; a failed bill's stays neutral. */}
+      {committee && (
+        <div
+          className={cn(
+            'flex items-start gap-3 rounded-md border p-3',
+            committee.kind === 'died' ? 'bg-muted/40' : 'border-primary/30 bg-primary/5',
+          )}
+        >
+          <span
+            className={cn(
+              'flex h-9 w-9 flex-none items-center justify-center rounded-full',
+              committee.kind === 'died' ? 'bg-muted text-muted-foreground' : 'bg-primary/15 text-primary',
+            )}
+          >
+            {committee.kind === 'conference'
+              ? <Users className="h-4 w-4" aria-hidden="true" />
+              : <Landmark className="h-4 w-4" aria-hidden="true" />}
+          </span>
+          <div className="min-w-0">
+            <h4
+              className={cn(
+                'text-xs font-semibold uppercase tracking-wide',
+                committee.kind === 'died' ? 'text-muted-foreground' : 'text-primary',
+              )}
+            >
+              {committeeHeading(committee, bill.current_bill_status)}
+            </h4>
+            <p className="mt-0.5 text-sm">
+              {committee.kind === 'conference' ? (
+                // At conference the negotiators are the conferees, not the
+                // committee chairs — parsed from status updates.
+                facts.conferees.length > 0
+                  ? facts.conferees.map((c, i) => (
+                      <span key={`${c.chamber}-${c.surname}`}>
+                        {i > 0 && ', '}
+                        <span className="font-semibold">{c.surname}</span>
+                        {c.isChair && <span className="text-muted-foreground"> (Chair)</span>}
+                      </span>
+                    ))
+                  : 'Conferees not yet appointed'
+              ) : (
+                committee.codes.map((code, i) => (
+                  <span key={code}>
+                    {i > 0 && (i === committee.codes.length - 1 ? ' and ' : ', ')}
+                    {/* Name only once the lookup has it; the chip alone until then. */}
+                    {committeeNames[code] && (
+                      <span className="font-semibold">{committeeFullName(code, committeeNames)} </span>
+                    )}
+                    <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(code, committeeNames)}>
+                      {code}
+                    </Term>
+                  </span>
+                ))
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+
       {(!compact || dead) && (
         <div
           data-bill-tour="standing"
@@ -146,56 +207,7 @@ export function BillBriefing({
         </div>
       )}
 
-      <div className={cn('grid grid-cols-1 gap-2', committee && 'sm:grid-cols-2')}>
-        {committee && (
-          <div className="flex items-start gap-2.5 rounded-md border p-2.5">
-            <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
-              {committee.kind === 'conference'
-                ? <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                : <Landmark className="h-3.5 w-3.5" aria-hidden="true" />}
-            </span>
-            <div className="min-w-0">
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-primary">
-                {committee.kind === 'conference'
-                  ? 'Conference committee'
-                  : committee.kind === 'died'
-                    ? 'Died in committee'
-                    : committee.codes.length > 1
-                      ? 'Currently in joint committees'
-                      : 'Currently in committee'}
-              </h4>
-              <p className="mt-0.5 text-xs text-foreground/90">
-                {committee.kind === 'conference' ? (
-                  // At conference the negotiators are the conferees, not the
-                  // committee chairs — parsed from status updates.
-                  facts.conferees.length > 0
-                    ? facts.conferees.map((c, i) => (
-                        <span key={`${c.chamber}-${c.surname}`}>
-                          {i > 0 && ', '}
-                          {c.surname}
-                          {c.isChair && <span className="text-muted-foreground"> (Chair)</span>}
-                        </span>
-                      ))
-                    : 'Conferees not yet appointed'
-                ) : (
-                  committee.codes.map((code, i) => (
-                    <span key={code}>
-                      {i > 0 && (i === committee.codes.length - 1 ? ' and ' : ', ')}
-                      {/* Name only once the lookup has it; the chip alone until then. */}
-                      {committeeNames[code] && (
-                        <span className="font-medium">{committeeFullName(code, committeeNames)} </span>
-                      )}
-                      <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(code, committeeNames)}>
-                        {code}
-                      </Term>
-                    </span>
-                  ))
-                )}
-              </p>
-            </div>
-          </div>
-        )}
-
+      <div>
         <div data-bill-tour="version" className="flex items-start gap-2.5 rounded-md border p-2.5">
           <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
             <FileText className="h-3.5 w-3.5" aria-hidden="true" />
@@ -228,26 +240,8 @@ export function BillBriefing({
       {(showTestimony || showSteps) && (
         <div className="space-y-3">
           <SectionLabel>What to do</SectionLabel>
-          {/* Always shown for a live bill, open or closed. A failed bill's
-              standing tile above carries the explanation instead. */}
-          {showTestimony && (
-            <div
-              className={cn(
-                '!mt-0 flex items-start gap-2 rounded-md border p-2.5 text-[12.5px]',
-                facts.testimony.urgent
-                  ? 'border-red-300 bg-red-50 text-red-700'
-                  : facts.testimony.open
-                    ? 'border-primary/30 bg-primary/5'
-                    : 'text-muted-foreground',
-              )}
-            >
-              {facts.testimony.urgent ? <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" /> : <Clock className="mt-0.5 h-4 w-4 flex-none" />}
-              <span>{facts.testimony.message}</span>
-            </div>
-          )}
-
           {showSteps && (
-            <div className={cn('space-y-1.5', !showTestimony && '!mt-0')}>
+            <div className="!mt-0 space-y-1.5">
               {facts.nextSteps.map((step, i) => {
                 const Icon = STEP_ICON[step.action];
                 return (
@@ -275,6 +269,24 @@ export function BillBriefing({
             </div>
           )}
 
+          {/* Last in the list, borderless: open or closed, it is one more line
+              about what you can do. A failed bill's standing tile carries the
+              explanation instead. */}
+          {showTestimony && (
+            <div
+              className={cn(
+                'flex items-start gap-2 text-[12.5px]',
+                showSteps ? '!mt-1.5' : '!mt-0',
+                facts.testimony.urgent ? 'font-medium text-red-700' : !facts.testimony.open && 'text-muted-foreground',
+              )}
+            >
+              {facts.testimony.urgent
+                ? <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-none" />
+                : <Clock className={cn('mt-0.5 h-3.5 w-3.5 flex-none', facts.testimony.open && 'text-primary')} />}
+              <span>{facts.testimony.message}</span>
+            </div>
+          )}
+
           {compact && !dead && (
             // Desktop only: on phones the same pitch sits under the Track button.
             <p className="hidden text-xs text-muted-foreground sm:block">
@@ -285,6 +297,16 @@ export function BillBriefing({
       )}
     </section>
   );
+}
+
+/** Heading for the committee tile: what the bill is doing in that committee. */
+function committeeHeading(panel: CommitteePanel, status: string | null): string {
+  if (panel.kind === 'conference') return 'In conference committee';
+  if (panel.kind === 'died') return 'Died in committee';
+  const joint = panel.codes.length > 1;
+  // scheduled1-3 / crossoverScheduled1-3: a hearing is on the calendar.
+  if (status && /scheduled\d$/i.test(status)) return joint ? 'Hearing scheduled in joint committees' : 'Hearing scheduled in';
+  return joint ? 'Waiting on joint committees' : 'Waiting on committee';
 }
 
 type CommitteePanel =
