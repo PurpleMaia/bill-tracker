@@ -134,7 +134,7 @@ export function ActiveBoardsProvider({ children }: { children: ReactNode }) {
     setLoadingBills(true);
     (async () => {
       try {
-        const fetched = await data.boards.getBoard({ tenantId: selectedOrgId, showArchived: false });
+        const fetched = await data.boards.getBoard({ tenantId: selectedOrgId, showArchived: true });
         if (cancelled) return;
         setBills(fetched);
         const ids = await data.boards.getOrgTestimonyStatus({

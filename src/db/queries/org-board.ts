@@ -11,8 +11,10 @@ import { getOrgTestimonyBillIds } from './testimony';
 export async function getOrgBoardContents(
   tenantId: string,
 ): Promise<{ bills: Bill[]; testimonyBillIds: string[] }> {
+  // Archived (past-session) bills always show: an org's board is its record
+  // of everything it has tracked, not just the live session.
   // includeTrackedBy: false — person-tracking data never leaves the DB here.
-  const bills = await getAllTrackedBills(false, tenantId, false);
+  const bills = await getAllTrackedBills(true, tenantId, false);
   const testimonyBillIds = await getOrgTestimonyBillIds(tenantId, bills.map((b) => b.id));
   return { bills, testimonyBillIds };
 }
