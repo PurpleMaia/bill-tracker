@@ -24,3 +24,33 @@ export async function getCommitteeNames(): Promise<CommitteeNameMap> {
   }
   return map;
 }
+
+/** One entry in the Find Bills committee picker. */
+export interface CommitteeOption {
+  /** Upper-cased acronym, as stored in bills.current_committee. */
+  code: string;
+  name: string;
+  /** 'House' | 'Senate' when known; joint/unknown committees are null. */
+  chamber: string | null;
+}
+
+/** Active committees for the search filter, ordered by chamber then name. */
+export async function getCommitteeOptions(): Promise<CommitteeOption[]> {
+  const rows = await db
+    .selectFrom('committees')
+    .select(['acronym', 'name', 'chamber'])
+    .where('is_active', '=', true)
+    .orderBy('chamber')
+    .orderBy('name')
+    .execute();
+
+  const seen = new Set<string>();
+  const options: CommitteeOption[] = [];
+  for (const row of rows) {
+    const code = row.acronym?.trim().toUpperCase();
+    if (!code || seen.has(code)) continue;
+    seen.add(code);
+    options.push({ code, name: row.name, chamber: row.chamber });
+  }
+  return options;
+}

@@ -32,7 +32,7 @@ const FULL: SearchFilters = {
   deadFilter: 'alive',
   trackedFilter: 'tracked',
   introducerIds: ['123e4567-e89b-12d3-a456-426614174000'],
-  chairIds: ['abcdef01-2345-6789-abcd-ef0123456789', '123e4567-e89b-12d3-a456-426614174000'],
+  committees: ['AEN', 'WAL'],
   sort: 'title',
 };
 
@@ -44,7 +44,7 @@ const DEFAULTS_SHAPE: SearchFilters = {
   deadFilter: 'all',
   trackedFilter: 'all',
   introducerIds: [],
-  chairIds: [],
+  committees: [],
   sort: 'auto',
 };
 
@@ -122,7 +122,7 @@ describe('search-filter-storage', () => {
         deadFilter: 'dead',
         trackedFilter: 'untracked',
         introducerIds: [],
-        chairIds: [],
+        committees: [],
         sort: 'auto',
       });
     });
@@ -132,38 +132,48 @@ describe('search-filter-storage', () => {
       store.set('billSearchFilters', JSON.stringify({ q: 'x', years: [2026] }));
       const loaded = loadSearchFilters();
       expect(loaded?.introducerIds).toEqual([]);
-      expect(loaded?.chairIds).toEqual([]);
+      expect(loaded?.committees).toEqual([]);
       expect(loaded?.sort).toBe('auto');
     });
 
-    it('drops non-uuid ids from the lists', () => {
+    it('drops non-uuid ids and non-acronym committees from the lists', () => {
       const store = installMockStorage();
       store.set(
         'billSearchFilters',
         JSON.stringify({
           introducerIds: ['abc', '123e4567-e89b-12d3-a456-426614174000'],
-          chairIds: ['1;drop', 42],
+          committees: ['aen', '1;drop', 42, 'AEN'],
           sort: 'bogus',
         }),
       );
       const loaded = loadSearchFilters();
       expect(loaded?.introducerIds).toEqual(['123e4567-e89b-12d3-a456-426614174000']);
-      expect(loaded?.chairIds).toEqual([]);
+      expect(loaded?.committees).toEqual(['AEN']);
       expect(loaded?.sort).toBe('auto');
     });
 
-    it('migrates the pre-multi-select single ids to one-item lists', () => {
+    it('migrates the pre-multi-select single id to a one-item list', () => {
+      const store = installMockStorage();
+      store.set(
+        'billSearchFilters',
+        JSON.stringify({ introducerId: '123e4567-e89b-12d3-a456-426614174000' }),
+      );
+      const loaded = loadSearchFilters();
+      expect(loaded?.introducerIds).toEqual(['123e4567-e89b-12d3-a456-426614174000']);
+    });
+
+    it('drops the retired waiting-on-chair keys', () => {
       const store = installMockStorage();
       store.set(
         'billSearchFilters',
         JSON.stringify({
-          introducerId: '123e4567-e89b-12d3-a456-426614174000',
-          chairId: 'not-a-uuid',
+          chairIds: ['123e4567-e89b-12d3-a456-426614174000'],
+          chairId: '123e4567-e89b-12d3-a456-426614174000',
         }),
       );
       const loaded = loadSearchFilters();
-      expect(loaded?.introducerIds).toEqual(['123e4567-e89b-12d3-a456-426614174000']);
-      expect(loaded?.chairIds).toEqual([]);
+      expect(loaded?.committees).toEqual([]);
+      expect(loaded).not.toHaveProperty('chairIds');
     });
   });
 

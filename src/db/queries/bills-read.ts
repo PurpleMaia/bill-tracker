@@ -7,6 +7,7 @@ import {
   decodeCursor,
   resolveSortMode,
   isUuid,
+  parseCommitteeList,
   SEARCH_PAGE_SIZE,
 } from '@/lib/bills/search-params';
 import { expandStagesToStatuses } from '@/lib/bills/detailed-stages';
@@ -629,7 +630,7 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
   // validates upstream. Treat a non-uuid as absent so both transports agree
   // and the ::uuid casts below can never throw.
   const introducerIds = (params.introducerIds ?? []).filter(isUuid);
-  const chairIds = (params.chairIds ?? []).filter(isUuid);
+  const committees = parseCommitteeList(params.committees ?? []);
 
   // Per-user "does this user track this bill" flag. EXISTS keeps searchBills's
   // no-join contract intact (no rows are added or duplicated) while letting the
@@ -671,12 +672,14 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
         sql<boolean>`exists (select 1 from bill_introducers bi where bi.bill_id = bills.id and bi.legislator_id = any(${introducerIds}::uuid[]))`,
       );
     }
-    // "Waiting on chair": the bill's current committee is one that ANY of the
-    // picked legislators actively chairs or vice-chairs. current_committee holds
-    // upper-cased acronyms. Legislators with no active roles match no rows (correct).
-    if (chairIds.length) {
+    // Referred to ANY of the picked committees. committee_assignment is the
+    // referral string ("WLA/AEN/EIG, WAM"): split it on anything that isn't part
+    // of a code (hyphen kept for SIM-JHA) and test overlap with the picks, which
+    // parseCommitteeList has upper-cased. Not current_committee: that is only
+    // kept for live sessions and is NULL on most rows.
+    if (committees.length) {
       out = out.where(
-        sql<boolean>`bills.current_committee && array(select upper(c.acronym) from committee_chairs cc join committees c on c.id = cc.committee_id where cc.legislator_id = any(${chairIds}::uuid[]) and cc.is_active and c.is_active)`,
+        sql<boolean>`regexp_split_to_array(upper(coalesce(bills.committee_assignment, '')), '[^A-Z0-9-]+') && ${committees}::text[]`,
       );
     }
     return out as T;
@@ -755,7 +758,7 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
   // coalesced stamp instead and use the identical expression in the cursor.
   const sortStamp = sql<Date>`coalesce(updated_at, 'epoch'::timestamptz)`;
 
-  const sortMode = resolveSortMode({ q: trimmed, introducerIds, chairIds, sort: params.sort });
+  const sortMode = resolveSortMode({ q: trimmed, introducerIds, committees, sort: params.sort });
 
   // The SQL key is the source of truth for paging (the cursor carries its value);
   // it mirrors titleSortKey() in search-params.ts for display purposes. COLLATE "C"

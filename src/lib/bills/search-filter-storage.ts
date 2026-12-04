@@ -12,7 +12,7 @@
  * No DB access — safe for src/lib. Mirrors board-filter-storage.ts.
  */
 
-import { isUuid } from '@/lib/bills/search-params';
+import { isUuid, parseCommitteeList } from '@/lib/bills/search-params';
 import type {
   SearchFilters,
   Chamber,
@@ -55,8 +55,9 @@ export function loadSearchFilters(): SearchFilters | null {
       ? (value.trackedFilter as TrackedFilter)
       : 'all';
 
-    // Uuid lists; the legacy single-id keys (introducerId/chairId, from before
-    // multi-select) migrate to a one-item list so a returning user keeps it.
+    // Uuid lists; the legacy single-id key (introducerId, from before
+    // multi-select) migrates to a one-item list so a returning user keeps it.
+    // The retired chairIds/chairId ("waiting on chair") keys are dropped.
     const idList = (list: unknown, legacy: unknown): string[] => {
       const raw = Array.isArray(list) ? list : typeof legacy === 'string' ? [legacy] : [];
       return [...new Set(raw.filter((v): v is string => typeof v === 'string' && isUuid(v)))];
@@ -72,7 +73,7 @@ export function loadSearchFilters(): SearchFilters | null {
       deadFilter,
       trackedFilter,
       introducerIds: idList(value.introducerIds, value.introducerId),
-      chairIds: idList(value.chairIds, value.chairId),
+      committees: parseCommitteeList(value.committees),
       sort,
     };
   } catch {

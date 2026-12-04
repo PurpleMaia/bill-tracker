@@ -29,9 +29,9 @@ export interface SearchFilters {
   trackedFilter: TrackedFilter;
   /** Legislator ids (uuids) of bill introducers; a bill matches ANY of them. */
   introducerIds: string[];
-  /** Legislator ids (uuids) of committee chairs/vice chairs the bill awaits;
-   *  a bill matches ANY of them. */
-  chairIds: string[];
+  /** Committee acronyms (upper-cased) the bill was referred to; a bill
+   *  matches ANY of them. */
+  committees: string[];
   sort: SortChoice;
 }
 
@@ -50,7 +50,7 @@ export const DEFAULT_FILTERS: SearchFilters = {
   deadFilter: 'all',
   trackedFilter: 'all',
   introducerIds: [],
-  chairIds: [],
+  committees: [],
   sort: 'auto',
 };
 
@@ -59,6 +59,30 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** Canonical 8-4-4-4-12 hex uuid, any case. */
 export function isUuid(s: string): boolean {
   return UUID_RE.test(s);
+}
+
+const COMMITTEE_CODE_RE = /^[A-Z0-9]+(-[A-Z0-9]+)*$/;
+
+/** A committee acronym as written in bills.committee_assignment: upper-case alphanumerics,
+ *  optionally hyphen-joined (the simulation session's SIM-JHA). */
+export function isCommitteeCode(s: string): boolean {
+  return COMMITTEE_CODE_RE.test(s);
+}
+
+/**
+ * Committee acronyms -> upper-cased, deduped list, dropping anything that
+ * isn't an acronym. Accepts an array or a comma-separated string.
+ */
+export function parseCommitteeList(raw: unknown): string[] {
+  const parts = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [];
+  return [
+    ...new Set(
+      parts
+        .filter((s): s is string => typeof s === 'string')
+        .map((s) => s.trim().toUpperCase())
+        .filter(isCommitteeCode),
+    ),
+  ];
 }
 
 /**
@@ -71,15 +95,16 @@ export function parseUuidList(raw: string | null): string[] {
 }
 
 /**
- * Explicit sort wins. 'auto' browses alphabetically when a legislator filter is
- * active and there is no text query (no relevance to rank by); otherwise relevance.
+ * Explicit sort wins. 'auto' browses alphabetically when a legislator or
+ * committee filter is active and there is no text query (no relevance to rank
+ * by); otherwise relevance.
  */
 export function resolveSortMode(
-  f: Pick<SearchFilters, 'q' | 'introducerIds' | 'chairIds' | 'sort'>,
+  f: Pick<SearchFilters, 'q' | 'introducerIds' | 'committees' | 'sort'>,
 ): SortMode {
   if (f.sort === 'title' || f.sort === 'relevance') return f.sort;
-  const hasLegislator = f.introducerIds.length > 0 || f.chairIds.length > 0;
-  return hasLegislator && f.q.trim() === '' ? 'title' : 'relevance';
+  const hasBrowseFilter = f.introducerIds.length > 0 || f.committees.length > 0;
+  return hasBrowseFilter && f.q.trim() === '' ? 'title' : 'relevance';
 }
 
 /** Title sort key: lowercased trimmed title, else trimmed bill number, else ''. */
@@ -139,7 +164,7 @@ export function normalizeFilters(filters: SearchFilters): SearchFilters {
     deadFilter: filters.deadFilter,
     trackedFilter: filters.trackedFilter,
     introducerIds: [...filters.introducerIds].sort(),
-    chairIds: [...filters.chairIds].sort(),
+    committees: [...filters.committees].sort(),
     sort: filters.sort,
   };
 }
@@ -155,7 +180,7 @@ export function activeFilterCount(filters: SearchFilters): number {
   if (filters.deadFilter !== DEFAULT_FILTERS.deadFilter) count++;
   if (filters.trackedFilter !== DEFAULT_FILTERS.trackedFilter) count++;
   if (filters.introducerIds.length > 0) count++;
-  if (filters.chairIds.length > 0) count++;
+  if (filters.committees.length > 0) count++;
   return count;
 }
 
@@ -210,7 +235,7 @@ export function filtersToQueryString(
   if (n.deadFilter !== 'all') qs.set('dead', n.deadFilter);
   if (n.trackedFilter !== 'all') qs.set('tracked', n.trackedFilter);
   if (n.introducerIds.length) qs.set('introducer', n.introducerIds.join(','));
-  if (n.chairIds.length) qs.set('chair', n.chairIds.join(','));
+  if (n.committees.length) qs.set('committee', n.committees.join(','));
   if (n.sort !== 'auto') qs.set('sort', n.sort);
   if (cursor) qs.set('cursor', cursor);
   return qs.toString();
@@ -238,7 +263,7 @@ export function parseSearchParams(params: URLSearchParams): SearchFilters {
     deadFilter: dead === 'alive' || dead === 'dead' ? dead : 'all',
     trackedFilter: tracked === 'tracked' || tracked === 'untracked' ? tracked : 'all',
     introducerIds: parseUuidList(params.get('introducer')),
-    chairIds: parseUuidList(params.get('chair')),
+    committees: parseCommitteeList(params.get('committee')),
     sort: sort === 'relevance' || sort === 'title' ? sort : 'auto',
   };
 }

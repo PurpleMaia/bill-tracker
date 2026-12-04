@@ -3,8 +3,8 @@
 import { X } from 'lucide-react';
 import { stageLabel } from '@/lib/bills/stage-labels';
 import { cn } from '@/lib/core/utils';
-import { formatRoles } from '@/lib/legislators/legislator-labels';
 import { useLegislatorOptions } from '@/hooks/use-legislator-options';
+import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { DEFAULT_FILTERS, type SearchFilters } from '@/lib/bills/search-params';
 
 interface Chip {
@@ -31,6 +31,7 @@ interface ActiveFilterChipsProps {
  */
 export function ActiveFilterChips({ filters, onChange, onClear }: ActiveFilterChipsProps) {
   const { data: legislators } = useLegislatorOptions();
+  const committeeNames = useCommitteeNames();
   const chips: Chip[] = [];
 
   // Year is the one filter with a non-empty default ([2026]), so a chip appears
@@ -104,15 +105,13 @@ export function ActiveFilterChips({ filters, onChange, onClear }: ActiveFilterCh
     });
   }
 
-  for (const id of filters.chairIds) {
-    const o = legislators?.find((l) => l.id === id);
-    const roles = o ? formatRoles(o) : '';
+  for (const code of filters.committees) {
+    const name = committeeNames[code];
     chips.push({
-      key: `chair-${id}`,
-      label: o
-        ? `Waiting on ${o.lastName}${roles ? ` (${roles})` : ''}`
-        : 'Waiting on legislator',
-      onRemove: () => onChange({ ...filters, chairIds: filters.chairIds.filter((v) => v !== id) }),
+      key: `committee-${code}`,
+      label: name ? `Referred to ${name} (${code})` : `Referred to ${code}`,
+      onRemove: () =>
+        onChange({ ...filters, committees: filters.committees.filter((c) => c !== code) }),
       keepCase: true,
     });
   }
