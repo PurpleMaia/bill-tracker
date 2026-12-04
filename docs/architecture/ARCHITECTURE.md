@@ -518,10 +518,10 @@ of confusion.
 |---|---|---|
 | `status_updates` rows | bill-scraper | On scrape. The raw status lines |
 | `bills.current_status_string` | bill-scraper | On scrape. The latest raw line |
-| `bills.ai_status` | bill-scraper (not written anywhere in this repo) | On scrape. NULL for many bills |
+| `bills.ai_status` | bill-scraper; in this repo only `scripts/cleanup-session-statuses.ts` (archived rows) | On scrape. NULL for many bills |
 | `org_bills.bill_status` | `updateBillStatus` (a move, or an approved proposal); seeded when a bill is first tracked or assigned | Only when someone in the org acts |
-| `bills.bill_status` (public) | `recomputeDerivedStatus()`; also the no-tenant branch of `updateBillStatus` and `scripts/reclassify-dead-bills.ts` | See below |
-| `bills.dead` | `scripts/update-dead-flags.ts`, `scripts/reclassify-dead-bills.ts` | Only when someone runs the script |
+| `bills.bill_status` (public) | `recomputeDerivedStatus()`; also the no-tenant branch of `updateBillStatus`, `scripts/reclassify-dead-bills.ts` and `scripts/cleanup-session-statuses.ts` | See below |
+| `bills.dead` | `scripts/update-dead-flags.ts`, `scripts/reclassify-dead-bills.ts`, `scripts/cleanup-session-statuses.ts` | Only when someone runs the script |
 | `bills.current_committee` | `recomputeCurrentCommittee` in `db/queries/legislator-links.ts` | After any status change made in this app, and from the dead-flag sweep and backfill scripts |
 | `bills.archived` | Migration `000040_archive_2026_bills` (2025 was set by hand) | Once per session, when the Legislature stops serving it. Archived bills can't be scraped: the Refresh button is disabled, column refresh skips them, and bill-scraper answers 409 |
 
@@ -575,8 +575,25 @@ it apart leaves the algorithm pure and unit-tested
 committee referrals, its status lines, and the session deadlines in
 `src/data/session-deadlines-<year>.json`. `dead-bill-explanation.ts` turns the
 result into the plain-language reason shown on the card.
-`scripts/update-dead-flags.ts` is the sweep that writes `bills.dead`. It is
-run by hand.
+`scripts/update-dead-flags.ts --year <year>` is the sweep that writes
+`bills.dead` for one session, using that year's deadlines file. It is run by
+hand. An enacted bill (`governorSigns`, `lawWithoutSignature`) is never failed.
+
+Cleaning up a session after it ends (all from `status_updates`, no
+re-scraping; each is a dry run unless given `--apply`, and saves the old values
+to `scripts/backups/` first; archived rows only):
+
+1. `scripts/cleanup-session-statuses.ts --year <year> [--org-bills]` sets the
+   end-of-session status from the bill's governor-stage lines (Act,
+   law without signature, veto, transmitted) into `ai_status`, recomputes
+   `bill_status`, clears `dead` on enacted bills, and sets it on bills whose
+   lines stop at "transmitted to Governor". `--org-bills` also
+   overwrites every org's `org_bills` status for those bills.
+2. `scripts/rebuild-session-committees.ts --year <year>` rewrites
+   `committee_assignment` from the latest "Referred to" / "Re-referred to" line.
+3. `scripts/update-dead-flags.ts --year <year>` re-runs the dead sweep.
+
+The line parsing is in `src/lib/bills/status-lines.ts`.
 
 ### The in-app classifier
 
@@ -997,8 +1014,7 @@ Session years are hard-coded. For a new year, change all of:
 - A new `src/data/session-deadlines-<year>.json`, generated from the
   Legislature's calendar PDF by `scripts/parse-session-calendar.ts`, and the
   import in `src/lib/testimony/session-deadlines.ts`.
-- The deadlines import in `scripts/update-dead-flags.ts`,
-  `scripts/check-bill-dead.ts` and `scripts/evaluate/evaluate-dead-bill.ts`.
+- The deadlines import in `scripts/check-bill-dead.ts` and `scripts/evaluate/evaluate-dead-bill.ts`.
 - The hard-coded `session2026` link in
   `src/components/kanban/dead-bill-info-popover.tsx`.
 
