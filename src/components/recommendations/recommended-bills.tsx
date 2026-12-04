@@ -40,6 +40,11 @@ const INLINE_VISIBLE = 1;
 /** Cards the panel lays out before measuring how many fully fit its height. */
 const PANEL_WINDOW = 12;
 
+/** Panel gap between cards (px) before any leftover height is shared out. */
+const PANEL_GAP = 8;
+/** Most extra space (px) added to each gap, so a short list doesn't float apart. */
+const PANEL_GAP_EXTRA_MAX = 28;
+
 /** Fade-out length before a hidden section collapses; matches `duration-200`. */
 const FADE_OUT_MS = 200;
 
@@ -217,6 +222,8 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
   const [refreshCount, setRefreshCount] = useState(0);
   // Panel only: how many cards (of PANEL_WINDOW laid out) fully fit its height.
   const [fitCount, setFitCount] = useState(PANEL_WINDOW);
+  // Panel only: leftover height shared between the visible cards' gaps.
+  const [extraGap, setExtraGap] = useState(0);
   // Hide fades the section out first, then tells the page to collapse it.
   const [closing, setClosing] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -263,16 +270,26 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
 
   // Count cards whose bottom edge is inside the panel. Hiding the rest uses
   // `invisible` (layout unchanged), so measuring never feeds back into itself.
+  // Measured from card HEIGHTS plus the base gap, never positions, so the
+  // extra gap applied afterwards can't change the count (no feedback loop).
+  // Whatever height is left over is shared between the visible cards' gaps,
+  // up to a cap, so the column is filled rather than empty at the bottom.
   const measureFit = useCallback(() => {
     const container = fitRef.current;
     const list = listRef.current;
     if (!container || !list) return;
+    const room = container.clientHeight;
+    let used = 0;
     let count = 0;
     for (const child of Array.from(list.children) as HTMLElement[]) {
-      if (child.offsetTop + child.offsetHeight > container.clientHeight) break;
+      const next = used + (count > 0 ? PANEL_GAP : 0) + child.offsetHeight;
+      if (next > room) break;
+      used = next;
       count++;
     }
-    setFitCount(Math.max(1, count));
+    const fit = Math.max(1, count);
+    setFitCount(fit);
+    setExtraGap(fit > 1 ? Math.min(PANEL_GAP_EXTRA_MAX, Math.floor((room - used) / (fit - 1))) : 0);
   }, []);
 
   useLayoutEffect(() => {
@@ -313,7 +330,7 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
       </Button>
     </div>
   ) : (
-    <div className="mb-2 flex items-center">
+    <div className="mb-3 flex items-center">
       <h2 className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate whitespace-nowrap text-sm font-semibold">
         <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         Recommended for you
@@ -437,7 +454,7 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
     );
   } else if (isPanel) {
     body = (
-      <ul ref={listRef} className="relative space-y-2">
+      <ul ref={listRef} className="relative flex flex-col" style={{ rowGap: PANEL_GAP + extraGap }}>
         {visible.map((bill, i) => {
           const hidden = i >= visibleCount;
           return (
