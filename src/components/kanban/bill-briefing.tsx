@@ -14,10 +14,9 @@ import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import {
   committeeFullName,
   currentCommitteeStep,
-  parseCommitteeCodes,
   resolveContactCommitteeStep,
 } from '@/lib/testimony/committees';
-import { isEnacted } from '@/lib/bills/dead-bill';
+import { isEnacted, parseCommittees } from '@/lib/bills/dead-bill';
 import { REVIVAL_NOTE } from '@/lib/bills/dead-bill-explanation';
 import type { DeadBillExplanation } from '@/lib/bills/dead-bill-explanation';
 import { getColumnPhaseBg } from '@/lib/bills/kanban-columns';
@@ -173,14 +172,14 @@ export function BillBriefing({
                 committee.highlight ? 'text-primary' : 'text-muted-foreground',
               )}
             >
-              {committeeHeading(committee, bill.current_bill_status)}
+              {committeeHeading(committee)}
             </h4>
-            <p className="mt-0.5 text-[13px]">
-              {committee.kind === 'conference' ? (
-                // At conference the people to reach are the conference chairs
-                // (every conferee if none is flagged chair yet), not the
-                // standing-committee chairs — parsed from status updates.
-                conferenceLeads(facts.conferees).length > 0
+            {committee.kind === 'conference' ? (
+              <p className="mt-0.5 text-[13px]">
+                {/* At conference the people to reach are the conference chairs
+                    (every conferee if none is flagged chair yet), not the
+                    standing-committee chairs — parsed from status updates. */}
+                {conferenceLeads(facts.conferees).length > 0
                   ? conferenceLeads(facts.conferees).map((c, i) => (
                       <span key={`${c.chamber}-${c.surname}`}>
                         {i > 0 && ', '}
@@ -188,26 +187,50 @@ export function BillBriefing({
                         <span className="text-muted-foreground"> ({c.chamber})</span>
                       </span>
                     ))
-                  : <span className="text-muted-foreground">Conferees not yet appointed</span>
-              ) : committee.codes.length === 0 ? (
-                <span className="text-muted-foreground">Not referred to a committee yet</span>
-              ) : (
-                committee.codes.map((code, i) => (
-                  <span key={code}>
-                    {i > 0 && (committee.kind === 'cleared' ? ', ' : i === committee.codes.length - 1 ? ' and ' : ', ')}
-                    {/* Full name for the one committee that matters now; a list
-                        of cleared referrals stays as chips. Name only once the
-                        lookup has it — the chip alone until then. */}
-                    {committee.kind !== 'cleared' && committeeNames[code] && (
-                      <span className="font-semibold">{committeeFullName(code, committeeNames)} </span>
+                  : <span className="text-muted-foreground">Conferees not yet appointed</span>}
+              </p>
+            ) : committee.referrals.length === 0 ? (
+              <p className="mt-0.5 text-xs text-muted-foreground">Not referred to a committee yet</p>
+            ) : (
+              <>
+                {/* Every referral in order; the one holding the bill is filled
+                    (red if it died there), the rest stay quiet. A joint
+                    referral ("WLA/AEN") is one pill. */}
+                <ul className="mt-1 flex flex-wrap gap-1" aria-label="Committee referrals, in order">
+                  {committee.referrals.map((ref) => {
+                    const active = committee.activeRef === ref;
+                    return (
+                      <li
+                        key={ref}
+                        aria-current={active ? 'step' : undefined}
+                        className={cn(
+                          'rounded-full border px-2 py-0.5 text-[11px] leading-tight',
+                          !active && 'border-border bg-muted/50 text-muted-foreground',
+                          active && committee.state === 'died' && 'border-red-300 bg-red-50 font-semibold text-red-700',
+                          active && committee.state !== 'died' && 'border-primary bg-primary font-semibold text-primary-foreground',
+                        )}
+                      >
+                        <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(ref, committeeNames)}>
+                          {ref}
+                        </Term>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {committee.activeRef && (
+                  <p
+                    className={cn(
+                      'mt-1.5 text-xs',
+                      committee.state === 'died' ? 'text-red-700' : 'text-foreground/90',
                     )}
-                    <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(code, committeeNames)}>
-                      {code}
-                    </Term>
-                  </span>
-                ))
-              )}
-            </p>
+                  >
+                    {committee.state === 'died' ? 'Died in ' : committee.state === 'scheduled' ? 'Hearing scheduled in ' : 'Waiting on '}
+                    {/* Full name once the lookup has it; the code until then. */}
+                    <span className="font-semibold">{committeeFullName(committee.activeRef, committeeNames)}</span>
+                  </p>
+                )}
+              </>
+            )}
           </div>
         </div>
 
@@ -329,24 +352,9 @@ export function BillBriefing({
   );
 }
 
-/** Heading for the committee tile: what the bill is doing in that committee. */
-function committeeHeading(panel: CommitteePanel, status: string | null): string {
-  switch (panel.kind) {
-    case 'conference':
-      return 'Conference chairs';
-    case 'died':
-      return 'Died in committee';
-    case 'cleared':
-      return 'Cleared committees';
-    case 'none':
-      return 'Committee';
-    case 'current': {
-      const joint = panel.codes.length > 1;
-      // scheduled1-3 / crossoverScheduled1-3: a hearing is on the calendar.
-      if (status && /scheduled\d$/i.test(status)) return joint ? 'Hearing in joint committees' : 'Hearing scheduled in';
-      return joint ? 'Waiting on joint committees' : 'Waiting on committee';
-    }
-  }
+/** Heading for the committee tile. */
+function committeeHeading(panel: CommitteePanel): string {
+  return panel.kind === 'conference' ? 'Conference chairs' : 'Committees';
 }
 
 /** Conference chairs when any are flagged, else every appointed conferee. */
@@ -356,39 +364,51 @@ function conferenceLeads<T extends { isChair: boolean }>(conferees: T[]): T[] {
 }
 
 type CommitteePanel =
-  | { kind: 'current'; codes: string[]; highlight: boolean }
-  | { kind: 'died'; codes: string[]; highlight: false }
-  | { kind: 'cleared'; codes: string[]; highlight: false }
-  | { kind: 'none'; codes: string[]; highlight: false }
-  | { kind: 'conference'; highlight: boolean };
+  | { kind: 'conference'; highlight: boolean }
+  | {
+      kind: 'committees';
+      /** Referral tokens in order, joints intact ("WLA/AEN"). */
+      referrals: string[];
+      /** The referral holding the bill now (or where it died); null when none. */
+      activeRef: string | null;
+      state: 'waiting' | 'scheduled' | 'died' | null;
+      highlight: boolean;
+    };
 
 /**
  * What the "Where it's at" committee tile shows — always something, so the
- * tile row keeps its shape:
- *  - conference: the conference chairs (where it died, too, if it failed there);
- *  - current: the committee step a live bill sits in (tinted);
- *  - died: the committee a failed bill stalled in;
- *  - cleared: every referral, once the bill is past its committees;
- *  - none: never referred.
+ * tile row keeps its shape. At conference: the conference chairs. Otherwise
+ * every referral, with the one the bill sits in (a live bill) or stalled in (a
+ * failed one) marked active. Past its committees, none is active.
  */
 function committeePanelState(bill: BillDetails, dead: boolean, atConference: boolean): CommitteePanel {
   const live = !dead && !bill.archived;
   if (atConference) return { kind: 'conference', highlight: live };
-  if (dead) {
-    // Stored current_committee is cleared on failure; compute where it stalled.
-    const codes = currentCommitteeStep({
-      committeeAssignment: bill.committee_assignment,
-      updates: bill.updates,
-      billStatus: bill.current_bill_status || null,
-      dead: false,
-    });
-    if (codes && codes.length > 0) return { kind: 'died', codes, highlight: false };
-  } else if (live) {
-    const codes = resolveContactCommitteeStep({ ...bill, dead });
-    if (codes && codes.length > 0) return { kind: 'current', codes, highlight: true };
-  }
-  const referrals = parseCommitteeCodes(bill.committee_assignment ?? null);
-  return referrals.length > 0
-    ? { kind: 'cleared', codes: referrals, highlight: false }
-    : { kind: 'none', codes: [], highlight: false };
+
+  const referrals = bill.committee_assignment ? parseCommittees(bill.committee_assignment) : [];
+  // Stored current_committee is cleared on failure, so compute where a failed
+  // bill stalled; a live bill prefers the stored step.
+  const step = dead
+    ? currentCommitteeStep({
+        committeeAssignment: bill.committee_assignment,
+        updates: bill.updates,
+        billStatus: bill.current_bill_status || null,
+        dead: false,
+      })
+    : live
+      ? resolveContactCommitteeStep({ ...bill, dead })
+      : null;
+  const stepCodes = new Set((step ?? []).map((c) => c.toUpperCase()));
+  const activeRef =
+    stepCodes.size > 0
+      ? (referrals.find((r) => r.split('/').some((c) => stepCodes.has(c.trim().toUpperCase()))) ?? null)
+      : null;
+  const state = !activeRef
+    ? null
+    : dead
+      ? 'died'
+      : /scheduled\d$/i.test(bill.current_bill_status ?? '')
+        ? 'scheduled'
+        : 'waiting';
+  return { kind: 'committees', referrals, activeRef, state, highlight: state === 'waiting' || state === 'scheduled' };
 }
