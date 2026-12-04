@@ -28,6 +28,14 @@ interface KanbanBoardContextType {
   scrollToPhase: (phase: BoardPhase) => void;
   /** True while a board is registered — the header hides the pills otherwise. */
   phaseScrollAvailable: boolean;
+  /**
+   * Called by each board with a key naming whose board it is
+   * (`own:<tenantId|personal>`, `org:<tenantId>`). The filters live in this one
+   * app-wide provider, but tag ids belong to a single org, so a tag filter
+   * carried onto another org's board would match nothing. Switching to a
+   * different key resets every filter.
+   */
+  setBoardScope: (scope: string) => void;
 }
 
 const KanbanBoardContext = createContext<KanbanBoardContextType | undefined>(undefined);
@@ -57,15 +65,39 @@ export function KanbanBoardProvider({ children }: { children: ReactNode }) {
   // with the initial defaults before this restore runs. View state (view,
   // columnView) is not persisted here — it's driven by preferences/routing.
   const hydrated = useRef(false);
+  // The board the current filters belong to. A ref: changing it must not
+  // re-render consumers, only (maybe) reset the filters.
+  const scopeRef = useRef<string | null>(null);
   useEffect(() => {
     const stored = loadBoardFilters();
-    if (stored) {
+    // A board's effect runs before this (children's effects fire first), so the
+    // scope may already be known: restore only filters saved on that same board.
+    // Blobs from before scoping (no scope) are trusted once.
+    const sameBoard =
+      !stored?.scope || scopeRef.current === null || stored.scope === scopeRef.current;
+    if (stored && sameBoard) {
       setSearchQuery(stored.searchQuery);
       setSelectedTagIds(stored.selectedTagIds);
       setSelectedYears(stored.selectedYears);
       setDeadFilter(stored.deadFilter);
+      if (scopeRef.current === null) scopeRef.current = stored.scope ?? null;
     }
     hydrated.current = true;
+  }, []);
+
+  const setBoardScope = useCallback((scope: string) => {
+    const prev = scopeRef.current;
+    scopeRef.current = scope;
+    // Before hydration the restore effect does the comparison; a first-ever
+    // scope (prev null) has nothing to reset.
+    if (!hydrated.current || prev === null || prev === scope) return;
+    setSearchQuery('');
+    setSelectedTagIds([]);
+    setSelectedYears([]);
+    setDeadFilter('all');
+    // Also write now: if the filters were already empty, no state changes, so
+    // the persist effect wouldn't record the new scope.
+    saveBoardFilters({ searchQuery: '', selectedTagIds: [], selectedYears: [], deadFilter: 'all', scope });
   }, []);
 
   // Persist filter changes so they outlive a reload. Skip writes until the
@@ -73,14 +105,28 @@ export function KanbanBoardProvider({ children }: { children: ReactNode }) {
   // what's already stored.
   useEffect(() => {
     if (!hydrated.current) return;
-    saveBoardFilters({ searchQuery, selectedTagIds, selectedYears, deadFilter });
+    saveBoardFilters({
+      searchQuery, selectedTagIds, selectedYears, deadFilter,
+      ...(scopeRef.current ? { scope: scopeRef.current } : {}),
+    });
   }, [searchQuery, selectedTagIds, selectedYears, deadFilter]);
 
   return (
-    <KanbanBoardContext.Provider value={{ searchQuery, setSearchQuery, view, setView, columnView, setColumnView, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, deadFilter, setDeadFilter, registerPhaseScroll, scrollToPhase, phaseScrollAvailable }}>
+    <KanbanBoardContext.Provider value={{ searchQuery, setSearchQuery, view, setView, columnView, setColumnView, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, deadFilter, setDeadFilter, registerPhaseScroll, scrollToPhase, phaseScrollAvailable, setBoardScope }}>
       {children}
     </KanbanBoardContext.Provider>
   );
+}
+
+/**
+ * Declares which board is on screen, so the shared filters reset when the user
+ * moves to a different org's board. `scope` null = not known yet (no-op).
+ */
+export function useBoardFilterScope(scope: string | null) {
+  const { setBoardScope } = useKanbanBoard();
+  useEffect(() => {
+    if (scope) setBoardScope(scope);
+  }, [scope, setBoardScope]);
 }
 
 export function useKanbanBoard() {

@@ -119,4 +119,28 @@ describe('board-filter-storage', () => {
     };
     expect(loadBoardFilters()).toBeNull();
   });
+
+  describe('board scope', () => {
+    beforeEach(() => {
+      installMockStorage();
+    });
+
+    it('round-trips the scope with the filters', () => {
+      saveBoardFilters({ ...DEFAULTS, selectedTagIds: ['t1'], scope: 'org:abc' });
+      expect(loadBoardFilters()).toEqual({ ...DEFAULTS, selectedTagIds: ['t1'], scope: 'org:abc' });
+    });
+
+    it('omits scope for blobs written before scoping existed', () => {
+      (globalThis as any).window.localStorage.setItem('kanbanBoardFilters', JSON.stringify(DEFAULTS));
+      expect(loadBoardFilters()).not.toHaveProperty('scope');
+    });
+
+    it('drops a non-string scope', () => {
+      (globalThis as any).window.localStorage.setItem(
+        'kanbanBoardFilters',
+        JSON.stringify({ ...DEFAULTS, scope: 42 }),
+      );
+      expect(loadBoardFilters()).not.toHaveProperty('scope');
+    });
+  });
 });
