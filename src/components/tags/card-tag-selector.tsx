@@ -11,6 +11,7 @@ import {
 import { Plus, X } from 'lucide-react';
 import { getTagsAction, getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
 import type { Tag } from '@/types/legislation';
+import { canApplyTags } from '@/lib/auth/permissions';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
@@ -35,9 +36,9 @@ export function CardTagSelector({ billId, billTags = [], onTagsChange, readOnly 
   const { activeTenant } = useAuth();
   const { updateBill } = useBills();
 
-  // Any org member (admin or worker) may apply their org's tags on their own
-  // org's boards; creating/renaming tags stays admin-only (tags dialog).
-  const canManageTags = !readOnly && !!activeTenant;
+  // Org members may apply their org's tags on their own org's boards (rule in
+  // canApplyTags); creating/renaming tags stays admin-only (tags dialog).
+  const canManageTags = !readOnly && canApplyTags(activeTenant?.orgRole);
 
   // Use billTags prop directly for display - no local state sync needed
   const displayTags = billTags || [];

@@ -3,8 +3,10 @@ import { db } from '../../../../../db/kysely/client';
 import { validateSession } from '@/lib/auth/session';
 import { getSessionCookie } from '@/lib/auth/cookies';
 import { requireMembership } from '@/lib/auth/auth-guards';
+import { canApplyTags } from '@/lib/auth/permissions';
 import { tagsSchema } from '@/lib/auth/validators';
 import { validateMembership } from '@/db/queries/tenants';
+import { updateBillTags } from '@/db/queries/tags';
 
 // GET - Get tags for a specific bill (requires tenant context)
 export async function GET(
@@ -79,73 +81,18 @@ export async function POST(
 
     // Must be a MEMBER OF THIS TENANT (admin or worker). Tag ids are checked
     // against the tenant below, so one org can never touch another's tags.
-    await requireMembership.fromRequest(request, tenantId);
+    const { orgRole } = await requireMembership.fromRequest(request, tenantId);
+    if (!canApplyTags(orgRole)) {
+      return NextResponse.json({ error: 'Not allowed to tag bills' }, { status: 403 });
+    }
 
     const validation = tagsSchema.safeParse({ tagIds });
     if (!validation.success) {
       return NextResponse.json({ error: validation.error.issues.map(i => i.message).join(', ') }, { status: 400 });
     }
 
-    const bill = await db
-      .selectFrom('bills')
-      .select('id')
-      .where('id', '=', billId)
-      .executeTakeFirst();
-
-    if (!bill) {
-      return NextResponse.json({ error: 'Bill not found' }, { status: 404 });
-    }
-
-    // Remove existing tags for this bill that belong to this tenant
-    await db
-      .deleteFrom('bill_tags')
-      .where('bill_id', '=', billId)
-      .where('tag_id', 'in',
-        db.selectFrom('tags').select('id').where('tenant_id', '=', tenantId)
-      )
-      .execute();
-
-    if (tagIds.length > 0) {
-      const validTags = await db
-        .selectFrom('tags')
-        .select('id')
-        .where('id', 'in', tagIds as string[])
-        .where('tenant_id', '=', tenantId)
-        .execute();
-
-      if (validTags.length !== tagIds.length) {
-        return NextResponse.json(
-          { error: 'One or more tag IDs are invalid' },
-          { status: 400 }
-        );
-      }
-
-      await db
-        .insertInto('bill_tags')
-        .values(
-          tagIds.map((tagId: string) => ({
-            bill_id: billId,
-            tag_id: tagId,
-          }))
-        )
-        .execute();
-    }
-
-    const tags = await db
-      .selectFrom('bill_tags as bt')
-      .innerJoin('tags as t', 'bt.tag_id', 't.id')
-      .select([
-        't.id',
-        't.name',
-        't.color',
-        't.tenant_id',
-        't.created_at',
-        't.updated_at',
-      ])
-      .where('bt.bill_id', '=', billId)
-      .where('t.tenant_id', '=', tenantId)
-      .orderBy('t.name', 'asc')
-      .execute();
+    // Validates every tag id before replacing anything, in one transaction.
+    const tags = await updateBillTags(billId, validation.data.tagIds, tenantId);
 
     return NextResponse.json({ tags });
   } catch (error: any) {

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { X } from 'lucide-react';
 import { getTagsAction, getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
 import type { Tag } from '@/types/legislation';
+import { canApplyTags } from '@/lib/auth/permissions';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
@@ -30,8 +31,8 @@ export function TagSelector({ billId, onTagsChange, readOnly = false }: TagSelec
 
   if (!activeTenant) return null;
 
-  // Any org member (admin or worker) may apply their org's tags.
-  const canManageTags = !readOnly;
+  // Org members may apply their org's tags (rule in canApplyTags).
+  const canManageTags = !readOnly && canApplyTags(activeTenant?.orgRole);
 
   const loadData = async () => {
     setLoading(true);

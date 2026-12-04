@@ -4,6 +4,7 @@ import {
   canTrackOwnBills,
   getAssignableRoles,
   canCommitStatus,
+  canApplyTags,
   isSysadmin,
 } from '../auth/permissions';
 
@@ -108,5 +109,17 @@ describe('isSysadmin', () => {
     expect(isSysadmin({ systemRole: 'sysadmin' })).toBe(true);
     expect(isSysadmin({ systemRole: 'user' })).toBe(false);
     expect(isSysadmin(null)).toBe(false);
+  });
+});
+
+describe('canApplyTags', () => {
+  it('returns true for org admins and workers', () => {
+    expect(canApplyTags('admin')).toBe(true);
+    expect(canApplyTags('worker')).toBe(true);
+  });
+
+  it('returns false with no org role or an unknown one', () => {
+    expect(canApplyTags(undefined)).toBe(false);
+    expect(canApplyTags('supervisor')).toBe(false);
   });
 });

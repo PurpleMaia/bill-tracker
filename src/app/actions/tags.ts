@@ -3,6 +3,8 @@
 import type { Tag } from '@/types/legislation';
 import { requireAdmin, requireMembership } from '@/lib/auth/auth-guards';
 import { tagsSchema, bulkTagsSchema } from '@/lib/auth/validators';
+import { canApplyTags } from '@/lib/auth/permissions';
+import { ApiError } from '@/lib/core/errors';
 import {
   getAllTags,
   getBillTags,
@@ -36,7 +38,8 @@ export async function updateBillTagsAction(params: {
   tagIds: string[];
   tenantId: string;
 }): Promise<Tag[]> {
-  await requireMembership.fromAction(params.tenantId);
+  const { orgRole } = await requireMembership.fromAction(params.tenantId);
+  if (!canApplyTags(orgRole)) throw new ApiError('FORBIDDEN', 403, 'Not allowed to tag bills');
   const { tagIds } = tagsSchema.parse({ tagIds: params.tagIds });
   return updateBillTags(params.billId, tagIds, params.tenantId);
 }
