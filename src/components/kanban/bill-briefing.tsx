@@ -96,7 +96,7 @@ export function BillBriefing({
         <div className="sm:hidden text-xs text-muted-foreground mt-1">{currentStageName}</div>
       </div>
 
-      {(!compact || dead) && (
+      {(dead || enacted) && (
         <div
           data-bill-tour="standing"
           className={cn(
@@ -105,9 +105,9 @@ export function BillBriefing({
             enacted && cn('border-green-700/30', getColumnPhaseBg(bill.current_bill_status)),
           )}
         >
-          {/* Plain standing needs no heading under "Where it's at"; the two
-              terminal states keep one because the label itself is the news. */}
-          {(dead || enacted) && (
+          {/* The two terminal states get a box and a heading because the label
+              itself is the news; plain standing reads under the tiles instead. */}
+          {(
             <h4
               className={cn(
                 'mb-1 text-xs font-semibold uppercase tracking-wide',
@@ -139,26 +139,24 @@ export function BillBriefing({
               )}
             </div>
           ) : (
-            <p className={cn('text-xs', enacted ? 'text-green-900' : 'text-foreground/80')}>
-              {facts.standing}
-            </p>
+            <p className="text-xs text-green-900">{facts.standing}</p>
           )}
         </div>
       )}
 
       {/* Committee, version, report — left to right. The committee tile is
-          tinted while it's the live answer to "who has this bill?". */}
+          filled deep teal while it's the live answer to "who has this bill?". */}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div
           className={cn(
             'flex min-w-0 items-start gap-2.5 rounded-md border p-2.5',
-            committee.highlight && 'border-primary/40 bg-primary/5',
+            committee.highlight && 'border-primary bg-primary text-primary-foreground',
           )}
         >
           <span
             className={cn(
               'flex h-7 w-7 flex-none items-center justify-center rounded-full',
-              committee.highlight ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground',
+              committee.highlight ? 'bg-white/15 text-primary-foreground' : 'bg-muted text-muted-foreground',
             )}
           >
             {committee.kind === 'conference'
@@ -169,7 +167,7 @@ export function BillBriefing({
             <h4
               className={cn(
                 'text-xs font-semibold uppercase tracking-wide',
-                committee.highlight ? 'text-primary' : 'text-muted-foreground',
+                committee.highlight ? 'text-primary-foreground/80' : 'text-muted-foreground',
               )}
             >
               {committeeHeading(committee)}
@@ -184,10 +182,10 @@ export function BillBriefing({
                       <span key={`${c.chamber}-${c.surname}`}>
                         {i > 0 && ', '}
                         <span className="font-semibold">{c.surname}</span>
-                        <span className="text-muted-foreground"> ({c.chamber})</span>
+                        <span className={committee.highlight ? 'text-primary-foreground/70' : 'text-muted-foreground'}> ({c.chamber})</span>
                       </span>
                     ))
-                  : <span className="text-muted-foreground">Conferees not yet appointed</span>}
+                  : <span className={committee.highlight ? 'text-primary-foreground/80' : 'text-muted-foreground'}>Conferees not yet appointed</span>}
               </p>
             ) : committee.referrals.length === 0 ? (
               <p className="mt-0.5 text-xs text-muted-foreground">Not referred to a committee yet</p>
@@ -205,9 +203,16 @@ export function BillBriefing({
                         aria-current={active ? 'step' : undefined}
                         className={cn(
                           'rounded-full border px-2 py-0.5 text-[11px] leading-tight',
-                          !active && 'border-border bg-muted/50 text-muted-foreground',
-                          active && committee.state === 'died' && 'border-red-300 bg-red-50 font-semibold text-red-700',
-                          active && committee.state !== 'died' && 'border-primary bg-primary font-semibold text-primary-foreground',
+                          // On the filled tile: quiet translucent pills, the active one white.
+                          committee.highlight
+                            ? active
+                              ? 'border-white bg-white font-semibold text-primary'
+                              : 'border-white/30 bg-white/10 text-primary-foreground/80'
+                            : !active
+                              ? 'border-border bg-muted/50 text-muted-foreground'
+                              : committee.state === 'died'
+                                ? 'border-red-300 bg-red-50 font-semibold text-red-700'
+                                : 'border-primary bg-primary font-semibold text-primary-foreground',
                         )}
                       >
                         <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(ref, committeeNames)}>
@@ -221,10 +226,20 @@ export function BillBriefing({
                   <p
                     className={cn(
                       'mt-1.5 text-xs',
-                      committee.state === 'died' ? 'text-red-700' : 'text-foreground/90',
+                      committee.highlight
+                        ? 'text-primary-foreground'
+                        : committee.state === 'died'
+                          ? 'text-red-700'
+                          : 'text-foreground/90',
                     )}
                   >
-                    {committee.state === 'died' ? 'Died in ' : committee.state === 'scheduled' ? 'Hearing scheduled in ' : 'Waiting on '}
+                    {committee.state === 'died'
+                      ? 'Died in '
+                      : committee.state === 'scheduled'
+                        ? 'Hearing scheduled in '
+                        : committee.state === 'ended'
+                          ? 'Session ended while in '
+                          : 'Waiting on '}
                     {/* Full name once the lookup has it; the code until then. */}
                     <span className="font-semibold">{committeeFullName(committee.activeRef, committeeNames)}</span>
                   </p>
@@ -288,6 +303,25 @@ export function BillBriefing({
           </div>
         </div>
       </div>
+
+      {/* Plain standing (no failure, not law): readable text under the tiles,
+          no box. A fiscal bill adds why its deadlines differ. */}
+      {!dead && !enacted && (
+        <div data-bill-tour="standing" className="space-y-1.5">
+          <p className="text-sm text-foreground/90">{facts.standing}</p>
+          {facts.fiscal && (
+            <p className="text-sm text-muted-foreground">
+              This is a{' '}
+              <Term slug="fiscal" variant="prose" billId={bill.id}>
+                fiscal bill
+              </Term>
+              : it spends money or affects revenue, so it also has to clear a money committee
+              (Finance in the House, Ways and Means in the Senate). Because of that extra
+              stop, it runs on different deadlines than other bills.
+            </p>
+          )}
+        </div>
+      )}
       </div>
 
       {(showTestimony || showSteps) && (
@@ -371,7 +405,8 @@ type CommitteePanel =
       referrals: string[];
       /** The referral holding the bill now (or where it died); null when none. */
       activeRef: string | null;
-      state: 'waiting' | 'scheduled' | 'died' | null;
+      /** ended: an archived session closed with the bill still in committee. */
+      state: 'waiting' | 'scheduled' | 'died' | 'ended' | null;
       highlight: boolean;
     };
 
@@ -387,7 +422,8 @@ function committeePanelState(bill: BillDetails, dead: boolean, atConference: boo
 
   const referrals = bill.committee_assignment ? parseCommittees(bill.committee_assignment) : [];
   // Stored current_committee is cleared on failure, so compute where a failed
-  // bill stalled; a live bill prefers the stored step.
+  // bill stalled; otherwise prefer the stored step (computed live when absent,
+  // which covers archived sessions too).
   const step = dead
     ? currentCommitteeStep({
         committeeAssignment: bill.committee_assignment,
@@ -395,9 +431,7 @@ function committeePanelState(bill: BillDetails, dead: boolean, atConference: boo
         billStatus: bill.current_bill_status || null,
         dead: false,
       })
-    : live
-      ? resolveContactCommitteeStep({ ...bill, dead })
-      : null;
+    : resolveContactCommitteeStep({ ...bill, dead });
   const stepCodes = new Set((step ?? []).map((c) => c.toUpperCase()));
   const activeRef =
     stepCodes.size > 0
@@ -407,7 +441,9 @@ function committeePanelState(bill: BillDetails, dead: boolean, atConference: boo
     ? null
     : dead
       ? 'died'
-      : /scheduled\d$/i.test(bill.current_bill_status ?? '')
+      : !live
+        ? 'ended'
+        : /scheduled\d$/i.test(bill.current_bill_status ?? '')
         ? 'scheduled'
         : 'waiting';
   return { kind: 'committees', referrals, activeRef, state, highlight: state === 'waiting' || state === 'scheduled' };

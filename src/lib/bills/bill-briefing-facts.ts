@@ -23,6 +23,8 @@ export interface BriefingStep {
 export interface BriefingFacts {
   testimony: { open: boolean; urgent: boolean; message: string };
   standing: string;
+  /** Referred to a money committee (FIN/WAM): fiscal deadlines apply. */
+  fiscal: boolean;
   latestVersionLabel: string | null;
   latestVersionHtml: string | null;
   /** Flattened, de-duped codes — used for counts and next-step gating. */
@@ -129,7 +131,9 @@ export function deriveBriefingFacts(bill: BillDetails, today: string): BriefingF
       // Terminal statuses without an upcoming deadline: show the friendly board
       // title, never the raw enum value.
       const label = COLUMN_DESCRIPTIONS[status] ?? formatBillStatusName(status);
-      standing = `Currently ${label.toLowerCase()}${fiscal ? ' · fiscal bill' : ''}.`;
+      // The fiscal note renders separately (the `fiscal` flag), and labels may
+      // already end in a period — strip it so the sentence ends once.
+      standing = `Currently ${label.toLowerCase().replace(/\.+$/, '')}.`;
     }
   }
 
@@ -191,6 +195,7 @@ export function deriveBriefingFacts(bill: BillDetails, today: string): BriefingF
   return {
     testimony,
     standing,
+    fiscal,
     latestVersionLabel: latest?.label ?? null,
     latestVersionHtml: latest?.htmlLink ?? null,
     committeeCodes,
