@@ -3,6 +3,8 @@
 import type { Tag } from '@/types/legislation';
 import { requireAdmin, requireMembership } from '@/lib/auth/auth-guards';
 import { tagsSchema, bulkTagsSchema } from '@/lib/auth/validators';
+import { canApplyTags } from '@/lib/auth/permissions';
+import { ApiError } from '@/lib/core/errors';
 import {
   getAllTags,
   getBillTags,
@@ -17,8 +19,9 @@ import {
 // TAGS — SERVER ACTIONS
 // ==============================================
 // Guarded wrappers over db/queries/tags. Tags are tenant-scoped: any member of
-// the org can read them; creating/editing tags and changing a bill's tags is
-// org-admin only (matching POST /api/bills/[id]/tags and the UI's gating).
+// the org can read them and apply them to a single bill (matching POST
+// /api/bills/[id]/tags); creating/editing/deleting tags and bulk tagging are
+// org-admin only.
 
 export async function getTagsAction(params: { tenantId: string }): Promise<Tag[]> {
   await requireMembership.fromAction(params.tenantId);
@@ -35,7 +38,8 @@ export async function updateBillTagsAction(params: {
   tagIds: string[];
   tenantId: string;
 }): Promise<Tag[]> {
-  await requireAdmin.fromAction(params.tenantId);
+  const { orgRole } = await requireMembership.fromAction(params.tenantId);
+  if (!canApplyTags(orgRole)) throw new ApiError('FORBIDDEN', 403, 'Not allowed to tag bills');
   const { tagIds } = tagsSchema.parse({ tagIds: params.tagIds });
   return updateBillTags(params.billId, tagIds, params.tenantId);
 }

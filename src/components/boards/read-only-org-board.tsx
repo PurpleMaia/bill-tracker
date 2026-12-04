@@ -5,6 +5,7 @@ import type { PublicBoard } from '@/types/tenant';
 import type { Bill } from '@/types/legislation';
 import { data } from '@/lib/data-client';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { useBoardFilterScope } from '@/hooks/contexts/kanban-board-context';
 import { useTrackForSelf } from '@/hooks/use-track-for-self';
 import { KanbanBoard } from '@/components/kanban/kanban-board';
 import { KanbanHeader } from '@/components/kanban/kanban-header';
@@ -30,6 +31,8 @@ export function ReadOnlyOrgBoard({
   onCardClick?: (bill: Bill) => void;
 }) {
   const { user } = useAuth();
+  // Filters reset when arriving from another board: tag ids are per-org.
+  useBoardFilterScope(`org:${board.org.tenantId}`);
   // Keyed on the id, not the object, so a session refresh doesn't refetch.
   const userId = user?.id;
   const [trackedBillIds, setTrackedBillIds] = useState<Set<string>>(new Set());

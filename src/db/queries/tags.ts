@@ -1,5 +1,6 @@
 import { db } from '@/db/kysely/client';
 import type { Tag } from '@/types/legislation';
+import { ApiError } from '@/lib/core/errors';
 
 // ============================================================================
 // TAG CRUD OPERATIONS
@@ -253,7 +254,7 @@ export async function getBatchBillTags(billIds: string[], tenantId: string): Pro
  * @param billId - Bill ID
  * @param tagIds - Array of tag IDs to associate with the bill
  * @returns Array of tags now associated with the bill
- * @throws Error if bill not found or tag IDs are invalid
+ * @throws ApiError 404 if the bill is not found, 400 if any tag ID isn't this tenant's
  */
 export async function updateBillTags(billId: string, tagIds: string[], tenantId: string): Promise<Tag[]> {
   try {
@@ -265,40 +266,44 @@ export async function updateBillTags(billId: string, tagIds: string[], tenantId:
       .executeTakeFirst();
 
     if (!bill) {
-      throw new Error('Bill not found');
+      throw new ApiError('BILL_NOT_FOUND', 404, 'Bill not found');
     }
 
-    // Remove existing tags for this bill that belong to this tenant
-    await db
-      .deleteFrom('bill_tags')
-      .where('bill_id', '=', billId)
-      .where('tag_id', 'in',
-        db.selectFrom('tags').select('id').where('tenant_id', '=', tenantId)
-      )
-      .execute();
-
-    if (tagIds.length > 0) {
+    // Validate the whole set BEFORE touching anything: an id from another
+    // tenant, or a tag deleted after the picker loaded, must fail the request
+    // without erasing the bill's current tags.
+    const uniqueTagIds = [...new Set(tagIds)];
+    if (uniqueTagIds.length > 0) {
       const validTags = await db
         .selectFrom('tags')
         .select('id')
-        .where('id', 'in', tagIds)
+        .where('id', 'in', uniqueTagIds)
         .where('tenant_id', '=', tenantId)
         .execute();
 
-      if (validTags.length !== tagIds.length) {
-        throw new Error('One or more tag IDs are invalid');
+      if (validTags.length !== uniqueTagIds.length) {
+        throw new ApiError('INVALID_TAG_IDS', 400, 'One or more tag IDs are invalid');
       }
+    }
 
-      await db
-        .insertInto('bill_tags')
-        .values(
-          tagIds.map((tagId: string) => ({
-            bill_id: billId,
-            tag_id: tagId,
-          }))
+    // Replace this tenant's tags on the bill atomically, so a failed insert
+    // (e.g. a tag deleted between the check and here) rolls the delete back.
+    await db.transaction().execute(async (trx) => {
+      await trx
+        .deleteFrom('bill_tags')
+        .where('bill_id', '=', billId)
+        .where('tag_id', 'in',
+          trx.selectFrom('tags').select('id').where('tenant_id', '=', tenantId)
         )
         .execute();
-    }
+
+      if (uniqueTagIds.length > 0) {
+        await trx
+          .insertInto('bill_tags')
+          .values(uniqueTagIds.map((tagId) => ({ bill_id: billId, tag_id: tagId })))
+          .execute();
+      }
+    });
 
     const updatedTags = await db
       .selectFrom('bill_tags as bt')
@@ -318,6 +323,8 @@ export async function updateBillTags(billId: string, tagIds: string[], tenantId:
 
     return updatedTags as Tag[];
   } catch (error) {
+    // Not-found / invalid-id are expected outcomes, not errors to report.
+    if (error instanceof ApiError) throw error;
     console.error('Error updating bill tags:', error);
     throw error instanceof Error ? error : new Error('Failed to update bill tags');
   }

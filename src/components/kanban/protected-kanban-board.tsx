@@ -13,7 +13,7 @@ import { useTrackedBills } from '@/hooks/use-tracked-bills';
 import { TrackBillDialog } from './track-bill-dialog';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { KanbanHeader } from './kanban-header';
-import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
+import { useKanbanBoard, useBoardFilterScope } from '@/hooks/contexts/kanban-board-context';
 import KanbanBoardSkeleton from './skeletons/skeleton-board';
 
 export function ProtectedKanbanBoardOrSpreadsheet() {
@@ -21,6 +21,9 @@ export function ProtectedKanbanBoardOrSpreadsheet() {
   const { view, setColumnView } = useKanbanBoard();
   const { bills, loadingBills, viewMode } = useBills();
   const { untrackBill } = useTrackedBills();
+
+  // Filters reset when the viewer switches org (or signs in/out): tag ids are per-org.
+  useBoardFilterScope(loading ? null : `own:${activeTenant?.tenantId ?? (user ? 'personal' : 'public')}`);
 
   // Drive the board's column view from the user's saved preference. Seeds on
   // load and live-syncs whenever the preference changes (e.g. via the settings

@@ -21,6 +21,12 @@ export interface StoredBoardFilters {
   selectedTagIds: string[];
   selectedYears: number[];
   deadFilter: DeadFilter;
+  /**
+   * Which board these filters belong to (e.g. `own:<tenantId>`, `org:<tenantId>`).
+   * Tag ids are per-org, so filters restored onto a different board are dropped.
+   * Absent in blobs written before scoping existed.
+   */
+  scope?: string;
 }
 
 const DEAD_FILTERS: readonly DeadFilter[] = ['all', 'dead', 'alive'];
@@ -48,7 +54,9 @@ export function loadBoardFilters(): StoredBoardFilters | null {
       ? (value.deadFilter as DeadFilter)
       : 'all';
 
-    return { searchQuery, selectedTagIds, selectedYears, deadFilter };
+    const scope = typeof value.scope === 'string' ? value.scope : undefined;
+
+    return { searchQuery, selectedTagIds, selectedYears, deadFilter, ...(scope ? { scope } : {}) };
   } catch {
     return null;
   }

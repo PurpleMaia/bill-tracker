@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, ArrowRight, RotateCw, Star } from 'lucide-react';
 import { useActiveBoards } from '@/hooks/contexts/active-boards-context';
+import { useBoardFilterScope } from '@/hooks/contexts/kanban-board-context';
 import { KanbanBoard } from '@/components/kanban/kanban-board';
 import { KanbanHeader } from '@/components/kanban/kanban-header';
 import { Button } from '@/components/ui/button';
@@ -17,9 +18,11 @@ import { RISE_IN } from '@/lib/core/motion';
 
 export function ActiveBoardView() {
   const {
-    followedOrgs, followedStatus, retryFollowed, selectOrg,
+    followedOrgs, followedStatus, retryFollowed, selectOrg, selectedOrgId,
     testimonyBillIds, trackedBillIds, markBillTracked,
   } = useActiveBoards();
+  // Switching followed org resets the filters: the old org's tag ids match nothing here.
+  useBoardFilterScope(selectedOrgId ? `org:${selectedOrgId}` : null);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();

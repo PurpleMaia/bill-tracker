@@ -131,10 +131,15 @@ export function ActiveBoardsProvider({ children }: { children: ReactNode }) {
       return;
     }
     let cancelled = false;
+    // Drop the previous org's bills right away: left in place while the new
+    // board loads, they'd show under the new org's banner and feed their tags
+    // to the header's tag filter, which then matches nothing on the new board.
+    setBills([]);
+    setTestimonyBillIds(new Set());
     setLoadingBills(true);
     (async () => {
       try {
-        const fetched = await data.boards.getBoard({ tenantId: selectedOrgId, showArchived: false });
+        const fetched = await data.boards.getBoard({ tenantId: selectedOrgId, showArchived: true });
         if (cancelled) return;
         setBills(fetched);
         const ids = await data.boards.getOrgTestimonyStatus({

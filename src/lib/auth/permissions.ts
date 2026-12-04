@@ -61,6 +61,20 @@ export function canCommitStatus(orgRole?: string): boolean {
 }
 
 /**
+ * Checks if an org member can apply (add/remove) their org's tags on a bill.
+ * Any member (admin or worker) may; creating, renaming, deleting tags and bulk
+ * tagging stay admin-only. Used by the server (updateBillTagsAction, POST
+ * /api/bills/[id]/tags) and the UI (tag selectors), so the two can't drift.
+ * The UI additionally hides the picker on another org's board.
+ *
+ * @param orgRole Org-level role from tenant membership (undefined = no org)
+ * @returns True for org admins and workers
+ */
+export function canApplyTags(orgRole?: string): boolean {
+  return orgRole === 'admin' || orgRole === 'worker';
+}
+
+/**
  * Checks if a user is a platform sysadmin (system_role), e.g. for the
  * analytics dashboard. Distinct from the legacy `role === 'admin'`.
  *
