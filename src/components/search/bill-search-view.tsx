@@ -19,7 +19,7 @@ import { BillSearchCard } from './bill-search-card';
 import { SearchFilterRail } from './search-filter-rail';
 import { SearchFiltersSheet } from './search-filters-sheet';
 import { SearchIntro } from './search-intro';
-import { RecommendedBills } from '@/components/recommendations/recommended-bills';
+import { RecommendedBills, SHOW_BUTTON } from '@/components/recommendations/recommended-bills';
 import { TrackButton } from './track-button';
 import { ScrollToTopButton } from '@/components/main/scroll-to-top-button';
 import { useBillSearch } from '@/hooks/use-bill-search';
@@ -325,9 +325,8 @@ export function BillSearchView() {
               {/* Desktop with the side column hidden: bring it back from here. */}
               {isDesktop && recsHidden && (
                 <Button
-                  variant="ghost"
                   size="sm"
-                  className="ml-auto h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                  className={cn(SHOW_BUTTON, 'ml-auto h-8 px-2.5 text-xs')}
                   onClick={() => setRecsHidden(false)}
                 >
                   <Target className="h-3.5 w-3.5 text-primary" aria-hidden="true" />

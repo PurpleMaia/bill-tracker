@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { ChevronDown, ChevronUp, Info, LogIn, RefreshCw, Target } from 'lucide-react';
+import { ChevronDown, ChevronUp, Info, LogIn, Pencil, RefreshCw, Target } from 'lucide-react';
 import { LoginLink } from '@/components/auth/login-link';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -14,7 +14,7 @@ import { InterestPickerDialog } from './interest-picker-dialog';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { data } from '@/lib/data-client';
 import { cn, formatBillHeadline, formatBillStatusName } from '@/lib/core/utils';
-import { RISE_IN, riseDelay } from '@/lib/core/motion';
+import { FADE_IN, RISE_IN, riseDelay } from '@/lib/core/motion';
 import { getStatusChipClasses } from '@/components/search/status-chip-classes';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 import { nextOffset, pageWindow } from '@/lib/bills/recommendation-paging';
@@ -55,6 +55,13 @@ function reasonLine(bill: RecommendedBill): string {
  * never read as part of the regular results list next to (or below) them.
  */
 const SURFACE = 'rounded-lg border border-primary/20 bg-primary/5';
+
+/** Header icon buttons: compact and tight together so four fit beside the title. */
+const HEADER_ICON = 'h-7 w-7 text-muted-foreground';
+
+/** White button that greys on hover — the Show controls (not the teal accent hover). */
+export const SHOW_BUTTON =
+  'border border-input bg-white text-foreground shadow-sm hover:bg-gray-100 hover:text-foreground';
 
 function ForYouChip() {
   return (
@@ -161,7 +168,7 @@ function HowRecommendationsWork() {
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-muted-foreground"
+          className={HEADER_ICON}
           aria-label="How recommendations work"
           title="How recommendations work"
         >
@@ -201,10 +208,10 @@ interface RecommendedBillsProps {
  */
 function CollapsedRecommendations({ onShow }: { onShow: () => void }) {
   return (
-    <section aria-label="Recommended for you" className={cn(SURFACE, 'flex items-center gap-1.5 px-3 py-1.5')}>
+    <section aria-label="Recommended for you" className={cn(SURFACE, FADE_IN, 'flex items-center gap-1.5 px-3 py-1.5')}>
       <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
       <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">Recommended for you</h2>
-      <Button variant="ghost" size="sm" className="h-8 px-2" onClick={onShow} aria-expanded={false}>
+      <Button size="sm" className={cn(SHOW_BUTTON, 'h-8 px-2.5')} onClick={onShow} aria-expanded={false}>
         Show
         <ChevronDown className="h-4 w-4" aria-hidden="true" />
       </Button>
@@ -278,8 +285,8 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
   };
 
   const header = (
-    <div className="mb-2 flex items-center gap-1">
-      <h2 className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
+    <div className="mb-2 flex items-center">
+      <h2 className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate whitespace-nowrap text-sm font-semibold">
         <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         Recommended for you
       </h2>
@@ -291,7 +298,7 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-muted-foreground"
+              className={HEADER_ICON}
               aria-label="Refresh recommendations"
               title="Refresh recommendations"
               disabled={isFetching}
@@ -300,22 +307,28 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
               <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} aria-hidden="true" />
             </Button>
           )}
-          <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => setPickerOpen(true)}>
-            {isPanel ? 'Edit' : 'Edit interests'}
+          <Button
+            variant="ghost"
+            size="icon"
+            className={HEADER_ICON}
+            aria-label="Edit interests"
+            title="Edit interests"
+            onClick={() => setPickerOpen(true)}
+          >
+            <Pencil className="h-4 w-4" aria-hidden="true" />
           </Button>
         </>
       )}
       {onHiddenChange && (
         <Button
           variant="ghost"
-          size={isPanel ? 'icon' : 'sm'}
-          className={cn('h-8 text-muted-foreground', isPanel ? 'w-8' : 'px-2')}
+          size="icon"
+          className={HEADER_ICON}
           aria-label="Hide recommendations"
           title="Hide recommendations"
           aria-expanded={true}
           onClick={() => onHiddenChange(true)}
         >
-          {!isPanel && 'Hide'}
           <ChevronUp className="h-4 w-4" aria-hidden="true" />
         </Button>
       )}
@@ -444,7 +457,8 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
   return (
     <section
       aria-label="Recommended for you"
-      className={cn(SURFACE, 'p-3', isPanel && 'flex h-full flex-col')}
+      // Fades in on mount, so Show eases the section back rather than popping it.
+      className={cn(SURFACE, FADE_IN, 'p-3', isPanel && 'flex h-full flex-col')}
     >
       {header}
       {isPanel ? (
