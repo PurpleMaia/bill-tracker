@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pageWindow, nextOffset } from '@/lib/bills/recommendation-paging';
+import { pageWindow, nextOffset, pageRangeLabel } from '@/lib/bills/recommendation-paging';
 
 const items = ['a', 'b', 'c', 'd', 'e'];
 
@@ -32,5 +32,19 @@ describe('nextOffset', () => {
     expect(nextOffset(0, 5, 5)).toBe(0);
     expect(nextOffset(0, 8, 5)).toBe(0);
     expect(nextOffset(0, 2, 0)).toBe(0);
+  });
+});
+
+describe('pageRangeLabel', () => {
+  it('labels a single card and a run', () => {
+    expect(pageRangeLabel(2, 1, 23)).toBe('3 of 23');
+    expect(pageRangeLabel(0, 5, 23)).toBe('1–5 of 23');
+  });
+  it('splits a set that wraps past the end', () => {
+    expect(pageRangeLabel(20, 5, 23)).toBe('21–23, 1–2 of 23');
+  });
+  it('caps at the total and handles empty', () => {
+    expect(pageRangeLabel(0, 12, 4)).toBe('1–4 of 4');
+    expect(pageRangeLabel(0, 3, 0)).toBe('0 of 0');
   });
 });

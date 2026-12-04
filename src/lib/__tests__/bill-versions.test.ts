@@ -3,6 +3,7 @@ import {
   parseVersionLabelFromReport,
   groupReportsByVersion,
   sortVersions,
+  latestReport,
   resolveComparisonOrder,
 } from '../versions/bill-versions';
 import type { BillVersion, CommitteeReport } from '@/types/legislation';
@@ -209,5 +210,28 @@ describe('resolveComparisonOrder', () => {
     expect(resolveComparisonOrder(shuffled, 'HB1334_CD2', 'HB1334')).toEqual({
       olderId: 'HB1334', newerId: 'HB1334_CD2', swapped: true,
     });
+  });
+});
+
+describe('latestReport', () => {
+  const rep = (label: string, reportCode: string | null = null) =>
+    ({ id: label, label, reportCode, htmlLink: null, pdfLink: null, originalText: null, aiSummary: null, createdAt: null, summaryGeneratedAt: null });
+  it('returns null for none', () => {
+    expect(latestReport([])).toBeNull();
+    expect(latestReport(undefined)).toBeNull();
+  });
+  it('prefers the latest draft over a higher report number', () => {
+    // SB: SD drafts precede HD drafts, so HD1's report is newer despite its lower number.
+    const r = latestReport([
+      rep('SB2407_SD1_SSCR2276', 'SSCR2276'),
+      rep('SB2407_SD2_SSCR2929', 'SSCR2929'),
+      rep('SB2407_HD1_HSCR1995-26', 'HSCR1995-26'),
+      rep('SB2407_HD1_HSCR1388-26', 'HSCR1388-26'),
+    ]);
+    expect(r?.reportCode).toBe('HSCR1995-26');
+  });
+  it('orders base before drafts and conference last', () => {
+    const r = latestReport([rep('HB1_CD1_CCR50-26'), rep('HB1_HSCR10'), rep('HB1_HD1_HSCR65')]);
+    expect(r?.label).toBe('HB1_CD1_CCR50-26');
   });
 });

@@ -366,9 +366,10 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
             <div
                 className="flex flex-col w-full cursor-pointer p-3 pb-2"
             >
-                {/* Tags row (renders nothing for users without an org) */}
+                {/* Tags row. On another org's board the bill carries that
+                    org's tags, shown to everyone but editable by no one. */}
                 <div className={cn("min-w-0", bill.dead && deadDim)}>
-                  <CardTagSelector billId={bill.id} billTags={bill.tags} />
+                  <CardTagSelector billId={bill.id} billTags={bill.tags} readOnly={boardMode === 'active-boards'} />
                 </div>
 
                 {/* Bill number + year + X remove button */}

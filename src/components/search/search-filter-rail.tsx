@@ -17,7 +17,9 @@ import {
 } from '@/lib/bills/detailed-stages';
 import { stageLabel } from '@/lib/bills/stage-labels';
 import { useLegislatorOptions } from '@/hooks/use-legislator-options';
+import { useCommitteeOptions } from '@/hooks/use-committee-options';
 import { LegislatorCombobox } from './legislator-combobox';
+import { CommitteeCombobox } from './committee-combobox';
 import {
   activeFilterCount,
   LIVE_SESSION_YEARS,
@@ -102,7 +104,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
   // notice and the rest of the rail (and Discover) keeps working.
   const legislators = useLegislatorOptions();
   const allLegislators = legislators.data ?? [];
-  const chairLegislators = allLegislators.filter((o) => o.committees.length > 0);
+  const committees = useCommitteeOptions();
 
   return (
     <div className="space-y-6">
@@ -234,7 +236,9 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
         </Popover>
       </fieldset>
 
-      <fieldset className="space-y-2">
+      {/* min-w-0: a fieldset defaults to min-width: min-content, so a long
+          picked name would widen it past the rail and clip the Reset link. */}
+      <fieldset className="min-w-0 space-y-2">
         <LegendWithReset
           label="Introduced by"
           showReset={filters.introducerIds.length > 0}
@@ -251,24 +255,24 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
         />
       </fieldset>
 
-      <fieldset className="space-y-2">
+      {/* min-w-0: a fieldset defaults to min-width: min-content, so a long
+          picked name would widen it past the rail and clip the Reset link. */}
+      <fieldset className="min-w-0 space-y-2">
         <LegendWithReset
-          label="Waiting on chair"
-          showReset={filters.chairIds.length > 0}
-          onReset={() => onChange({ ...filters, chairIds: [] })}
+          label="Referred to committee"
+          showReset={filters.committees.length > 0}
+          onReset={() => onChange({ ...filters, committees: [] })}
         />
-        <LegislatorCombobox
-          label="Waiting on chair"
-          options={chairLegislators}
-          value={filters.chairIds}
-          onChange={(chairIds) => onChange({ ...filters, chairIds })}
-          showRoles
-          emptyText="No committee chair found."
-          loading={legislators.isPending}
-          error={legislators.isError}
+        <CommitteeCombobox
+          label="Referred to committee"
+          options={committees.data ?? []}
+          value={filters.committees}
+          onChange={(codes) => onChange({ ...filters, committees: codes })}
+          loading={committees.isPending}
+          error={committees.isError}
         />
         <p className="text-xs text-muted-foreground">
-          Bills currently in a committee any of these legislators chairs or vice-chairs.
+          Bills referred to any of these committees.
         </p>
       </fieldset>
     </div>

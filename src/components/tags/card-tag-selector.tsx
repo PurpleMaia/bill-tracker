@@ -11,6 +11,7 @@ import {
 import { Plus, X } from 'lucide-react';
 import { getTagsAction, getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
 import type { Tag } from '@/types/legislation';
+import { canApplyTags } from '@/lib/auth/permissions';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
@@ -19,17 +20,25 @@ interface CardTagSelectorProps {
   billId: string;
   billTags?: Tag[];
   onTagsChange?: (tags: Tag[]) => void;
+  /**
+   * Display only. Set on another org's board (public, Following, embed):
+   * `billTags` there are the viewed org's tags, and the viewer's own org has
+   * no say over them.
+   */
+  readOnly?: boolean;
 }
 
-export function CardTagSelector({ billId, billTags = [], onTagsChange }: CardTagSelectorProps) {
+export function CardTagSelector({ billId, billTags = [], onTagsChange, readOnly = false }: CardTagSelectorProps) {
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
-  const { user, activeTenant } = useAuth();
+  const { activeTenant } = useAuth();
   const { updateBill } = useBills();
 
-  const canManageTags = activeTenant?.orgRole === 'admin';
+  // Org members may apply their org's tags on their own org's boards (rule in
+  // canApplyTags); creating/renaming tags stays admin-only (tags dialog).
+  const canManageTags = !readOnly && canApplyTags(activeTenant?.orgRole);
 
   // Use billTags prop directly for display - no local state sync needed
   const displayTags = billTags || [];
@@ -54,11 +63,8 @@ export function CardTagSelector({ billId, billTags = [], onTagsChange }: CardTag
     }
   }, [open, canManageTags, activeTenant]);
 
-  // Safe to bail now — all hooks above have been called unconditionally.
-  if (!activeTenant) return null;
-
   const handleToggleTag = async (tag: Tag) => {
-    if (!canManageTags) return;
+    if (!canManageTags || !activeTenant) return;
 
     const isSelected = displayTags.some(t => t.id === tag.id);
     let newSelectedTags: Tag[];
@@ -98,7 +104,7 @@ export function CardTagSelector({ billId, billTags = [], onTagsChange }: CardTag
     }
   };
 
-  // Display tags on card (read-only for non-admin/supervisor)
+  // Display only: another org's board, or a viewer with no org.
   if (!canManageTags) {
     if (displayTags.length === 0) {
       return null;
@@ -123,7 +129,7 @@ export function CardTagSelector({ billId, billTags = [], onTagsChange }: CardTag
     );
   }
 
-  // Admin/supervisor can manage tags
+  // Org member on their own org's board: apply/remove tags
   return (
     <div className="flex align-middle items-center gap-1">
       {/* Display existing tags */}

@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { Info, LogIn, RefreshCw, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, Info, LogIn, Pencil, RefreshCw, Target } from 'lucide-react';
 import { LoginLink } from '@/components/auth/login-link';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -14,10 +14,10 @@ import { InterestPickerDialog } from './interest-picker-dialog';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { data } from '@/lib/data-client';
 import { cn, formatBillHeadline, formatBillStatusName } from '@/lib/core/utils';
-import { RISE_IN, riseDelay } from '@/lib/core/motion';
+import { FADE_IN, RISE_IN, riseDelay } from '@/lib/core/motion';
 import { getStatusChipClasses } from '@/components/search/status-chip-classes';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
-import { nextOffset, pageWindow } from '@/lib/bills/recommendation-paging';
+import { nextOffset, pageRangeLabel, pageWindow } from '@/lib/bills/recommendation-paging';
 import type { RecommendedBill } from '@/types/legislation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
@@ -40,6 +40,14 @@ const INLINE_VISIBLE = 1;
 /** Cards the panel lays out before measuring how many fully fit its height. */
 const PANEL_WINDOW = 12;
 
+/** Panel gap between cards (px) before any leftover height is shared out. */
+const PANEL_GAP = 8;
+/** Most extra space (px) added to each gap, so a short list doesn't float apart. */
+const PANEL_GAP_EXTRA_MAX = 28;
+
+/** Fade-out length before a hidden section collapses; matches `duration-200`. */
+const FADE_OUT_MS = 200;
+
 /** What it matched, plus the hearing date when one is coming up. */
 function matchSummary(bill: RecommendedBill): string {
   const weekday = bill.next_hearing_at ? hearingWeekday(bill.next_hearing_at) : null;
@@ -51,15 +59,22 @@ function reasonLine(bill: RecommendedBill): string {
 }
 
 /**
- * Recommended bills share one tinted surface and a sparkle "For you" chip, so they
+ * Recommended bills share one tinted surface and a target "For you" chip, so they
  * never read as part of the regular results list next to (or below) them.
  */
 const SURFACE = 'rounded-lg border border-primary/20 bg-primary/5';
 
+/** Header icon buttons: compact and tight together so four fit beside the title. */
+const HEADER_ICON = 'h-7 w-7 text-muted-foreground';
+
+/** White button that greys on hover — the Show controls (not the teal accent hover). */
+export const SHOW_BUTTON =
+  'border border-input bg-white text-foreground shadow-sm hover:bg-gray-100 hover:text-foreground';
+
 function ForYouChip() {
   return (
     <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 text-xs font-medium text-primary">
-      <Sparkles className="h-3 w-3" aria-hidden="true" />
+      <Target className="h-3 w-3" aria-hidden="true" />
       For you
     </span>
   );
@@ -131,7 +146,7 @@ function CompactRecommendation({
           className="mt-2 flex min-w-0 items-center gap-1 text-xs text-primary"
           title={`Recommended because it matched: ${summary}`}
         >
-          <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <Target className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span className="truncate">{summary}</span>
         </p>
       </div>
@@ -161,7 +176,7 @@ function HowRecommendationsWork() {
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-muted-foreground"
+          className={HEADER_ICON}
           aria-label="How recommendations work"
           title="How recommendations work"
         >
@@ -190,9 +205,13 @@ interface RecommendedBillsProps {
    * page can show Track in the dialog even when the bill isn't in its search results.
    */
   onOpenBill: (bill: RecommendedBill) => void;
+  /** Phones: collapsed to its header bar (the viewer hid it); the page owns the
+   *  state. The desktop page removes the panel column instead. */
+  hidden?: boolean;
+  onHiddenChange?: (hidden: boolean) => void;
 }
 
-export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps) {
+export function RecommendedBills({ variant, onOpenBill, hidden = false, onHiddenChange }: RecommendedBillsProps) {
   const { user, activeTenant } = useAuth();
   const tenantId = activeTenant?.tenantId ?? null;
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -203,6 +222,32 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
   const [refreshCount, setRefreshCount] = useState(0);
   // Panel only: how many cards (of PANEL_WINDOW laid out) fully fit its height.
   const [fitCount, setFitCount] = useState(PANEL_WINDOW);
+  // Panel only: leftover height shared between the visible cards' gaps.
+  const [extraGap, setExtraGap] = useState(0);
+  // Hide fades the section out first, then tells the page to collapse it.
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+  }, []);
+  const handleHide = () => {
+    if (closing || !onHiddenChange) return;
+    // Phones animate the collapse in place (see the body wrapper below).
+    if (!isPanel) {
+      onHiddenChange(true);
+      return;
+    }
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      onHiddenChange(true);
+      return;
+    }
+    setClosing(true);
+    closeTimer.current = setTimeout(() => {
+      setClosing(false);
+      onHiddenChange(true);
+    }, FADE_OUT_MS);
+  };
   const fitRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const isPanel = variant === 'panel';
@@ -225,16 +270,26 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
 
   // Count cards whose bottom edge is inside the panel. Hiding the rest uses
   // `invisible` (layout unchanged), so measuring never feeds back into itself.
+  // Measured from card HEIGHTS plus the base gap, never positions, so the
+  // extra gap applied afterwards can't change the count (no feedback loop).
+  // Whatever height is left over is shared between the visible cards' gaps,
+  // up to a cap, so the column is filled rather than empty at the bottom.
   const measureFit = useCallback(() => {
     const container = fitRef.current;
     const list = listRef.current;
     if (!container || !list) return;
+    const room = container.clientHeight;
+    let used = 0;
     let count = 0;
     for (const child of Array.from(list.children) as HTMLElement[]) {
-      if (child.offsetTop + child.offsetHeight > container.clientHeight) break;
+      const next = used + (count > 0 ? PANEL_GAP : 0) + child.offsetHeight;
+      if (next > room) break;
+      used = next;
       count++;
     }
-    setFitCount(Math.max(1, count));
+    const fit = Math.max(1, count);
+    setFitCount(fit);
+    setExtraGap(fit > 1 ? Math.min(PANEL_GAP_EXTRA_MAX, Math.floor((room - used) / (fit - 1))) : 0);
   }, []);
 
   useLayoutEffect(() => {
@@ -257,36 +312,85 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
     void refetch();
   };
 
-  const header = (
-    <div className="mb-2 flex items-center gap-1">
-      <h2 className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
-        <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+  const collapsed = !isPanel && hidden;
+  const header = collapsed ? (
+    <div className="flex items-center">
+      <h2 className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate whitespace-nowrap text-sm font-semibold">
+        <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        Recommended for you
+      </h2>
+      <Button
+        size="sm"
+        className={cn(SHOW_BUTTON, 'h-8 px-2.5')}
+        onClick={() => onHiddenChange?.(false)}
+        aria-expanded={false}
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        Show
+      </Button>
+    </div>
+  ) : (
+    <div className="mb-3 flex items-center">
+      <h2 className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate whitespace-nowrap text-sm font-semibold">
+        <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         Recommended for you
       </h2>
       <HowRecommendationsWork />
       {user && (
         <>
-          {/* Phones keep Refresh at the bottom so the header has room for the info button. */}
-          {isPanel && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-muted-foreground"
-              aria-label="Refresh recommendations"
-              title="Refresh recommendations"
-              disabled={isFetching}
-              onClick={handleRefresh}
-            >
-              <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} aria-hidden="true" />
-            </Button>
-          )}
-          <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => setPickerOpen(true)}>
-            {isPanel ? 'Edit' : 'Edit interests'}
+          <Button
+            variant="ghost"
+            size="icon"
+            className={HEADER_ICON}
+            aria-label="Edit interests"
+            title="Edit interests"
+            onClick={() => setPickerOpen(true)}
+          >
+            <Pencil className="h-4 w-4" aria-hidden="true" />
           </Button>
         </>
       )}
+      {onHiddenChange && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className={HEADER_ICON}
+          aria-label="Hide recommendations"
+          title="Hide recommendations"
+          aria-expanded={true}
+          onClick={handleHide}
+        >
+          {/* The panel sits at the right edge, so it tucks away rightward;
+              on phones the inline section folds up. */}
+          {isPanel
+            ? <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            : <ChevronUp className="h-4 w-4" aria-hidden="true" />}
+        </Button>
+      )}
     </div>
   );
+
+  // Below the list on both layouts: how many there are and which are showing,
+  // plus Refresh to step to the next set (there's no scrolling).
+  const hasList = !!user && !isError && !!recs && recs.hasInterests && recs.items.length > 0;
+  const footer = hasList ? (
+    <div className={cn('flex shrink-0 items-center gap-2', isPanel ? 'mt-2 border-t border-primary/15 pt-2' : 'mt-2')}>
+      <p className="text-xs text-muted-foreground" aria-live="polite">
+        {pageRangeLabel(offset, visibleCount, total)} recommended
+      </p>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="ml-auto h-8 px-2 text-muted-foreground"
+        aria-label="Refresh recommendations"
+        disabled={isFetching}
+        onClick={handleRefresh}
+      >
+        <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} aria-hidden="true" />
+        Refresh
+      </Button>
+    </div>
+  ) : null;
 
   let body: React.ReactNode;
   if (!user) {
@@ -300,7 +404,7 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
         )}
       >
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Sparkles className="h-5 w-5" aria-hidden="true" />
+          <Target className="h-5 w-5" aria-hidden="true" />
         </span>
         <p className="mt-3 text-sm font-semibold">See bills that relate to you</p>
         <p className="mt-1 max-w-xs text-xs text-muted-foreground">
@@ -350,7 +454,7 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
     );
   } else if (isPanel) {
     body = (
-      <ul ref={listRef} className="relative space-y-2">
+      <ul ref={listRef} className="relative flex flex-col" style={{ rowGap: PANEL_GAP + extraGap }}>
         {visible.map((bill, i) => {
           const hidden = i >= visibleCount;
           return (
@@ -382,25 +486,6 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
             </li>
           ))}
         </ul>
-        <div className="mt-2 flex items-center gap-2">
-          {/* The counter tells phone users Refresh has more to show. */}
-          {total > 1 && (
-            <p className="text-xs text-muted-foreground">
-              {(offset % total) + 1} of {total}
-            </p>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto text-muted-foreground"
-            aria-label="Refresh recommendations"
-            disabled={isFetching}
-            onClick={handleRefresh}
-          >
-            <RefreshCw className={cn('h-4 w-4', isFetching && 'animate-spin')} aria-hidden="true" />
-            Refresh
-          </Button>
-        </div>
       </>
     );
   }
@@ -408,16 +493,42 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
   return (
     <section
       aria-label="Recommended for you"
-      className={cn(SURFACE, 'p-3', isPanel && 'flex h-full flex-col')}
+      // Fades in on mount, so Show eases the section back rather than popping it.
+      className={cn(
+        SURFACE,
+        FADE_IN,
+        collapsed ? 'px-3 py-1.5' : 'p-3',
+        'transition-[opacity,padding] duration-200 motion-reduce:transition-none',
+        closing && 'pointer-events-none opacity-0',
+        isPanel && 'flex h-full flex-col',
+      )}
     >
       {header}
       {isPanel ? (
         // Fills the panel's remaining height; cards that don't fit wait for Refresh.
-        <div ref={fitRef} className="min-h-0 flex-1 overflow-hidden">
-          {body}
-        </div>
+        <>
+          <div ref={fitRef} className="min-h-0 flex-1 overflow-hidden">
+            {body}
+          </div>
+          {footer}
+        </>
       ) : (
-        body
+        // Phones: the body's height eases between 0 and its content (grid
+        // rows 0fr <-> 1fr) and fades, so hiding slides the results up and
+        // Show slides them back down.
+        <div
+          className={cn(
+            'grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+            collapsed ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr] opacity-100',
+          )}
+          aria-hidden={collapsed || undefined}
+          inert={collapsed || undefined}
+        >
+          <div className="min-h-0 overflow-hidden">
+            {body}
+            {footer}
+          </div>
+        </div>
       )}
       {user && <InterestPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} />}
     </section>

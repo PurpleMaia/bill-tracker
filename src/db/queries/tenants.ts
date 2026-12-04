@@ -238,6 +238,9 @@ export async function listPublicTenants(viewerUserId: string | null) {
  * For each given tenant, the 3 most-recently-updated distinct bills anyone in
  * that org tracks. Batched (one query) and keyed by tenant for the Browse card
  * preview. Uses a window function to take the top 3 per tenant.
+ *
+ * Current-session bills only, unless the org has none: then its archived
+ * (past-session) bills fill the preview so the card isn't empty.
  */
 async function getSampleBillsForTenants(
   tenantIds: string[],
@@ -249,13 +252,13 @@ async function getSampleBillsForTenants(
     .selectFrom('user_bills as ub')
     .innerJoin('bills as b', 'b.id', 'ub.bill_id')
     .where('ub.tenant_id', 'in', tenantIds)
-    .where('b.archived', '=', false)
     .select((eb) => [
       'ub.tenant_id as tenantId',
       'b.id as billId',
       'b.bill_number as billNumber',
       'b.bill_title as billTitle',
       'b.updated_at as updatedAt',
+      'b.archived as archived',
       eb.fn
         .agg<number>('row_number')
         .over((ob) =>
@@ -280,16 +283,27 @@ async function getSampleBillsForTenants(
       'r.billId',
       'r.billNumber',
       'r.billTitle',
+      'r.archived',
       eb.fn
         .agg<number>('row_number')
-        .over((ob) => ob.partitionBy('r.tenantId').orderBy('r.updatedAt', 'desc'))
+        // Current-session bills rank ahead of archived ones, so rank 1 is
+        // archived only when the org has no current bills at all.
+        .over((ob) =>
+          ob.partitionBy('r.tenantId').orderBy('r.archived', 'asc').orderBy('r.updatedAt', 'desc'),
+        )
         .as('rank'),
     ])
     .execute();
 
+  // Tenants with at least one current-session bill: their archived bills stay out.
+  const hasCurrent = new Set(
+    rows.filter((r) => r.tenantId !== null && Number(r.rank) === 1 && !r.archived).map((r) => r.tenantId),
+  );
+
   for (const row of rows) {
     // tenant_id is filtered to the non-null tenantIds above; guard for the type.
     if (row.tenantId === null || Number(row.rank) > 3) continue;
+    if (row.archived && hasCurrent.has(row.tenantId)) continue;
     const list = out.get(row.tenantId) ?? [];
     list.push({ id: row.billId, billNumber: row.billNumber, billTitle: row.billTitle });
     out.set(row.tenantId, list);
