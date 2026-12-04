@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { Info, LogIn, RefreshCw, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, Info, LogIn, RefreshCw, Target } from 'lucide-react';
 import { LoginLink } from '@/components/auth/login-link';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -51,7 +51,7 @@ function reasonLine(bill: RecommendedBill): string {
 }
 
 /**
- * Recommended bills share one tinted surface and a sparkle "For you" chip, so they
+ * Recommended bills share one tinted surface and a target "For you" chip, so they
  * never read as part of the regular results list next to (or below) them.
  */
 const SURFACE = 'rounded-lg border border-primary/20 bg-primary/5';
@@ -59,7 +59,7 @@ const SURFACE = 'rounded-lg border border-primary/20 bg-primary/5';
 function ForYouChip() {
   return (
     <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 text-xs font-medium text-primary">
-      <Sparkles className="h-3 w-3" aria-hidden="true" />
+      <Target className="h-3 w-3" aria-hidden="true" />
       For you
     </span>
   );
@@ -131,7 +131,7 @@ function CompactRecommendation({
           className="mt-2 flex min-w-0 items-center gap-1 text-xs text-primary"
           title={`Recommended because it matched: ${summary}`}
         >
-          <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <Target className="h-3 w-3 shrink-0" aria-hidden="true" />
           <span className="truncate">{summary}</span>
         </p>
       </div>
@@ -190,9 +190,29 @@ interface RecommendedBillsProps {
    * page can show Track in the dialog even when the bill isn't in its search results.
    */
   onOpenBill: (bill: RecommendedBill) => void;
+  /** Collapsed to its header bar (the viewer hid it); the page owns the state. */
+  hidden?: boolean;
+  onHiddenChange?: (hidden: boolean) => void;
 }
 
-export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps) {
+/**
+ * The collapsed state: just the title and a Show button. The desktop page
+ * drops the side column instead and offers Show by the results count.
+ */
+function CollapsedRecommendations({ onShow }: { onShow: () => void }) {
+  return (
+    <section aria-label="Recommended for you" className={cn(SURFACE, 'flex items-center gap-1.5 px-3 py-1.5')}>
+      <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+      <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">Recommended for you</h2>
+      <Button variant="ghost" size="sm" className="h-8 px-2" onClick={onShow} aria-expanded={false}>
+        Show
+        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+      </Button>
+    </section>
+  );
+}
+
+export function RecommendedBills({ variant, onOpenBill, hidden = false, onHiddenChange }: RecommendedBillsProps) {
   const { user, activeTenant } = useAuth();
   const tenantId = activeTenant?.tenantId ?? null;
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -260,7 +280,7 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
   const header = (
     <div className="mb-2 flex items-center gap-1">
       <h2 className="flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap text-sm font-semibold">
-        <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         Recommended for you
       </h2>
       <HowRecommendationsWork />
@@ -285,6 +305,20 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
           </Button>
         </>
       )}
+      {onHiddenChange && (
+        <Button
+          variant="ghost"
+          size={isPanel ? 'icon' : 'sm'}
+          className={cn('h-8 text-muted-foreground', isPanel ? 'w-8' : 'px-2')}
+          aria-label="Hide recommendations"
+          title="Hide recommendations"
+          aria-expanded={true}
+          onClick={() => onHiddenChange(true)}
+        >
+          {!isPanel && 'Hide'}
+          <ChevronUp className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      )}
     </div>
   );
 
@@ -300,7 +334,7 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
         )}
       >
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Sparkles className="h-5 w-5" aria-hidden="true" />
+          <Target className="h-5 w-5" aria-hidden="true" />
         </span>
         <p className="mt-3 text-sm font-semibold">See bills that relate to you</p>
         <p className="mt-1 max-w-xs text-xs text-muted-foreground">
@@ -404,6 +438,8 @@ export function RecommendedBills({ variant, onOpenBill }: RecommendedBillsProps)
       </>
     );
   }
+
+  if (hidden) return <CollapsedRecommendations onShow={() => onHiddenChange?.(false)} />;
 
   return (
     <section

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Search, X } from 'lucide-react';
+import { Search, Target, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -28,6 +28,7 @@ import { useTrack } from '@/hooks/use-track';
 import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useRecommendationsHidden } from '@/hooks/use-recommendations-hidden';
 import type { BillSearchResult } from '@/types/legislation';
 import { hasNonBillParams } from '@/lib/bills/bill-dialog-url';
 import {
@@ -187,6 +188,8 @@ export function BillSearchView() {
   // Recommendations only on the untouched page; a search or filter means the
   // user is looking for something specific.
   const showRecommendations = !hasQuery && activeFilterCount(filters) === 0;
+  // Viewer collapsed the recommendations (remembered per browser).
+  const [recsHidden, setRecsHidden] = useRecommendationsHidden();
   // The full placeholder runs past a phone-width input; phones get the short one.
   const isMobile = useIsMobile();
   // Exactly one recommendations variant is mounted: the side panel at lg+ (1024px),
@@ -271,7 +274,12 @@ export function BillSearchView() {
             {showRecommendations && isDesktop === false && (
               <div>
                 <div className="mt-6">
-                  <RecommendedBills variant="inline" onOpenBill={handleRecommendationOpen} />
+                  <RecommendedBills
+                    variant="inline"
+                    onOpenBill={handleRecommendationOpen}
+                    hidden={recsHidden}
+                    onHiddenChange={setRecsHidden}
+                  />
                 </div>
                 <h2 className="mt-6 text-sm font-semibold">All bills</h2>
               </div>
@@ -314,6 +322,18 @@ export function BillSearchView() {
                   </SelectContent>
                 </Select>
               </div>
+              {/* Desktop with the side column hidden: bring it back from here. */}
+              {isDesktop && recsHidden && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                  onClick={() => setRecsHidden(false)}
+                >
+                  <Target className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  Show recommendations
+                </Button>
+              )}
               <SearchFiltersSheet
                 filters={filters}
                 onChange={setFilters}
@@ -404,11 +424,20 @@ export function BillSearchView() {
           stays purely search results. Stays visible while searching, since it
           no longer pushes results down. Not scrollable: it shows what fits the
           screen height and Refresh moves to the next set. */}
-      <aside className="sticky top-8 hidden w-80 shrink-0 lg:block" style={sideColumnStyle}>
-        <div className="h-full min-h-0">
-          {isDesktop && <RecommendedBills variant="panel" onOpenBill={handleRecommendationOpen} />}
-        </div>
-      </aside>
+      {/* Hidden by the viewer: no column at all, so results take its width. */}
+      {!recsHidden && (
+        <aside className="sticky top-8 hidden w-80 shrink-0 lg:block" style={sideColumnStyle}>
+          <div className="h-full min-h-0">
+            {isDesktop && (
+              <RecommendedBills
+                variant="panel"
+                onOpenBill={handleRecommendationOpen}
+                onHiddenChange={setRecsHidden}
+              />
+            )}
+          </div>
+        </aside>
+      )}
 
       {/* Back to the search bar once the hero has scrolled out of reach. */}
       <ScrollToTopButton label="Scroll back to search" />
