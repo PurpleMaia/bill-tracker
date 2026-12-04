@@ -8,7 +8,7 @@ import { getNextDeadline, isFiscalBill, isEnacted, formatDeadlineStanding, parse
 import { COLUMN_DESCRIPTIONS, COLUMN_TITLES, isAwaitingHearing } from '@/lib/bills/kanban-columns';
 import { formatBillStatusName } from '@/lib/core/utils';
 import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
-import { sortVersions } from '@/lib/versions/bill-versions';
+import { sortVersions, latestReport, parseVersionLabelFromReport } from '@/lib/versions/bill-versions';
 import { parseCommitteeCodes } from '@/lib/testimony/committees';
 import { parseConferees, isConferenceStatus, type ParsedConferee } from '@/lib/testimony/conferees';
 import { GOVERNOR_CONTACT_OPTIONS, getGovernorStage } from '@/lib/legislators/governor-contact';
@@ -35,6 +35,9 @@ export interface BriefingFacts {
    *  for display, so a joint referral reads as a joint referral. */
   committeeReferrals: string[];
   reportCount: number;
+  /** Most recent committee report: its code ("SSCR2929"), the draft it
+   *  reports on ("SD2"), and a link (HTML, else PDF). Null when none. */
+  latestReport: { code: string; draft: string | null; href: string | null } | null;
   nextSteps: BriefingStep[];
 }
 
@@ -195,6 +198,19 @@ export function deriveBriefingFacts(bill: BillDetails, today: string): BriefingF
     conferees,
     committeeReferrals,
     reportCount: reports.length,
+    latestReport: latestReportFact(reports),
     nextSteps,
+  };
+}
+
+function latestReportFact(reports: BillDetails['reports']): BriefingFacts['latestReport'] {
+  const r = latestReport(reports);
+  if (!r) return null;
+  const version = parseVersionLabelFromReport(r.label);
+  const draft = version?.match(/_((?:SD|HD|CD)\d+)/)?.[1] ?? (version ? 'Introduced' : null);
+  return {
+    code: r.reportCode ?? r.label.split('_').pop() ?? r.label,
+    draft,
+    href: r.htmlLink ?? r.pdfLink ?? null,
   };
 }

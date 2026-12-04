@@ -14,6 +14,7 @@ import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import {
   committeeFullName,
   currentCommitteeStep,
+  parseCommitteeCodes,
   resolveContactCommitteeStep,
 } from '@/lib/testimony/committees';
 import { isEnacted } from '@/lib/bills/dead-bill';
@@ -96,67 +97,6 @@ export function BillBriefing({
         <div className="sm:hidden text-xs text-muted-foreground mt-1">{currentStageName}</div>
       </div>
 
-      {/* The committee is the headline of "Where it's at": it is who holds the
-          bill now, and who to testify to or contact. Full width and tinted so it
-          reads first; a failed bill's stays neutral. */}
-      {committee && (
-        <div
-          className={cn(
-            'flex items-start gap-3 rounded-md border p-3',
-            committee.kind === 'died' ? 'bg-muted/40' : 'border-primary/30 bg-primary/5',
-          )}
-        >
-          <span
-            className={cn(
-              'flex h-9 w-9 flex-none items-center justify-center rounded-full',
-              committee.kind === 'died' ? 'bg-muted text-muted-foreground' : 'bg-primary/15 text-primary',
-            )}
-          >
-            {committee.kind === 'conference'
-              ? <Users className="h-4 w-4" aria-hidden="true" />
-              : <Landmark className="h-4 w-4" aria-hidden="true" />}
-          </span>
-          <div className="min-w-0">
-            <h4
-              className={cn(
-                'text-xs font-semibold uppercase tracking-wide',
-                committee.kind === 'died' ? 'text-muted-foreground' : 'text-primary',
-              )}
-            >
-              {committeeHeading(committee, bill.current_bill_status)}
-            </h4>
-            <p className="mt-0.5 text-sm">
-              {committee.kind === 'conference' ? (
-                // At conference the negotiators are the conferees, not the
-                // committee chairs — parsed from status updates.
-                facts.conferees.length > 0
-                  ? facts.conferees.map((c, i) => (
-                      <span key={`${c.chamber}-${c.surname}`}>
-                        {i > 0 && ', '}
-                        <span className="font-semibold">{c.surname}</span>
-                        {c.isChair && <span className="text-muted-foreground"> (Chair)</span>}
-                      </span>
-                    ))
-                  : 'Conferees not yet appointed'
-              ) : (
-                committee.codes.map((code, i) => (
-                  <span key={code}>
-                    {i > 0 && (i === committee.codes.length - 1 ? ' and ' : ', ')}
-                    {/* Name only once the lookup has it; the chip alone until then. */}
-                    {committeeNames[code] && (
-                      <span className="font-semibold">{committeeFullName(code, committeeNames)} </span>
-                    )}
-                    <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(code, committeeNames)}>
-                      {code}
-                    </Term>
-                  </span>
-                ))
-              )}
-            </p>
-          </div>
-        </div>
-      )}
-
       {(!compact || dead) && (
         <div
           data-bill-tour="standing"
@@ -207,8 +147,71 @@ export function BillBriefing({
         </div>
       )}
 
-      <div>
-        <div data-bill-tour="version" className="flex items-start gap-2.5 rounded-md border p-2.5">
+      {/* Committee, version, report — left to right. The committee tile is
+          tinted while it's the live answer to "who has this bill?". */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div
+          className={cn(
+            'flex min-w-0 items-start gap-2.5 rounded-md border p-2.5',
+            committee.highlight && 'border-primary/40 bg-primary/5',
+          )}
+        >
+          <span
+            className={cn(
+              'flex h-7 w-7 flex-none items-center justify-center rounded-full',
+              committee.highlight ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground',
+            )}
+          >
+            {committee.kind === 'conference'
+              ? <Users className="h-3.5 w-3.5" aria-hidden="true" />
+              : <Landmark className="h-3.5 w-3.5" aria-hidden="true" />}
+          </span>
+          <div className="min-w-0">
+            <h4
+              className={cn(
+                'text-xs font-semibold uppercase tracking-wide',
+                committee.highlight ? 'text-primary' : 'text-muted-foreground',
+              )}
+            >
+              {committeeHeading(committee, bill.current_bill_status)}
+            </h4>
+            <p className="mt-0.5 text-[13px]">
+              {committee.kind === 'conference' ? (
+                // At conference the people to reach are the conference chairs
+                // (every conferee if none is flagged chair yet), not the
+                // standing-committee chairs — parsed from status updates.
+                conferenceLeads(facts.conferees).length > 0
+                  ? conferenceLeads(facts.conferees).map((c, i) => (
+                      <span key={`${c.chamber}-${c.surname}`}>
+                        {i > 0 && ', '}
+                        <span className="font-semibold">{c.surname}</span>
+                        <span className="text-muted-foreground"> ({c.chamber})</span>
+                      </span>
+                    ))
+                  : <span className="text-muted-foreground">Conferees not yet appointed</span>
+              ) : committee.codes.length === 0 ? (
+                <span className="text-muted-foreground">Not referred to a committee yet</span>
+              ) : (
+                committee.codes.map((code, i) => (
+                  <span key={code}>
+                    {i > 0 && (committee.kind === 'cleared' ? ', ' : i === committee.codes.length - 1 ? ' and ' : ', ')}
+                    {/* Full name for the one committee that matters now; a list
+                        of cleared referrals stays as chips. Name only once the
+                        lookup has it — the chip alone until then. */}
+                    {committee.kind !== 'cleared' && committeeNames[code] && (
+                      <span className="font-semibold">{committeeFullName(code, committeeNames)} </span>
+                    )}
+                    <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(code, committeeNames)}>
+                      {code}
+                    </Term>
+                  </span>
+                ))
+              )}
+            </p>
+          </div>
+        </div>
+
+        <div data-bill-tour="version" className="flex min-w-0 items-start gap-2.5 rounded-md border p-2.5">
           <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
             <FileText className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
@@ -231,6 +234,33 @@ export function BillBriefing({
                   />
                 </>
               ) : 'No versions on file.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 items-start gap-2.5 rounded-md border p-2.5">
+          <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
+            <ScrollText className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-primary">Last report</h4>
+            <p className="mt-0.5 inline-flex flex-wrap items-center gap-x-1 text-xs text-foreground/90">
+              {facts.latestReport ? (
+                <>
+                  {facts.latestReport.href ? (
+                    <a href={facts.latestReport.href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                      {facts.latestReport.code}
+                      <NewTabHint />
+                    </a>
+                  ) : (
+                    facts.latestReport.code
+                  )}
+                  <Term variant="icon" slug="committee-report" billId={bill.id} />
+                  {facts.latestReport.draft && (
+                    <span className="text-muted-foreground">on {facts.latestReport.draft}</span>
+                  )}
+                </>
+              ) : 'No reports yet.'}
             </p>
           </div>
         </div>
@@ -301,27 +331,49 @@ export function BillBriefing({
 
 /** Heading for the committee tile: what the bill is doing in that committee. */
 function committeeHeading(panel: CommitteePanel, status: string | null): string {
-  if (panel.kind === 'conference') return 'In conference committee';
-  if (panel.kind === 'died') return 'Died in committee';
-  const joint = panel.codes.length > 1;
-  // scheduled1-3 / crossoverScheduled1-3: a hearing is on the calendar.
-  if (status && /scheduled\d$/i.test(status)) return joint ? 'Hearing scheduled in joint committees' : 'Hearing scheduled in';
-  return joint ? 'Waiting on joint committees' : 'Waiting on committee';
+  switch (panel.kind) {
+    case 'conference':
+      return 'Conference chairs';
+    case 'died':
+      return 'Died in committee';
+    case 'cleared':
+      return 'Cleared committees';
+    case 'none':
+      return 'Committee';
+    case 'current': {
+      const joint = panel.codes.length > 1;
+      // scheduled1-3 / crossoverScheduled1-3: a hearing is on the calendar.
+      if (status && /scheduled\d$/i.test(status)) return joint ? 'Hearing in joint committees' : 'Hearing scheduled in';
+      return joint ? 'Waiting on joint committees' : 'Waiting on committee';
+    }
+  }
+}
+
+/** Conference chairs when any are flagged, else every appointed conferee. */
+function conferenceLeads<T extends { isChair: boolean }>(conferees: T[]): T[] {
+  const chairs = conferees.filter((c) => c.isChair);
+  return chairs.length > 0 ? chairs : conferees;
 }
 
 type CommitteePanel =
-  | { kind: 'current'; codes: string[] }
-  | { kind: 'died'; codes: string[] }
-  | { kind: 'conference' };
+  | { kind: 'current'; codes: string[]; highlight: boolean }
+  | { kind: 'died'; codes: string[]; highlight: false }
+  | { kind: 'cleared'; codes: string[]; highlight: false }
+  | { kind: 'none'; codes: string[]; highlight: false }
+  | { kind: 'conference'; highlight: boolean };
 
 /**
- * What the "Where it's at" committee tile shows: the committee step a live bill
- * sits in, the one a failed bill stalled in, or the conference committee. Null
- * once the bill is out of committee (floor, Governor) or an archived bill is
- * still marked live, where "currently" would be stale.
+ * What the "Where it's at" committee tile shows — always something, so the
+ * tile row keeps its shape:
+ *  - conference: the conference chairs (where it died, too, if it failed there);
+ *  - current: the committee step a live bill sits in (tinted);
+ *  - died: the committee a failed bill stalled in;
+ *  - cleared: every referral, once the bill is past its committees;
+ *  - none: never referred.
  */
-function committeePanelState(bill: BillDetails, dead: boolean, atConference: boolean): CommitteePanel | null {
-  if (atConference && !dead) return { kind: 'conference' };
+function committeePanelState(bill: BillDetails, dead: boolean, atConference: boolean): CommitteePanel {
+  const live = !dead && !bill.archived;
+  if (atConference) return { kind: 'conference', highlight: live };
   if (dead) {
     // Stored current_committee is cleared on failure; compute where it stalled.
     const codes = currentCommitteeStep({
@@ -330,9 +382,13 @@ function committeePanelState(bill: BillDetails, dead: boolean, atConference: boo
       billStatus: bill.current_bill_status || null,
       dead: false,
     });
-    return codes && codes.length > 0 ? { kind: 'died', codes } : null;
+    if (codes && codes.length > 0) return { kind: 'died', codes, highlight: false };
+  } else if (live) {
+    const codes = resolveContactCommitteeStep({ ...bill, dead });
+    if (codes && codes.length > 0) return { kind: 'current', codes, highlight: true };
   }
-  if (bill.archived) return null;
-  const codes = resolveContactCommitteeStep({ ...bill, dead });
-  return codes && codes.length > 0 ? { kind: 'current', codes } : null;
+  const referrals = parseCommitteeCodes(bill.committee_assignment ?? null);
+  return referrals.length > 0
+    ? { kind: 'cleared', codes: referrals, highlight: false }
+    : { kind: 'none', codes: [], highlight: false };
 }
