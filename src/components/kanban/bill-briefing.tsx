@@ -144,9 +144,10 @@ export function BillBriefing({
         </div>
       )}
 
-      {/* Committee, version, report — left to right. The committee tile is
+      {/* Committees get their own full-width row (a referral list can run
+          long); version and report share the row below. The committee tile is
           filled deep teal while it's the live answer to "who has this bill?". */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className="space-y-2">
         <div
           className={cn(
             'flex min-w-0 items-start gap-2.5 rounded-md border p-2.5',
@@ -249,6 +250,7 @@ export function BillBriefing({
           </div>
         </div>
 
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div data-bill-tour="version" className="flex min-w-0 items-start gap-2.5 rounded-md border p-2.5">
           <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
             <FileText className="h-3.5 w-3.5" aria-hidden="true" />
@@ -301,6 +303,7 @@ export function BillBriefing({
               ) : 'No reports yet.'}
             </p>
           </div>
+        </div>
         </div>
       </div>
 
