@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Search, X } from 'lucide-react';
+import { ChevronLeft, Search, Target, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -19,7 +19,7 @@ import { BillSearchCard } from './bill-search-card';
 import { SearchFilterRail } from './search-filter-rail';
 import { SearchFiltersSheet } from './search-filters-sheet';
 import { SearchIntro } from './search-intro';
-import { RecommendedBills } from '@/components/recommendations/recommended-bills';
+import { RecommendedBills, SHOW_BUTTON } from '@/components/recommendations/recommended-bills';
 import { TrackButton } from './track-button';
 import { ScrollToTopButton } from '@/components/main/scroll-to-top-button';
 import { useBillSearch } from '@/hooks/use-bill-search';
@@ -28,6 +28,7 @@ import { useTrack } from '@/hooks/use-track';
 import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useRecommendationsHidden } from '@/hooks/use-recommendations-hidden';
 import type { BillSearchResult } from '@/types/legislation';
 import { hasNonBillParams } from '@/lib/bills/bill-dialog-url';
 import {
@@ -179,7 +180,7 @@ export function BillSearchView() {
     filters.deadFilter,
     filters.trackedFilter,
     filters.introducerIds,
-    filters.chairIds,
+    filters.committees,
     filters.sort,
   ]);
 
@@ -187,6 +188,13 @@ export function BillSearchView() {
   // Recommendations only on the untouched page; a search or filter means the
   // user is looking for something specific.
   const showRecommendations = !hasQuery && activeFilterCount(filters) === 0;
+  // Viewer collapsed the recommendations (remembered per browser).
+  const [recsHidden, setRecsHidden] = useRecommendationsHidden();
+  // Phones: Show pressed during a search/filter keeps it open until the page resets.
+  const [recsOpenedWhileSearching, setRecsOpenedWhileSearching] = useState(false);
+  useEffect(() => {
+    if (showRecommendations) setRecsOpenedWhileSearching(false);
+  }, [showRecommendations]);
   // The full placeholder runs past a phone-width input; phones get the short one.
   const isMobile = useIsMobile();
   // Exactly one recommendations variant is mounted: the side panel at lg+ (1024px),
@@ -268,10 +276,21 @@ export function BillSearchView() {
             {/* Phones/tablets: recommendations sit above the count/sort bar, which
                 governs only the full results below. Laptops and up get the side
                 panel instead (see the right-hand aside). */}
-            {showRecommendations && isDesktop === false && (
+            {/* Always offered on phones, like the desktop panel. While searching
+                or filtering it starts collapsed (unless the viewer opened it),
+                so it doesn't push the results down. */}
+            {isDesktop === false && (
               <div>
                 <div className="mt-6">
-                  <RecommendedBills variant="inline" onOpenBill={handleRecommendationOpen} />
+                  <RecommendedBills
+                    variant="inline"
+                    onOpenBill={handleRecommendationOpen}
+                    hidden={recsHidden || (!showRecommendations && !recsOpenedWhileSearching)}
+                    onHiddenChange={(hide) => {
+                      setRecsHidden(hide);
+                      setRecsOpenedWhileSearching(!hide);
+                    }}
+                  />
                 </div>
                 <h2 className="mt-6 text-sm font-semibold">All bills</h2>
               </div>
@@ -314,6 +333,18 @@ export function BillSearchView() {
                   </SelectContent>
                 </Select>
               </div>
+              {/* Desktop with the side column hidden: bring it back from here. */}
+              {isDesktop && recsHidden && (
+                <Button
+                  size="sm"
+                  className={cn(SHOW_BUTTON, 'ml-auto h-8 px-2.5 text-xs')}
+                  onClick={() => setRecsHidden(false)}
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Target className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  Show recommendations
+                </Button>
+              )}
               <SearchFiltersSheet
                 filters={filters}
                 onChange={setFilters}
@@ -339,12 +370,11 @@ export function BillSearchView() {
                 <Skeleton key={i} className="h-28 w-full" />
               ))}
             </div>
-          ) : !error && filters.chairIds.length > 0 && totalCount === 0 ? (
+          ) : !error && filters.committees.length > 0 && totalCount === 0 ? (
             <div className={cn('py-16 text-center', RISE_IN)}>
               <p className="text-sm font-medium">
-                Nothing is waiting on{' '}
-                {filters.chairIds.length === 1 ? 'this legislator\u2019s' : 'these legislators\u2019'}{' '}
-                committees right now.
+                No matching bills were referred to{' '}
+                {filters.committees.length === 1 ? 'this committee' : 'these committees'}.
               </p>
               <Button variant="outline" size="sm" className="mt-4" onClick={handleClear}>
                 Clear filters
@@ -405,9 +435,27 @@ export function BillSearchView() {
           stays purely search results. Stays visible while searching, since it
           no longer pushes results down. Not scrollable: it shows what fits the
           screen height and Refresh moves to the next set. */}
-      <aside className="sticky top-8 hidden w-80 shrink-0 lg:block" style={sideColumnStyle}>
-        <div className="h-full min-h-0">
-          {isDesktop && <RecommendedBills variant="panel" onOpenBill={handleRecommendationOpen} />}
+      {/* Always mounted so hiding can slide: the column's width (and the gap
+          before it, cancelled by a matching negative margin) eases to zero and
+          the results widen into the space; Show eases it back. The inner box
+          keeps the full w-80 so the panel never reflows mid-slide. */}
+      <aside
+        aria-hidden={recsHidden || undefined}
+        className={cn(
+          'sticky top-8 hidden shrink-0 overflow-hidden lg:block',
+          'transition-[width,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+          recsHidden ? 'w-0 lg:-ml-8' : 'w-80',
+        )}
+        style={sideColumnStyle}
+      >
+        <div className="h-full min-h-0 w-80">
+          {isDesktop && !recsHidden && (
+            <RecommendedBills
+              variant="panel"
+              onOpenBill={handleRecommendationOpen}
+              onHiddenChange={setRecsHidden}
+            />
+          )}
         </div>
       </aside>
 

@@ -230,3 +230,16 @@ describe('enacted standing', () => {
     expect(noAct.standing).toBe('This bill has passed and is now law.');
   });
 });
+
+describe('deriveBriefingFacts standing and fiscal', () => {
+  it('ends the plain standing sentence with exactly one period and flags fiscal bills', () => {
+    const facts = deriveBriefingFacts(
+      baseBill({ current_bill_status: 'conferenceAssigned', committee_assignment: 'AGR, FIN', dead: false }),
+      '2027-12-01',
+    );
+    expect(facts.standing).toMatch(/^Currently /);
+    expect(facts.standing).not.toMatch(/\.\.$/);
+    expect(facts.standing).not.toMatch(/fiscal bill/);
+    expect(facts.fiscal).toBe(true);
+  });
+});

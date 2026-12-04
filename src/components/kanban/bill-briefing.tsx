@@ -6,12 +6,17 @@ import { deriveBriefingFacts } from '@/lib/bills/bill-briefing-facts';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { PenLine, GitCompare, ScrollText, Phone, Clock, AlertTriangle } from 'lucide-react';
+import { PenLine, GitCompare, ScrollText, Phone, Clock, AlertTriangle, Landmark, Users, FileText } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
 import { Term } from '@/components/ui/term';
 import { resolveVersionTerm, resolveCommitteeTerm } from '@/lib/glossary/resolvers';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
-import { isEnacted } from '@/lib/bills/dead-bill';
+import {
+  committeeFullName,
+  currentCommitteeStep,
+  resolveContactCommitteeStep,
+} from '@/lib/testimony/committees';
+import { isEnacted, parseCommittees } from '@/lib/bills/dead-bill';
 import { REVIVAL_NOTE } from '@/lib/bills/dead-bill-explanation';
 import type { DeadBillExplanation } from '@/lib/bills/dead-bill-explanation';
 import { getColumnPhaseBg } from '@/lib/bills/kanban-columns';
@@ -59,11 +64,17 @@ export function BillBriefing({
   // A bill signed into law reads as a positive terminal state — highlight
   // "Where it stands" with the same green the GOVERNOR SIGNED kanban column uses.
   const enacted = !dead && isEnacted(bill.current_bill_status);
+  const committee = useMemo(
+    () => committeePanelState(bill, dead, facts.atConference),
+    [bill, dead, facts.atConference],
+  );
+  const showTestimony = !dead;
+  const showSteps = facts.nextSteps.length > 0;
 
   return (
     // One card answering, in reading order: what the bill does, where it is,
-    // what has happened, and what you can do. Dashed rules split the answers;
-    // no card-level heading, so the description is the first thing read.
+    // and what you can do. Dashed rules split the answers; no card-level
+    // heading, so the description is the first thing read.
     <section aria-label="Bill briefing" className="divide-y divide-dashed rounded-lg border bg-card [&>*]:p-4">
       {description}
 
@@ -85,25 +96,7 @@ export function BillBriefing({
         <div className="sm:hidden text-xs text-muted-foreground mt-1">{currentStageName}</div>
       </div>
 
-      {/* Derived — always shown, no AI. A failed bill's standing tile below
-          carries the explanation, so the testimony line is dropped there. */}
-      {!dead && (
-      <div
-        className={cn(
-          'flex items-start gap-2 rounded-md border p-2.5 text-[12.5px]',
-          facts.testimony.urgent
-            ? 'border-red-300 bg-red-50 text-red-700'
-            : facts.testimony.open
-              ? 'border-primary/30 bg-primary/5'
-              : 'text-muted-foreground',
-        )}
-      >
-        {facts.testimony.urgent ? <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" /> : <Clock className="mt-0.5 h-4 w-4 flex-none" />}
-        <span>{facts.testimony.message}</span>
-      </div>
-      )}
-
-      {(!compact || dead) && (
+      {(dead || enacted) && (
         <div
           data-bill-tour="standing"
           className={cn(
@@ -112,9 +105,9 @@ export function BillBriefing({
             enacted && cn('border-green-700/30', getColumnPhaseBg(bill.current_bill_status)),
           )}
         >
-          {/* Plain standing needs no heading under "Where it's at"; the two
-              terminal states keep one because the label itself is the news. */}
-          {(dead || enacted) && (
+          {/* The two terminal states get a box and a heading because the label
+              itself is the news; plain standing reads under the tiles instead. */}
+          {(
             <h4
               className={cn(
                 'mb-1 text-xs font-semibold uppercase tracking-wide',
@@ -146,122 +139,313 @@ export function BillBriefing({
               )}
             </div>
           ) : (
-            <p className={cn('text-xs', enacted ? 'text-green-900' : 'text-foreground/80')}>
-              {facts.standing}
+            <p className="text-xs text-green-900">{facts.standing}</p>
+          )}
+        </div>
+      )}
+
+      {/* Committees get their own full-width row (a referral list can run
+          long); version and report share the row below. The committee tile is
+          filled deep teal while it's the live answer to "who has this bill?". */}
+      <div className="space-y-2">
+        <div
+          className={cn(
+            'flex min-w-0 items-start gap-2.5 rounded-md border p-2.5',
+            committee.highlight && 'border-primary bg-primary text-primary-foreground',
+          )}
+        >
+          <span
+            className={cn(
+              'flex h-7 w-7 flex-none items-center justify-center rounded-full',
+              committee.highlight ? 'bg-white/15 text-primary-foreground' : 'bg-muted text-muted-foreground',
+            )}
+          >
+            {committee.kind === 'conference'
+              ? <Users className="h-3.5 w-3.5" aria-hidden="true" />
+              : <Landmark className="h-3.5 w-3.5" aria-hidden="true" />}
+          </span>
+          <div className="min-w-0">
+            <h4
+              className={cn(
+                'text-xs font-semibold uppercase tracking-wide',
+                committee.highlight ? 'text-primary-foreground/80' : 'text-muted-foreground',
+              )}
+            >
+              {committeeHeading(committee)}
+            </h4>
+            {committee.kind === 'conference' ? (
+              <p className="mt-0.5 text-[13px]">
+                {/* At conference the people to reach are the conference chairs
+                    (every conferee if none is flagged chair yet), not the
+                    standing-committee chairs — parsed from status updates. */}
+                {conferenceLeads(facts.conferees).length > 0
+                  ? conferenceLeads(facts.conferees).map((c, i) => (
+                      <span key={`${c.chamber}-${c.surname}`}>
+                        {i > 0 && ', '}
+                        <span className="font-semibold">{c.surname}</span>
+                        <span className={committee.highlight ? 'text-primary-foreground/70' : 'text-muted-foreground'}> ({c.chamber})</span>
+                      </span>
+                    ))
+                  : <span className={committee.highlight ? 'text-primary-foreground/80' : 'text-muted-foreground'}>Conferees not yet appointed</span>}
+              </p>
+            ) : committee.referrals.length === 0 ? (
+              <p className="mt-0.5 text-xs text-muted-foreground">Not referred to a committee yet</p>
+            ) : (
+              <>
+                {/* Every referral in order; the one holding the bill is filled
+                    (red if it died there), the rest stay quiet. A joint
+                    referral ("WLA/AEN") is one pill. */}
+                <ul className="mt-1 flex flex-wrap gap-1" aria-label="Committee referrals, in order">
+                  {committee.referrals.map((ref) => {
+                    const active = committee.activeRef === ref;
+                    return (
+                      <li
+                        key={ref}
+                        aria-current={active ? 'step' : undefined}
+                        className={cn(
+                          'rounded-full border px-2 py-0.5 text-[11px] leading-tight',
+                          // On the filled tile: quiet translucent pills, the active one white.
+                          committee.highlight
+                            ? active
+                              ? 'border-white bg-white font-semibold text-primary'
+                              : 'border-white/30 bg-white/10 text-primary-foreground/80'
+                            : !active
+                              ? 'border-border bg-muted/50 text-muted-foreground'
+                              : committee.state === 'died'
+                                ? 'border-red-300 bg-red-50 font-semibold text-red-700'
+                                : 'border-primary bg-primary font-semibold text-primary-foreground',
+                        )}
+                      >
+                        <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(ref, committeeNames)}>
+                          {ref}
+                        </Term>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {committee.activeRef && (
+                  <p
+                    className={cn(
+                      'mt-1.5 text-xs',
+                      committee.highlight
+                        ? 'text-primary-foreground'
+                        : committee.state === 'died'
+                          ? 'text-red-700'
+                          : 'text-foreground/90',
+                    )}
+                  >
+                    {committee.state === 'died'
+                      ? 'Died in '
+                      : committee.state === 'scheduled'
+                        ? 'Hearing scheduled in '
+                        : committee.state === 'ended'
+                          ? 'Session ended while in '
+                          : 'Waiting on '}
+                    {/* Full name once the lookup has it; the code until then. */}
+                    <span className="font-semibold">{committeeFullName(committee.activeRef, committeeNames)}</span>
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div data-bill-tour="version" className="flex min-w-0 items-start gap-2.5 rounded-md border p-2.5">
+          <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
+            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-primary">Latest version</h4>
+            <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-foreground/90">
+              {facts.latestVersionLabel ? (
+                <>
+                  {facts.latestVersionHtml ? (
+                    /* The label is a link here, so the link keeps the tap and a
+                       sibling ⓘ carries the definition — never a button in an <a>. */
+                    <a href={facts.latestVersionHtml} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{facts.latestVersionLabel}<NewTabHint /></a>
+                  ) : (
+                    facts.latestVersionLabel
+                  )}
+                  <Term
+                    variant="icon"
+                    billId={bill.id}
+                    term={resolveVersionTerm(facts.latestVersionLabel)}
+                  />
+                </>
+              ) : 'No versions on file.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex min-w-0 items-start gap-2.5 rounded-md border p-2.5">
+          <span className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
+            <ScrollText className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-primary">Last report</h4>
+            <p className="mt-0.5 inline-flex flex-wrap items-center gap-x-1 text-xs text-foreground/90">
+              {facts.latestReport ? (
+                <>
+                  {facts.latestReport.href ? (
+                    <a href={facts.latestReport.href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                      {facts.latestReport.code}
+                      <NewTabHint />
+                    </a>
+                  ) : (
+                    facts.latestReport.code
+                  )}
+                  <Term variant="icon" slug="committee-report" billId={bill.id} />
+                  {facts.latestReport.draft && (
+                    <span className="text-muted-foreground">on {facts.latestReport.draft}</span>
+                  )}
+                </>
+              ) : 'No reports yet.'}
+            </p>
+          </div>
+        </div>
+        </div>
+      </div>
+
+      {/* Plain standing (no failure, not law): readable text under the tiles,
+          no box. A fiscal bill adds one sentence on why its deadlines differ. */}
+      {!dead && !enacted && (
+        <p data-bill-tour="standing" className="text-sm text-foreground/90">
+          {facts.standing}
+          {facts.fiscal && (
+            <>
+              {' '}This is a{' '}
+              <Term slug="fiscal" variant="prose" billId={bill.id}>
+                fiscal bill
+              </Term>{' '}
+              since it affects revenue, so it runs on different deadlines than other bills.
+            </>
+          )}
+        </p>
+      )}
+      </div>
+
+      {(showTestimony || showSteps) && (
+        <div className="space-y-3">
+          <SectionLabel>What to do</SectionLabel>
+          {showSteps && (
+            <div className="!mt-0 space-y-1.5">
+              {facts.nextSteps.map((step, i) => {
+                const Icon = STEP_ICON[step.action];
+                return (
+                  <div key={i} className="flex items-start gap-2">
+                    <Icon className="mt-0.5 h-3.5 w-3.5 flex-none text-primary" />
+                    <span className="flex-1 text-[12.5px]">
+                      {step.text}
+                      {step.links?.map((link, j) => (
+                        <span key={link.href}>
+                          {j > 0 ? ' or ' : ' '}
+                          <a href={link.href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                            {link.label}
+                            <NewTabHint />
+                          </a>
+                        </span>
+                      ))}
+                      {step.links && step.links.length > 0 && '.'}
+                    </span>
+                    <Button variant="ghost" size="xs" className="flex-none px-2 text-primary" onClick={() => onNextStep(step.action)}>
+                      Go
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Last in the list, borderless: open or closed, it is one more line
+              about what you can do. A failed bill's standing tile carries the
+              explanation instead. */}
+          {showTestimony && (
+            <div
+              className={cn(
+                'flex items-start gap-2 text-[12.5px]',
+                showSteps ? '!mt-1.5' : '!mt-0',
+                facts.testimony.urgent ? 'font-medium text-red-700' : !facts.testimony.open && 'text-muted-foreground',
+              )}
+            >
+              {facts.testimony.urgent
+                ? <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-none" />
+                : <Clock className={cn('mt-0.5 h-3.5 w-3.5 flex-none', facts.testimony.open && 'text-primary')} />}
+              <span>{facts.testimony.message}</span>
+            </div>
+          )}
+
+          {compact && !dead && (
+            // Desktop only: on phones the same pitch sits under the Track button.
+            <p className="hidden text-xs text-muted-foreground sm:block">
+              Track this bill to get email updates when it moves and put its hearings on your calendar.
             </p>
           )}
         </div>
       )}
-      </div>
-
-      {!compact && (
-      <div>
-      <SectionLabel>What&apos;s happened</SectionLabel>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div data-bill-tour="version" className="rounded-md border p-2.5">
-          <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">Latest version</h4>
-          <p className="inline-flex items-center gap-1 text-xs text-foreground/80">
-            {facts.latestVersionLabel ? (
-              <>
-                {facts.latestVersionHtml ? (
-                  /* The label is a link here, so the link keeps the tap and a
-                     sibling ⓘ carries the definition — never a button in an <a>. */
-                  <a href={facts.latestVersionHtml} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{facts.latestVersionLabel}<NewTabHint /></a>
-                ) : (
-                  facts.latestVersionLabel
-                )}
-                <Term
-                  variant="icon"
-                  billId={bill.id}
-                  term={resolveVersionTerm(facts.latestVersionLabel)}
-                />
-              </>
-            ) : 'No versions on file.'}
-          </p>
-        </div>
-        <div data-bill-tour="committees" className="rounded-md border p-2.5">
-          {facts.atConference ? (
-            <>
-              <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">Conference committee</h4>
-              <p className="text-xs text-foreground/80">
-                {/* At conference the negotiators are the conferees, not the committee
-                    chairs — parsed from status updates. */}
-                {facts.conferees.length > 0
-                  ? facts.conferees.map((c, i) => (
-                      <span key={`${c.chamber}-${c.surname}`}>
-                        {i > 0 && ', '}
-                        {c.surname}
-                        {c.isChair && <span className="text-muted-foreground"> (Chair)</span>}
-                      </span>
-                    ))
-                  : 'Conferees not yet appointed'}
-              </p>
-            </>
-          ) : (
-            <>
-              <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-primary">Committee activity</h4>
-              <p className="text-xs text-foreground/80">
-            {/* Referrals stay tappable — an acronym is opaque. A joint referral
-                (HHS/AEN) renders as ONE chip so it reads as a joint referral,
-                not two independent committees. The heading does not. */}
-                {facts.committeeReferrals.length > 0
-                  ? facts.committeeReferrals.map((referral, i) => (
-                      <span key={referral}>
-                        {i > 0 && ', '}
-                        <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(referral, committeeNames)}>
-                          {referral}
-                        </Term>
-                      </span>
-                    ))
-                  : 'No committees'}
-                {` · ${facts.reportCount} report(s)`}
-              </p>
-            </>
-          )}
-        </div>
-      </div>
-      </div>
-      )}
-
-      {compact && !dead && (
-        // Desktop only: on phones the same pitch sits under the Track button.
-        <p className="hidden text-xs text-muted-foreground sm:block">
-          Track this bill to get email updates when it moves, see its committee activity and
-          suggested next steps, and put its hearings on your calendar.
-        </p>
-      )}
-
-      {!compact && facts.nextSteps.length > 0 && (
-        <div>
-          <SectionLabel>What you can do</SectionLabel>
-          <div className="space-y-1.5">
-            {facts.nextSteps.map((step, i) => {
-              const Icon = STEP_ICON[step.action];
-              return (
-                <div key={i} className="flex items-start gap-2">
-                  <Icon className="mt-0.5 h-3.5 w-3.5 flex-none text-primary" />
-                  <span className="flex-1 text-[12.5px]">
-                    {step.text}
-                    {step.links?.map((link, j) => (
-                      <span key={link.href}>
-                        {j > 0 ? ' or ' : ' '}
-                        <a href={link.href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                          {link.label}
-                          <NewTabHint />
-                        </a>
-                      </span>
-                    ))}
-                    {step.links && step.links.length > 0 && '.'}
-                  </span>
-                  <Button variant="ghost" size="xs" className="flex-none px-2 text-primary" onClick={() => onNextStep(step.action)}>
-                    Go
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </section>
   );
+}
+
+/** Heading for the committee tile. */
+function committeeHeading(panel: CommitteePanel): string {
+  return panel.kind === 'conference' ? 'Conference chairs' : 'Committees';
+}
+
+/** Conference chairs when any are flagged, else every appointed conferee. */
+function conferenceLeads<T extends { isChair: boolean }>(conferees: T[]): T[] {
+  const chairs = conferees.filter((c) => c.isChair);
+  return chairs.length > 0 ? chairs : conferees;
+}
+
+type CommitteePanel =
+  | { kind: 'conference'; highlight: boolean }
+  | {
+      kind: 'committees';
+      /** Referral tokens in order, joints intact ("WLA/AEN"). */
+      referrals: string[];
+      /** The referral holding the bill now (or where it died); null when none. */
+      activeRef: string | null;
+      /** ended: an archived session closed with the bill still in committee. */
+      state: 'waiting' | 'scheduled' | 'died' | 'ended' | null;
+      highlight: boolean;
+    };
+
+/**
+ * What the "Where it's at" committee tile shows — always something, so the
+ * tile row keeps its shape. At conference: the conference chairs. Otherwise
+ * every referral, with the one the bill sits in (a live bill) or stalled in (a
+ * failed one) marked active. Past its committees, none is active.
+ */
+function committeePanelState(bill: BillDetails, dead: boolean, atConference: boolean): CommitteePanel {
+  const live = !dead && !bill.archived;
+  if (atConference) return { kind: 'conference', highlight: live };
+
+  const referrals = bill.committee_assignment ? parseCommittees(bill.committee_assignment) : [];
+  // Stored current_committee is cleared on failure, so compute where a failed
+  // bill stalled; otherwise prefer the stored step (computed live when absent,
+  // which covers archived sessions too).
+  const step = dead
+    ? currentCommitteeStep({
+        committeeAssignment: bill.committee_assignment,
+        updates: bill.updates,
+        billStatus: bill.current_bill_status || null,
+        dead: false,
+      })
+    : resolveContactCommitteeStep({ ...bill, dead });
+  const stepCodes = new Set((step ?? []).map((c) => c.toUpperCase()));
+  const activeRef =
+    stepCodes.size > 0
+      ? (referrals.find((r) => r.split('/').some((c) => stepCodes.has(c.trim().toUpperCase()))) ?? null)
+      : null;
+  const state = !activeRef
+    ? null
+    : dead
+      ? 'died'
+      : !live
+        ? 'ended'
+        : /scheduled\d$/i.test(bill.current_bill_status ?? '')
+        ? 'scheduled'
+        : 'waiting';
+  return { kind: 'committees', referrals, activeRef, state, highlight: state === 'waiting' || state === 'scheduled' };
 }

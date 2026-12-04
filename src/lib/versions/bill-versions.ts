@@ -217,3 +217,25 @@ export function resolveComparisonOrder(
   // Out of order: swap, so the user still sees the two versions they picked.
   return { olderId: newerId, newerId: olderId, swapped: true };
 }
+
+/**
+ * The most recent committee report: the one on the latest draft (true
+ * legislative order, via sortVersions), and within a draft the highest report
+ * number. created_at can't be used — a scrape stamps every report alike.
+ * Null when there are none.
+ */
+export function latestReport(reports: CommitteeReport[] | null | undefined): CommitteeReport | null {
+  if (!Array.isArray(reports) || reports.length === 0) return null;
+  const versionOf = (r: CommitteeReport) => parseVersionLabelFromReport(r.label) ?? '';
+  const order = sortVersions(
+    [...new Set(reports.map(versionOf))].map((label) => ({ label }) as BillVersion),
+  ).map((v) => v.label);
+  // An unparseable code ranks lowest so it never wins over a numbered report.
+  const num = (r: CommitteeReport) => {
+    const n = reportCodeNumber(r);
+    return n === Number.MAX_SAFE_INTEGER ? -1 : n;
+  };
+  return [...reports].sort(
+    (a, b) => order.indexOf(versionOf(a)) - order.indexOf(versionOf(b)) || num(a) - num(b),
+  )[reports.length - 1];
+}

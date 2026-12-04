@@ -47,7 +47,9 @@ import { explainDeadBill } from '@/lib/bills/dead-bill-explanation';
 import { VersionsReportsTab } from './versions-reports-tab';
 import { PROGRESS_STAGES, getProgressValue, getCurrentStageName } from '@/lib/bills/progress-stages';
 import { Term } from '@/components/ui/term';
-import { resolveDeadlineTerm } from '@/lib/glossary/resolvers';
+import { resolveDeadlineTerm, resolveCommitteeTerm } from '@/lib/glossary/resolvers';
+import { parseCommitteeCodes } from '@/lib/testimony/committees';
+import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { BillBreakdownButton } from './bill-breakdown';
 import { getNextDeadline, isFiscalBill, isEnacted } from '@/lib/bills/dead-bill';
 import { getGovernorStage } from '@/lib/legislators/governor-contact';
@@ -121,6 +123,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   const router = useRouter();
   const pathname = usePathname();
   const track = useTrack();
+  // Before any early return: hooks must run in the same order every render.
+  const committeeNames = useCommitteeNames();
   // Hosts may pass billID null the moment the dialog closes; keep showing the
   // last bill until the close animation (200ms) has played — see the reset
   // effect below — then drop it so a closed dialog renders nothing.
@@ -246,6 +250,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     versions: [],
     reports: [],
   };
+
+  const committeeCodes = parseCommitteeCodes(billForPanels.committee_assignment ?? null);
 
   const currentStatus = billDetails?.current_bill_status || bill.current_bill_status;
   const progressValue = getProgressValue(currentStatus as BillStatus);
@@ -673,6 +679,23 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     <div data-bill-tour="introducers">
                       <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Introducers</h3>
                       <p className="text-sm">{billDetails?.introducer || 'N/A'}</p>
+                    </div>
+                    {/* Every committee the bill was referred to, in referral order.
+                        Codes are tappable — an acronym alone is opaque. */}
+                    <div data-bill-tour="committees">
+                      <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Committee Assignment</h3>
+                      <p className="text-sm">
+                        {committeeCodes.length > 0
+                          ? committeeCodes.map((code, i) => (
+                              <span key={code}>
+                                {i > 0 && ', '}
+                                <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(code, committeeNames)}>
+                                  {code}
+                                </Term>
+                              </span>
+                            ))
+                          : 'Not assigned'}
+                      </p>
                     </div>
                   </div>
 
