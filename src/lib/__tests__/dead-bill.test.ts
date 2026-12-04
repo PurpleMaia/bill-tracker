@@ -416,6 +416,20 @@ describe('getRelevantDeadline', () => {
 // --- Top-Level Verdict ---
 
 describe('isBillDead', () => {
+  it.each(['governorSigns', 'lawWithoutSignature'])(
+    'returns dead=false for an enacted bill (%s), even after a deferral line and every deadline',
+    (status) => {
+      const result = isBillDead(
+        { bill_number: 'HB100', bill_status: status as BillStatus, committee_assignment: 'JDC, WAM, FIN' },
+        [{ statustext: 'The committee on JDC deferred the measure.', date: '2025-02-10', chamber: 'H' }],
+        MOCK_DEADLINES,
+        '2025-12-31',
+      );
+      expect(result.dead).toBe(false);
+      expect(result.reason).toContain('Enacted');
+    },
+  );
+
   it('returns dead=true for permanently deferred bill', () => {
     const result = isBillDead(
       { bill_number: 'HB100', bill_status: 'introduced' as BillStatus, committee_assignment: 'JDC' },

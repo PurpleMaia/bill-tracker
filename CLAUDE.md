@@ -202,7 +202,7 @@ Tenant service mutation functions (`addMember`, `removeMember`, etc.) also have 
 - `bills.bill_status` — the public status, derived from the two above by `recomputeDerivedStatus()`.
 - `bills.dead` / `bills.archived` — failed (missed a deadline / deferred) and end-of-session flags.
 
-`recomputeDerivedStatus()` is called only from `updateBillStatus`; `bills.dead` changes only when `scripts/update-dead-flags.ts` is run by hand. Full writer/trigger table: "Bill status" in the architecture guide.
+`recomputeDerivedStatus()` is called only from `updateBillStatus`; `bills.dead` changes only when `scripts/update-dead-flags.ts --year <year>` (or another hand-run script in `scripts/`) is run. Full writer/trigger table: "Bill status" in the architecture guide.
 
 When seeding an org's status for a newly tracked bill, start from `bills.bill_status`, not `ai_status`.
 Signed-in users with no org can track bills but may not change status.

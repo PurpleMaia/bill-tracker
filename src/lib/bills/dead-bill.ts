@@ -456,6 +456,12 @@ export function isBillDead(
   deadlines: SessionDeadlines,
   today: string
 ): DeadBillResult {
+  // An enacted bill became law. It cannot have failed, even if an earlier
+  // deferral line or a deadline walk would otherwise say so.
+  if (isEnacted(bill.bill_status)) {
+    return { dead: false, reason: `Enacted into law (${bill.bill_status})` };
+  }
+
   // Kill Condition 1: Explicit deferral / recommendation not adopted
   // This supersedes the deadline kill condition — committee action is the authoritative reason.
   const deferralUpdate = findPermanentDeferral(statusUpdates);

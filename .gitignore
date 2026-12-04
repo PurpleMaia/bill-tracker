@@ -42,3 +42,6 @@ next-env.d.ts
 
 # Superpowers SDD scratch workspace (ledger, briefs, review packages)
 .superpowers/
+
+# One-off script backups of old DB values (scripts/cleanup-session-statuses.ts etc.)
+scripts/backups/

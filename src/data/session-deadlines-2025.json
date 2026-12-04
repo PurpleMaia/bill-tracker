@@ -1,0 +1,20 @@
+{
+  "session": 2025,
+  "_sources": "Public 2025 Legislative Timetable (data.capitol.hawaii.gov/docs/sessioncalendar2025.pdf): decking, crossover, final decking, sine die. 2025 House Internal Timetable (data.capitol.hawaii.gov/docs/2025HouseInternalTimetable.pdf): triple referral filing (days 13 and Mar 13), lateral filing and lateral dates. single_referral_filing is INFERRED (no 2025 Senate timetable found): the legislative day before First/Second Decking, as in 2026. Triple referral filing uses the House date for SBs too. scripts/parse-session-calendar.ts cannot parse the 2025 PDF layout; these were transcribed by hand.",
+  "deadlines": {
+    "first_triple_referral_filing": { "HB": "2025-02-05", "SB": "2025-02-05" },
+    "first_lateral_filing": "2025-02-13",
+    "first_lateral": "2025-02-14",
+    "single_referral_filing": { "SB": "2025-02-27", "HB": "2025-04-03" },
+    "first_decking": "2025-02-28",
+    "first_crossover": "2025-03-06",
+    "second_triple_referral_filing": "2025-03-13",
+    "second_lateral_filing": "2025-03-20",
+    "second_lateral": "2025-03-21",
+    "second_decking": "2025-04-04",
+    "second_crossover": "2025-04-10",
+    "final_decking_non_fiscal": "2025-04-24",
+    "final_decking_fiscal": "2025-04-25",
+    "adjournment_sine_die": "2025-05-02"
+  }
+}
