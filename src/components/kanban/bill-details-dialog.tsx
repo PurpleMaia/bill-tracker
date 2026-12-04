@@ -676,11 +676,34 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     </div>
                   </div>
 
-                  {/* Tags */}
-                  <div>
-                    <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Tags</h3>
-                    <TagSelector billId={bill.id} />
-                  </div>
+                  {/* Tags. On another org's board (public, Following, embed)
+                      show that org's tags — carried on the board's bills — as
+                      plain badges, for every viewer; the viewer's own org's
+                      tag picker never appears there. On your own boards,
+                      members get the picker for their org's tags. */}
+                  {boardMode === 'active-boards' ? (
+                    bill.tags && bill.tags.length > 0 && (
+                      <div>
+                        <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Tags</h3>
+                        <div className="flex flex-wrap gap-2">
+                          {bill.tags.map((tag) => (
+                            <Badge
+                              key={tag.id}
+                              variant="outline"
+                              style={{ backgroundColor: tag.color || '#3b82f6', color: 'white' }}
+                            >
+                              {tag.name}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  ) : activeTenant && (
+                    <div>
+                      <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">Tags</h3>
+                      <TagSelector billId={bill.id} />
+                    </div>
+                  )}
 
                   {/* Tracked By */}
                   {canSeeTracking && (

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '../../../../../db/kysely/client';
 import { validateSession } from '@/lib/auth/session';
 import { getSessionCookie } from '@/lib/auth/cookies';
-import { requireAdmin } from '@/lib/auth/auth-guards';
+import { requireMembership } from '@/lib/auth/auth-guards';
 import { tagsSchema } from '@/lib/auth/validators';
 import { validateMembership } from '@/db/queries/tenants';
 
@@ -63,7 +63,7 @@ export async function GET(
   }
 }
 
-// POST - Add tags to a bill (admin and supervisor only, requires tenant context)
+// POST - Set a bill's tags for one org (any member of it, requires tenant context)
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -77,10 +77,9 @@ export async function POST(
       return NextResponse.json({ error: 'tenantId is required' }, { status: 400 });
     }
 
-    // Must be an ADMIN OF THIS TENANT. (The old check tested the global
-    // user.role, which both blocked legitimate org admins whose global role is
-    // 'user' and failed to verify org-admin status in the target tenant.)
-    await requireAdmin.fromRequest(request, tenantId);
+    // Must be a MEMBER OF THIS TENANT (admin or worker). Tag ids are checked
+    // against the tenant below, so one org can never touch another's tags.
+    await requireMembership.fromRequest(request, tenantId);
 
     const validation = tagsSchema.safeParse({ tagIds });
     if (!validation.success) {

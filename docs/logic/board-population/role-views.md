@@ -30,9 +30,11 @@ organization is `activeTenant` in `AuthContext`.
 | Write testimony, log legislator contacts | | ✓ | ✓ | ✓ | Server: `requireSession`, plus `requireMembership` when in an org |
 | Turn on AI summaries | | ✓ | ✓ | ✓ | Server: `requireAiOptIn()` reads the saved preference |
 | See the organization's bills ("All Bills") and tags | | | ✓ | ✓ | Server: `requireMembership` |
+| See an org's tags on its public board | ✓ | ✓ | ✓ | ✓ | Tags ride on the public board's bills (`getOrgBoardContents`). On another org's board, tags are display-only: no tag picker for the viewer's own org |
+| Apply tags to a bill | | | ✓ | ✓ | Server: `requireMembership` in `updateBillTagsAction` / `POST api/bills/[id]/tags`. UI: own-org boards only (`boardMode !== 'active-boards'`) |
 | Commit a bill's status for the organization | | | UI: creates a proposal instead | ✓ | **UI only.** The server accepts any member (`actions/bills.ts`, `api/bills/[id]`) |
 | Approve or reject a proposal | | | | ✓ | Server: `orgRole === 'admin'` in `actions/proposals.ts` |
-| Create, rename, delete tags; apply tags to bills | | | | ✓ | Server: `requireAdmin` in `actions/tags.ts`. UI: inline `orgRole === 'admin'` checks in `components/tags/` |
+| Create, rename, delete tags; bulk-tag bills | | | | ✓ | Server: `requireAdmin` in `actions/tags.ts`. UI: the Tags dialog, shown to admins only (`kanban-header.tsx`) |
 | Assign bills to members | | | | ✓ | Server, inside the query (`db/queries/bill-assignment.ts`), not in a guard. Legacy admins and supervisors also pass |
 | Invite and manage members | | | | ✓ | Server: `requireAdmin` |
 | Make the board public, edit the description | | | | ✓ | Server: `requireAdmin` |

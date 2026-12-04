@@ -30,8 +30,8 @@ export function TagSelector({ billId, onTagsChange, readOnly = false }: TagSelec
 
   if (!activeTenant) return null;
 
-  // Determine if user can manage tags (admin/supervisor only, unless explicitly read-only)
-  const canManageTags = !readOnly && activeTenant?.orgRole === 'admin';
+  // Any org member (admin or worker) may apply their org's tags.
+  const canManageTags = !readOnly;
 
   const loadData = async () => {
     setLoading(true);
