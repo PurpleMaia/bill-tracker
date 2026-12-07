@@ -38,9 +38,9 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
         setView(v as ViewId | 'supervisor');
         track('tracker_view_changed', { view: v });
       }}
-      className="rounded-md shadow-sm"
+      className="rounded-md"
     >
-      <TabsList className="bg-secondary">
+      <TabsList className="h-10 gap-0 rounded-md border border-rule-strong bg-paper-raised p-0">
         {views.map((v) => {
           const { label, Icon } = VIEW_META[v];
           return (
@@ -49,7 +49,7 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
               value={v}
               aria-label={compact ? `${label} view` : undefined}
               title={compact ? `${label} view` : undefined}
-              className="data-[state=active]:bg-primary data-[state=active]:text-white text-secondary-foreground"
+              className="mb-0 border-b-0 px-3 font-medium text-muted-foreground data-[state=active]:bg-kai data-[state=active]:font-medium data-[state=active]:text-paper-raised"
             >
               <Icon className={cn('h-5 w-5', !compact && 'mr-2')} />
               {!compact && label}

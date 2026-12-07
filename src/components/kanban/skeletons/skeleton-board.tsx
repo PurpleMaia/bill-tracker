@@ -7,8 +7,8 @@ import { cn } from '@/lib/core/utils';
  * and card proportions.
  */
 
-/** Echo getColumnPhaseBg's palette without per-column logic. */
-const PHASE_BGS = ['bg-olive-soft', 'bg-secondary/50'];
+/** Echo getColumnPhaseBg's phase tints without per-column logic. */
+const PHASE_BGS = ['bg-kai-100', 'bg-sand', 'bg-kalo-100', 'bg-olena-100'];
 
 export const KanbanColumnSkeleton = ({ index = 0 }: { index?: number }) => {
     return (

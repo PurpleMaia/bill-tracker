@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { KANBAN_COLUMNS, COLUMN_TITLES, COLUMN_INDEX, SIMPLIFIED_COLUMNS, STATUS_TO_SIMPLIFIED, COLUMN_DESCRIPTIONS, AWAITING_HEARING_STATUSES, isAwaitingHearing } from '../bills/kanban-columns';
+import { KANBAN_COLUMNS, COLUMN_TITLES, COLUMN_INDEX, SIMPLIFIED_COLUMNS, STATUS_TO_SIMPLIFIED, COLUMN_DESCRIPTIONS, AWAITING_HEARING_STATUSES, isAwaitingHearing, getLegislativePhase, getColumnStepName, COLUMN_STEP_NAMES } from '../bills/kanban-columns';
 
 describe('KANBAN_COLUMNS', () => {
   it('is a non-empty array', () => {
@@ -225,5 +225,50 @@ describe('COLUMN_DESCRIPTIONS', () => {
     for (const col of SIMPLIFIED_COLUMNS) {
       expect(COLUMN_DESCRIPTIONS[col.id], `missing description for ${col.id}`).toBeTruthy();
     }
+  });
+});
+
+describe('getLegislativePhase', () => {
+  it('puts every detailed and simplified column in a phase', () => {
+    const phases = new Set(['first', 'crossover', 'conference', 'governor', 'enacted', 'vetoed']);
+    for (const col of [...KANBAN_COLUMNS, ...SIMPLIFIED_COLUMNS]) {
+      expect(phases.has(getLegislativePhase(col.id))).toBe(true);
+    }
+  });
+
+  it('maps first-chamber, crossover and conference steps', () => {
+    expect(getLegislativePhase('introduced')).toBe('first');
+    expect(getLegislativePhase('scheduled3')).toBe('first');
+    expect(getLegislativePhase('deferred2')).toBe('first');
+    expect(getLegislativePhase('simpleWaiting')).toBe('first');
+    expect(getLegislativePhase('crossoverWaiting1')).toBe('crossover');
+    expect(getLegislativePhase('crossoverDeferred3')).toBe('crossover');
+    expect(getLegislativePhase('simpleCrossoverScheduled')).toBe('crossover');
+    expect(getLegislativePhase('passedCommittees')).toBe('conference');
+    expect(getLegislativePhase('conferenceDeferred')).toBe('conference');
+  });
+
+  it('separates the governor desk from the two outcomes', () => {
+    expect(getLegislativePhase('transmittedGovernor')).toBe('governor');
+    expect(getLegislativePhase('governorSigns')).toBe('enacted');
+    expect(getLegislativePhase('lawWithoutSignature')).toBe('enacted');
+    expect(getLegislativePhase('vetoList')).toBe('vetoed');
+  });
+
+  it('treats a missing status as first chamber', () => {
+    expect(getLegislativePhase(null)).toBe('first');
+    expect(getLegislativePhase(undefined)).toBe('first');
+  });
+});
+
+describe('getColumnStepName', () => {
+  it('has a short name for every board column', () => {
+    for (const col of [...KANBAN_COLUMNS, ...SIMPLIFIED_COLUMNS]) {
+      expect(COLUMN_STEP_NAMES[col.id]).toBeTruthy();
+    }
+  });
+
+  it('falls back to the official title for an unknown column', () => {
+    expect(getColumnStepName('mystery', 'MYSTERY')).toBe('MYSTERY');
   });
 });

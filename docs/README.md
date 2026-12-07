@@ -24,6 +24,7 @@ in the same pull request.
 | Document | Covers |
 |---|---|
 | [`architecture/ARCHITECTURE.md`](architecture/ARCHITECTURE.md) | Structure, the data-client, auth guards, multi-tenancy, bill status, feature map, common tasks |
+| [`design/design-system.md`](design/design-system.md) | Colours, type, shape and component rules for the UI, and where each lives in code |
 | [`db/schema.md`](db/schema.md) | Every table and column. `src/db/types.ts` is the generated source of truth |
 | [`db/migration-guide.md`](db/migration-guide.md) | Writing, running, and recovering migrations |
 | [`logic/board-population/role-views.md`](logic/board-population/role-views.md) | What each kind of user can see and do |

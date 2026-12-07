@@ -2,67 +2,82 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: Arial, Helvetica, sans-serif;
-}
-
+/*
+ * Hawaiʻi Bill Tracker design system ("paper, not glass").
+ * Named tokens (paper, ink, kai, olena, kalo, lehua, sand, rule) are the
+ * source of truth; the shadcn variables below are mapped onto them so every
+ * existing `bg-primary` / `text-muted-foreground` picks up the new palette.
+ * Contrast pairs are noted inline (WCAG 2).
+ */
 @layer base {
   :root {
-    /* Food+ Brand Palette */
-    --background: 34 33% 97%; /* Warm cream #FAF8F5 */
-    --foreground: 170 11% 19%; /* Dark text #2D3436 */
+    /* Named palette */
+    --paper: 40 47% 92.7%; /* #f5efe3 page ground */
+    --paper-raised: 40 100% 97.6%; /* #fffbf3 cards, inputs, dialogs */
+    --paper-sunk: 40 37.2% 87.3%; /* #ebe3d3 column wells, table heads */
+    --rule: 39 32.3% 78.2%; /* #d9cdb6 hairlines (decorative only) */
+    --rule-strong: 38 16.6% 46.9%; /* #8c7d63 control borders — 3.5:1 on paper */
+    --ink: 33 17.6% 10%; /* #1e1a15 text — 13:1+ on every ground */
+    --ink-muted: 34 12.9% 31.6%; /* #5b5246 secondary text — 5.6:1+ on every ground */
+    --kai: 193 68.9% 17.6%; /* #0e3f4c structure, links, focus — 10:1 on paper */
+    --kai-600: 192 60.9% 29%; /* #1d6577 hover — 5.8:1 on paper */
+    --kai-100: 180 23.1% 87.3%; /* #d7e6e6 first-chamber tint */
+    --olena: 42 86.8% 55.1%; /* #f0b429 THE action fill, ink text 9.3:1 */
+    --olena-100: 44 87.8% 87.3%; /* #fbecc2 time-sensitive / governor tint */
+    --olena-800: 40 84.1% 24.7%; /* #74500a urgency text — 6.2:1 on olena-100 */
+    --kalo: 87 48.7% 23.5%; /* #3f5a1f passed / enacted text — 6.2:1 on kalo-100 */
+    --kalo-100: 74 34.5% 86.1%; /* #e2e8cf conference tint */
+    --lehua: 6 71.7% 37.1%; /* #a3271a failed / vetoed / destructive — 5.6:1 on lehua-100 */
+    --lehua-100: 13 65.2% 90.6%; /* #f6dcd5 vetoed tint */
+    --sand: 42 52.4% 82.7%; /* #eadcbc crossover tint */
 
-    --card: 0 0% 100%; /* White */
-    --card-foreground: 170 11% 19%; /* Dark text */
+    /* shadcn roles, mapped onto the palette */
+    --background: var(--paper);
+    --foreground: var(--ink);
+    --card: var(--paper-raised);
+    --card-foreground: var(--ink);
+    --popover: var(--paper-raised);
+    --popover-foreground: var(--ink);
+    --primary: var(--kai);
+    --primary-foreground: var(--paper-raised);
+    --secondary: var(--kai-100);
+    --secondary-foreground: var(--ink);
+    --muted: var(--paper-sunk);
+    --muted-foreground: var(--ink-muted);
+    --accent: var(--paper-sunk); /* quiet hover ground, not a brand colour */
+    --accent-foreground: var(--ink);
+    --destructive: var(--lehua);
+    --destructive-foreground: var(--paper-raised);
+    --border: var(--rule);
+    --input: var(--rule-strong);
+    --ring: var(--kai);
 
-    --popover: 0 0% 100%; /* White */
-    --popover-foreground: 170 11% 19%; /* Dark text */
+    --chart-1: var(--kai);
+    --chart-2: var(--olena);
+    --chart-3: var(--kalo);
+    --chart-4: var(--lehua);
+    --chart-5: var(--kai-600);
 
-    --primary: 193 49% 29%; /* Deep teal #255e6d */
-    --primary-foreground: 0 0% 100%; /* White */
+    --radius: 0.25rem; /* 4px: square-shouldered, like paper */
 
-    --secondary: 180 14% 89%; /* Teal-soft #DCE8E8 */
-    --secondary-foreground: 170 11% 19%; /* Dark text */
-
-    --muted: 34 33% 97%; /* Cream (matches background) */
-    --muted-foreground: 210 8% 40%; /* Muted gray #5E666E — 5.5:1 on cream (WCAG AA) */
-
-    --accent: 181 50% 24%; /* Deep teal (matches primary) */
-    --accent-foreground: 0 0% 100%; /* White */
-
-    --destructive: 0 72% 45%; /* #C52020 — 5.8:1 on white, readable as text (WCAG AA) */
-    --destructive-foreground: 0 0% 98%;
-
-    --border: 30 19% 87%; /* Warm border #E5E0D8 */
-    --input: 30 19% 87%; /* Warm input border */
-    --ring: 181 50% 24%; /* Deep teal ring */
-
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-
-    --radius: 0.5rem;
-
-    /* Food+ brand accent tokens */
-    --olive: 69 34% 54%; /* #A8B660 */
-    --olive-dark: 75 40% 30%; /* #5C6B2E — 5.8:1 on white, readable as text (WCAG AA) */
-    --olive-soft: 72 38% 91%; /* #EAEED4 */
-    --teal-light: 181 46% 33%; /* #2C7A7C */
-    --coral: 0 40% 62%; /* #C97474 */
-    --ochre: 36 55% 35%; /* Warm ochre #8A6228 — urgency text/icons */
-    --ochre-soft: 40 60% 92%; /* Warm ochre tint — urgency chip background */
+    /* Legacy Food+ accent names, re-pointed so older classes stay coherent */
+    --olive: 74 30% 52%; /* mid kalo for fills/borders */
+    --olive-dark: var(--kalo);
+    --olive-soft: var(--kalo-100);
+    --teal-light: var(--kai-600);
+    --coral: var(--lehua);
+    --ochre: var(--olena-800);
+    --ochre-soft: var(--olena-100);
 
     /* Sidebar variables */
-    --sidebar-background: 34 33% 97%;
-    --sidebar-foreground: 170 11% 19%;
-    --sidebar-primary: 181 50% 24%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 180 14% 89%;
-    --sidebar-accent-foreground: 170 11% 19%;
-    --sidebar-border: 30 19% 87%;
-    --sidebar-ring: 181 50% 24%;
+    --sidebar-background: var(--paper);
+    --sidebar-foreground: var(--ink);
+    --sidebar-primary: var(--kai);
+    --sidebar-primary-foreground: var(--paper-raised);
+    --sidebar-accent: var(--paper-sunk);
+    --sidebar-accent-foreground: var(--ink);
+    --sidebar-border: var(--rule);
+    --sidebar-ring: var(--kai);
   }
 }
 
@@ -71,7 +86,24 @@ body {
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground overflow-x-hidden;
-    font-family: var(--font-geist-sans), sans-serif;
+    @apply bg-background text-foreground overflow-x-hidden font-sans antialiased;
+  }
+  /* Page titles speak in the serif; smaller headings stay in the UI face. */
+  h1 {
+    @apply font-display;
+  }
+  :focus-visible {
+    outline-color: hsl(var(--ring));
+  }
+}
+
+@layer components {
+  /* Bill numbers, committee codes, hearing times: anything from the record. */
+  .docket {
+    @apply font-mono text-[13px] font-semibold leading-4 tracking-[0.02em];
+  }
+  /* Uppercase eyebrow labels (column phase, section kickers). */
+  .eyebrow {
+    @apply text-[11px] font-bold uppercase leading-[14px] tracking-[0.08em] text-muted-foreground;
   }
 }

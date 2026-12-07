@@ -54,16 +54,90 @@ export const KANBAN_COLUMNS: KanbanColumnData[] = [
  * the bill briefing's "Where it stands" card both read from here so the enacted
  * green (and veto red) stay in sync.
  */
+/**
+ * The four phases of a session, plus the two ends a bill can reach. Every
+ * board column (detailed or simplified) and every concrete BillStatus belongs
+ * to exactly one. The design system tints board columns by phase, and the
+ * search / recommendation status chips use the same mapping.
+ */
+export type LegislativePhase = 'first' | 'crossover' | 'conference' | 'governor' | 'enacted' | 'vetoed';
+
+export function getLegislativePhase(columnId: string | null | undefined): LegislativePhase {
+  if (!columnId) return 'first';
+  if (columnId === 'vetoList') return 'vetoed';
+  if (columnId === 'governorSigns' || columnId === 'lawWithoutSignature') return 'enacted';
+  if (columnId === 'transmittedGovernor') return 'governor';
+  if (columnId.startsWith('crossover') || columnId.startsWith('simpleCrossover')) return 'crossover';
+  if (columnId === 'passedCommittees' || columnId.startsWith('conference')) return 'conference';
+  return 'first';
+}
+
+/** Eyebrow label for a phase, shown above a column's step name. */
+export const PHASE_LABELS: Record<LegislativePhase, string> = {
+  first: 'First chamber',
+  crossover: 'Crossover',
+  conference: 'Conference',
+  governor: 'Governor',
+  enacted: 'Law',
+  vetoed: 'Governor',
+};
+
+/** Column well tint per phase (design-system tokens). */
+const PHASE_BG: Record<LegislativePhase, string> = {
+  first: 'bg-kai-100',
+  crossover: 'bg-sand',
+  conference: 'bg-kalo-100',
+  governor: 'bg-olena-100',
+  enacted: 'bg-olena-100',
+  vetoed: 'bg-lehua-100',
+};
+
+/**
+ * Map a column ID (or bill status) to its legislative-phase background class.
+ * Single source of truth for the board's phase colors — the kanban column, its
+ * loading skeleton and the bill briefing's "Where it stands" card all read
+ * from here.
+ */
 export function getColumnPhaseBg(columnId: string): string {
-  if (columnId === 'vetoList') return 'bg-[#f8d7d2]';
-  if (columnId === 'governorSigns' || columnId === 'lawWithoutSignature') return 'bg-[#d6e8d4]';
-  // Waiting columns (introduced, waiting, crossover waiting) get olive
-  if (columnId === 'introduced' || columnId === 'simpleWaiting' || columnId.startsWith('crossoverWaiting') || columnId === 'simpleCrossoverWaiting')
-    return 'bg-olive-soft';
-  // Passed committees and transmitted to governor get olive
-  if (columnId === 'passedCommittees' || columnId === 'transmittedGovernor')
-    return 'bg-olive-soft';
-  return 'bg-secondary/50';
+  return PHASE_BG[getLegislativePhase(columnId)];
+}
+
+/**
+ * Short, sentence-case step names for column headers. The phase eyebrow
+ * (PHASE_LABELS) carries "which chamber", so these only name the step. The
+ * official uppercase titles stay in KANBAN_COLUMNS / SIMPLIFIED_COLUMNS for
+ * exports, tooltips and anywhere else that reads them.
+ */
+export const COLUMN_STEP_NAMES: Record<string, string> = {
+  introduced: 'Introduced',
+  scheduled1: '1st hearing set',
+  waiting2: 'Waiting for 2nd',
+  scheduled2: '2nd hearing set',
+  waiting3: 'Waiting for 3rd',
+  scheduled3: '3rd hearing set',
+  crossoverWaiting1: 'Waiting for 1st',
+  crossoverScheduled1: '1st hearing set',
+  crossoverWaiting2: 'Waiting for 2nd',
+  crossoverScheduled2: '2nd hearing set',
+  crossoverWaiting3: 'Waiting for 3rd',
+  crossoverScheduled3: '3rd hearing set',
+  passedCommittees: 'Passed committees',
+  conferenceAssigned: 'Awaiting conferees',
+  conferenceScheduled: 'Hearing set',
+  conferencePassed: 'Passed conference',
+  transmittedGovernor: 'On the desk',
+  vetoList: 'Vetoed',
+  governorSigns: 'Signed into law',
+  lawWithoutSignature: 'Without signature',
+  simpleWaiting: 'Introduced & waiting',
+  simpleScheduled: 'Hearing set',
+  simpleCrossoverWaiting: 'Waiting',
+  simpleCrossoverScheduled: 'Hearing set',
+};
+
+/** Header step name for a column, falling back to its official title. */
+export function getColumnStepName(columnId: string, title: string): string {
+  return COLUMN_STEP_NAMES[columnId] ?? title;
 }
 
 // Map column IDs (statuses) to titles for easier lookup

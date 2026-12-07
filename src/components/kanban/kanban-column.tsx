@@ -12,29 +12,12 @@ import { cn } from '@/lib/core/utils';
 import { TempBillCard } from './temp-card';
 import { HelpCircle, Plus } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { COLUMN_DESCRIPTIONS } from '@/lib/bills/kanban-columns';
+import { COLUMN_DESCRIPTIONS, PHASE_LABELS, getColumnPhaseBg, getColumnStepName, getLegislativePhase } from '@/lib/bills/kanban-columns';
 import { columnTrackSearchHref } from '@/lib/bills/track-bill-links';
 import { useAuth } from '@/hooks/contexts/auth-context';
 
 // Adds readOnly prop to control card rendering
 // When readOnly=true, cards aren't wrapped in Draggable components
-
-/** Map a column ID to its legislative-phase background class. */
-function getColumnPhaseBg(columnId: string): string {
-  if (columnId === 'vetoList') return 'bg-[#f8d7d2]';
-  if (columnId === 'governorSigns' || columnId === 'lawWithoutSignature') return 'bg-[#d6e8d4]';
-  // Entry "waiting" columns get olive: a bill just arrived at a chamber and is
-  // waiting for its FIRST hearing there. That's introduced (originating) and
-  // crossoverWaiting1 (just crossed over). The later waiting columns
-  // (waiting2/3 and crossoverWaiting2/3) fall through to gray — they're
-  // between-committee holds, not chamber entry points.
-  if (columnId === 'introduced' || columnId === 'simpleWaiting' || columnId === 'crossoverWaiting1' || columnId === 'simpleCrossoverWaiting')
-    return 'bg-olive-soft';
-  // Passed committees and transmitted to governor get olive
-  if (columnId === 'passedCommittees' || columnId === 'transmittedGovernor')
-    return 'bg-olive-soft';
-  return 'bg-secondary/50';
-}
 
 export interface KanbanColumnProps extends React.HTMLAttributes<HTMLDivElement> {
   columnId: any; // keep as-is since your board passes a string id
@@ -128,35 +111,38 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
           'w-[calc(100vw-3.5rem)] sm:w-[calc((100vw-1.5rem)/2)] md:w-[calc((100vw-3rem)/2)]',
           'lg:w-[calc((100vw-4rem)/3)] xl:w-[calc((100vw-5rem)/4)] 2xl:w-[calc((100vw-6rem)/5)]',
           getColumnPhaseBg(columnId),
-          isDraggingOver ? 'bg-accent/20' : '',
+          isDraggingOver ? 'ring-2 ring-inset ring-kai/40' : '',
           className
         )}
         {...props}
       >
-        {/* Header — sits above the column's own scroll area, so no sticky/blur needed */}
-        <div className="rounded-t-lg p-3">
-          <h2
-            className="flex items-center justify-between gap-2 text-sm font-semibold text-secondary-foreground"
-            title={title}
-          >
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="text-wrap max-w-[12rem] md:max-w-[16rem]">
-                {title}
-              </span>
-              <span className="shrink-0 text-muted-foreground">({bills.length})</span>
+        {/* Header — a newspaper column head: phase eyebrow over a short serif
+            step name, mono count, and a 2px ink rule anchoring the drop zone.
+            The official uppercase title stays available on hover and in the
+            "what does this mean" popover. */}
+        <div className="px-3 pt-3">
+          <div className="flex items-end justify-between gap-2 border-b-2 border-foreground pb-2" title={title}>
+            <div className="min-w-0">
+              <span className="eyebrow block">{PHASE_LABELS[getLegislativePhase(columnId)]}</span>
+              <h2 className="mt-0.5 font-display text-lg font-medium leading-[22px] text-foreground">
+                {getColumnStepName(columnId, title)}
+              </h2>
+            </div>
+
+            <span className="flex shrink-0 items-center gap-1.5 pb-0.5">
               {pendingCount > 0 && (
-                <span className="shrink-0 text-xs px-2 py-0.5 rounded-full border">
+                <span className="rounded-sm border border-rule-strong bg-paper-raised px-1.5 font-mono text-[11px] font-semibold uppercase leading-[18px] text-muted-foreground">
                   Pending {pendingCount}
                 </span>
               )}
-            </span>
-
-            <span className="flex shrink-0 items-center gap-1">
+              <span className="font-mono text-[13px] font-semibold text-muted-foreground" aria-label={`${bills.length} bills`}>
+                {String(bills.length).padStart(2, '0')}
+              </span>
               {/* Tap/click to reveal what this stage means. */}
               <Popover>
                 <PopoverTrigger asChild>
                   <button
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-paper-raised/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={`What does "${title}" mean?`}
                     data-page-tour="column-info"
                   >
@@ -164,14 +150,16 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
                   </button>
                 </PopoverTrigger>
                 <PopoverContent className="w-72" align="end">
-                  <h3 className="mb-1 text-sm font-semibold">{title}</h3>
+                  <span className="eyebrow">{PHASE_LABELS[getLegislativePhase(columnId)]}</span>
+                  <h3 className="mb-1 mt-0.5 font-display text-base font-medium">{getColumnStepName(columnId, title)}</h3>
+                  <p className="mb-2 docket text-muted-foreground">{title}</p>
                   <p className="text-sm leading-relaxed text-muted-foreground">
                     {COLUMN_DESCRIPTIONS[columnId] ?? 'No description available for this stage.'}
                   </p>
                 </PopoverContent>
               </Popover>
             </span>
-          </h2>
+          </div>
         </div>
 
         {/* Radix wraps viewport content in an inline-styled `display: table` div,
@@ -275,9 +263,9 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
           <div className="shrink-0 px-2 pb-2">
             <Link
               href={columnTrackSearchHref(columnId)}
-              // Solid and readable, like Trello's "+ Add a card": the column's
-              // primary action, not a faint hint.
-              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md border border-primary/30 bg-background px-2.5 text-sm font-semibold text-primary shadow-sm transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9 md:text-xs"
+              // A dashed "slot" on paper: readable, but quieter than the
+              // ʻōlena civic actions on the cards above.
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-rule-strong bg-paper-raised/60 px-2.5 text-sm font-semibold text-primary transition-colors hover:border-solid hover:bg-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9 md:text-xs"
             >
               <Plus className="h-4 w-4" />
               Track bills at this stage

@@ -546,7 +546,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               ) : testimonyEligibility.allowed ? (
                 <>
                   {testimonyUrgent && testimonyCountdown && (
-                    <span className="text-xs font-medium text-red-600 whitespace-nowrap">
+                    <span className="font-mono text-xs font-semibold text-olena-800 whitespace-nowrap">
                       Testimony {testimonyCountdown}
                     </span>
                   )}
@@ -555,15 +555,15 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       <TooltipTrigger asChild>
                         <Button
                           size="sm"
-                          variant="outline"
+                          variant="act"
                           className="relative"
                           disabled={navigatingTo !== null}
                           onClick={() => goTo('testimony')}
                         >
                           {testimonyUrgent && (
                             <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5" aria-hidden="true">
-                              <span className="absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75 motion-safe:animate-ping" />
-                              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" />
+                              <span className="absolute inline-flex h-full w-full rounded-full bg-lehua opacity-75 motion-safe:animate-ping" />
+                              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-lehua" />
                             </span>
                           )}
                           {navigatingTo === 'testimony' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <PenLine className="mr-1.5 h-3.5 w-3.5" />}
@@ -891,7 +891,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       <>
                         <div className="grid grid-cols-2 gap-1.5">
                           <Button
-                            variant="outline"
+                            variant="act"
                             className="h-11 w-full px-2"
                             disabled={!testimonyEligibility.allowed || navigatingTo !== null}
                             onClick={() => goTo('testimony')}

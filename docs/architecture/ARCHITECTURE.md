@@ -983,7 +983,8 @@ automatically:
   `pnpm codegen`.
 - `src/lib/bills/kanban-columns.ts`: `KANBAN_COLUMNS` (its array order **is**
   the pipeline index), `SIMPLIFIED_COLUMNS`, `STATUS_TO_SIMPLIFIED`,
-  `COLUMN_DESCRIPTIONS`. `updateBillStatus` rejects any id not in
+  `COLUMN_DESCRIPTIONS`, `getLegislativePhase` (board tints and status
+  chips) and `COLUMN_STEP_NAMES` (column headers). `updateBillStatus` rejects any id not in
   `KANBAN_COLUMNS`.
 - `src/lib/bills/derived-status.ts`: `EXTENDED_INDEX` has hard-coded fallback
   indexes.

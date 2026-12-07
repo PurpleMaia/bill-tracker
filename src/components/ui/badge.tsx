@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/core/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center rounded-sm border px-2 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
   {
     variants: {
       variant: {
@@ -14,7 +14,12 @@ const badgeVariants = cva(
           "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
         destructive:
           "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
-        outline: "text-foreground",
+        outline: "border-rule-strong text-foreground",
+        // Stamps: record-style status marks. Always worded; colour only reinforces.
+        hearing: "border-olena-800 bg-olena-100 font-mono text-[11px] uppercase tracking-[0.06em] text-olena-800",
+        info: "border-kai bg-kai-100 font-mono text-[11px] uppercase tracking-[0.06em] text-kai",
+        passed: "border-kalo bg-kalo-100 font-mono text-[11px] uppercase tracking-[0.06em] text-kalo",
+        failed: "border-lehua bg-lehua-100 font-mono text-[11px] uppercase tracking-[0.06em] text-lehua",
       },
     },
     defaultVariants: {

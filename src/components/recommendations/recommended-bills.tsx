@@ -115,7 +115,7 @@ function CompactRecommendation({
           </span>
           <SessionYearChip year={bill.year} />
           {bill.dead ? (
-            <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-destructive/30 bg-destructive/10 px-2 text-xs font-medium text-destructive">
+            <span className="inline-flex h-5 shrink-0 items-center rounded-sm border border-lehua bg-lehua-100 px-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-lehua">
               Failed
             </span>
           ) : (
@@ -123,7 +123,7 @@ function CompactRecommendation({
               <span
                 title={formatBillStatusName(bill.bill_status)}
                 className={cn(
-                  'inline-flex h-5 min-w-0 items-center rounded-full border px-2 text-xs font-medium',
+                  'inline-flex h-5 min-w-0 items-center rounded-sm border px-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.04em]',
                   getStatusChipClasses(bill.bill_status),
                 )}
               >

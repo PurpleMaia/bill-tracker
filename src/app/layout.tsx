@@ -1,6 +1,6 @@
 import type {Metadata} from 'next';
 import { Suspense } from 'react';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { IBM_Plex_Mono, Newsreader, Public_Sans } from 'next/font/google';
 import './globals.css';
 import { KanbanBoardProvider } from '@/hooks/contexts/kanban-board-context'; // Import the provider
 import { Toaster } from "@/components/ui/toaster" // Import Toaster for potential notifications
@@ -19,14 +19,24 @@ import { PageViewTracker } from '@/components/analytics/page-view-tracker';
 //Wraps entire app with authentication context 
 //Makes auth state avalible to all components
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
+// Three voices of type (see the design system README): Newsreader for what a
+// bill means, Public Sans for the interface, IBM Plex Mono for what the
+// official record says. The `latin` subset includes the ʻokina (U+02BB).
+const publicSans = Public_Sans({
+  variable: '--font-public-sans',
   subsets: ['latin'],
 });
 
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
+const newsreader = Newsreader({
+  variable: '--font-newsreader',
   subsets: ['latin'],
+  weight: ['400', '500', '600'],
+});
+
+const plexMono = IBM_Plex_Mono({
+  variable: '--font-plex-mono',
+  subsets: ['latin'],
+  weight: ['500', '600'],
 });
 
 export const metadata: Metadata = {
@@ -59,7 +69,7 @@ export default async function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning={true}>
       {/* Add suppressHydrationWarning to body to ignore extension-injected attributes */}
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`} suppressHydrationWarning={true}>
+      <body className={`${publicSans.variable} ${newsreader.variable} ${plexMono.variable} antialiased`} suppressHydrationWarning={true}>
         <Providers initialAuth={initialAuth}>
           {children}
           {/* App-wide, not in the header: OAuth redirects land on /login or on
