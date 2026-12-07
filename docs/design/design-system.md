@@ -32,7 +32,8 @@ colours in `tailwind.config.ts`. Use the named tokens in new code.
 | `ink` / `ink-muted` | `text-ink`, `text-ink-muted` | Text (13:1+) / secondary text (≥4.5:1 on every ground) |
 | `kai`, `kai-600`, `kai-100` | `bg-kai` … | Structure, links, selection, focus; first-chamber tint |
 | `olena`, `olena-100`, `olena-800` | `bg-olena` … | Civic action fill (ink text); time-sensitive tint; urgency text |
-| `kalo`, `kalo-100` | `text-kalo` … | Passed / enacted; conference tint |
+| `kalo`, `kalo-100` | `text-kalo` … | Passed / enacted; signed-into-law tint |
+| `uala-100` | `bg-uala-100` | Conference tint (ʻuala, sweet-potato purple) |
 | `lehua`, `lehua-100` | `text-lehua` … | Failed / vetoed / destructive; vetoed tint |
 | `sand` | `bg-sand` | Crossover tint |
 
@@ -60,7 +61,8 @@ dialogs).
 | `.docket`, `.eyebrow` utility classes | `src/app/globals.css` |
 
 Board phase tints: first chamber `kai-100`, crossover `sand`, conference
-`kalo-100`, governor and enacted `olena-100`, vetoed `lehua-100`. Search and
+`uala-100`, governor `olena-100`, signed into law (and law without
+signature) `kalo-100`, vetoed `lehua-100`. Search and
 recommendation status chips use the same phases
 (`src/components/search/status-chip-classes.ts`).
 

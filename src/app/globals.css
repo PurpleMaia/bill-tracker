@@ -30,6 +30,7 @@
     --lehua: 6 71.7% 37.1%; /* #a3271a failed / vetoed / destructive — 5.6:1 on lehua-100 */
     --lehua-100: 13 65.2% 90.6%; /* #f6dcd5 vetoed tint */
     --sand: 42 52.4% 82.7%; /* #eadcbc crossover tint */
+    --uala-100: 274 25% 89%; /* #e4dcea ʻuala (sweet potato) conference tint — ink 13:1, ink-muted 5.7:1 */
 
     /* shadcn roles, mapped onto the palette */
     --background: var(--paper);

@@ -86,9 +86,9 @@ export const PHASE_LABELS: Record<LegislativePhase, string> = {
 const PHASE_BG: Record<LegislativePhase, string> = {
   first: 'bg-kai-100',
   crossover: 'bg-sand',
-  conference: 'bg-kalo-100',
+  conference: 'bg-uala-100',
   governor: 'bg-olena-100',
-  enacted: 'bg-olena-100',
+  enacted: 'bg-kalo-100',
   vetoed: 'bg-lehua-100',
 };
 
