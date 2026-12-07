@@ -1,19 +1,19 @@
 import type { Config } from "tailwindcss";
 
-// Warm paper → ink ramp (design system): 50 paper · 100 paper-sunk · 200–300
-// rule · 400 rule-strong · 500–700 muted text · 800–950 ink.
-const WARM_GREY = {
-  50: '#f5efe3',
-  100: '#ebe3d3',
-  200: '#e2d7c3',
-  300: '#d9cdb6',
-  400: '#a89a80',
-  500: '#766850', // 4.7:1 on paper: grey-500 text stays AA
-  600: '#6e6353',
-  700: '#5b5246',
-  800: '#3a332a',
-  900: '#1e1a15',
-  950: '#14110d',
+// Cool limu ramp (design system): 50 paper · 100 paper-sunk · 200–300
+// rule · 400 decorative · 500–700 muted text · 800–950 ink.
+const LIMU_GREY = {
+  50: '#f2f6f2',
+  100: '#e4ece6',
+  200: '#dde6df',
+  300: '#d7e1da',
+  400: '#a3b0a7',
+  500: '#5f6e64', // 4.9:1 on paper: grey-500 text stays AA
+  600: '#55635a',
+  700: '#4b5a50',
+  800: '#2e3b33',
+  900: '#16231b',
+  950: '#0d1611',
 };
 
 export default {
@@ -82,10 +82,10 @@ export default {
   			// tour, admin). Re-point them at the warm paper/ink ramp so nothing
   			// renders cool-grey SaaS chrome; new code should use the named tokens.
   			white: 'hsl(var(--paper-raised))',
-  			gray: WARM_GREY,
-  			slate: WARM_GREY,
-  			neutral: WARM_GREY,
-  			zinc: WARM_GREY,
+  			gray: LIMU_GREY,
+  			slate: LIMU_GREY,
+  			neutral: LIMU_GREY,
+  			zinc: LIMU_GREY,
   			paper: {
   				DEFAULT: 'hsl(var(--paper))',
   				raised: 'hsl(var(--paper-raised))',
@@ -99,15 +99,16 @@ export default {
   				DEFAULT: 'hsl(var(--ink))',
   				muted: 'hsl(var(--ink-muted))'
   			},
-  			kai: {
-  				DEFAULT: 'hsl(var(--kai))',
-  				'600': 'hsl(var(--kai-600))',
-  				'100': 'hsl(var(--kai-100))'
+  			ulu: {
+  				DEFAULT: 'hsl(var(--ulu))',
+  				'600': 'hsl(var(--ulu-600))',
+  				'100': 'hsl(var(--ulu-100))'
   			},
-  			olena: {
-  				DEFAULT: 'hsl(var(--olena))',
-  				'100': 'hsl(var(--olena-100))',
-  				'800': 'hsl(var(--olena-800))'
+  			alaea: {
+  				DEFAULT: 'hsl(var(--alaea))',
+  				'700': 'hsl(var(--alaea-700))',
+  				'100': 'hsl(var(--alaea-100))',
+  				'800': 'hsl(var(--alaea-800))'
   			},
   			kalo: {
   				DEFAULT: 'hsl(var(--kalo))',
@@ -146,20 +147,20 @@ export default {
   			'spotlight-card': '71', // the step card above the spotlight
   			toast: '100' // toasts sit above everything
   		},
-  		// Square-shouldered everywhere: 4px is the ceiling for anything but
-  		// avatars and counts (rounded-full). xl/2xl/3xl collapse onto it so older
-  		// "soft card" classes follow the system without a sweep.
+  		// Soft but not bubbly: 8px controls (--radius), 10px cards and
+  		// dialogs, capped there so older 2xl/3xl "pillow" classes follow the
+  		// system without a sweep. rounded-full stays for avatars and pills.
   		borderRadius: {
-  			'3xl': 'var(--radius)',
-  			'2xl': 'var(--radius)',
-  			xl: 'var(--radius)',
+  			'3xl': '10px',
+  			'2xl': '10px',
+  			xl: '10px',
   			lg: 'var(--radius)',
   			md: 'var(--radius)',
-  			sm: '2px'
+  			sm: '4px'
   		},
   		fontFamily: {
-  			sans: ['var(--font-public-sans)', 'Helvetica Neue', 'Arial', 'sans-serif'],
-  			display: ['var(--font-newsreader)', 'Iowan Old Style', 'Georgia', 'serif'],
+  			sans: ['var(--font-atkinson)', 'Helvetica Neue', 'Arial', 'sans-serif'],
+  			display: ['var(--font-franklin)', 'Arial', 'sans-serif'],
   			mono: ['var(--font-plex-mono)', 'ui-monospace', 'Menlo', 'monospace']
   		},
   		boxShadow: {

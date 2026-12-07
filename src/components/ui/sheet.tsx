@@ -108,7 +108,7 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Title
     ref={ref}
-    className={cn("font-display text-xl font-medium text-foreground", className)}
+    className={cn("font-display text-xl font-bold tracking-[-0.01em] text-foreground", className)}
     {...props}
   />
 ))

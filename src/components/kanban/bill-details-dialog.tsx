@@ -546,7 +546,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               ) : testimonyEligibility.allowed ? (
                 <>
                   {testimonyUrgent && testimonyCountdown && (
-                    <span className="font-mono text-xs font-semibold text-olena-800 whitespace-nowrap">
+                    <span className="font-mono text-xs font-semibold text-alaea-800 whitespace-nowrap">
                       Testimony {testimonyCountdown}
                     </span>
                   )}

@@ -8,7 +8,7 @@ import { cn } from '@/lib/core/utils';
  */
 
 /** Echo getColumnPhaseBg's phase tints without per-column logic. */
-const PHASE_BGS = ['bg-kai-100', 'bg-sand', 'bg-uala-100', 'bg-olena-100'];
+const PHASE_BGS = ['bg-ulu-100', 'bg-sand', 'bg-uala-100', 'bg-alaea-100'];
 
 export const KanbanColumnSkeleton = ({ index = 0 }: { index?: number }) => {
     return (

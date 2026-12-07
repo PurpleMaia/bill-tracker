@@ -84,10 +84,10 @@ export const PHASE_LABELS: Record<LegislativePhase, string> = {
 
 /** Column well tint per phase (design-system tokens). */
 const PHASE_BG: Record<LegislativePhase, string> = {
-  first: 'bg-kai-100',
+  first: 'bg-ulu-100',
   crossover: 'bg-sand',
   conference: 'bg-uala-100',
-  governor: 'bg-olena-100',
+  governor: 'bg-alaea-100',
   enacted: 'bg-kalo-100',
   vetoed: 'bg-lehua-100',
 };

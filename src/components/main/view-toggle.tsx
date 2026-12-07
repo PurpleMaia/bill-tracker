@@ -49,7 +49,7 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
               value={v}
               aria-label={compact ? `${label} view` : undefined}
               title={compact ? `${label} view` : undefined}
-              className="mb-0 border-b-0 px-3 font-medium text-muted-foreground data-[state=active]:bg-kai data-[state=active]:font-medium data-[state=active]:text-paper-raised"
+              className="mb-0 border-b-0 px-3 font-medium text-muted-foreground data-[state=active]:bg-ulu data-[state=active]:font-medium data-[state=active]:text-paper-raised"
             >
               <Icon className={cn('h-5 w-5', !compact && 'mr-2')} />
               {!compact && label}

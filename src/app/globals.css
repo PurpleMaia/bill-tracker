@@ -3,34 +3,37 @@
 @tailwind utilities;
 
 /*
- * Hawaiʻi Bill Tracker design system ("paper, not glass").
- * Named tokens (paper, ink, kai, olena, kalo, lehua, sand, rule) are the
+ * Hawaiʻi Bill Tracker design system, direction "Loko" (fishpond): light
+ * limu greens and soft cards for approachability, a sturdy newsroom headline
+ * face and ONE solid burnt-orange fill for civic actions (Testify, Contact).
+ * Named tokens (paper, ink, ulu, alaea, kalo, lehua, sand, rule) are the
  * source of truth; the shadcn variables below are mapped onto them so every
- * existing `bg-primary` / `text-muted-foreground` picks up the new palette.
+ * existing `bg-primary` / `text-muted-foreground` picks up the palette.
  * Contrast pairs are noted inline (WCAG 2).
  */
 @layer base {
   :root {
     /* Named palette */
-    --paper: 40 47% 92.7%; /* #f5efe3 page ground */
-    --paper-raised: 40 100% 97.6%; /* #fffbf3 cards, inputs, dialogs */
-    --paper-sunk: 40 37.2% 87.3%; /* #ebe3d3 column wells, table heads */
-    --rule: 39 32.3% 78.2%; /* #d9cdb6 hairlines (decorative only) */
-    --rule-strong: 38 16.6% 46.9%; /* #8c7d63 control borders — 3.5:1 on paper */
-    --ink: 33 17.6% 10%; /* #1e1a15 text — 13:1+ on every ground */
-    --ink-muted: 34 12.9% 31.6%; /* #5b5246 secondary text — 5.6:1+ on every ground */
-    --kai: 193 68.9% 17.6%; /* #0e3f4c structure, links, focus — 10:1 on paper */
-    --kai-600: 192 60.9% 29%; /* #1d6577 hover — 5.8:1 on paper */
-    --kai-100: 180 23.1% 87.3%; /* #d7e6e6 first-chamber tint */
-    --olena: 42 86.8% 55.1%; /* #f0b429 THE action fill, ink text 9.3:1 */
-    --olena-100: 44 87.8% 87.3%; /* #fbecc2 time-sensitive / governor tint */
-    --olena-800: 40 84.1% 24.7%; /* #74500a urgency text — 6.2:1 on olena-100 */
-    --kalo: 87 48.7% 23.5%; /* #3f5a1f passed / enacted text — 6.2:1 on kalo-100 */
-    --kalo-100: 74 34.5% 86.1%; /* #e2e8cf conference tint */
-    --lehua: 6 71.7% 37.1%; /* #a3271a failed / vetoed / destructive — 5.6:1 on lehua-100 */
-    --lehua-100: 13 65.2% 90.6%; /* #f6dcd5 vetoed tint */
-    --sand: 42 52.4% 82.7%; /* #eadcbc crossover tint */
-    --uala-100: 274 25% 89%; /* #e4dcea ʻuala (sweet potato) conference tint — ink 13:1, ink-muted 5.7:1 */
+    --paper: 120 18.2% 95.7%; /* #f2f6f2 limu-50 page ground */
+    --paper-raised: 0 0% 100%; /* #ffffff cards, inputs, dialogs */
+    --paper-sunk: 135 17.4% 91%; /* #e4ece6 column wells, table heads */
+    --rule: 138 14.3% 86.3%; /* #d7e1da hairlines (decorative only) */
+    --rule-strong: 140 6.1% 52%; /* #7d8c82 control borders — 3.2:1 on paper, 3.5:1 on white */
+    --ink: 143 22.8% 11.2%; /* #16231b text — 14.9:1 on paper */
+    --ink-muted: 140 9.1% 32.4%; /* #4b5a50 secondary text — 5.4:1+ on every ground and tint */
+    --ulu: 155 42.6% 21.2%; /* #1f4d3a ʻulu forest: structure, links, focus — 8.8:1 on paper */
+    --ulu-600: 156 41.3% 29.4%; /* #2c6a51 hover — 5.9:1 on paper */
+    --ulu-100: 148 27.3% 89.2%; /* #dcebe3 first-chamber tint — ulu text 7.8:1 */
+    --alaea: 17 88.3% 40.4%; /* #c2410c ʻalaea burnt orange: THE civic-action fill, white text 5.2:1 */
+    --alaea-700: 15 79.1% 33.7%; /* #9a3412 action hover — white text 7.3:1 */
+    --alaea-100: 25 90.7% 91.6%; /* #fde6d6 time-sensitive / governor tint */
+    --alaea-800: 18 79.2% 30.2%; /* #8a3510 urgency text — 6.7:1 on alaea-100 */
+    --kalo: 120 39% 30.2%; /* #2f6b2f passed / enacted text — 5.0:1 on kalo-100 */
+    --kalo-100: 96 37% 85.7%; /* #d8e8cd enacted tint */
+    --lehua: 0 58.6% 39.8%; /* #a12a2a failed / vetoed / destructive — 5.7:1 on lehua-100 */
+    --lehua-100: 8 65.2% 91%; /* #f7ddd9 vetoed tint */
+    --sand: 41 43.9% 88.8%; /* #efe7d6 crossover tint — ink-muted 5.9:1 */
+    --uala-100: 274 25% 89%; /* #e4dcea ʻuala (sweet potato) conference tint — ink-muted 5.5:1 */
 
     /* shadcn roles, mapped onto the palette */
     --background: var(--paper);
@@ -39,9 +42,9 @@
     --card-foreground: var(--ink);
     --popover: var(--paper-raised);
     --popover-foreground: var(--ink);
-    --primary: var(--kai);
+    --primary: var(--ulu);
     --primary-foreground: var(--paper-raised);
-    --secondary: var(--kai-100);
+    --secondary: var(--ulu-100);
     --secondary-foreground: var(--ink);
     --muted: var(--paper-sunk);
     --muted-foreground: var(--ink-muted);
@@ -51,34 +54,34 @@
     --destructive-foreground: var(--paper-raised);
     --border: var(--rule);
     --input: var(--rule-strong);
-    --ring: var(--kai);
+    --ring: var(--ulu);
 
-    --chart-1: var(--kai);
-    --chart-2: var(--olena);
+    --chart-1: var(--ulu);
+    --chart-2: var(--alaea);
     --chart-3: var(--kalo);
     --chart-4: var(--lehua);
-    --chart-5: var(--kai-600);
+    --chart-5: var(--ulu-600);
 
-    --radius: 0.25rem; /* 4px: square-shouldered, like paper */
+    --radius: 0.5rem; /* 8px controls; cards and dialogs use 10px (rounded-xl) */
 
     /* Legacy Food+ accent names, re-pointed so older classes stay coherent */
-    --olive: 74 30% 52%; /* mid kalo for fills/borders */
+    --olive: 105 28% 50%; /* mid kalo for fills/borders */
     --olive-dark: var(--kalo);
     --olive-soft: var(--kalo-100);
-    --teal-light: var(--kai-600);
+    --teal-light: var(--ulu-600);
     --coral: var(--lehua);
-    --ochre: var(--olena-800);
-    --ochre-soft: var(--olena-100);
+    --ochre: var(--alaea-800);
+    --ochre-soft: var(--alaea-100);
 
     /* Sidebar variables */
     --sidebar-background: var(--paper);
     --sidebar-foreground: var(--ink);
-    --sidebar-primary: var(--kai);
+    --sidebar-primary: var(--ulu);
     --sidebar-primary-foreground: var(--paper-raised);
     --sidebar-accent: var(--paper-sunk);
     --sidebar-accent-foreground: var(--ink);
     --sidebar-border: var(--rule);
-    --sidebar-ring: var(--kai);
+    --sidebar-ring: var(--ulu);
   }
 }
 
@@ -89,9 +92,9 @@
   body {
     @apply bg-background text-foreground overflow-x-hidden font-sans antialiased;
   }
-  /* Page titles speak in the serif; smaller headings stay in the UI face. */
+  /* Page titles speak in the headline face; smaller headings stay in the UI face. */
   h1 {
-    @apply font-display;
+    @apply font-display font-bold tracking-[-0.02em];
   }
   :focus-visible {
     outline-color: hsl(var(--ring));

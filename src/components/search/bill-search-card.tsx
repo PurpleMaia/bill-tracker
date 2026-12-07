@@ -117,7 +117,7 @@ function BillSearchCardComponent({
                    reads the same color here as the column it would sit in. */
                 <span
                   className={cn(
-                    'inline-flex h-5 shrink-0 items-center rounded-sm border px-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.04em]',
+                    'inline-flex h-5 shrink-0 items-center rounded-full border px-2 text-xs font-semibold',
                     getStatusChipClasses(bill.bill_status),
                   )}
                 >
