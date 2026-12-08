@@ -57,7 +57,7 @@ import { getTestimonyEligibility, isTestimonyUrgent } from '@/lib/testimony/test
 import { HAWAII_TIME_ZONE, getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import type { BoardMode } from '@/lib/bills/board-display';
-import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
+import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 
 export interface BillDetailsDialogProps {
@@ -320,7 +320,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
           committeeAssignment: committeeAssign ?? null,
         },
         (billDetails.updates || []).map(u => ({ statustext: u.statustext, date: u.date, chamber: u.chamber })),
-        SESSION_DEADLINES,
+        deadlinesForYear(bill.year),
         today,
       )
     : null;
@@ -330,7 +330,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
         bill.bill_number,
         (billDetails?.current_bill_status || bill.current_bill_status) as DBBillStatus,
         committeeAssign,
-        SESSION_DEADLINES,
+        deadlinesForYear(bill.year),
         today
       )
     : null;
@@ -353,7 +353,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     dead: bill.dead,
     billStatus: currentStatus as DBBillStatus,
     committeeAssignment: committeeAssign ?? null,
-    deadlines: SESSION_DEADLINES,
+    deadlines: deadlinesForYear(bill.year),
     today,
     hearingPassed: testimonyDeadline.hearingPassed,
     latestStatusText: latestUpdateText,

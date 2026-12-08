@@ -33,7 +33,7 @@ import type { TestimonyListItem, TestimonyPosition, TestimonyProspect } from '@/
 // Switchable session calendar (respects NEXT_PUBLIC_DEMO_DEADLINES), matching the
 // card / dialog / spreadsheet. Previously this view hardcoded the real 2026
 // calendar, so it ignored demo mode and closed testimony once the real session ended.
-import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
+import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -106,7 +106,7 @@ function decorate(item: TestimonyListItem, now: Date): DecoratedTestimony {
       dead: item.dead,
       billStatus: item.billStatus as BillStatus,
       committeeAssignment: item.committeeAssignment,
-      deadlines: SESSION_DEADLINES,
+      deadlines: deadlinesForYear(item.year),
       today: now.toISOString().split('T')[0],
       latestStatusText: item.latestStatusText,
     });
@@ -135,7 +135,7 @@ function decorate(item: TestimonyListItem, now: Date): DecoratedTestimony {
         item.billNumber,
         item.billStatus as BillStatus,
         item.committeeAssignment,
-        SESSION_DEADLINES,
+        deadlinesForYear(item.year),
         now.toISOString().split('T')[0],
       );
     }

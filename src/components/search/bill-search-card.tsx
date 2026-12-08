@@ -204,6 +204,7 @@ function BillSearchCardComponent({
                    so the affordance is identical on both surfaces. */
                 <DeadBillInfoPopover
                   billNumber={bill.bill_number}
+                  year={bill.year}
                   billStatus={bill.bill_status ?? ''}
                   committeeAssignment={bill.committee_assignment}
                   latestUpdate={bill.latest_update}

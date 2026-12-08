@@ -9,7 +9,7 @@
 import type { BillDetails } from '@/types/legislation';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import { getTestimonyEligibility } from '@/lib/testimony/testimony-eligibility';
-import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
+import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { isEnacted, getBillChamber } from '@/lib/bills/dead-bill';
 import { parseCommitteeCodes } from '@/lib/testimony/committees';
 
@@ -97,7 +97,7 @@ export function deriveBillStanding(bill: BillDetails, today: string): BillStandi
     dead: bill.dead,
     billStatus: status,
     committeeAssignment,
-    deadlines: SESSION_DEADLINES,
+    deadlines: deadlinesForYear(bill.year),
     today,
     latestStatusText: bill.latest_update?.statustext ?? null,
   });
