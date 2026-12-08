@@ -133,5 +133,5 @@ export function parseIntroducers(introducer: string | null | undefined, billNumb
     if (/^[A-Z]\.?$/i.test(token) && names.length > 0) names[names.length - 1] += `, ${token}`;
     else names.push(token);
   }
-  return names.map((surname) => ({ surname, chamber, isChair: false }));
+  return names.map((surname) => ({ surname, chamber, isChair: false, role: 'Conferee' as const }));
 }

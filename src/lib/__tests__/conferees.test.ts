@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseConferees } from '@/lib/testimony/conferees';
+import { parseConferees, sortConfereesByRole, groupConfereesByRole } from '@/lib/testimony/conferees';
 import type { StatusLine } from '@/lib/testimony/committees';
 
 /** Convenience: wrap raw status strings as the StatusLine[] the parser reads. */
@@ -20,9 +20,9 @@ describe('parseConferees', () => {
     // Three people: "Sayama", "Lee, M." (an initialed surname), "Reyes Oda"
     // (multi-word). "Co-Chairs" is a role marker, not a name.
     expect(result).toEqual([
-      { surname: 'Sayama', chamber: 'House', isChair: true },
-      { surname: 'Lee, M.', chamber: 'House', isChair: true },
-      { surname: 'Reyes Oda', chamber: 'House', isChair: false },
+      { surname: 'Sayama', chamber: 'House', isChair: true, role: 'Co-Chair' },
+      { surname: 'Lee, M.', chamber: 'House', isChair: true, role: 'Co-Chair' },
+      { surname: 'Reyes Oda', chamber: 'House', isChair: false, role: 'Conferee' },
     ]);
   });
 
@@ -34,10 +34,10 @@ describe('parseConferees', () => {
       ),
     );
     expect(result).toEqual([
-      { surname: 'Sayama', chamber: 'House', isChair: true },
-      { surname: 'Reyes Oda', chamber: 'House', isChair: false },
-      { surname: 'Keohokalole', chamber: 'Senate', isChair: true },
-      { surname: 'Fevella', chamber: 'Senate', isChair: false },
+      { surname: 'Sayama', chamber: 'House', isChair: true, role: 'Co-Chair' },
+      { surname: 'Reyes Oda', chamber: 'House', isChair: false, role: 'Conferee' },
+      { surname: 'Keohokalole', chamber: 'Senate', isChair: true, role: 'Chair' },
+      { surname: 'Fevella', chamber: 'Senate', isChair: false, role: 'Conferee' },
     ]);
   });
 
@@ -50,8 +50,8 @@ describe('parseConferees', () => {
       ),
     );
     expect(result).toEqual([
-      { surname: 'Sayama', chamber: 'House', isChair: true },
-      { surname: 'Newmember', chamber: 'House', isChair: false },
+      { surname: 'Sayama', chamber: 'House', isChair: true, role: 'Chair' },
+      { surname: 'Newmember', chamber: 'House', isChair: false, role: 'Conferee' },
     ]);
   });
 
@@ -59,15 +59,35 @@ describe('parseConferees', () => {
     // "A, B Co-Chairs; C" -> A and B are co-chairs, C is not.
     const result = parseConferees(lines('House Conferees Appointed: Aaa, Bbb Co-Chairs; Ccc.'));
     expect(result).toEqual([
-      { surname: 'Aaa', chamber: 'House', isChair: true },
-      { surname: 'Bbb', chamber: 'House', isChair: true },
-      { surname: 'Ccc', chamber: 'House', isChair: false },
+      { surname: 'Aaa', chamber: 'House', isChair: true, role: 'Co-Chair' },
+      { surname: 'Bbb', chamber: 'House', isChair: true, role: 'Co-Chair' },
+      { surname: 'Ccc', chamber: 'House', isChair: false, role: 'Conferee' },
+    ]);
+  });
+
+  it('labels each group with the role that FOLLOWS it (Chair vs Co-Chair vs plain)', () => {
+    expect(
+      parseConferees(lines('Senate Conferees Appointed: Inouye Chair; Rhoads Co-Chair; Kanuha.')),
+    ).toEqual([
+      { surname: 'Inouye', chamber: 'Senate', isChair: true, role: 'Chair' },
+      { surname: 'Rhoads', chamber: 'Senate', isChair: true, role: 'Co-Chair' },
+      { surname: 'Kanuha', chamber: 'Senate', isChair: false, role: 'Conferee' },
+    ]);
+  });
+
+  it('recognizes a Vice-Chair marker', () => {
+    expect(
+      parseConferees(lines('House Conferees Appointed: Aaa, Chair; Bbb, Vice-Chair; Ccc.')),
+    ).toEqual([
+      { surname: 'Aaa', chamber: 'House', isChair: true, role: 'Chair' },
+      { surname: 'Bbb', chamber: 'House', isChair: true, role: 'Vice-Chair' },
+      { surname: 'Ccc', chamber: 'House', isChair: false, role: 'Conferee' },
     ]);
   });
 
   it('handles a single-conferee roster', () => {
     expect(parseConferees(lines('Senate Conferees Appointed: Rhoads, Chair.'))).toEqual([
-      { surname: 'Rhoads', chamber: 'Senate', isChair: true },
+      { surname: 'Rhoads', chamber: 'Senate', isChair: true, role: 'Chair' },
     ]);
   });
 
@@ -81,8 +101,8 @@ describe('parseConferees', () => {
     expect(
       parseConferees(lines('House Conferees Appointed:   Sayama ,  Chair ;  Reyes Oda ')),
     ).toEqual([
-      { surname: 'Sayama', chamber: 'House', isChair: true },
-      { surname: 'Reyes Oda', chamber: 'House', isChair: false },
+      { surname: 'Sayama', chamber: 'House', isChair: true, role: 'Chair' },
+      { surname: 'Reyes Oda', chamber: 'House', isChair: false, role: 'Conferee' },
     ]);
   });
 
@@ -91,19 +111,19 @@ describe('parseConferees', () => {
     // a title prefix, and a sentence rather than a roster.
     expect(
       parseConferees(lines('House Conferees Added: Representative Garcia added as Conferee.')),
-    ).toEqual([{ surname: 'Garcia', chamber: 'House', isChair: false }]);
+    ).toEqual([{ surname: 'Garcia', chamber: 'House', isChair: false, role: 'Conferee' }]);
   });
 
   it('strips the Senator title prefix on an "Added" line', () => {
     expect(
       parseConferees(lines('Senate Conferees Added: Senator Rhoads added as Conferee.')),
-    ).toEqual([{ surname: 'Rhoads', chamber: 'Senate', isChair: false }]);
+    ).toEqual([{ surname: 'Rhoads', chamber: 'Senate', isChair: false, role: 'Conferee' }]);
   });
 
   it('marks an "Added" conferee as chair when the line says Co-Chair', () => {
     expect(
       parseConferees(lines('House Conferees Added: Representative Garcia added as Co-Chair.')),
-    ).toEqual([{ surname: 'Garcia', chamber: 'House', isChair: true }]);
+    ).toEqual([{ surname: 'Garcia', chamber: 'House', isChair: true, role: 'Co-Chair' }]);
   });
 
   it('APPENDS an "Added" conferee to an earlier appointed roster for the same chamber', () => {
@@ -114,9 +134,9 @@ describe('parseConferees', () => {
       ),
     );
     expect(result).toEqual([
-      { surname: 'Sayama', chamber: 'House', isChair: true },
-      { surname: 'Reyes Oda', chamber: 'House', isChair: false },
-      { surname: 'Garcia', chamber: 'House', isChair: false },
+      { surname: 'Sayama', chamber: 'House', isChair: true, role: 'Chair' },
+      { surname: 'Reyes Oda', chamber: 'House', isChair: false, role: 'Conferee' },
+      { surname: 'Garcia', chamber: 'House', isChair: false, role: 'Conferee' },
     ]);
   });
 
@@ -127,7 +147,7 @@ describe('parseConferees', () => {
         'House Conferees Added: Representative Garcia added as Conferee.',
       ),
     );
-    expect(result).toEqual([{ surname: 'Garcia', chamber: 'House', isChair: true }]);
+    expect(result).toEqual([{ surname: 'Garcia', chamber: 'House', isChair: true, role: 'Chair' }]);
   });
 
   it('handles multiple names on a single "Added" line', () => {
@@ -136,8 +156,8 @@ describe('parseConferees', () => {
         lines('House Conferees Added: Representatives Garcia, Lee added as Conferees.'),
       ),
     ).toEqual([
-      { surname: 'Garcia', chamber: 'House', isChair: false },
-      { surname: 'Lee', chamber: 'House', isChair: false },
+      { surname: 'Garcia', chamber: 'House', isChair: false, role: 'Conferee' },
+      { surname: 'Lee', chamber: 'House', isChair: false, role: 'Conferee' },
     ]);
   });
 
@@ -152,9 +172,9 @@ describe('parseConferees', () => {
       ),
     );
     expect(result).toEqual([
-      { surname: 'Sayama', chamber: 'House', isChair: true },
-      { surname: 'Reyes Oda', chamber: 'House', isChair: false },
-      { surname: 'Garcia', chamber: 'House', isChair: false },
+      { surname: 'Sayama', chamber: 'House', isChair: true, role: 'Chair' },
+      { surname: 'Reyes Oda', chamber: 'House', isChair: false, role: 'Conferee' },
+      { surname: 'Garcia', chamber: 'House', isChair: false, role: 'Conferee' },
     ]);
   });
 
@@ -168,8 +188,41 @@ describe('parseConferees', () => {
       ),
     );
     expect(result).toEqual([
-      { surname: 'Sayama', chamber: 'House', isChair: true },
-      { surname: 'Newmember', chamber: 'House', isChair: false },
+      { surname: 'Sayama', chamber: 'House', isChair: true, role: 'Chair' },
+      { surname: 'Newmember', chamber: 'House', isChair: false, role: 'Conferee' },
     ]);
+  });
+});
+
+describe('sortConfereesByRole / groupConfereesByRole', () => {
+  const roster = parseConferees(
+    lines(
+      'House Conferees Appointed: Sayama Co-Chair; Reyes Oda.',
+      'Senate Conferees Appointed: Inouye Chair; Rhoads Co-Chair; Kanuha.',
+    ),
+  );
+
+  it('orders Chair, then Co-Chairs, then Conferees, keeping House-before-Senate within a role', () => {
+    expect(sortConfereesByRole(roster).map((c) => c.surname)).toEqual([
+      'Inouye',
+      'Sayama',
+      'Rhoads',
+      'Reyes Oda',
+      'Kanuha',
+    ]);
+  });
+
+  it('groups into role rows with pluralized labels and no empty roles', () => {
+    expect(
+      groupConfereesByRole(roster).map((g) => [g.label, g.members.map((m) => m.surname)]),
+    ).toEqual([
+      ['Chair', ['Inouye']],
+      ['Co-Chairs', ['Sayama', 'Rhoads']],
+      ['Conferees', ['Reyes Oda', 'Kanuha']],
+    ]);
+  });
+
+  it('returns [] for no conferees', () => {
+    expect(groupConfereesByRole([])).toEqual([]);
   });
 });

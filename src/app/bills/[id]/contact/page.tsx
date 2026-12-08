@@ -18,7 +18,7 @@ import {
   buildOverrideCallScript,
   personalizeScript,
 } from '@/lib/legislators/contact-script';
-import { parseConferees, isConferenceStatus } from '@/lib/testimony/conferees';
+import { parseConferees, isConferenceStatus, sortConfereesByRole } from '@/lib/testimony/conferees';
 import {
   buildGovernorBaseScript,
   buildGovernorCallScript,
@@ -867,11 +867,14 @@ interface ConfereeChamberGroup {
   members: Conferee[];
 }
 
-/** Split conferees into House / Senate groups, preserving order, dropping empties. */
+/**
+ * Split conferees into House / Senate groups, dropping empties. Within a chamber,
+ * Chair → Co-Chair → Vice-Chair → Conferee (appointment order within a role).
+ */
 function groupByChamber(conferees: Conferee[]): ConfereeChamberGroup[] {
   const groups: ConfereeChamberGroup[] = [];
   for (const chamber of ['House', 'Senate'] as const) {
-    const members = conferees.filter((c) => c.chamber === chamber);
+    const members = sortConfereesByRole(conferees.filter((c) => c.chamber === chamber));
     if (members.length > 0) groups.push({ chamber, members });
   }
   return groups;
@@ -1049,7 +1052,7 @@ function ConfereeCard({
   body: string;
 }) {
   const [copied, setCopied] = useState(false);
-  const roleLabel = roleLabelOverride ?? (conferee.isChair ? 'Conference Co-Chair' : 'Conferee');
+  const roleLabel = roleLabelOverride ?? (conferee.role === 'Conferee' ? 'Conferee' : `Conference ${conferee.role}`);
 
   const personalized = useMemo(
     () => personalizeScript(body, { legislatorName: conferee.legislatorName }),
