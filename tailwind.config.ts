@@ -147,16 +147,16 @@ export default {
   			'spotlight-card': '71', // the step card above the spotlight
   			toast: '100' // toasts sit above everything
   		},
-  		// Soft but not bubbly: 8px controls (--radius), 10px cards and
-  		// dialogs, capped there so older 2xl/3xl "pillow" classes follow the
-  		// system without a sweep. rounded-full stays for avatars and pills.
+  		// Square-shouldered everywhere: 4px is the ceiling for anything but
+  		// avatars and counts (rounded-full). xl/2xl/3xl collapse onto it so older
+  		// "soft card" classes follow the system without a sweep.
   		borderRadius: {
-  			'3xl': '10px',
-  			'2xl': '10px',
-  			xl: '10px',
+  			'3xl': 'var(--radius)',
+  			'2xl': 'var(--radius)',
+  			xl: 'var(--radius)',
   			lg: 'var(--radius)',
   			md: 'var(--radius)',
-  			sm: '4px'
+  			sm: '2px'
   		},
   		fontFamily: {
   			sans: ['var(--font-atkinson)', 'Helvetica Neue', 'Arial', 'sans-serif'],

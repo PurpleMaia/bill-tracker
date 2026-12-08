@@ -1,9 +1,9 @@
 # Design system
 
-The UI follows the Hawaiʻi Bill Tracker design system, direction **Loko**
-(fishpond): light limu greens and soft cards to feel approachable, a sturdy
-newsroom headline face to feel official, and one solid burnt-orange fill for
-every civic action. The brand book, with live component previews, is the
+The UI follows the Hawaiʻi Bill Tracker design system: the original Kapa
+"paper, not glass" components (square corners, hairlines, mono stamps, ink
+rules) in the **Loko** palette and type: light limu greens, a sturdy newsroom
+headline face, and one burnt-orange fill for every civic action. The brand book, with live component previews, is the
 Design System artifact at https://claude.ai/artifact/91Pry4m3geBtCG91Vdc5tB;
 the direction comparison that chose Loko is at
 https://claude.ai/artifact/K5iUojMvqRQXSzN9KPU1zW. This page records the rules
@@ -11,9 +11,8 @@ and where each one lives in the code.
 
 ## Principles
 
-1. **Light and calm, not bubbly.** Pale limu ground, white cards with a
-   hairline and a faint 1px shadow, 8–10px corners. No gradients, blur, glow or
-   pastel rainbow.
+1. **Paper, not glass.** Flat light surfaces edged with hairlines, square
+   4px corners. Nothing at rest has a shadow; no gradients, blur or glow.
 2. **Three voices of type.** Libre Franklin (`font-display`, bold) for page
    titles, dialog titles, column step names and bill headlines; Atkinson
    Hyperlegible Next (`font-sans`, the default) for the interface; IBM Plex
@@ -21,9 +20,9 @@ and where each one lives in the code.
    numbers, committee codes, hearing times.
 3. **One action, one colour.** `alaea` (ʻalaea, burnt orange) is only for the
    civic action on screen: testify, contact, submit. Use
-   `<Button variant="act">`: solid fill, white text, no ledge or glow. One per
-   view. Navigation and ordinary buttons use `ulu` (forest green).
-4. **Words carry status.** Every status pill has a word; colour reinforces it.
+   `<Button variant="act">`: orange fill, white text and an ink ledge it
+   presses onto. One per view. Navigation and ordinary buttons use `ulu` (forest green).
+4. **Words carry status.** Every status stamp has a word; colour reinforces it.
 5. **Hawaiian spelled correctly.** Use the ʻokina (U+02BB) and kahakō; all three
    faces carry them in their `latin` subset, so nothing falls back.
 
@@ -50,22 +49,21 @@ The shadcn roles (`primary`, `secondary`, `muted`, `accent`, `destructive`,
 `white`/`gray`/`slate`/`neutral`/`zinc` are re-pointed at the limu paper → ink
 ramp, so older classes stay on-palette.
 
-Radius: 8px for controls (`rounded`, `-md`, `-lg`); 10px for cards and dialogs
-(`rounded-xl`; `-2xl`/`-3xl` collapse onto it); 18px for board columns;
-`rounded-full` for status pills, the bill-number pill, avatars and counts.
-Shadow: cards carry a faint 1px shadow; `shadow-lift` is only for something in
-the air (dragged card, menus, dialogs).
+Radius: 4px (`rounded`, `-md`, `-lg`, and `-xl`/`-2xl`/`-3xl` collapse onto
+it); 2px `rounded-sm` for stamps; `rounded-full` only for avatars and counts.
+Shadow: `shadow-lift` only for something in the air (dragged card, menus,
+dialogs).
 
 ## Components in code
 
 | Pattern | Where |
 |---|---|
 | Button variants: `act` (ʻalaea), `default` (ulu), `outline`/`secondary`/`ghost` (quiet), `destructive` (lehua outline), `link` (underlined) | `src/components/ui/button.tsx` |
-| Status pill: Badge variants `hearing`, `info`, `passed`, `failed`; the card's `STAMP` class. Rounded, borderless tint, sentence case | `src/components/ui/badge.tsx`, `src/components/kanban/kanban-card.tsx` |
+| Stamp: Badge variants `hearing`, `info`, `passed`, `failed`; the card's `STAMP` class. Square, bordered, mono, uppercase | `src/components/ui/badge.tsx`, `src/components/kanban/kanban-card.tsx` |
 | Tabs: text on a hairline with a 3px ulu underline | `src/components/ui/tabs.tsx` |
 | Inputs: white with a 2px bottom border | `src/components/ui/input.tsx`, `textarea.tsx` |
-| Board column: phase tint, phase label in a white pill, bold Franklin step name, count in a white circle | `src/components/kanban/kanban-column.tsx`; phases from `getLegislativePhase`, `PHASE_LABELS`, `COLUMN_STEP_NAMES` in `src/lib/bills/kanban-columns.ts` |
-| Bill card: bill number in an ulu pill, bold Franklin headline, status pills | `src/components/kanban/kanban-card.tsx` |
+| Board column: phase tint, eyebrow + bold Franklin step name, mono count, 2px ink rule | `src/components/kanban/kanban-column.tsx`; phases from `getLegislativePhase`, `PHASE_LABELS`, `COLUMN_STEP_NAMES` in `src/lib/bills/kanban-columns.ts` |
+| Bill card: docket head with a dashed rule, bold Franklin headline, stamps | `src/components/kanban/kanban-card.tsx` |
 | `.docket`, `.eyebrow` utility classes | `src/app/globals.css` |
 
 Board phase tints: first chamber `ulu-100`, crossover `sand`, conference
@@ -76,7 +74,7 @@ recommendation status chips use the same phases
 
 ## Avoid
 
-Inter/Geist/system-font-only UIs, display fonts without the ʻokina, pastel
-"fairy" palettes and bubbly 20px+ corners on cards, coloured left-border cards,
-gradient or sparkle "AI" badges, emoji in the interface, orange on anything
-that isn't a civic action, and more than one `act` button in view.
+Inter/Geist/system-font-only UIs, display fonts without the ʻokina, rounded-xl
+"soft" cards, coloured left-border cards, gradient or sparkle "AI" badges,
+emoji in the interface, pill buttons, orange on anything that isn't a civic
+action, and more than one `act` button in view.

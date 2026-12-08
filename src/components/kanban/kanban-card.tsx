@@ -98,7 +98,7 @@ function FailedWhyPill(props: Omit<React.ComponentProps<typeof DeadBillInfoPopov
  * square, bordered). Colour comes from the caller; the word carries meaning.
  */
 const STAMP =
-  'inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-semibold';
+  'inline-flex h-5 shrink-0 items-center gap-1 rounded-sm border px-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.04em]';
 
 interface KanbanCardProps extends React.HTMLAttributes<HTMLDivElement> {
   bill: Bill;
@@ -289,7 +289,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
         <div
             ref={ref}
             className={cn(
-                "group relative rounded-xl border bg-card text-card-foreground shadow-[0_1px_2px_hsl(var(--ink)/0.08)] transition-[border-color,box-shadow,transform] duration-100 w-full",
+                "group relative rounded-lg border bg-card text-card-foreground transition-[border-color,box-shadow,transform] duration-100 w-full",
                 // Red wash as a gradient layer over the opaque card white — a
                 // translucent bg-destructive/5 would replace bg-card and blend
                 // with the olive column behind, reading yellow.
@@ -375,11 +375,10 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 className="flex flex-col w-full cursor-pointer p-3 pb-2"
             >
                 {/* Bill number + year + X remove button */}
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 border-b border-dashed border-rule pb-2">
                   <div className={cn("flex items-center gap-1.5 min-w-0", bill.dead && deadDim)}>
-                    {/* Docket head: the bill number as the record writes it, in a
-                        soft ʻulu pill so it reads as a label, not a headline. */}
-                    <span className="docket rounded-full bg-ulu-100 px-2 py-[3px] text-ulu">
+                    {/* Docket head: the bill number as the record writes it */}
+                    <span className="docket text-foreground">
                       {bill.bill_number}
                     </span>
                     {/* A past-session bill is always flagged; a live-session year is
@@ -456,7 +455,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 <div className={bill.dead ? cn("flex flex-col", deadDim) : "contents"}>
                 {/* Headline — curated nickname or cleaned-up official title */}
                 {headline && (
-                  <p className="mt-2.5 line-clamp-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em]" title={headline}>
+                  <p className="mt-2 line-clamp-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em]" title={headline}>
                     {headline}
                   </p>
                 )}
@@ -464,7 +463,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 {/* Description — 2 lines with ellipsis */}
                 <p className={cn(
                   'line-clamp-2 leading-relaxed',
-                  headline ? 'mt-1 text-[13px] leading-[18px] text-muted-foreground' : 'mt-2.5 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em] text-foreground'
+                  headline ? 'mt-1 text-[13px] leading-[18px] text-muted-foreground' : 'mt-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em] text-foreground'
                 )}>
                   {bill.description}
                 </p>
@@ -510,7 +509,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                   <div className={bill.dead ? cn("flex items-center flex-wrap gap-1.5 min-w-0", deadDim) : "contents"}>
                     {testimonyState === 'submitted' && (
                       <ChipTooltip content="You submitted testimony for this bill">
-                        <span className={cn(STAMP, "border-transparent bg-kalo-100 text-kalo")}>
+                        <span className={cn(STAMP, "border-kalo bg-kalo-100 text-kalo")}>
                           <Check className="h-2.5 w-2.5" />
                           Submitted
                         </span>
@@ -518,7 +517,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     )}
                     {testimonyState === 'draft' && (
                       <ChipTooltip content="You have a testimony draft for this bill">
-                        <span className={cn(STAMP, "border-transparent bg-ulu-100 text-ulu")}>
+                        <span className={cn(STAMP, "border-ulu bg-ulu-100 text-ulu")}>
                           <PenLine className="h-2.5 w-2.5" />
                           Draft written
                         </span>
@@ -526,7 +525,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     )}
                     {testimonyDue && (
                       <ChipTooltip content={testimonyChipTitle}>
-                        <span className={cn(STAMP, "border-transparent bg-alaea-100 text-alaea-800")}>
+                        <span className={cn(STAMP, "border-alaea-800 bg-alaea-100 text-alaea-800")}>
                           <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
                             <span className="absolute inline-flex h-full w-full rounded-full bg-alaea-800 opacity-75 motion-safe:animate-ping" />
                             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-alaea-800" />
@@ -538,7 +537,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     )}
                     {testimonyClosed && (
                       <ChipTooltip content={testimonyClosedTitle}>
-                        <span className={cn(STAMP, "border-rule bg-paper-raised text-muted-foreground")}>
+                        <span className={cn(STAMP, "border-rule-strong bg-paper-raised text-muted-foreground")}>
                           <History className="h-2.5 w-2.5" />
                           Testimony closed
                         </span>
@@ -550,7 +549,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                          hover; it opens nothing, so a tap just falls through to
                          the card. */
                       <ChipTooltip content={committeeTooltip}>
-                        <span className={cn(STAMP, "border-rule bg-paper-raised text-muted-foreground")}>
+                        <span className={cn(STAMP, "border-rule-strong bg-paper-raised text-muted-foreground")}>
                           {committeeCodes}
                         </span>
                       </ChipTooltip>
@@ -607,9 +606,9 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                         <span
                           className={cn(
                             STAMP,
-                            deadlineTier === 'urgent' && 'border-transparent bg-lehua-100 text-lehua',
-                            deadlineTier === 'warning' && 'border-transparent bg-alaea-100 text-alaea-800',
-                            deadlineTier === 'safe' && 'border-rule bg-paper-raised text-muted-foreground'
+                            deadlineTier === 'urgent' && 'border-lehua bg-lehua-100 text-lehua',
+                            deadlineTier === 'warning' && 'border-alaea-800 bg-alaea-100 text-alaea-800',
+                            deadlineTier === 'safe' && 'border-rule-strong bg-paper-raised text-muted-foreground'
                           )}
                         >
                           {deadlineTier === 'urgent' ? (

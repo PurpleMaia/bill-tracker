@@ -3,9 +3,10 @@
 @tailwind utilities;
 
 /*
- * Hawaiʻi Bill Tracker design system, direction "Loko" (fishpond): light
- * limu greens and soft cards for approachability, a sturdy newsroom headline
- * face and ONE solid burnt-orange fill for civic actions (Testify, Contact).
+ * Hawaiʻi Bill Tracker design system: Kapa's "paper, not glass" components
+ * (square 4px corners, hairlines, mono stamps, ink rules) in the Loko
+ * palette: light limu greens, ʻulu forest structure and ONE burnt-orange
+ * fill for civic actions (Testify, Contact).
  * Named tokens (paper, ink, ulu, alaea, kalo, lehua, sand, rule) are the
  * source of truth; the shadcn variables below are mapped onto them so every
  * existing `bg-primary` / `text-muted-foreground` picks up the palette.
@@ -62,7 +63,7 @@
     --chart-4: var(--lehua);
     --chart-5: var(--ulu-600);
 
-    --radius: 0.5rem; /* 8px controls; cards and dialogs use 10px (rounded-xl) */
+    --radius: 0.25rem; /* 4px: square-shouldered, like paper */
 
     /* Legacy Food+ accent names, re-pointed so older classes stay coherent */
     --olive: 105 28% 50%; /* mid kalo for fills/borders */
