@@ -1,21 +1,5 @@
 import type { Config } from "tailwindcss";
 
-// Cool limu ramp (design system): 50 paper · 100 paper-sunk · 200–300
-// rule · 400 decorative · 500–700 muted text · 800–950 ink.
-const LIMU_GREY = {
-  50: '#f2f6f2',
-  100: '#e4ece6',
-  200: '#dde6df',
-  300: '#d7e1da',
-  400: '#a3b0a7',
-  500: '#5f6e64', // 4.9:1 on paper: grey-500 text stays AA
-  600: '#55635a',
-  700: '#4b5a50',
-  800: '#2e3b33',
-  900: '#16231b',
-  950: '#0d1611',
-};
-
 export default {
     // darkMode removed — Food+ is light-only
     content: [
@@ -78,14 +62,6 @@ export default {
   				border: 'hsl(var(--sidebar-border))',
   				ring: 'hsl(var(--sidebar-ring))'
   			},
-  			// Stock white/greys bypass the theme in ~35 files (login card,
-  			// tour, admin). Re-point them at the warm paper/ink ramp so nothing
-  			// renders cool-grey SaaS chrome; new code should use the named tokens.
-  			white: 'hsl(var(--paper-raised))',
-  			gray: LIMU_GREY,
-  			slate: LIMU_GREY,
-  			neutral: LIMU_GREY,
-  			zinc: LIMU_GREY,
   			paper: {
   				DEFAULT: 'hsl(var(--paper))',
   				raised: 'hsl(var(--paper-raised))',

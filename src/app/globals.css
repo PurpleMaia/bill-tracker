@@ -3,38 +3,39 @@
 @tailwind utilities;
 
 /*
- * Hawaiʻi Bill Tracker design system: Kapa's "paper, not glass" components
- * (square 4px corners, hairlines, mono stamps, ink rules) in the Loko
- * palette: light limu greens, ʻulu forest structure and ONE burnt-orange
- * fill for civic actions (Testify, Contact).
- * Named tokens (paper, ink, ulu, alaea, kalo, lehua, sand, rule) are the
- * source of truth; the shadcn variables below are mapped onto them so every
- * existing `bg-primary` / `text-muted-foreground` picks up the palette.
- * Contrast pairs are noted inline (WCAG 2).
+ * Hawaiʻi Bill Tracker components ("paper, not glass": square corners,
+ * hairlines, mono stamps, ink rules) in the original Food+ colours.
+ * The named tokens below carry the Food+ values; the token names (ulu,
+ * alaea, kalo, …) are the component layer's role names, not new colours:
+ *   ulu = deep teal (primary)   alaea = the civic-action fill (deep teal)
+ *   alaea-100/800 = ochre tint/text   kalo = enacted green   lehua = red
+ *   sand = olive-soft (crossover)   uala-100 = lavender (conference)
+ * The shadcn variables are mapped onto them, so `bg-primary` etc. are
+ * unchanged from before. Contrast pairs are noted inline (WCAG 2).
  */
 @layer base {
   :root {
-    /* Named palette */
-    --paper: 120 18.2% 95.7%; /* #f2f6f2 limu-50 page ground */
+    /* Named palette (Food+ values) */
+    --paper: 34 33% 97%; /* #faf8f5 warm cream page ground */
     --paper-raised: 0 0% 100%; /* #ffffff cards, inputs, dialogs */
-    --paper-sunk: 135 17.4% 91%; /* #e4ece6 column wells, table heads */
-    --rule: 138 14.3% 86.3%; /* #d7e1da hairlines (decorative only) */
-    --rule-strong: 140 6.1% 52%; /* #7d8c82 control borders — 3.2:1 on paper, 3.5:1 on white */
-    --ink: 143 22.8% 11.2%; /* #16231b text — 14.9:1 on paper */
-    --ink-muted: 140 9.1% 32.4%; /* #4b5a50 secondary text — 5.4:1+ on every ground and tint */
-    --ulu: 155 42.6% 21.2%; /* #1f4d3a ʻulu forest: structure, links, focus — 8.8:1 on paper */
-    --ulu-600: 156 41.3% 29.4%; /* #2c6a51 hover — 5.9:1 on paper */
-    --ulu-100: 148 27.3% 89.2%; /* #dcebe3 first-chamber tint — ulu text 7.8:1 */
-    --alaea: 17 88.3% 40.4%; /* #c2410c ʻalaea burnt orange: THE civic-action fill, white text 5.2:1 */
-    --alaea-700: 15 79.1% 33.7%; /* #9a3412 action hover — white text 7.3:1 */
-    --alaea-100: 25 90.7% 91.6%; /* #fde6d6 time-sensitive / governor tint */
-    --alaea-800: 18 79.2% 30.2%; /* #8a3510 urgency text — 6.7:1 on alaea-100 */
-    --kalo: 120 39% 30.2%; /* #2f6b2f passed / enacted text — 5.0:1 on kalo-100 */
-    --kalo-100: 96 37% 85.7%; /* #d8e8cd enacted tint */
-    --lehua: 0 58.6% 39.8%; /* #a12a2a failed / vetoed / destructive — 5.7:1 on lehua-100 */
-    --lehua-100: 8 65.2% 91%; /* #f7ddd9 vetoed tint */
-    --sand: 41 43.9% 88.8%; /* #efe7d6 crossover tint — ink-muted 5.9:1 */
-    --uala-100: 274 25% 89%; /* #e4dcea ʻuala (sweet potato) conference tint — ink-muted 5.5:1 */
+    --paper-sunk: 37 29% 92.4%; /* #f1ede6 table heads, neutral wells */
+    --rule: 30 19% 87%; /* #e5e0d8 warm hairlines (decorative only) */
+    --rule-strong: 39 7% 53%; /* #8f897e control borders — 3.3:1 on cream, 3.5:1 on white */
+    --ink: 170 11% 19%; /* #2b3634 text — 12.6:1 on white */
+    --ink-muted: 210 8% 40%; /* #5e666e secondary text — 5.5:1 on cream, ≥4.5:1 on every tint */
+    --ulu: 193 49% 29%; /* #265e6e deep teal: structure, links, focus — 7.2:1 on white */
+    --ulu-600: 181 46% 33%; /* #2d7a7b teal-light hover */
+    --ulu-100: 180 14% 89%; /* #dfe7e7 teal-soft: first-chamber tint — teal text 5.8:1 */
+    --alaea: 193 49% 29%; /* deep teal: the civic-action fill, white text 7.2:1, with an ink ledge */
+    --alaea-700: 193 51% 22%; /* #1c4a56 action hover — white text 9.7:1 */
+    --alaea-100: 40 60% 92%; /* #f7efde ochre-soft: time-sensitive / governor tint */
+    --alaea-800: 36 55% 35%; /* #8a6328 ochre urgency text — 4.8:1 on ochre-soft */
+    --kalo: 123 40% 19.6%; /* #1e4620 enacted text — 8.4:1 on kalo-100 */
+    --kalo-100: 115 32% 87%; /* #d6e8d4 enacted / signed-into-law tint */
+    --lehua: 0 72% 41%; /* #b41d1d Food+ destructive red, a shade deeper so stamp text holds 5.0:1 on lehua-100 */
+    --lehua-100: 8 71% 90%; /* #f8d7d2 vetoed tint */
+    --sand: 72 38% 91%; /* #eaeed4 olive-soft: crossover / waiting tint — ink-muted 4.9:1 */
+    --uala-100: 274 25% 92.5%; /* #ece6f1 lavender conference tint — ink-muted 4.8:1 */
 
     /* shadcn roles, mapped onto the palette */
     --background: var(--paper);
@@ -65,14 +66,14 @@
 
     --radius: 0.25rem; /* 4px: square-shouldered, like paper */
 
-    /* Legacy Food+ accent names, re-pointed so older classes stay coherent */
-    --olive: 105 28% 50%; /* mid kalo for fills/borders */
-    --olive-dark: var(--kalo);
-    --olive-soft: var(--kalo-100);
-    --teal-light: var(--ulu-600);
-    --coral: var(--lehua);
-    --ochre: var(--alaea-800);
-    --ochre-soft: var(--alaea-100);
+    /* Food+ brand accent tokens (original values) */
+    --olive: 69 34% 54%; /* #a8b660 */
+    --olive-dark: 75 40% 30%; /* #5c6b2e — 5.8:1 on white */
+    --olive-soft: 72 38% 91%; /* #eaeed4 */
+    --teal-light: 181 46% 33%; /* #2c7a7c */
+    --coral: 0 40% 62%; /* #c97474 */
+    --ochre: 36 55% 35%; /* #8a6228 — urgency text/icons */
+    --ochre-soft: 40 60% 92%; /* urgency chip background */
 
     /* Sidebar variables */
     --sidebar-background: var(--paper);

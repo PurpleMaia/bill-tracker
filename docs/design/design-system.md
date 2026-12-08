@@ -1,27 +1,24 @@
 # Design system
 
-The UI follows the Hawaiʻi Bill Tracker design system: the original Kapa
-"paper, not glass" components (square corners, hairlines, mono stamps, ink
-rules) in the **Loko** palette and type: light limu greens, a sturdy newsroom
-headline face, and one burnt-orange fill for every civic action. The brand book, with live component previews, is the
-Design System artifact at https://claude.ai/artifact/91Pry4m3geBtCG91Vdc5tB;
-the direction comparison that chose Loko is at
-https://claude.ai/artifact/K5iUojMvqRQXSzN9KPU1zW. This page records the rules
+The UI keeps the original Food+ colours (warm cream, deep teal, olive, ochre,
+coral) and restyles the components so they read as a civic record rather than
+a stock UI kit: square corners, hairlines, monospaced stamps, ink rules. The
+component reference, with live previews, is the Design System artifact at
+https://claude.ai/artifact/91Pry4m3geBtCG91Vdc5tB. This page records the rules
 and where each one lives in the code.
 
 ## Principles
 
-1. **Paper, not glass.** Flat light surfaces edged with hairlines, square
-   4px corners. Nothing at rest has a shadow; no gradients, blur or glow.
+1. **Paper, not glass.** Flat surfaces edged with hairlines, square 4px
+   corners. Nothing at rest has a shadow; no gradients, blur or glow.
 2. **Three voices of type.** Libre Franklin (`font-display`, bold) for page
    titles, dialog titles, column step names and bill headlines; Atkinson
    Hyperlegible Next (`font-sans`, the default) for the interface; IBM Plex
    Mono (`font-mono`, `.docket`) for anything from the official record: bill
    numbers, committee codes, hearing times.
-3. **One action, one colour.** `alaea` (ʻalaea, burnt orange) is only for the
-   civic action on screen: testify, contact, submit. Use
-   `<Button variant="act">`: orange fill, white text and an ink ledge it
-   presses onto. One per view. Navigation and ordinary buttons use `ulu` (forest green).
+3. **One action stands out.** The civic action on screen (testify, contact,
+   submit) uses `<Button variant="act">`: deep-teal fill, white bold text and
+   an ink ledge it presses onto. One per view.
 4. **Words carry status.** Every status stamp has a word; colour reinforces it.
 5. **Hawaiian spelled correctly.** Use the ʻokina (U+02BB) and kahakō; all three
    faces carry them in their `latin` subset, so nothing falls back.
@@ -31,23 +28,26 @@ and where each one lives in the code.
 Defined as HSL variables in `src/app/globals.css` and exposed as Tailwind
 colours in `tailwind.config.ts`. Use the named tokens in new code.
 
-| Token | Tailwind | Use |
+The token names are the component layer's role names; the values are the
+Food+ palette.
+
+| Token | Value | Use |
 |---|---|---|
-| `paper` / `paper-raised` / `paper-sunk` | `bg-paper`, `bg-paper-raised`, `bg-paper-sunk` | Page ground (#f2f6f2) / cards, inputs, dialogs (white) / column wells, table heads |
-| `rule` / `rule-strong` | `border-rule`, `border-rule-strong` | Hairlines / control borders (≥3:1) |
-| `ink` / `ink-muted` | `text-ink`, `text-ink-muted` | Text (14.9:1) / secondary text (≥5.4:1 on every ground and tint) |
-| `ulu`, `ulu-600`, `ulu-100` | `bg-ulu` … | ʻUlu forest green: structure, header, links, selection, focus; first-chamber tint |
-| `alaea`, `alaea-700`, `alaea-100`, `alaea-800` | `bg-alaea` … | Civic action fill (white text 5.2:1) and its hover; time-sensitive tint; urgency text |
-| `kalo`, `kalo-100` | `text-kalo` … | Passed / enacted; signed-into-law tint |
-| `uala-100` | `bg-uala-100` | Conference tint (ʻuala, sweet-potato purple) |
-| `lehua`, `lehua-100` | `text-lehua` … | Failed / vetoed / destructive; vetoed tint |
-| `sand` | `bg-sand` | Crossover tint |
+| `paper` / `paper-raised` / `paper-sunk` | cream #faf8f5 / white / #f1ede6 | Page ground / cards, inputs, dialogs / table heads, neutral wells |
+| `rule` / `rule-strong` | #e5e0d8 / #8f897e | Hairlines / control borders (≥3:1) |
+| `ink` / `ink-muted` | #2b3634 / #5e666e | Text / secondary text (≥4.5:1 on every ground and tint) |
+| `ulu`, `ulu-600`, `ulu-100` | deep teal #265e6e, teal-light, teal-soft | Structure, links, selection, focus; first-chamber tint |
+| `alaea`, `alaea-700` | deep teal, darker teal | The `act` button fill and its hover |
+| `alaea-100`, `alaea-800` | ochre-soft, ochre | Time-sensitive / governor tint; urgency text |
+| `kalo`, `kalo-100` | #1e4620, #d6e8d4 | Passed / enacted; signed-into-law tint |
+| `lehua`, `lehua-100` | #b41d1d, #f8d7d2 | Failed / vetoed / destructive; vetoed tint |
+| `sand` | olive-soft #eaeed4 | Crossover / waiting tint |
+| `uala-100` | lavender #ece6f1 | Conference tint |
 
 The shadcn roles (`primary`, `secondary`, `muted`, `accent`, `destructive`,
 `border`, `input`, `ring`, `chart-*`) and the older Food+ names (`olive`,
-`ochre`, `coral`, `teal-light`) are mapped onto these, and Tailwind's
-`white`/`gray`/`slate`/`neutral`/`zinc` are re-pointed at the limu paper → ink
-ramp, so older classes stay on-palette.
+`ochre`, `coral`, `teal-light`) keep their original values. Tailwind's own
+greys are untouched.
 
 Radius: 4px (`rounded`, `-md`, `-lg`, and `-xl`/`-2xl`/`-3xl` collapse onto
 it); 2px `rounded-sm` for stamps; `rounded-full` only for avatars and counts.
@@ -58,7 +58,7 @@ dialogs).
 
 | Pattern | Where |
 |---|---|
-| Button variants: `act` (ʻalaea), `default` (ulu), `outline`/`secondary`/`ghost` (quiet), `destructive` (lehua outline), `link` (underlined) | `src/components/ui/button.tsx` |
+| Button variants: `act` (teal with an ink ledge), `default` (teal), `outline`/`secondary`/`ghost` (quiet), `destructive` (lehua outline), `link` (underlined) | `src/components/ui/button.tsx` |
 | Stamp: Badge variants `hearing`, `info`, `passed`, `failed`; the card's `STAMP` class. Square, bordered, mono, uppercase | `src/components/ui/badge.tsx`, `src/components/kanban/kanban-card.tsx` |
 | Tabs: text on a hairline with a 3px ulu underline | `src/components/ui/tabs.tsx` |
 | Inputs: white with a 2px bottom border | `src/components/ui/input.tsx`, `textarea.tsx` |
@@ -76,5 +76,4 @@ recommendation status chips use the same phases
 
 Inter/Geist/system-font-only UIs, display fonts without the ʻokina, rounded-xl
 "soft" cards, coloured left-border cards, gradient or sparkle "AI" badges,
-emoji in the interface, pill buttons, orange on anything that isn't a civic
-action, and more than one `act` button in view.
+emoji in the interface, pill buttons, and more than one `act` button in view.
