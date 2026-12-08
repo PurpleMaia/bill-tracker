@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import { db } from '@/db/kysely/client';
 import { tiptapExcerpt } from '@/lib/testimony/tiptap-text';
 import { SCHEDULED_STATUSES } from '@/lib/testimony/testimony-eligibility';
-import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
+import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { ApiError } from '@/lib/core/errors';
 import {
   coversRound,
@@ -419,7 +419,7 @@ export async function listTestimonyProspects(userId: string): Promise<TestimonyP
       billStatus: row.bill_status ?? 'unassigned',
       committeeAssignment: row.committee_assignment,
       latestStatusText: latestByBillId[row.id] ?? null,
-      deadlines: SESSION_DEADLINES,
+      deadlines: deadlinesForYear(row.year),
       now,
     }),
   );
@@ -578,6 +578,7 @@ export async function listTestimonyBillOptions(userId: string): Promise<Testimon
       'b.bill_number',
       'b.bill_title',
       'b.nickname',
+      'b.year',
       'b.bill_status',
       'b.committee_assignment',
       'b.current_committee',
@@ -600,7 +601,7 @@ export async function listTestimonyBillOptions(userId: string): Promise<Testimon
       billStatus: row.bill_status ?? 'unassigned',
       committeeAssignment: row.committee_assignment,
       latestStatusText: latestByBillId[row.id] ?? null,
-      deadlines: SESSION_DEADLINES,
+      deadlines: deadlinesForYear(row.year),
       now,
     }),
   );

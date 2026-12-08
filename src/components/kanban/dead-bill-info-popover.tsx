@@ -10,11 +10,13 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { explainDeadBill, REVIVAL_NOTE } from '@/lib/bills/dead-bill-explanation';
 import type { StatusUpdate } from '@/lib/bills/dead-bill';
 import { cn, todayHawaii } from '@/lib/core/utils';
-import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
+import { deadlinesForYear, SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 
 interface DeadBillInfoPopoverProps {
   billNumber: string;
+  /** Session year — picks which year's deadline calendar explains the failure. */
+  year: number | null;
   billStatus: string;
   committeeAssignment: string | null;
   latestUpdate: { statustext: string; date: string; chamber: string } | null;
@@ -28,6 +30,7 @@ interface DeadBillInfoPopoverProps {
 
 export function DeadBillInfoPopover({
   billNumber,
+  year,
   billStatus,
   committeeAssignment,
   latestUpdate,
@@ -44,7 +47,7 @@ export function DeadBillInfoPopover({
     explainDeadBill(
       { billNumber, billStatus, committeeAssignment },
       updates,
-      SESSION_DEADLINES,
+      deadlinesForYear(year),
       todayHawaii(),
       statusUpdates === undefined,
     );
@@ -118,7 +121,7 @@ export function DeadBillInfoPopover({
             </a>
           ) : (
             <a
-              href={`https://www.capitol.hawaii.gov/sessions/session2026/bills/${billNumber}.htm`}
+              href={`https://www.capitol.hawaii.gov/sessions/session${year ?? SESSION_DEADLINES.session}/bills/${billNumber}.htm`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 hover:underline"

@@ -1012,14 +1012,15 @@ Session years are hard-coded. For a new year, change all of:
 - Archive the year that ended with a data migration, like `000040_archive_2026_bills`
   (and `000041` for its `current_committee`): the Legislature stops serving it.
 - A new `src/data/session-deadlines-<year>.json`, generated from the
-  Legislature's calendar PDF by `scripts/parse-session-calendar.ts`, and the
-  import in `src/lib/testimony/session-deadlines.ts`.
+  Legislature's calendar PDF by `scripts/parse-session-calendar.ts`, and its
+  import in the `CALENDARS` list in `src/lib/testimony/session-deadlines.ts`. UI
+  code reads a bill's calendar with `deadlinesForYear(bill.year)` (so a 2025 bill
+  is explained against 2025 dates); the newest year listed is the current session.
 - The deadlines import in `scripts/check-bill-dead.ts` and `scripts/evaluate/evaluate-dead-bill.ts`.
-- The hard-coded `session2026` link in
-  `src/components/kanban/dead-bill-info-popover.tsx`.
 
-Two traps. The app applies one deadlines calendar to bills of every year. And
-**2027 is already in use**: `LIVE_SESSION_YEARS` is `[2027, 2026]` because 2027
+Two traps. A bill whose year has no calendar file (today, the 2027 simulation
+bills) falls back to the newest calendar, so add the file before that year's
+bills need real dates. And **2027 is already in use**: `LIVE_SESSION_YEARS` is `[2027, 2026]` because 2027
 holds the user-testing simulation session
 (`docs/superpowers/specs/2026-08-26-sim-2027-user-testing-design.md`). Real 2027
 bills would collide with those rows, so the simulation data has to be dealt

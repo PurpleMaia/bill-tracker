@@ -26,7 +26,7 @@ import { isPastSessionYear } from '@/lib/bills/session-years';
 import { Button } from '@/components/ui/button';
 import { CardTagSelector } from '../tags/card-tag-selector';
 import { getNextDeadline, getDeadlineTier, formatDeadlineStanding } from '@/lib/bills/dead-bill';
-import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
+import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { HAWAII_TIME_ZONE, getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
 import { hasCommitteeRecommendation } from '@/lib/testimony/testimony-eligibility';
 import { DeadBillInfoPopover } from './dead-bill-info-popover';
@@ -184,7 +184,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
           bill.bill_number,
           bill.current_bill_status as DBBillStatus,
           bill.committee_assignment,
-          SESSION_DEADLINES,
+          deadlinesForYear(bill.year),
           today
         )
       : null;
@@ -564,6 +564,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     {bill.dead ? (
                       <FailedWhyPill
                         billNumber={bill.bill_number}
+                        year={bill.year}
                         billStatus={bill.current_bill_status}
                         billUrl={bill.bill_url}
                         committeeAssignment={bill.committee_assignment}

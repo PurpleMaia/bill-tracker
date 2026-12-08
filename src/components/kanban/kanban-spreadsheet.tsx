@@ -23,7 +23,7 @@ import { filterBills } from '@/lib/bills/bill-filters';
 import { getNextDeadline } from '@/lib/bills/dead-bill';
 import type { SessionDeadlines, DeadlineEntry } from '@/lib/bills/dead-bill';
 import type { BillStatus as DBBillStatus } from '@/db/types';
-import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
+import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 
 // ─── Sort Types ──────────────────────────────────────────────
@@ -38,7 +38,7 @@ function computeDeadline(bill: Bill, today: string): DeadlineEntry | null {
     bill.bill_number,
     bill.current_bill_status as DBBillStatus,
     bill.committee_assignment,
-    SESSION_DEADLINES,
+    deadlinesForYear(bill.year),
     today,
   );
 }
