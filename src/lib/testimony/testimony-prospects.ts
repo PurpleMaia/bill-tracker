@@ -22,8 +22,32 @@ export interface ProspectBill {
 /** The testimony fields the prospect list reads (a `TestimonyListItem` fits). */
 export interface ProspectTestimony {
   billId: string;
-  /** Server-computed: the testimony is for the bill's current hearing round. */
+  /** Server-computed: the testimony is for the bill's current hearing round (pre-round rows always are). */
   isCurrentRound: boolean;
+  /** Both null for a testimony written before hearing rounds existed (migration 000036). */
+  chamber: string | null;
+  committee: string | null;
+}
+
+/**
+ * Bills whose current round the user's testimonies already cover — the
+ * coversRound rule: an exact round match covers it; pre-round testimonies
+ * (no chamber or committee) cover it only while they are all the bill has,
+ * so once a round-tagged testimony exists, later hearings prompt again.
+ */
+function coveredBillIds(testimonies: readonly ProspectTestimony[]): Set<string> {
+  const byBill = new Map<string, ProspectTestimony[]>();
+  for (const t of testimonies) {
+    const list = byBill.get(t.billId) ?? [];
+    list.push(t);
+    byBill.set(t.billId, list);
+  }
+  const covered = new Set<string>();
+  for (const [billId, list] of byBill) {
+    const tagged = list.filter((t) => t.chamber !== null || t.committee !== null);
+    if (tagged.length === 0 ? list.length > 0 : tagged.some((t) => t.isCurrentRound)) covered.add(billId);
+  }
+  return covered;
 }
 
 const SCHEDULED = new Set<string>(SCHEDULED_STATUSES);
@@ -40,7 +64,7 @@ export function buildTestimonyProspects(
   testimonies: readonly ProspectTestimony[],
   now: Date,
 ): TestimonyProspect[] {
-  const covered = new Set(testimonies.filter((t) => t.isCurrentRound).map((t) => t.billId));
+  const covered = coveredBillIds(testimonies);
   const seen = new Set<string>();
   const prospects: TestimonyProspect[] = [];
 

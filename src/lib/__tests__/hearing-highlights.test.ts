@@ -50,7 +50,7 @@ describe('buildHearingHighlights', () => {
         bill({ id: 'later', latest_update: { statustext: NOTICE('WAM', '02-20-26 1:30PM') } }),
         bill({ id: 'soon' }),
       ],
-      [{ id: 't1', billId: 'later', isCurrentRound: true, submittedAt: null }],
+      [{ id: 't1', billId: 'later', isCurrentRound: true, submittedAt: null, chamber: 'house', committee: 'WAM' }],
       NOW,
     );
     expect(result.map((h) => [h.billId, h.committee, h.testimony])).toEqual([
@@ -59,10 +59,13 @@ describe('buildHearingHighlights', () => {
     ]);
   });
 
-  it('ignores an earlier round’s testimony', () => {
+  it('ignores an earlier round’s testimony, and a pre-round one once rounds exist', () => {
     const [h] = buildHearingHighlights(
       [bill({ id: 'a' })],
-      [{ id: 'old', billId: 'a', isCurrentRound: false, submittedAt: '2026-01-20T00:00:00Z' }],
+      [
+        { id: 'old', billId: 'a', isCurrentRound: false, submittedAt: '2026-01-20T00:00:00Z', chamber: 'house', committee: 'AGR' },
+        { id: 'legacy', billId: 'a', isCurrentRound: true, submittedAt: null, chamber: null, committee: null },
+      ],
       NOW,
     );
     expect(h.testimony).toBeNull();

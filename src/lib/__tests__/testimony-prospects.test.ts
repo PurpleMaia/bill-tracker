@@ -59,8 +59,8 @@ describe('buildTestimonyProspects', () => {
     const result = buildTestimonyProspects(
       [bill({ id: 'a' }), bill({ id: 'b' })],
       [
-        { billId: 'a', isCurrentRound: true },
-        { billId: 'b', isCurrentRound: false },
+        { billId: 'a', isCurrentRound: true, chamber: 'house', committee: 'AGR' },
+        { billId: 'b', isCurrentRound: false, chamber: 'house', committee: 'EDN' },
       ],
       NOW,
     );
@@ -81,6 +81,29 @@ describe('buildTestimonyProspects', () => {
       NOW,
     );
     expect(result.map((p) => [p.billId, p.scheduled])).toEqual([['sb5', false]]);
+  });
+});
+
+describe('buildTestimonyProspects with pre-round testimonies', () => {
+  it('a pre-round testimony alone covers the bill', () => {
+    const result = buildTestimonyProspects(
+      [bill({ id: 'a' })],
+      [{ billId: 'a', isCurrentRound: true, chamber: null, committee: null }],
+      NOW,
+    );
+    expect(result).toEqual([]);
+  });
+
+  it('once a round-tagged testimony exists, a pre-round one no longer covers a later hearing', () => {
+    const result = buildTestimonyProspects(
+      [bill({ id: 'a' })],
+      [
+        { billId: 'a', isCurrentRound: true, chamber: null, committee: null },
+        { billId: 'a', isCurrentRound: false, chamber: 'house', committee: 'EDN' },
+      ],
+      NOW,
+    );
+    expect(result.map((p) => p.billId)).toEqual(['a']);
   });
 });
 

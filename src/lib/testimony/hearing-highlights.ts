@@ -51,6 +51,20 @@ export interface HighlightTestimony {
   billId: string;
   isCurrentRound: boolean;
   submittedAt: string | null;
+  /** Both null for a testimony written before hearing rounds existed. */
+  chamber: string | null;
+  committee: string | null;
+}
+
+/**
+ * The user's testimony for the bill's current round, by the coversRound rule:
+ * a round-tagged match; a pre-round testimony counts only while the bill has
+ * no round-tagged ones.
+ */
+function currentRoundTestimony(testimonies: readonly HighlightTestimony[], billId: string): HighlightTestimony | null {
+  const forBill = testimonies.filter((t) => t.billId === billId);
+  const tagged = forBill.filter((t) => t.chamber !== null || t.committee !== null);
+  return (tagged.length > 0 ? tagged.find((t) => t.isCurrentRound) : forBill[0]) ?? null;
 }
 
 export interface HearingHighlight {
@@ -100,7 +114,7 @@ export function buildHearingHighlights(
     });
     if (closed !== null) continue;
 
-    const mine = testimonies.find((t) => t.billId === bill.id && t.isCurrentRound) ?? null;
+    const mine = currentRoundTestimony(testimonies, bill.id);
     highlights.push({
       billId: bill.id,
       billNumber: bill.bill_number,
