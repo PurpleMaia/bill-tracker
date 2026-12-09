@@ -3,6 +3,7 @@ import { db } from '@/db/kysely/client';
 import { getUserPreferences } from '@/db/queries/user-preferences';
 import { getLatestStatusUpdates } from '@/db/queries/bills-read';
 import { toBillSearchResult } from '@/db/queries/bill-mappers';
+import { getCompanions } from '@/db/queries/companions';
 import {
   buildInterestTerms,
   groupInterestTerms,
@@ -114,9 +115,10 @@ export async function getRecommendedBills(
     .execute();
 
   const ids = rows.map((r) => r.id);
-  const [updates, notices] = await Promise.all([
+  const [updates, notices, companions] = await Promise.all([
     getLatestStatusUpdates(ids),
     getHearingNotices(ids),
+    getCompanions(ids),
   ]);
 
   const candidates = rows.map((r) => {
@@ -127,6 +129,7 @@ export async function getRecommendedBills(
     });
     return {
       ...toBillSearchResult(r, updates.get(r.id), false),
+      companion: companions[r.id] ?? null,
       matched,
       hearing_notices: notices.get(r.id) ?? [],
     };

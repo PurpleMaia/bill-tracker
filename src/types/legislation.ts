@@ -209,6 +209,8 @@ export interface BillSearchResult {
    * user is resolved (logged-out search), since tracking is user-scoped.
    */
   is_tracked: boolean;
+  /** A dead bill's companion (live one preferred), so the card can show it instead of "Failed". */
+  companion?: BillCompanion | null;
 }
 
 /** A Discover "Recommended for you" row item: a bill matched to the user's interests. */

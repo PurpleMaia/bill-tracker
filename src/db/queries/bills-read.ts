@@ -847,11 +847,17 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
   const page = hasMore ? rows.slice(0, limit) : rows;
 
   // Latest status update per bill, for the card's activity line (one batched query).
-  const updateByBillId = await getLatestStatusUpdates(page.map((r: any) => r.id));
+  const pageIds = page.map((r: any) => r.id);
+  const [updateByBillId, companions] = await Promise.all([
+    getLatestStatusUpdates(pageIds),
+    // Dead bills' companions (one batched lookup), for the yellow "companion lives on" card.
+    getCompanions(pageIds),
+  ]);
 
-  const items: BillSearchResult[] = page.map((r: any) =>
-    toBillSearchResult(r, updateByBillId.get(r.id), Boolean(r.is_tracked)),
-  );
+  const items: BillSearchResult[] = page.map((r: any) => ({
+    ...toBillSearchResult(r, updateByBillId.get(r.id), Boolean(r.is_tracked)),
+    companion: companions[r.id] ?? null,
+  }));
 
   const last: any = page[page.length - 1];
   const nextCursor =

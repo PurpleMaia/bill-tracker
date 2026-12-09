@@ -1,8 +1,10 @@
 'use client';
 
 import React from 'react';
-import { History, Info } from 'lucide-react';
+import { ArrowRightLeft, History, Info } from 'lucide-react';
 import { DeadBillInfoPopover } from '@/components/kanban/dead-bill-info-popover';
+import { CompanionInfoPopover } from '@/components/kanban/companion-chip';
+import { companionHeadline, hasLiveCompanion } from '@/lib/bills/companions';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { TrackButton } from './track-button';
 import {
@@ -77,13 +79,18 @@ function BillSearchCardComponent({
   const committeeCodes = committeeReferrals.length > 0 ? committeeReferrals.join(' · ') : null;
 
   const handleClick = () => onCardClick(bill.id);
+  // Dead, but its companion lives on (or became law): yellow, not failed.
+  const movingOn = hasLiveCompanion(bill);
+  const showAsFailed = bill.dead && !movingOn;
 
   return (
     <div
       className={cn(
         'group relative w-full rounded-lg border bg-card text-card-foreground shadow-sm transition-all duration-200 hover:shadow-md',
-        bill.dead &&
+        showAsFailed &&
           '[background-image:linear-gradient(hsl(var(--destructive)/0.05),hsl(var(--destructive)/0.05))] border-destructive/20',
+        movingOn &&
+          '[background-image:linear-gradient(hsl(var(--ochre-soft)),hsl(var(--ochre-soft)))] border-ochre/40',
         'outline-none ring-ring ring-offset-2 focus-visible:ring-2 has-[:focus-visible]:ring-2',
       )}
     >
@@ -107,7 +114,12 @@ function BillSearchCardComponent({
               {highlight(bill.bill_number, query)}
             </span>
             <SessionYearChip year={bill.year} />
-            {bill.dead ? (
+            {movingOn && bill.companion ? (
+              <span className="inline-flex h-5 min-w-0 items-center gap-1 rounded-full border border-ochre/40 bg-ochre-soft px-2 text-xs font-medium text-ochre">
+                <ArrowRightLeft className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{companionHeadline(bill.companion)}</span>
+              </span>
+            ) : bill.dead ? (
               <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-destructive/30 bg-destructive/10 px-2 text-xs font-medium text-destructive">
                 Failed
               </span>
@@ -150,7 +162,7 @@ function BillSearchCardComponent({
             child cannot opt out of, so a red info button inside this div would
             render washed out no matter what classes it carried.
           */}
-          <div className={cn(bill.dead && 'opacity-60 grayscale-[35%]')}>
+          <div className={cn(showAsFailed && 'opacity-60 grayscale-[35%]')}>
           {/* Headline — the card's primary text, matching the board. */}
           <h3 className="mt-1.5 text-sm font-semibold leading-snug">
             {headline ? highlight(headline, query) : highlight(bill.bill_title, query)}
@@ -192,14 +204,33 @@ function BillSearchCardComponent({
                 <span
                   className={cn(
                     'inline-flex h-5 shrink-0 items-center rounded-full border border-border bg-secondary/60 px-2 text-xs font-medium text-secondary-foreground',
-                    bill.dead && 'opacity-60 grayscale-[35%]',
+                    showAsFailed && 'opacity-60 grayscale-[35%]',
                   )}
                 >
                   {committeeCodes}
                 </span>
               )}
 
-              {bill.dead && (
+              {movingOn && bill.companion ? (
+                /* Yellow twin of the red failure button: the bill stopped, but its
+                   companion carries the proposal on. Same 28px trigger. */
+                <CompanionInfoPopover
+                  billNumber={bill.bill_number}
+                  companion={bill.companion}
+                  onOpenCompanion={() => bill.companion && onCardClick(bill.companion.id)}
+                  onShowWhy={handleClick}
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={`${bill.bill_number} stopped, but its companion ${bill.companion.bill_number} lives on. More info.`}
+                    title="Its companion bill is still alive"
+                    className="ml-auto inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ochre text-white shadow-sm transition-colors hover:bg-ochre/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre focus-visible:ring-offset-2"
+                  >
+                    <Info className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </CompanionInfoPopover>
+              ) : bill.dead && (
                 /* Same 28px trigger the kanban card uses (w-7 h-7 / icon h-5 w-5),
                    so the affordance is identical on both surfaces. */
                 <DeadBillInfoPopover
@@ -209,6 +240,8 @@ function BillSearchCardComponent({
                   committeeAssignment={bill.committee_assignment}
                   latestUpdate={bill.latest_update}
                   billUrl={bill.bill_url}
+                  companion={bill.companion}
+                  onOpenCompanion={() => bill.companion && onCardClick(bill.companion.id)}
                 >
                   <button
                     type="button"

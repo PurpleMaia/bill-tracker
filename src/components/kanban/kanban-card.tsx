@@ -357,7 +357,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 // with the olive column behind, reading yellow.
                 showAsFailed && "[background-image:linear-gradient(hsl(var(--destructive)/0.05),hsl(var(--destructive)/0.05))] border-destructive/20",
                 // Dead, but its companion lives on: a yellow wash instead of the red one.
-                movingOn && "[background-image:linear-gradient(hsl(var(--ochre)/0.07),hsl(var(--ochre)/0.07))] border-ochre/30",
+                movingOn && "[background-image:linear-gradient(hsl(var(--ochre-soft)),hsl(var(--ochre-soft)))] border-ochre/40",
                 // Keyboard-only focus ring: :focus-visible stays false for mouse
                 // clicks, so selecting a card with the mouse draws no border.
                 "outline-none focus-visible:ring-2 has-[:focus-visible]:ring-2 ring-ring ring-offset-2",
