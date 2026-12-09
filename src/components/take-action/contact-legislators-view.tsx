@@ -60,6 +60,7 @@ export function ContactLegislatorsView() {
     <div className="mx-auto w-full max-w-6xl px-4 py-6 md:py-8">
       <div className={cn('mb-6', RISE_IN)}>
         <PageIntro
+          tone="purple"
           kicker="Take action · Contact legislators"
           title="Contact legislators"
           description="A call or email at the right moment moves a bill. Bills you track show up here when one can help."

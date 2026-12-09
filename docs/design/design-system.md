@@ -79,8 +79,11 @@ recommendation status chips use the same phases
 
 Page sections share three patterns:
 
-- **Title panel** — `PageIntro` (`src/components/main/page-intro.tsx`): the
-  Dark Blue panel with a kicker, a Franklin headline and one sentence. Take
+- **Title panel** — `PageIntro` (`src/components/main/page-intro.tsx`): a
+  panel in the section's colour (Find Bills Salmon, Take Action Purple,
+  Community Dark Blue) with the page icon in white, a kicker, a Franklin
+  headline and one sentence. Text on it is full white (Salmon holds only
+  4.8:1). Page icons live in `public/icons/pages/`. Take
   Action and Community use it; Find Bills' `SearchIntro` matches it with the
   search box inside. Summary counts sit in it as tinted pills.
 - **Bill band** — `BillBand` (`src/components/bills/bill-band.tsx`): the
