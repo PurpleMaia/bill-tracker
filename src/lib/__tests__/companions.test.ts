@@ -6,6 +6,7 @@ import {
   pickLiveCompanion,
   hasLiveCompanion,
   companionHeadline,
+  reverseLookupProbe,
   type CompanionCandidate,
 } from '../bills/companions';
 import { statusRank } from '../bills/derived-status';
@@ -122,5 +123,14 @@ describe('hasLiveCompanion', () => {
     expect(hasLiveCompanion({ dead: true, companion: c })).toBe(true);
     expect(hasLiveCompanion({ dead: false, companion: c })).toBe(false);
     expect(hasLiveCompanion({ dead: true, companion: null })).toBe(false);
+  });
+});
+
+describe('reverseLookupProbe', () => {
+  it('probes by normalized number only, leaving the year to isPair', () => {
+    expect(reverseLookupProbe('hb 123')).toBe('[{"bill_number":"HB123"}]');
+  });
+  it('returns null when there is no number', () => {
+    expect(reverseLookupProbe(null)).toBeNull();
   });
 });

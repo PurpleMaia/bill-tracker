@@ -7,6 +7,7 @@ import {
   normalizeCompanionNumber,
   parseCompanionRefs,
   pickLiveCompanion,
+  reverseLookupProbe,
   type CompanionCandidate,
 } from '@/lib/bills/companions';
 
@@ -37,9 +38,9 @@ export async function getLiveCompanions(
   const forwardNumbers = [
     ...new Set(deadRows.flatMap((r) => parseCompanionRefs(r.companions).map((c) => normalizeCompanionNumber(c.bill_number)))),
   ].filter(Boolean);
-  const reverseRefs = deadRows
-    .filter((r) => r.bill_number)
-    .map((r) => JSON.stringify([{ bill_number: normalizeCompanionNumber(r.bill_number), year: r.year }]));
+  const reverseRefs = [
+    ...new Set(deadRows.map((r) => reverseLookupProbe(r.bill_number)).filter((p): p is string => !!p)),
+  ];
 
   const candidates: CompanionCandidate[] = await db
     .selectFrom('bills')

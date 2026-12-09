@@ -70,6 +70,16 @@ export function pickLiveCompanion(dead: CompanionCandidate, candidates: Companio
   return live[0];
 }
 
+/**
+ * jsonb `@>` probe for "a live bill whose companions list this number". Number only:
+ * `@>` is an exact JSON match, and the companion's link year can differ from this
+ * bill's year (second year of a biennium), so the year check is left to `isPair`.
+ */
+export function reverseLookupProbe(billNumber: string | null | undefined): string | null {
+  const n = normalizeCompanionNumber(billNumber);
+  return n ? JSON.stringify([{ bill_number: n }]) : null;
+}
+
 export function hasLiveCompanion(bill: { dead: boolean; companion?: unknown }): boolean {
   return bill.dead && !!bill.companion;
 }
