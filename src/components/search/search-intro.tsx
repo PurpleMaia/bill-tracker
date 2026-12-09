@@ -59,7 +59,7 @@ export function SearchIntro({
     /* A plain white card with the page title set left like a headline, not a
        centred logo-over-tagline splash: the solid teal block read as a stock
        landing hero and echoed the header above it. */
-    <div className="rounded-xl border bg-card p-5 shadow-[0_1px_2px_hsl(var(--ink)/0.08)] sm:p-6">
+    <div className="rounded-xl border border-primary/15 bg-secondary p-5 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-xs font-semibold text-muted-foreground">
           Hawai&#699;i State Legislature{sessionLabel && <> &middot; {sessionLabel} {sessionYears.length > 1 ? 'sessions' : 'session'}</>}
@@ -90,7 +90,7 @@ export function SearchIntro({
               type="button"
               onClick={() => onSuggestionClick(term)}
               className={cn(
-                'inline-flex h-7 items-center rounded-full bg-secondary px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'inline-flex h-7 items-center rounded-full bg-card px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 // After the base so tailwind-merge keeps `hidden` on phones.
                 !PHONE_SUGGESTIONS.has(term) && 'hidden sm:inline-flex',
               )}
@@ -103,7 +103,7 @@ export function SearchIntro({
 
       {/* Build credit — relocated here from the header so the logo stays a clean
           link home. Quiet, at the foot of the card. */}
-      <p className="mt-5 border-t pt-3 text-xs text-muted-foreground">
+      <p className="mt-5 border-t border-primary/15 pt-3 text-xs text-muted-foreground">
         Made by{' '}
         <a
           href="https://www.foodpluspolicy.com/"

@@ -15,6 +15,7 @@ import { useAuth } from '@/hooks/contexts/auth-context';
 import { data } from '@/lib/data-client';
 import { cn, formatBillHeadline, formatBillStatusName } from '@/lib/core/utils';
 import { FADE_IN, RISE_IN, riseDelay } from '@/lib/core/motion';
+import { getColumnPhaseBg } from '@/lib/bills/kanban-columns';
 import { getStatusChipClasses } from '@/components/search/status-chip-classes';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 import { nextOffset, pageRangeLabel, pageWindow } from '@/lib/bills/recommendation-paging';
@@ -95,7 +96,7 @@ function CompactRecommendation({
   const open = () => onOpenBill(bill);
   const summary = matchSummary(bill);
   return (
-    <div className="flex overflow-hidden rounded-lg border bg-card transition-colors hover:border-rule-strong has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+    <div className="flex overflow-hidden rounded-lg border bg-card shadow-[0_1px_3px_hsl(var(--ink)/0.12)] transition-colors hover:border-rule-strong has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
       <div
         role="button"
         tabIndex={0}
@@ -109,13 +110,19 @@ function CompactRecommendation({
         aria-label={`View details for ${bill.bill_number}: ${bill.bill_title}`}
         className="w-5/6 min-w-0 cursor-pointer p-3 focus-visible:outline-none"
       >
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="docket shrink-0 rounded-full bg-secondary px-2 py-[3px] text-[12px] text-primary">
+        {/* Phase-tinted band, as on the result cards. */}
+        <div
+          className={cn(
+            '-mx-3 -mt-3 mb-1 flex min-w-0 items-center gap-1.5 border-b border-ink/10 px-3 py-2',
+            bill.dead ? 'bg-lehua-100' : getColumnPhaseBg(bill.bill_status ?? ''),
+          )}
+        >
+          <span className="docket shrink-0 rounded-full bg-card px-2 py-[3px] text-[12px] text-primary">
             {bill.bill_number}
           </span>
           <SessionYearChip year={bill.year} />
           {bill.dead ? (
-            <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-transparent bg-lehua-100 px-2 text-xs font-semibold text-lehua">
+            <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-transparent bg-card px-2 text-xs font-semibold text-lehua">
               Failed
             </span>
           ) : (
@@ -125,6 +132,7 @@ function CompactRecommendation({
                 className={cn(
                   'inline-flex h-5 min-w-0 items-center rounded-full border px-2 text-xs font-semibold',
                   getStatusChipClasses(bill.bill_status),
+                  'border-transparent bg-card',
                 )}
               >
                 <span className="truncate">{formatBillStatusName(bill.bill_status)}</span>

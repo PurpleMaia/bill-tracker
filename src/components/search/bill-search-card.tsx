@@ -13,6 +13,7 @@ import {
 } from '@/lib/core/utils';
 import { parseCommittees } from '@/lib/bills/dead-bill';
 import { getStatusChipClasses } from './status-chip-classes';
+import { getColumnPhaseBg } from '@/lib/bills/kanban-columns';
 import type { BillSearchResult } from '@/types/legislation';
 
 /**
@@ -81,9 +82,8 @@ function BillSearchCardComponent({
   return (
     <div
       className={cn(
-        'group relative w-full rounded-xl border bg-card text-card-foreground shadow-[0_1px_2px_hsl(var(--ink)/0.08)] transition-colors duration-150 hover:border-rule-strong',
-        bill.dead &&
-          '[background-image:linear-gradient(hsl(var(--destructive)/0.05),hsl(var(--destructive)/0.05))] border-destructive/20',
+        'group relative w-full overflow-hidden rounded-xl border bg-card text-card-foreground shadow-[0_1px_3px_hsl(var(--ink)/0.12)] transition-[border-color,box-shadow] duration-150 hover:border-rule-strong hover:shadow-[0_2px_8px_hsl(var(--ink)/0.14)]',
+        bill.dead && 'border-destructive/25',
         'outline-none ring-ring ring-offset-2 focus-visible:ring-2 has-[:focus-visible]:ring-2',
       )}
     >
@@ -101,14 +101,21 @@ function BillSearchCardComponent({
           tabIndex={0}
           aria-label={`View details for ${bill.bill_number}: ${bill.bill_title}`}
         >
-          {/* Reference row: bill number + year + status, with Track pinned right. */}
-          <div className="flex items-center gap-1.5">
-            <span className="docket rounded-full bg-secondary px-2 py-[3px] text-primary">
+          {/* Reference band: bill number + year + status on the bill's phase
+              tint (the same colour as its board column), Track pinned right.
+              The band gives every result a clear top edge in a long list. */}
+          <div
+            className={cn(
+              '-mx-4 -mt-3.5 mb-1 flex items-center gap-1.5 border-b border-ink/10 px-4 py-2.5',
+              bill.dead ? 'bg-lehua-100' : getColumnPhaseBg(bill.bill_status ?? ''),
+            )}
+          >
+            <span className="docket rounded-full bg-card px-2 py-[3px] text-primary">
               {highlight(bill.bill_number, query)}
             </span>
             <SessionYearChip year={bill.year} />
             {bill.dead ? (
-              <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-transparent bg-lehua-100 px-2 text-xs font-semibold text-lehua">
+              <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-transparent bg-card px-2 text-xs font-semibold text-lehua">
                 Failed
               </span>
             ) : (
@@ -119,6 +126,8 @@ function BillSearchCardComponent({
                   className={cn(
                     'inline-flex h-5 shrink-0 items-center rounded-full border px-2 text-xs font-semibold',
                     getStatusChipClasses(bill.bill_status),
+                    // On the band the tint is already behind it: a white pill.
+                    'border-transparent bg-card',
                   )}
                 >
                   {formatBillStatusName(bill.bill_status)}
