@@ -30,12 +30,29 @@ export interface TestimonyDraft extends TestimonyRoundFields {
   updatedAt: string | null;
   /** When the user marked this testimony as submitted on the capitol site. */
   submittedAt: string | null;
+  /** Display name of the org member who wrote it. */
+  writtenBy: string;
+  /** The caller wrote it. */
+  mine: boolean;
+  /** The caller may edit it and mark it submitted (its author, or an admin of its org). */
+  canEdit: boolean;
 }
 
 /** Per-bill testimony progress for the current user (board badges). */
 export interface TestimonyStatus {
   billId: string;
   submitted: boolean;
+}
+
+/**
+ * Per-bill testimony from the caller's org teammates (not the caller), for
+ * board badges. A teammate is listed once per bill: under `submittedBy` when
+ * all of their testimonies for it are submitted, else under `draftingBy`.
+ */
+export interface TeamTestimonyStatus {
+  billId: string;
+  submittedBy: string[];
+  draftingBy: string[];
 }
 
 /**
@@ -92,6 +109,12 @@ export interface TestimonyListItem extends TestimonyRoundFields {
   isCurrentRound: boolean;
   /** Label of the bill's current hearing round ("Senate · AGL"). */
   currentRoundLabel: string;
+  /** Display name of the org member who wrote it. */
+  writtenBy: string;
+  /** The caller wrote it. */
+  mine: boolean;
+  /** The caller may edit it (its author, or an admin of its org). */
+  canEdit: boolean;
 }
 
 /** Payload for saving a draft. */
