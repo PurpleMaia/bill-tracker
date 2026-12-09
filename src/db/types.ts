@@ -148,6 +148,8 @@ export interface InviteTokens {
 
 export interface LegislatorContacts {
   bill_id: string;
+  chamber: string | null;
+  committee: string | null;
   contacted_at: Generated<Timestamp>;
   id: Generated<string>;
   method: Generated<string>;

@@ -100,6 +100,7 @@ export function deriveBillStanding(bill: BillDetails, today: string): BillStandi
     deadlines: deadlinesForYear(bill.year),
     today,
     latestStatusText: bill.latest_update?.statustext ?? null,
+    billYear: bill.year,
   });
   const testimonyAction = eligibility.allowed ? 'Submit testimony on this bill.' : null;
 

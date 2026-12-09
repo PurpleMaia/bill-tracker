@@ -42,6 +42,8 @@ interface TestimonyEditorProps {
   /** Tiptap JSON to load once on mount (render only after the draft has loaded). */
   initialContent: unknown | null;
   onChange: (json: unknown) => void;
+  /** Read-only view (a teammate's testimony): no toolbar, no editing. Read at mount. */
+  readOnly?: boolean;
 }
 
 function MarkButton({
@@ -73,9 +75,10 @@ function MarkButton({
   );
 }
 
-export function TestimonyEditor({ initialContent, onChange }: TestimonyEditorProps) {
+export function TestimonyEditor({ initialContent, onChange, readOnly = false }: TestimonyEditorProps) {
   const editor = useEditor({
     extensions: testimonyExtensions,
+    editable: !readOnly,
     content: (initialContent as object) ?? '',
     immediatelyRender: false,
     // v3 stopped re-rendering on every transaction by default; the toolbar reads
@@ -108,6 +111,14 @@ export function TestimonyEditor({ initialContent, onChange }: TestimonyEditorPro
   const activeFont =
     FONT_OPTIONS.find((f) => f.value !== 'default' && editor.isActive('textStyle', { fontFamily: f.value }))
       ?.value ?? 'default';
+
+  if (readOnly) {
+    return (
+      <div className="rounded-lg border bg-card">
+        <EditorContent editor={editor} />
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-lg border bg-card">

@@ -6,9 +6,11 @@ import {
   getTestimonyByIdAction,
   getTestimonyDraftAction,
   getTestimonyStatusesAction,
+  getTeamTestimonyStatusesAction,
   listBillTestimoniesAction,
   listTestimonyBillOptionsAction,
   listTestimonyProspectsAction,
+  listTeamTestimoniesAction,
   listUserTestimoniesAction,
   markTestimonySubmittedAction,
   markTestimonySubmittedByIdAction,
@@ -24,6 +26,7 @@ import type {
   TestimonyProspect,
   TestimonyStatus,
   TestimonyUpdateInput,
+  TeamTestimonyStatus,
 } from '@/types/testimony';
 
 // ---- fetch arm (hits /api/bills/[id]/testimony) ----
@@ -96,8 +99,12 @@ async function getTestimonyStatusesFetch(): Promise<TestimonyStatus[]> {
 
 // ---- fetch arm, per testimony (hits /api/testimony/[testimonyId] and /api/bills/[id]/testimonies) ----
 
-async function getTestimonyByIdFetch(testimonyId: string): Promise<TestimonyDraft | null> {
-  const res = await fetch(`/api/testimony/${testimonyId}`);
+async function getTestimonyByIdFetch(
+  testimonyId: string,
+  tenantId?: string | null,
+): Promise<TestimonyDraft | null> {
+  const query = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
+  const res = await fetch(`/api/testimony/${testimonyId}${query}`);
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || 'Failed to load testimony');
@@ -143,8 +150,15 @@ async function updateTestimonyFetch(
   return res.json();
 }
 
-async function markTestimonySubmittedByIdFetch(testimonyId: string): Promise<TestimonyDraft> {
-  const res = await fetch(`/api/testimony/${testimonyId}`, { method: 'PATCH' });
+async function markTestimonySubmittedByIdFetch(
+  testimonyId: string,
+  tenantId?: string | null,
+): Promise<TestimonyDraft> {
+  const res = await fetch(`/api/testimony/${testimonyId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tenantId: tenantId ?? null }),
+  });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || 'Failed to mark testimony as submitted');
@@ -169,6 +183,24 @@ async function listTestimonyBillOptionsFetch(): Promise<TestimonyBillOption[]> {
   return res.json();
 }
 
+async function listTeamTestimoniesFetch(tenantId: string): Promise<TestimonyListItem[]> {
+  const res = await fetch(`/api/testimony/team?tenantId=${encodeURIComponent(tenantId)}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Failed to load your team's testimonies");
+  }
+  return res.json();
+}
+
+async function getTeamTestimonyStatusesFetch(tenantId: string): Promise<TeamTestimonyStatus[]> {
+  const res = await fetch(`/api/testimony/team/statuses?tenantId=${encodeURIComponent(tenantId)}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || "Failed to load your team's testimony");
+  }
+  return res.json();
+}
+
 export const testimonyClient = defineClient('testimony', {
   getDraft: { action: getTestimonyDraftAction, fetch: getTestimonyDraftFetch },
   saveDraft: { action: saveTestimonyDraftAction, fetch: saveTestimonyDraftFetch },
@@ -184,4 +216,6 @@ export const testimonyClient = defineClient('testimony', {
   markSubmittedById: { action: markTestimonySubmittedByIdAction, fetch: markTestimonySubmittedByIdFetch },
   removeById: { action: deleteTestimonyByIdAction, fetch: deleteTestimonyByIdFetch },
   billOptions: { action: listTestimonyBillOptionsAction, fetch: listTestimonyBillOptionsFetch },
+  listTeam: { action: listTeamTestimoniesAction, fetch: listTeamTestimoniesFetch },
+  teamStatuses: { action: getTeamTestimonyStatusesAction, fetch: getTeamTestimonyStatusesFetch },
 });

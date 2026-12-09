@@ -18,7 +18,7 @@ const GUIDE_STEPS: Array<{ title: string; body: string }> = [
   },
   {
     title: 'Wait for a hearing notice',
-    body: 'Testimony opens once a committee schedules a hearing. Bills with hearings appear under "Needs testimony" here.',
+    body: 'Testimony is due once a committee schedules a hearing, but you can draft early. Bills you can write for appear under "To write", hearings first.',
   },
   {
     title: 'Draft it here, submit it there',

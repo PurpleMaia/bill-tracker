@@ -24,6 +24,7 @@ import { Sparkles, X, Check, Users, PenLine, UserPlus, Hourglass, AlarmClock, Hi
 import { useRouter } from 'next/navigation';
 import { useContacts } from '@/hooks/use-contacts';
 import { CONTACT_STAGE_ACTIONS, coversCurrentStage, getContactStage } from '@/lib/legislators/contact-stage';
+import { contactedByNames, teamTestimonyChip } from '@/lib/bills/team-activity';
 import { billActionHref, stripBillParam, withBillParam } from '@/lib/bills/bill-dialog-url';
 import { hasLiveCompanion } from '@/lib/bills/companions';
 import { CompanionChip } from './companion-chip';
@@ -147,7 +148,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const [isProcessing, setIsProcessing] = useState(false);
     const [isTracking, setIsTracking] = useState(false);
     const [showTrackDialog, setShowTrackDialog] = useState(false);
-    const { acceptLLMChange, rejectLLMChange, testimonyStatuses, showArchived } = useBills();
+    const { acceptLLMChange, rejectLLMChange, testimonyStatuses, teamTestimony, showArchived } = useBills();
     const { user, activeTenant } = useAuth();
     const committeeNames = useCommitteeNames();
     const router = useRouter();
@@ -335,6 +336,21 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const contactCovered =
       !!contactStage && coversCurrentStage(billContacts, contactStage, bill.latest_update?.date);
     const contactCta = !!contactStage && contacts.items !== null && !contactCovered;
+    // Who logged the contacts that cover this stage (same rule as the chip).
+    const contactedBy =
+      contactCovered && contactStage
+        ? contactedByNames(
+            billContacts.filter((c) => coversCurrentStage([c], contactStage, bill.latest_update?.date)),
+          )
+        : '';
+    // Teammates' testimony (your own board, in an org): who submitted or is drafting.
+    const teamChip = vis.showTestimonyAlert ? teamTestimonyChip(teamTestimony[bill.id]) : null;
+    const testifiedTitle =
+      boardMode === 'active-boards'
+        ? 'Someone in this organization submitted testimony for this bill'
+        : teamChip?.kind === 'submitted'
+          ? `You submitted testimony for this bill. Teammates: ${teamChip.tooltip}`
+          : 'You submitted testimony for this bill';
     const goTo = (e: React.MouseEvent, action: 'testimony' | 'contact') => {
       e.stopPropagation();
       if (navigatingTo) return;
@@ -580,7 +596,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       </ChipTooltip>
                     )}
                     {testimonyState === 'submitted' && (
-                      <ChipTooltip content="You submitted testimony for this bill">
+                      <ChipTooltip content={testifiedTitle}>
                         <span className={cn(STAMP, 'border-primary/30 bg-primary/10 text-primary')}>
                           <Check className="h-2.5 w-2.5" />
                           Testified
@@ -592,6 +608,21 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                         <span className={cn(STAMP, 'border-border bg-secondary text-secondary-foreground')}>
                           <PenLine className="h-2.5 w-2.5" />
                           Draft
+                        </span>
+                      </ChipTooltip>
+                    )}
+                    {teamChip && testimonyState !== 'submitted' && (
+                      <ChipTooltip content={teamChip.tooltip}>
+                        <span
+                          className={cn(
+                            STAMP,
+                            teamChip.kind === 'submitted'
+                              ? 'border-primary/30 bg-primary/10 text-primary'
+                              : 'border-border bg-secondary text-secondary-foreground',
+                          )}
+                        >
+                          <Users className="h-2.5 w-2.5" />
+                          {teamChip.label}
                         </span>
                       </ChipTooltip>
                     )}
@@ -613,7 +644,9 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       </ChipTooltip>
                     )}
                     {contactCovered && contactStage && (
-                      <ChipTooltip content={`Your team logged a contact for this stage (${CONTACT_STAGE_ACTIONS[contactStage].toLowerCase()})`}>
+                      <ChipTooltip
+                        content={`${contactedBy ? `Contacted by ${contactedBy}` : 'Your team logged a contact'} for this stage (${CONTACT_STAGE_ACTIONS[contactStage].toLowerCase()})`}
+                      >
                         <span className={cn(STAMP, 'border-primary/30 bg-primary/10 text-primary')}>
                           <Check className="h-2.5 w-2.5" />
                           Contacted

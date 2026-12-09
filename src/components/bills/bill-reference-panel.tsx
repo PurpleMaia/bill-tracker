@@ -10,6 +10,7 @@ import { resolveCommitteeTerm } from '@/lib/glossary/resolvers';
 import { parseCommitteeCodes } from '@/lib/testimony/committees';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 interface BillReferencePanelProps {
   bill: BillDetails;
@@ -60,7 +61,7 @@ export function BillReferencePanel({ bill }: BillReferencePanelProps) {
 
         {bill.bill_url && (
           <a
-            href={bill.bill_url}
+            href={toPublicCapitolUrl(bill.bill_url)}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-sm text-primary hover:text-primary/80 hover:underline"

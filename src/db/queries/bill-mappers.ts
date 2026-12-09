@@ -7,6 +7,7 @@ import type { Bill, BillTracker, Tag, BillDetails, StatusUpdate, BillVersion, Co
 import { Bills, StatusUpdates, BillVersions, CommitteeReports } from '@/db/types';
 import { Selectable } from 'kysely';
 import { hasFinalVeto } from '@/lib/legislators/governor-contact';
+import { resolveContactCommitteeStep } from '@/lib/testimony/committees';
 
 // ==============================================
 // BILL HELPER DATA MAPPING FUNCTIONS
@@ -148,6 +149,9 @@ export async function convertDataToBillShape(
     trackedCount = additionalData.trackedCount?.[bill.id] ?? 0;
   }
 
+  const currentBillStatus =
+    additionalData?.orgBillStatuses?.[bill.id] ?? (typeof bill.bill_status === 'string' ? bill.bill_status : '');
+
   // Base Bill object
   const baseBill: Bill = {
     // attributes from the database
@@ -156,13 +160,20 @@ export async function convertDataToBillShape(
     bill_number: bill.bill_number ?? '',
     bill_title: bill.bill_title ?? '',
     nickname: bill.nickname ?? null,
-    current_bill_status: additionalData?.orgBillStatuses?.[bill.id] ?? (typeof bill.bill_status === 'string' ? bill.bill_status : ''),
+    current_bill_status: currentBillStatus,
     current_status_string: bill.current_status_string ?? '',
     description: bill.description ?? '',
     archived: bill.archived ?? false,
     dead: bill.dead ?? false,
     committee_assignment: bill.committee_assignment ?? null,
     current_committee: bill.current_committee ?? null,
+    committee_step: resolveContactCommitteeStep({
+      current_committee: bill.current_committee ?? null,
+      committee_assignment: bill.committee_assignment ?? null,
+      updates,
+      current_bill_status: currentBillStatus,
+      dead: bill.dead ?? false,
+    }),
     introducer: bill.introducer ?? '',
     year: bill.year ?? null,
 

@@ -221,7 +221,7 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | `/` and `/find-bills` | Find Bills: search, filters, recommendations. `/` re-exports the same page |
 | `/tracker` | Your Tracker: the board, with spreadsheet and calendar views, plus the admin and supervisor dashboards |
 | `/take-action` | Take Action landing |
-| `/take-action/testimony`, `/drafts`, `/submitted` | Testimony lists |
+| `/take-action/testimony`, `/hearings`, `/drafts`, `/submitted` | Testimony lists (Drafts and Submitted include teammates' testimony for the active org) |
 | `/take-action/contact` | Contact Legislators and the outreach log |
 | `/community` | Browse public organizations |
 | `/community/following` | Organizations the user follows |
@@ -233,6 +233,7 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | `/learn` | "How a bill becomes law" walkthrough |
 | `/analytics` | Usage dashboard. Sysadmin only; everyone else gets a 404 |
 | `/login`, `/register`, `/verify-email`, `/reset-password` | Auth pages |
+| `/invite/[token]` | Accepts an org invite for someone who already has an account |
 
 Older URLs (`/discover`, `/your-bills`, `/boards`, `/testimonies`, `/org/:slug`)
 redirect to the current ones. The redirects and the framing headers are in
@@ -460,6 +461,25 @@ lists what each kind of user can see and do.
 3. Registration claims the token atomically
    (`UPDATE … WHERE status = 'pending' RETURNING …`), checks that the email
    matches, then creates the user and the membership.
+4. If the invited email already has an account, `/api/invites/validate` says
+   so (`accountExists`) and the register page forwards to `/invite/TOKEN`
+   instead (its "Log in" link also returns there). That page sends a
+   signed-out user to log in and back, then accepts the invite for the
+   signed-in user (`data.auth.acceptInvite`, `acceptInviteForUser` in
+   `db/queries/tenants.ts`). Re-opening an invite they already used lands them
+   in the org too. Google sign-in from the register page still redeems the
+   invite in the OAuth callback.
+5. Independently of the link, a signed-in user with a **verified** email and
+   an open invite to it sees it in the account menu (unverified accounts
+   don't: registration signs in before verification, so finding invites by
+   address needs proof of the mailbox) (a dot on the avatar, Join / Decline) and
+   once per session as a toast (`hooks/use-pending-invites.tsx`,
+   `data.auth.pendingInvites` / `declineInvite`). Declining sets the invite's
+   status to `declined`.
+6. Every join finishes with `openJoinedOrg` (`lib/tenants/join-org.ts`): it
+   saves the org as the active one and reloads into `/tracker`, where the
+   board opens on All Bills. A full reload, so no state from before the join
+   survives. Invite emails match case-insensitively.
 
 ## Multi-tenancy
 
@@ -656,7 +676,8 @@ refreshBills, resetBills
 addBill, updateBill, removeBill            local updates after a mutation
 proposeStatusChange, undoProposal          a worker proposes a move
 acceptTempChange, rejectTempChange (+All)  an admin decides
-testimonyStatuses, refreshTestimonyStatuses
+testimonyStatuses, teamTestimony,          your testimony per bill; teammates' (who submitted / is drafting)
+refreshTestimonyStatuses
 ```
 
 **KanbanBoardContext** (`hooks/contexts/kanban-board-context.tsx`): UI state
@@ -750,6 +771,13 @@ Things worth knowing about a few of these:
   hearing round of a bill (each committee in each chamber, and conference), so
   `testimonies` is unique on user, bill, chamber, and committee.
   `lib/testimony-export/` is the only code that walks a Tiptap document.
+  Testimony written while an org is active is shared with that org: every
+  member can read it (it shows in Take Action → Drafts and Submitted with a
+  "Kai is drafting" / "Submitted by Kai" pill, and `?t=` in the writer opens
+  it read-only), and org admins can edit it and mark it submitted.
+  Only the author can delete it. The rule is `testimonyAccess` in
+  `lib/testimony/testimony-access.ts`; the queries take an org context
+  (`{ tenantId, orgRole }`) that callers get from `requireMembership`.
 - **Committee order matters.** In `bills.committee_assignment` the first
   committee listed hears the bill first. The current committee is the earliest
   one the bill has not cleared; it is cached in `bills.current_committee`.
@@ -964,7 +992,7 @@ Navigation has three levels, and each is defined in one place:
 |---|---|---|
 | Main tabs (header on desktop, bottom bar on mobile) | Find Bills, Your Tracker, Take Action, Community | `NAV_ITEMS` in `src/components/main/header-nav.tsx`. `bottom-tab-bar.tsx` reads the same list |
 | Section tabs | Take Action → Testimony, Contact Legislators | The section's subnav: `components/take-action/take-action-subnav.tsx`, `components/boards/active-boards-subnav.tsx` |
-| Filters inside a tab | Testimony → All, Drafts, Submitted | The view component, with one thin page per filter |
+| Filters inside a tab | Testimony → Hearings, To write, Drafts, Submitted | The view component, with one thin page per filter |
 
 To add a tab:
 

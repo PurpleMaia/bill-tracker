@@ -4,13 +4,16 @@ import { tiptapExcerpt } from '@/lib/testimony/tiptap-text';
 import { SCHEDULED_STATUSES } from '@/lib/testimony/testimony-eligibility';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { ApiError } from '@/lib/core/errors';
+import { fullNameOrUsername } from '@/lib/auth/profile';
+import { testimonyAccess, type TestimonyOrgContext } from '@/lib/testimony/testimony-access';
 import {
   coversRound,
   currentTestimonyRound,
   isCurrentRoundTestimony,
   roundLabel,
   sameRound,
-  testimonyOpenNow,
+  canDraftTestimonyNow,
+  testimonyDraftBlockedReason,
   type TestimonyChamber,
   type TestimonyRound,
 } from '@/lib/testimony/testimony-round';
@@ -24,6 +27,7 @@ import type {
   TestimonyPosition,
   TestimonyProspect,
   TestimonyStatus,
+  TeamTestimonyStatus,
 } from '@/types/testimony';
 
 const POSITIONS: TestimonyPosition[] = ['support', 'oppose', 'comments'];
@@ -33,17 +37,32 @@ function normalizePosition(value: string): TestimonyPosition {
 }
 
 const DRAFT_COLUMNS = [
-  'id',
-  'bill_id',
-  'chamber',
-  'committee',
-  'author_name',
-  'organization',
-  'position',
-  'content_json',
-  'updated_at',
-  'submitted_at',
+  't.id',
+  't.bill_id',
+  't.user_id',
+  't.tenant_id',
+  't.chamber',
+  't.committee',
+  't.author_name',
+  't.organization',
+  't.position',
+  't.content_json',
+  't.updated_at',
+  't.submitted_at',
+  'u.first_name',
+  'u.last_name',
+  'u.username',
 ] as const;
+
+/** Testimonies joined to their author, selecting what toDraft needs. */
+function draftQuery() {
+  return db
+    .selectFrom('testimonies as t')
+    .innerJoin('user as u', 'u.id', 't.user_id')
+    .select(DRAFT_COLUMNS);
+}
+
+type DraftRow = Awaited<ReturnType<ReturnType<typeof draftQuery>['execute']>>[number];
 
 function toChamber(value: string | null): TestimonyChamber | null {
   return value === 'house' || value === 'senate' || value === 'conference' ? value : null;
@@ -53,19 +72,29 @@ function toRound(row: { chamber: string | null; committee: string | null }): Tes
   return { chamber: toChamber(row.chamber), committee: row.committee };
 }
 
-function toDraft(row: {
-  id: string;
-  bill_id: string;
-  chamber: string | null;
-  committee: string | null;
-  author_name: string;
-  organization: string;
-  position: string;
-  content_json: unknown;
-  updated_at: Date | string | null;
-  submitted_at: Date | string | null;
-}): TestimonyDraft {
+function writerName(row: { first_name: string | null; last_name: string | null; username: string }): string {
+  return fullNameOrUsername({ firstName: row.first_name, lastName: row.last_name, username: row.username });
+}
+
+/** Author, and what the viewer may do with the row (see testimonyAccess). */
+function ownership(
+  row: { user_id: string; tenant_id: string | null; first_name: string | null; last_name: string | null; username: string },
+  viewerId: string,
+  org?: TestimonyOrgContext,
+) {
+  const access = testimonyAccess({
+    viewerId,
+    ownerId: row.user_id,
+    rowTenantId: row.tenant_id,
+    viewerTenantId: org?.tenantId,
+    viewerOrgRole: org?.orgRole,
+  });
+  return { access, writtenBy: writerName(row), mine: row.user_id === viewerId, canEdit: access.edit };
+}
+
+function toDraft(row: DraftRow, viewerId: string, org?: TestimonyOrgContext): TestimonyDraft {
   const round = toRound(row);
+  const { writtenBy, mine, canEdit } = ownership(row, viewerId, org);
   return {
     id: row.id,
     billId: row.bill_id,
@@ -78,36 +107,45 @@ function toDraft(row: {
     contentJson: row.content_json,
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
     submittedAt: row.submitted_at ? new Date(row.submitted_at).toISOString() : null,
+    writtenBy,
+    mine,
+    canEdit,
   };
 }
 
 const NOT_FOUND = () => new ApiError('NOT_FOUND', 404, 'Testimony not found');
 
-/** One of the user's testimonies by id, or null if it doesn't exist or isn't theirs. */
+/**
+ * A testimony by id, or null if it doesn't exist or the caller may not read
+ * it: their own, or — with `org` (membership already checked) — one written
+ * for that org by a teammate.
+ */
 export async function getTestimonyById(
   userId: string,
   testimonyId: string,
+  org?: TestimonyOrgContext,
 ): Promise<TestimonyDraft | null> {
-  const row = await db
-    .selectFrom('testimonies')
-    .select(DRAFT_COLUMNS)
-    .where('id', '=', testimonyId)
-    .where('user_id', '=', userId)
-    .executeTakeFirst();
-  return row ? toDraft(row) : null;
+  const row = await draftQuery().where('t.id', '=', testimonyId).executeTakeFirst();
+  if (!row || !ownership(row, userId, org).access.read) return null;
+  return toDraft(row, userId, org);
 }
 
 /** All of the user's testimonies for a bill (one per hearing round), newest edit first. */
 export async function listBillTestimonies(userId: string, billId: string): Promise<TestimonyDraft[]> {
-  const rows = await db
-    .selectFrom('testimonies')
-    .select(DRAFT_COLUMNS)
-    .where('user_id', '=', userId)
-    .where('bill_id', '=', billId)
-    .orderBy('updated_at', 'desc')
-    .orderBy('id', 'desc')
+  const rows = await draftQuery()
+    .where('t.user_id', '=', userId)
+    .where('t.bill_id', '=', billId)
+    .orderBy('t.updated_at', 'desc')
+    .orderBy('t.id', 'desc')
     .execute();
-  return rows.map(toDraft);
+  return rows.map((row) => toDraft(row, userId));
+}
+
+/** Reloads a row the caller just wrote, with its author joined. */
+async function reload(userId: string, testimonyId: string, org?: TestimonyOrgContext): Promise<TestimonyDraft> {
+  const draft = await getTestimonyById(userId, testimonyId, org);
+  if (!draft) throw NOT_FOUND();
+  return draft;
 }
 
 /** The hearing round a bill is in right now, read from the DB. Throws 404 for an unknown bill. */
@@ -176,9 +214,9 @@ export async function createTestimonyForCurrentRound(
         // Explicit null so a new testimony is not marked submitted by the column's DEFAULT now().
         submitted_at: null,
       })
-      .returning(DRAFT_COLUMNS)
+      .returning('id')
       .executeTakeFirstOrThrow();
-    return toDraft(row);
+    return reload(userId, row.id);
   } catch (error: any) {
     if (error?.code !== '23505') throw error;
     const winner = await findRoundTestimony(userId, input.billId, round);
@@ -187,45 +225,68 @@ export async function createTestimonyForCurrentRound(
   }
 }
 
-/** Saves header + body of one of the user's testimonies. Throws 404 if it isn't theirs. */
+/**
+ * Saves header + body of a testimony: the caller's own (re-stamped with the
+ * active org), or — for an admin of `org` — a teammate's testimony written for
+ * that org (its org stays as it was). Throws 404 otherwise.
+ */
 export async function updateTestimony(
   userId: string,
   testimonyId: string,
   input: TestimonyUpdateInput,
+  org?: TestimonyOrgContext,
 ): Promise<TestimonyDraft> {
-  const row = await db
+  const fields = {
+    author_name: input.authorName,
+    organization: input.organization,
+    position: normalizePosition(input.position),
+    content_json: JSON.stringify(input.contentJson ?? {}),
+    updated_at: new Date(),
+  };
+  const own = await db
     .updateTable('testimonies')
-    .set({
-      tenant_id: input.tenantId ?? null,
-      author_name: input.authorName,
-      organization: input.organization,
-      position: normalizePosition(input.position),
-      content_json: JSON.stringify(input.contentJson ?? {}),
-      updated_at: new Date(),
-    })
+    .set({ ...fields, tenant_id: input.tenantId ?? null })
     .where('id', '=', testimonyId)
     .where('user_id', '=', userId)
-    .returning(DRAFT_COLUMNS)
+    .returning('id')
     .executeTakeFirst();
-  if (!row) throw NOT_FOUND();
-  return toDraft(row);
+  if (!own) {
+    if (org?.orgRole !== 'admin') throw NOT_FOUND();
+    const teammate = await db
+      .updateTable('testimonies')
+      .set(fields)
+      .where('id', '=', testimonyId)
+      .where('tenant_id', '=', org.tenantId)
+      .returning('id')
+      .executeTakeFirst();
+    if (!teammate) throw NOT_FOUND();
+  }
+  return reload(userId, testimonyId, org);
 }
 
-/** Marks one of the user's testimonies as submitted. Throws 404 if it isn't theirs. */
+/**
+ * Marks a testimony as submitted: the caller's own, or — for an admin of
+ * `org` — a teammate's testimony written for that org. Throws 404 otherwise.
+ */
 export async function markTestimonySubmittedById(
   userId: string,
   testimonyId: string,
+  org?: TestimonyOrgContext,
 ): Promise<TestimonyDraft> {
   const now = new Date();
   const row = await db
     .updateTable('testimonies')
     .set({ submitted_at: now, updated_at: now })
     .where('id', '=', testimonyId)
-    .where('user_id', '=', userId)
-    .returning(DRAFT_COLUMNS)
+    .where((eb) =>
+      org?.orgRole === 'admin'
+        ? eb.or([eb('user_id', '=', userId), eb('tenant_id', '=', org.tenantId)])
+        : eb('user_id', '=', userId),
+    )
+    .returning('id')
     .executeTakeFirst();
   if (!row) throw NOT_FOUND();
-  return toDraft(row);
+  return reload(userId, testimonyId, org);
 }
 
 /** Deletes one of the user's testimonies (no-op if it doesn't exist or isn't theirs). */
@@ -378,10 +439,11 @@ async function currentRoundCoverage(
 }
 
 /**
- * Tracked bills with a hearing scheduled where the user has no testimony for
- * the bill's CURRENT hearing round — the "needs testimony" list. A bill the
- * user testified on in the House comes back once it is heard in the Senate.
- * Dead and archived bills excluded.
+ * Tracked bills still open to public testimony where the user has no
+ * testimony for the bill's CURRENT hearing round — the "can write testimony"
+ * list, whether or not a hearing is scheduled yet (`scheduled` says which). A
+ * bill the user testified on in the House comes back once it is heard in the
+ * Senate. Dead and archived bills excluded.
  */
 export async function listTestimonyProspects(userId: string): Promise<TestimonyProspect[]> {
   const rows = await db
@@ -404,28 +466,30 @@ export async function listTestimonyProspects(userId: string): Promise<TestimonyP
     .where('ub.user_id', '=', userId)
     .where('b.dead', '=', false)
     .where('b.archived', '=', false)
-    .where('b.bill_status', 'in', SCHEDULED_STATUSES)
     .execute();
 
   if (rows.length === 0) return [];
 
-  // Same open-to-testimony rule as the bill dialog and the picker — e.g.
+  // Same can-draft rule as the bill dialog and the picker (open now, or waiting
+  // on its next committee's hearing) — e.g.
   // conferenceScheduled is a "scheduled" status but takes no public testimony.
   const latestByBillId = await latestStatusTextByBillId(rows.map((r) => r.id));
   const now = new Date();
   const open = rows.filter((row) =>
-    testimonyOpenNow({
+    canDraftTestimonyNow({
       dead: row.dead,
       billStatus: row.bill_status ?? 'unassigned',
       committeeAssignment: row.committee_assignment,
       latestStatusText: latestByBillId[row.id] ?? null,
       deadlines: deadlinesForYear(row.year),
+      year: row.year,
       now,
     }),
   );
   if (open.length === 0) return [];
 
   const coverage = await currentRoundCoverage(userId, open);
+  const scheduled = new Set<string>(SCHEDULED_STATUSES);
 
   return open
     .filter((row) => !coverage.get(row.id)?.covered)
@@ -440,18 +504,27 @@ export async function listTestimonyProspects(userId: string): Promise<TestimonyP
       billStatus: row.bill_status ?? 'unassigned',
       committeeAssignment: row.committee_assignment,
       latestStatusText: latestByBillId[row.id] ?? null,
+      // An open bill in a scheduled status has its hearing still ahead.
+      scheduled: row.bill_status !== null && scheduled.has(row.bill_status),
     }));
 }
 
-/**
- * All of the user's testimonies with the bill context the Testimonies page
- * needs — drafts first (newest edit first), then submitted (newest first).
- */
-export async function listUserTestimonies(userId: string): Promise<TestimonyListItem[]> {
-  const rows = await db
+/** Testimonies with bill context: the caller's own, or their teammates' for an org. */
+async function listTestimonyItems(
+  userId: string,
+  scope: { mineOnly: true } | { team: TestimonyOrgContext },
+): Promise<TestimonyListItem[]> {
+  const org = 'team' in scope ? scope.team : undefined;
+  const base = db
     .selectFrom('testimonies as t')
     .innerJoin('bills as b', 'b.id', 't.bill_id')
+    .innerJoin('user as u', 'u.id', 't.user_id')
     .select([
+      't.user_id',
+      't.tenant_id',
+      'u.first_name',
+      'u.last_name',
+      'u.username',
       't.id',
       't.bill_id',
       't.chamber',
@@ -471,8 +544,11 @@ export async function listUserTestimonies(userId: string): Promise<TestimonyList
       'b.committee_assignment',
       'b.current_committee',
       'b.dead',
-    ])
-    .where('t.user_id', '=', userId)
+    ]);
+  const scoped = org
+    ? base.where('t.tenant_id', '=', org.tenantId).where('t.user_id', '!=', userId)
+    : base.where('t.user_id', '=', userId);
+  const rows = await scoped
     .orderBy(sql`t.submitted_at IS NULL`, 'desc')
     .orderBy(sql`coalesce(t.submitted_at, t.updated_at)`, 'desc')
     .orderBy('t.id', 'desc')
@@ -499,6 +575,7 @@ export async function listUserTestimonies(userId: string): Promise<TestimonyList
   return rows.map((row) => {
     const round = toRound(row);
     const current = currentRounds.get(row.bill_id)!;
+    const { writtenBy, mine, canEdit } = ownership(row, userId, org);
     return {
       id: row.id,
       billId: row.bill_id,
@@ -522,6 +599,67 @@ export async function listUserTestimonies(userId: string): Promise<TestimonyList
       latestStatusText: latestByBillId[row.bill_id] ?? null,
       isCurrentRound: isCurrentRoundTestimony(round, current),
       currentRoundLabel: roundLabel(current),
+      authorId: row.user_id,
+      writtenBy,
+      mine,
+      canEdit,
+    };
+  });
+}
+
+/**
+ * All of the user's testimonies with the bill context the Testimonies page
+ * needs — drafts first (newest edit first), then submitted (newest first).
+ */
+export async function listUserTestimonies(userId: string): Promise<TestimonyListItem[]> {
+  return listTestimonyItems(userId, { mineOnly: true });
+}
+
+/**
+ * Testimonies teammates wrote for the org (not the caller's own), same order
+ * and shape as listUserTestimonies. `org` must come from a membership check.
+ */
+export async function listTeamTestimonies(
+  userId: string,
+  org: TestimonyOrgContext,
+): Promise<TestimonyListItem[]> {
+  return listTestimonyItems(userId, { team: org });
+}
+
+/**
+ * Per bill, which teammates (not the caller) wrote testimony for the org, and
+ * whether each has submitted all of theirs. `tenantId` must come from a
+ * membership check.
+ */
+export async function getTeamTestimonyStatuses(
+  userId: string,
+  tenantId: string,
+): Promise<TeamTestimonyStatus[]> {
+  const rows = await db
+    .selectFrom('testimonies as t')
+    .innerJoin('user as u', 'u.id', 't.user_id')
+    .select(['t.bill_id', 't.user_id', 't.submitted_at', 'u.first_name', 'u.last_name', 'u.username'])
+    .where('t.tenant_id', '=', tenantId)
+    .where('t.user_id', '!=', userId)
+    .execute();
+
+  // bill -> writer -> { name, all submitted }
+  const byBill = new Map<string, Map<string, { name: string; submitted: boolean }>>();
+  for (const row of rows) {
+    const writers = byBill.get(row.bill_id) ?? new Map();
+    const prev = writers.get(row.user_id);
+    writers.set(row.user_id, {
+      name: writerName(row),
+      submitted: (prev?.submitted ?? true) && row.submitted_at !== null,
+    });
+    byBill.set(row.bill_id, writers);
+  }
+  return Array.from(byBill, ([billId, writers]) => {
+    const list = Array.from(writers.values()).sort((a, b) => a.name.localeCompare(b.name));
+    return {
+      billId,
+      submittedBy: list.filter((w) => w.submitted).map((w) => w.name),
+      draftingBy: list.filter((w) => !w.submitted).map((w) => w.name),
     };
   });
 }
@@ -545,9 +683,9 @@ export async function getTestimonyStatuses(userId: string): Promise<TestimonySta
 }
 
 /**
- * Of the given billIds, which have at least one testimony written by anyone
- * in this org. The org-level "testimony written" signal for Active Boards
- * (distinct from the per-user getTestimonyStatuses).
+ * Of the given billIds, which have at least one testimony submitted by anyone
+ * in this org. The org-level "testified" signal for Active Boards (distinct
+ * from the per-user getTestimonyStatuses). Drafts don't count.
  */
 export async function getOrgTestimonyBillIds(
   tenantId: string,
@@ -560,14 +698,16 @@ export async function getOrgTestimonyBillIds(
     .distinct()
     .where('tenant_id', '=', tenantId)
     .where('bill_id', 'in', billIds)
+    .where('submitted_at', 'is not', null)
     .execute();
   return rows.map((r) => r.bill_id);
 }
 
 /**
- * Every non-archived bill the user follows that is still open to public
- * testimony (testimonyOpenNow), for the "New testimony" picker: bills with a
- * hearing scheduled first, then by bill number.
+ * Every bill the user follows (not failed or archived) for the "New
+ * testimony" picker, whether or not public testimony is open: open bills with
+ * a hearing scheduled first, then other open bills, then closed ones (each
+ * with its closedReason), by bill number within each.
  */
 export async function listTestimonyBillOptions(userId: string): Promise<TestimonyBillOption[]> {
   const rows = await db
@@ -590,29 +730,25 @@ export async function listTestimonyBillOptions(userId: string): Promise<Testimon
     .where('b.archived', '=', false)
     .execute();
 
-  // Only bills still open to public testimony by the same rule the bill dialog
-  // uses (testimonyOpenNow: enacted, conference-or-later, hearing held, final
-  // hearing deadline, …), so the picker never leads into a closed flow.
+  // Closed bills stay listed (marked) so a user can still draft for any bill
+  // they follow; the reason uses the bill dialog's rule (testimonyDraftBlockedReason).
   const latestByBillId = await latestStatusTextByBillId(rows.map((r) => r.id));
   const now = new Date();
-  const open = rows.filter((row) =>
-    testimonyOpenNow({
-      dead: row.dead,
-      billStatus: row.bill_status ?? 'unassigned',
-      committeeAssignment: row.committee_assignment,
-      latestStatusText: latestByBillId[row.id] ?? null,
-      deadlines: deadlinesForYear(row.year),
-      now,
-    }),
-  );
-  const coverage = await currentRoundCoverage(userId, open);
+  const coverage = await currentRoundCoverage(userId, rows);
   const scheduled = new Set<string>(SCHEDULED_STATUSES);
-  // A scheduled status on an open bill means its hearing is still ahead.
-  const hearingOpen = (row: (typeof open)[number]) => row.bill_status !== null && scheduled.has(row.bill_status);
 
-  return open
+  return rows
     .map((row) => {
       const { round, covered } = coverage.get(row.id)!;
+      const closedReason = testimonyDraftBlockedReason({
+        dead: row.dead,
+        billStatus: row.bill_status ?? 'unassigned',
+        committeeAssignment: row.committee_assignment,
+        latestStatusText: latestByBillId[row.id] ?? null,
+        deadlines: deadlinesForYear(row.year),
+        year: row.year,
+        now,
+      });
       return {
         billId: row.id,
         billNumber: row.bill_number ?? '',
@@ -620,12 +756,15 @@ export async function listTestimonyBillOptions(userId: string): Promise<Testimon
         nickname: row.nickname,
         billStatus: row.bill_status ?? 'unassigned',
         roundLabel: roundLabel(round),
-        scheduled: hearingOpen(row),
+        // A scheduled status on an open bill means its hearing is still ahead.
+        scheduled: closedReason === null && row.bill_status !== null && scheduled.has(row.bill_status),
         written: covered,
+        closedReason,
       };
     })
     .sort(
       (a, b) =>
+        Number(a.closedReason !== null) - Number(b.closedReason !== null) ||
         Number(b.scheduled) - Number(a.scheduled) ||
         a.billNumber.localeCompare(b.billNumber, undefined, { numeric: true }),
     );

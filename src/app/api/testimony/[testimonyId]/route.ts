@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireSession, requireMembership } from '@/lib/auth/auth-guards';
+import type { TestimonyOrgContext } from '@/lib/testimony/testimony-access';
 import {
   deleteTestimonyById,
   getTestimonyById,
@@ -8,16 +9,31 @@ import {
 } from '@/db/queries/testimony';
 
 // One testimony by id — a bill can have several, one per hearing round.
-// Every query filters by the session user, so another user's id is a 404/no-op.
+// Without a tenantId only the caller's own testimony is reachable. With one
+// (membership checked), teammates' testimonies for that org can be read, and
+// org admins can also save them and mark them submitted. Delete is author-only.
+
+/** The caller, plus their org context when a tenantId is given (membership checked). */
+async function callerIn(
+  request: NextRequest,
+  tenantId: unknown,
+): Promise<{ userId: string; org?: TestimonyOrgContext }> {
+  if (typeof tenantId !== 'string' || !tenantId) {
+    const { user } = await requireSession.fromRequest(request);
+    return { userId: user.id };
+  }
+  const { user, orgRole } = await requireMembership.fromRequest(request, tenantId);
+  return { userId: user.id, org: { tenantId, orgRole } };
+}
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ testimonyId: string }> }
 ) {
   try {
-    const { user } = await requireSession.fromRequest(request);
+    const { userId, org } = await callerIn(request, request.nextUrl.searchParams.get('tenantId'));
     const { testimonyId } = await params;
-    const testimony = await getTestimonyById(user.id, testimonyId);
+    const testimony = await getTestimonyById(userId, testimonyId, org);
     return NextResponse.json(testimony, { status: 200 });
   } catch (error: any) {
     if (error?.statusCode) {
@@ -35,10 +51,8 @@ export async function PUT(
   try {
     const { testimonyId } = await params;
     const body = await request.json();
-    const { user } = body.tenantId
-      ? await requireMembership.fromRequest(request, body.tenantId)
-      : await requireSession.fromRequest(request);
-    const testimony = await updateTestimony(user.id, testimonyId, body);
+    const { userId, org } = await callerIn(request, body.tenantId);
+    const testimony = await updateTestimony(userId, testimonyId, body, org);
     return NextResponse.json(testimony, { status: 200 });
   } catch (error: any) {
     if (error?.statusCode) {
@@ -54,9 +68,10 @@ export async function PATCH(
   { params }: { params: Promise<{ testimonyId: string }> }
 ) {
   try {
-    const { user } = await requireSession.fromRequest(request);
+    const body = await request.json().catch(() => ({}));
+    const { userId, org } = await callerIn(request, body?.tenantId);
     const { testimonyId } = await params;
-    const testimony = await markTestimonySubmittedById(user.id, testimonyId);
+    const testimony = await markTestimonySubmittedById(userId, testimonyId, org);
     return NextResponse.json(testimony, { status: 200 });
   } catch (error: any) {
     if (error?.statusCode) {
