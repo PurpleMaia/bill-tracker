@@ -12,7 +12,7 @@ import { cn } from '@/lib/core/utils';
 import { CopyLinkButton } from '@/components/boards/copy-link-button';
 import { embedSnippet, publicBoardUrl } from '@/lib/boards/board-routes';
 
-const DESCRIPTION_MAX = 200;
+const DESCRIPTION_MAX = 500;
 
 const CHIP_TONES = {
   on: 'bg-olive/15 text-olive-dark',
@@ -189,7 +189,7 @@ export function OrgSettingsPanel() {
         </div>
         <Textarea
           id="org-description"
-          rows={3}
+          rows={5}
           maxLength={DESCRIPTION_MAX}
           disabled={!loaded || savingDescription}
           placeholder="A short line about what your org does. This is shown when people browse through active boards & organizations."
