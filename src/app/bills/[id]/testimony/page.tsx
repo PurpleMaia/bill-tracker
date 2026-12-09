@@ -29,7 +29,7 @@ import { TestimonySubmitGuide } from '@/components/testimony/testimony-submit-gu
 import { TestimonyRoundSwitcher } from '@/components/testimony/testimony-round-switcher';
 import { FlowWalkthrough } from '@/components/tour/flow-walkthrough';
 import { TESTIMONY_WALKTHROUGH_KEY, testimonyWalkthrough } from '@/lib/tour/flow-walkthroughs';
-import { ArrowLeft, ArrowRight, Loader2, Lock } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, Loader2, Lock, Users } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
 import { RISE_IN, riseDelay } from '@/lib/core/motion';
 
@@ -57,7 +57,10 @@ export default function TestimonyPage() {
   const searchParams = useSearchParams();
   // Which of the user's testimonies for this bill (one per hearing round) to open.
   const requestedId = searchParams.get('t');
-  const { user, activeTenant, loading: authLoading } = useAuth();
+  const { user, activeTenant, memberships, loading: authLoading } = useAuth();
+  // On first load the active org is picked in an effect after the user is known;
+  // wait for it so a teammate's testimony link (?t=) resolves in that org.
+  const tenantPending = !!user && memberships.length > 0 && !activeTenant;
   const isMobile = useIsMobile();
 
   // Where the user came from — back navigation returns there, not always the board.
@@ -85,6 +88,14 @@ export default function TestimonyPage() {
   const [saveState, setSaveState] = useState<SaveState>('idle');
   // A text field or the editor has focus — on a phone, the keyboard is up.
   const [typing, setTyping] = useState(false);
+  // Set when the open testimony is a teammate's (shared with the org), not the user's own.
+  const [teammate, setTeammate] = useState<TestimonyDraft | null>(null);
+  const teammateRef = useRef<TestimonyDraft | null>(null);
+  teammateRef.current = teammate;
+  // Workers can read a teammate's testimony; only its author and org admins can edit it.
+  const readOnly = !!teammate && !teammate.canEdit;
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
 
   const hydrated = useRef(false); // true once bill + draft are loaded (enables autosave)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -143,7 +154,7 @@ export default function TestimonyPage() {
   // requested one (?t=), else the one for the bill's current hearing round,
   // else the newest. No testimony yet → a blank one, created on first save.
   useEffect(() => {
-    if (!billId || authLoading || !user) return;
+    if (!billId || authLoading || !user || tenantPending) return;
     let cancelled = false;
     (async () => {
       try {
@@ -158,6 +169,18 @@ export default function TestimonyPage() {
         setBill(details);
         let list = fetched;
         setTestimonies(list);
+        // ?t= names a testimony that isn't the user's: a teammate's, shared with the active org.
+        const requested = requestedIdRef.current;
+        if (requested && !list.some((t) => t.id === requested) && activeTenant?.tenantId) {
+          const shared = await data.testimony.getById(requested, activeTenant.tenantId);
+          if (cancelled) return;
+          if (shared && !shared.mine && shared.billId === billId) {
+            setTeammate(shared);
+            hydrate(shared);
+            hydrated.current = true;
+            return;
+          }
+        }
         const round = currentTestimonyRound({
           billNumber: details.bill_number,
           billStatus: details.current_bill_status,
@@ -220,7 +243,7 @@ export default function TestimonyPage() {
     // activeTenant is read once at load (like the rest of the load); later tenant
     // switches don't reload the writer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [billId, authLoading, user, router, backHref, hydrate]);
+  }, [billId, authLoading, user, tenantPending, router, backHref, hydrate]);
 
   // Serialized save: only one saveDraft request runs at a time, so slow responses
   // can never complete out of order and overwrite newer content. Edits that arrive
@@ -230,7 +253,7 @@ export default function TestimonyPage() {
   // The target testimony id is read once at the start, so a save can never land
   // in a different round than the one the edits were made in.
   const performSave = useCallback(async () => {
-    if (!billId || inFlightRef.current || !dirtyRef.current) return;
+    if (!billId || readOnlyRef.current || inFlightRef.current || !dirtyRef.current) return;
     inFlightRef.current = true;
     dirtyRef.current = false;
     const f = formRef.current;
@@ -254,7 +277,8 @@ export default function TestimonyPage() {
           position: f.position,
           contentJson: c,
         });
-        upsertLocal(saved);
+        if (teammateRef.current) setTeammate(saved);
+        else upsertLocal(saved);
         inFlightRef.current = false;
         invalidateTestimonies();
         if (dirtyRef.current) {
@@ -278,7 +302,7 @@ export default function TestimonyPage() {
 
   // Debounced autosave (1.5s after the last change).
   const scheduleSave = useCallback(() => {
-    if (!hydrated.current || !billId) return;
+    if (!hydrated.current || !billId || readOnlyRef.current) return;
     dirtyRef.current = true;
     setSaveState('saving');
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -456,7 +480,7 @@ export default function TestimonyPage() {
     })
       ? roundLabel(currentRound)
       : null;
-  const roundSwitcher = activeId ? (
+  const roundSwitcher = activeId && !teammate ? (
     <TestimonyRoundSwitcher
       testimonies={testimonies}
       activeId={activeId}
@@ -468,10 +492,10 @@ export default function TestimonyPage() {
   ) : null;
 
   const referencePanel = <BillReferencePanel bill={bill} />;
-  const stepper = <TestimonyStepper step={step} onStepChange={goToStep} maxStep={hasText ? 3 : 1} />;
+  const stepper = <TestimonyStepper step={step} onStepChange={goToStep} maxStep={!hasText ? 1 : readOnly ? 2 : 3} />;
   const nextRow = (
     <div className="flex items-center justify-end gap-3">
-      {!hasText && <p className="text-xs text-muted-foreground">Write your testimony to continue.</p>}
+      {!hasText && !readOnly && <p className="text-xs text-muted-foreground">Write your testimony to continue.</p>}
       <Button onClick={() => goToStep(2)} disabled={!hasText} data-flow-tour="next">
         Next: Review
         <ArrowRight className="ml-1.5 h-4 w-4" />
@@ -521,18 +545,37 @@ export default function TestimonyPage() {
           {/* Bottom padding follows isMobile alone (not sm:), which runs past the sm breakpoint. */}
           <div className={['mx-auto max-w-3xl space-y-4 px-4 pt-4 sm:px-6 sm:pt-6', isMobile ? 'pb-20' : 'pb-4 sm:pb-6'].join(' ')}>
 
+            {teammate && (
+              <div className="flex items-start gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm">
+                {readOnly ? (
+                  <Eye className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                ) : (
+                  <Users className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                )}
+                <p>
+                  <span className="font-medium">{teammate.writtenBy}&rsquo;s testimony</span>
+                  <span className="text-muted-foreground">
+                    {' '}· {teammate.label} · {teammate.submittedAt ? 'Submitted' : 'Draft'}
+                    {readOnly
+                      ? ' — view only. Only its author and org admins can edit it.'
+                      : ' — you can edit it as an org admin. Changes save to their testimony.'}
+                  </span>
+                </p>
+              </div>
+            )}
+
             {/* Keyed on the step so each Next/Back mounts fresh and rises in. */}
             <div key={step} className={cn('space-y-4', RISE_IN)}>
               {step === 1 && (
                 <>
                   <div data-flow-tour="details">
-                    <TestimonyHeaderForm value={form} onChange={handleFormChange} />
+                    <TestimonyHeaderForm value={form} onChange={handleFormChange} disabled={readOnly} />
                   </div>
                   {/* Phones: Next sits above the editor so it isn't buried under the keyboard. */}
                   {isMobile && nextRow}
                   <div data-flow-tour="editor">
                     {/* Remounts when switching rounds so the editor shows that round's body. */}
-                    <TestimonyEditor key={editorKey} initialContent={contentJson} onChange={handleContentChange} />
+                    <TestimonyEditor key={editorKey} initialContent={contentJson} onChange={handleContentChange} readOnly={readOnly} />
                   </div>
                   {!isMobile && nextRow}
                 </>
@@ -544,7 +587,7 @@ export default function TestimonyPage() {
                   form={form}
                   contentJson={contentJson}
                   onBack={() => setStep(1)}
-                  onNext={() => goToStep(3)}
+                  onNext={readOnly ? undefined : () => goToStep(3)}
                 />
               )}
 
@@ -553,8 +596,11 @@ export default function TestimonyPage() {
                   bill={bill}
                   testimonyId={activeId}
                   submitted={submitted}
+                  tenantId={activeTenant?.tenantId ?? null}
+                  ownerLabel={teammate ? `${teammate.writtenBy}’s` : null}
                   onMarkSubmitted={() => {
                     setSubmitted(true);
+                    if (teammate) setTeammate({ ...teammate, submittedAt: new Date().toISOString() });
                     setTestimonies((prev) =>
                       prev.map((t) => (t.id === activeId ? { ...t, submittedAt: new Date().toISOString() } : t)),
                     );

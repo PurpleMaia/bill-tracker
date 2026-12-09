@@ -1,5 +1,5 @@
 import { db } from '@/db/kysely/client';
-import type { Membership, OrgRole } from '@/types/tenant';
+import type { Membership, OrgRole, PendingInvite } from '@/types/tenant';
 import { Errors } from '@/lib/core/errors';
 import { auth } from '@/lib/auth/session';
 import { deriveOrgSlug, slugCandidate, isReservedSlug } from '@/lib/tenants/org-slug';
@@ -476,6 +476,14 @@ export async function listFollowedTenants(userId: string) {
 type InviteResult = { ok: true; tenantId: string } | { ok: false; reason: string };
 
 const INVITE_INVALID = 'Invite is invalid, expired, or already used.';
+
+/**
+ * Invite emails match case-insensitively: an admin typing "Kai@x.org" invites
+ * the account registered as "kai@x.org".
+ */
+function sameEmail(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
 const INVITE_WRONG_EMAIL = 'This invite was issued to a different email address.';
 
 /**
@@ -496,7 +504,7 @@ export async function checkInviteToken(token: string, email: string): Promise<In
 
   if (!invite) return { ok: false, reason: INVITE_INVALID };
   // An invite is issued to one address.
-  if (invite.email !== email) return { ok: false, reason: INVITE_WRONG_EMAIL };
+  if (!sameEmail(invite.email, email)) return { ok: false, reason: INVITE_WRONG_EMAIL };
   return { ok: true, tenantId: invite.tenant_id };
 }
 
@@ -525,7 +533,7 @@ export async function redeemInviteToken(
       .where('token', '=', token)
       .where('status', '=', 'pending')
       .where('expires_at', '>', new Date())
-      .where('email', '=', email)
+      .where((eb) => eb(eb.fn('lower', ['email']), '=', email.trim().toLowerCase()))
       .returning('tenant_id')
       .executeTakeFirst();
 
@@ -548,6 +556,124 @@ export async function redeemInviteToken(
   // won the race for this token, which is the same as it being used.
   const check = await checkInviteToken(token, email);
   return check.ok ? { ok: false, reason: INVITE_INVALID } : check;
+}
+
+/** Whether an account already uses `email`, so its invite is accepted by signing in, not registering. */
+export async function accountExistsForEmail(email: string): Promise<boolean> {
+  const row = await db
+    .selectFrom('user')
+    .select('id')
+    .where((eb) => eb(eb.fn('lower', ['email']), '=', email.trim().toLowerCase()))
+    .executeTakeFirst();
+  return !!row;
+}
+
+/**
+ * The org of an invite issued to `email` that `userId` already belongs to, or
+ * null. Lets a member who re-opens an invite link they already used land in
+ * the org instead of on an "already used" error.
+ */
+export async function joinedInviteTenant(
+  token: string,
+  email: string,
+  userId: string
+): Promise<string | null> {
+  const row = await db
+    .selectFrom('invite_tokens as it')
+    .innerJoin('members as m', (join) =>
+      join.onRef('m.tenant_id', '=', 'it.tenant_id').on('m.user_id', '=', userId)
+    )
+    .select('it.tenant_id')
+    .where('it.token', '=', token)
+    .where((eb) => eb(eb.fn('lower', ['it.email']), '=', email.trim().toLowerCase()))
+    .executeTakeFirst();
+  return row?.tenant_id ?? null;
+}
+
+/**
+ * Accepts an invite for a signed-in user: redeems it (joining the org), or —
+ * if they already joined through this same invite — reports that org again.
+ */
+export async function acceptInviteForUser(
+  token: string,
+  user: { id: string; email: string }
+): Promise<InviteResult> {
+  const redeemed = await redeemInviteToken(token, user.email, user.id);
+  if (redeemed.ok) return redeemed;
+  const joined = await joinedInviteTenant(token, user.email, user.id);
+  return joined ? { ok: true, tenantId: joined } : redeemed;
+}
+
+/**
+ * Whether the user has proven they own their email (verification link, or an
+ * OAuth provider's verified email). Registration signs a new account in before
+ * the email is verified, so anything found *by email* — rather than by a token
+ * that was emailed — must check this first.
+ */
+async function hasVerifiedEmail(userId: string): Promise<boolean> {
+  const row = await db
+    .selectFrom('user')
+    .select('email_verified')
+    .where('id', '=', userId)
+    .executeTakeFirst();
+  return row?.email_verified === true;
+}
+
+/**
+ * Open invites addressed to the user's email for orgs they haven't joined yet,
+ * newest first. Only for a verified email: these tokens are found by address,
+ * so an unverified account registered with someone else's address must not
+ * see them. (The emailed link still works for anyone — holding it proves the
+ * mailbox.)
+ */
+export async function listPendingInvitesForUser(user: { id: string; email: string }): Promise<PendingInvite[]> {
+  if (!(await hasVerifiedEmail(user.id))) return [];
+  const rows = await db
+    .selectFrom('invite_tokens as it')
+    .innerJoin('tenants as t', 't.id', 'it.tenant_id')
+    .innerJoin('user as u', 'u.id', 'it.invited_by')
+    .leftJoin('members as m', (join) =>
+      join.onRef('m.tenant_id', '=', 'it.tenant_id').on('m.user_id', '=', user.id)
+    )
+    .select(['it.token', 'it.tenant_id', 't.name', 'u.first_name', 'u.last_name', 'u.username'])
+    .where((eb) => eb(eb.fn('lower', ['it.email']), '=', user.email.trim().toLowerCase()))
+    .where('it.status', '=', 'pending')
+    .where('it.expires_at', '>', new Date())
+    .where('m.user_id', 'is', null)
+    .orderBy('it.created_at', 'desc')
+    .execute();
+
+  // One entry per org: an admin may have re-sent the invite (older ones are revoked, but be safe).
+  const seen = new Set<string>();
+  const invites: PendingInvite[] = [];
+  for (const row of rows) {
+    if (seen.has(row.tenant_id)) continue;
+    seen.add(row.tenant_id);
+    invites.push({
+      token: row.token,
+      tenantId: row.tenant_id,
+      orgName: row.name,
+      invitedBy: [row.first_name, row.last_name].filter(Boolean).join(' ') || row.username,
+    });
+  }
+  return invites;
+}
+
+/**
+ * Declines an open invite addressed to the user. Returns false if there was
+ * none to decline, or the user's email isn't verified (see listPendingInvitesForUser).
+ */
+export async function declineInviteForUser(token: string, user: { id: string; email: string }): Promise<boolean> {
+  if (!(await hasVerifiedEmail(user.id))) return false;
+  const row = await db
+    .updateTable('invite_tokens')
+    .set({ status: 'declined' })
+    .where('token', '=', token)
+    .where('status', '=', 'pending')
+    .where((eb) => eb(eb.fn('lower', ['email']), '=', user.email.trim().toLowerCase()))
+    .returning('id')
+    .executeTakeFirst();
+  return !!row;
 }
 
 /**
