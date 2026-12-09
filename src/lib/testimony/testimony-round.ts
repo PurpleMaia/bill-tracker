@@ -1,7 +1,7 @@
 import type { BillStatus } from '@/db/types';
 import { PROGRESS_STAGES } from '@/lib/bills/progress-stages';
 import { currentCommitteeStep, type StatusLine } from '@/lib/testimony/committees';
-import { getTestimonyEligibility } from '@/lib/testimony/testimony-eligibility';
+import { getDraftEligibility, getTestimonyEligibility } from '@/lib/testimony/testimony-eligibility';
 import { getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
 import { todayHawaii } from '@/lib/core/utils';
 import type { SessionDeadlines } from '@/lib/bills/dead-bill';
@@ -100,20 +100,23 @@ export function opensNewRound(round: TestimonyRound): boolean {
   return round.committee !== null && round.chamber !== 'conference';
 }
 
-/**
- * Whether public testimony is open for the bill right now, by the app's full
- * eligibility rule (enacted, failed, conference-or-later, hearing held,
- * committee already voted, final hearing deadline). Gates starting another
- * testimony version so it matches what the bill dialog says.
- */
-export function testimonyOpenNow(bill: {
+interface TestimonyWindowInput {
   dead: boolean;
+  /** The bill's session year (see getTestimonyEligibility's billYear). */
+  year?: number | null;
   billStatus: string;
   committeeAssignment: string | null;
   latestStatusText: string | null;
   deadlines: SessionDeadlines;
   now: Date;
-}): boolean {
+}
+
+/**
+ * Why public testimony is closed for the bill right now, by the app's full
+ * eligibility rule (enacted, failed, conference-or-later, hearing held,
+ * committee already voted, final hearing deadline); null while it is open.
+ */
+export function testimonyClosedReason(bill: TestimonyWindowInput): string | null {
   const status = bill.billStatus as BillStatus;
   const { hearingPassed } = getTestimonyDeadline({
     billStatus: status,
@@ -128,7 +131,47 @@ export function testimonyOpenNow(bill: {
     today: todayHawaii(bill.now),
     hearingPassed,
     latestStatusText: bill.latestStatusText,
-  }).allowed;
+    billYear: bill.year,
+  }).reason;
+}
+
+/**
+ * Why the user can't draft testimony for the bill right now (see
+ * getDraftEligibility — looser than testimonyClosedReason: a bill waiting on
+ * its next committee can be drafted for before its hearing is scheduled);
+ * null when drafting is allowed.
+ */
+export function testimonyDraftBlockedReason(bill: TestimonyWindowInput): string | null {
+  const status = bill.billStatus as BillStatus;
+  const { hearingPassed } = getTestimonyDeadline({
+    billStatus: status,
+    latestStatusText: bill.latestStatusText,
+    now: bill.now,
+  });
+  return getDraftEligibility({
+    dead: bill.dead,
+    billStatus: status,
+    committeeAssignment: bill.committeeAssignment,
+    deadlines: bill.deadlines,
+    today: todayHawaii(bill.now),
+    hearingPassed,
+    latestStatusText: bill.latestStatusText,
+    billYear: bill.year,
+  }).reason;
+}
+
+/** Whether the user can start a testimony draft for the bill right now. */
+export function canDraftTestimonyNow(bill: TestimonyWindowInput): boolean {
+  return testimonyDraftBlockedReason(bill) === null;
+}
+
+/**
+ * Whether public testimony is open for the bill right now (see
+ * testimonyClosedReason). Gates starting another testimony version so it
+ * matches what the bill dialog says.
+ */
+export function testimonyOpenNow(bill: TestimonyWindowInput): boolean {
+  return testimonyClosedReason(bill) === null;
 }
 
 const CHAMBER_LABELS: Record<TestimonyChamber, string> = {

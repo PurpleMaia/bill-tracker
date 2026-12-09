@@ -13,6 +13,7 @@ import {
   CONTACT_STAGE_ACTIONS,
   type ContactOpportunity,
 } from '@/lib/legislators/contact-stage';
+import { roundLabel } from '@/lib/testimony/testimony-round';
 import { FROM_CONTACT } from '@/lib/take-action/routes';
 import type { Bill } from '@/types/legislation';
 import type { LegislatorContact } from '@/types/contacts';
@@ -209,7 +210,7 @@ function isModifiedClick(event: React.MouseEvent): boolean {
 }
 
 function OpportunityCard({ item }: { item: Opportunity }) {
-  const { bill, stage, contacts, covered } = item;
+  const { bill, stage, contacts, covered, round } = item;
   const [logOpen, setLogOpen] = useState(false);
   const [navigating, setNavigating] = useState(false);
   const billLabel = bill.nickname || bill.bill_title || '';
@@ -220,6 +221,8 @@ function OpportunityCard({ item }: { item: Opportunity }) {
       className={cn(
         'group relative flex rounded-lg border bg-card text-card-foreground shadow-sm transition-all duration-200',
         pending && 'border-dashed border-amber-300 shadow-none',
+        // Like the testimony cards: with something to ask, the whole card opens the contact page.
+        stage && 'hover:shadow-md hover:-translate-y-px',
         'focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
         navigating && 'opacity-70',
       )}
@@ -242,7 +245,20 @@ function OpportunityCard({ item }: { item: Opportunity }) {
       <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-sm font-semibold tracking-tight">{bill.bill_number}</span>
+            {stage ? (
+              <Link
+                href={`/bills/${bill.id}/contact?from=${FROM_CONTACT}`}
+                onClick={(e) => {
+                  if (!isModifiedClick(e)) setNavigating(true);
+                }}
+                className="text-sm font-semibold tracking-tight after:absolute after:inset-0 focus-visible:outline-none"
+              >
+                {bill.bill_number}
+                <span className="sr-only"> — {pending ? 'contact legislators' : 'contact again'}</span>
+              </Link>
+            ) : (
+              <span className="text-sm font-semibold tracking-tight">{bill.bill_number}</span>
+            )}
             {bill.year && (
               <Badge variant="secondary" className="h-4 rounded-md px-1 text-xs text-muted-foreground">
                 {bill.year}
@@ -258,40 +274,51 @@ function OpportunityCard({ item }: { item: Opportunity }) {
         {stage && (
           <p className="text-sm font-medium">
             {CONTACT_STAGE_ACTIONS[stage]}
+            {stage === 'hearing' && round && (
+              <span className="ml-1.5 text-xs font-normal text-muted-foreground">· {roundLabel(round)}</span>
+            )}
             {covered && <span className="ml-1.5 text-xs font-normal text-green-700">· done</span>}
           </p>
         )}
 
-        {contacts.length > 0 && <ContactHistory contacts={contacts} />}
+        {/* Raised above the card-wide link so its buttons stay clickable. */}
+        {contacts.length > 0 && (
+          <div className="relative z-10">
+            <ContactHistory contacts={contacts} />
+          </div>
+        )}
 
         {stage && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Button asChild size="sm" variant={pending ? 'default' : 'outline'} className="h-8">
-              <Link
-                href={`/bills/${bill.id}/contact?from=${FROM_CONTACT}`}
-                onClick={(e) => {
-                  if (!isModifiedClick(e)) setNavigating(true);
-                }}
-              >
-                {navigating ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Landmark className="mr-1.5 h-3.5 w-3.5" />
-                )}
-                {pending ? 'Contact' : 'Contact again'}
-                {!navigating && <ArrowRight className="ml-1 h-3.5 w-3.5" />}
-              </Link>
-            </Button>
-            <Button size="sm" variant="ghost" className="h-8" onClick={() => setLogOpen(true)}>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="relative z-10 -ml-2 h-7 px-2 text-xs"
+              onClick={() => setLogOpen(true)}
+            >
               <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
               Mark as contacted
             </Button>
+            <span className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-primary">
+              {navigating ? (
+                <>
+                  Opening…
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                </>
+              ) : (
+                <>
+                  {pending ? 'Contact' : 'Contact again'}
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                </>
+              )}
+            </span>
             <LogContactDialog
               open={logOpen}
               onOpenChange={setLogOpen}
               billId={bill.id}
               billNumber={bill.bill_number}
               stage={stage}
+              round={round}
               suggestedRecipients={stage === 'governor' || stage === 'intentToVeto' ? GOVERNOR_SUGGESTION : undefined}
               defaultMethod={stage === 'governor' || stage === 'intentToVeto' ? 'form' : 'email'}
             />
@@ -347,6 +374,7 @@ function ContactRow({ contact }: { contact: LegislatorContact }) {
         <span className="font-medium text-foreground">{contact.recipient}</span>
         {' · '}
         {CONTACT_METHOD_LABELS[contact.method]}
+        {contact.committee && <> · {roundLabel({ chamber: contact.chamber, committee: contact.committee })}</>}
         {' · '}
         {formatDate(contact.contactedAt)}
         {!contact.mine && contact.contactedBy && <> · by {contact.contactedBy}</>}

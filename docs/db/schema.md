@@ -420,6 +420,10 @@ Primary key `(bill_id, legislator_id)`. Backfilled by
 The outreach log behind the Contact Legislators tab: one row per legislator (or
 the Governor's office) a user reached out to about a bill. `tenant_id` records
 the org the user acted for, so teammates see each other's outreach.
+A `hearing` contact records the committee it asked (`chamber` + `committee`,
+like a testimony round), so a bill that moves to its next committee asks again;
+older rows and other stages leave both NULL and fall back to "contacted on or
+after the bill's latest status date".
 
 | Column        | Type                     | Notes                                                          |
 | ------------- | ------------------------ | -------------------------------------------------------------- |
@@ -431,6 +435,8 @@ the org the user acted for, so teammates see each other's outreach.
 | recipient     | text                     | who was contacted                                              |
 | method        | text (Generated)         | `email` (default) / `call` / `form` / `meeting` / `other`      |
 | note          | text \| null             |                                                                |
+| chamber       | text \| null             | `hearing` contacts only: `house` / `senate` hearing the bill (000042) |
+| committee     | text \| null             | `hearing` contacts only: the committee step asked about, joint referrals joined with `/` (`AGR/WAL`) |
 | contacted_at  | timestamptz (Generated)  |                                                                |
 
 ---

@@ -1,18 +1,18 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FileText, Landmark } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
-import { useTestimonies } from '@/hooks/use-testimonies';
-import { useContactOpportunities } from '@/hooks/use-contacts';
+import { useTestimonyOpportunities } from '@/hooks/use-testimony-opportunities';
 import { CONTACT_HREF, TESTIMONY_HREF } from '@/lib/take-action/routes';
 
 /**
  * Header tabs for Take Action — Testimony and Contact Legislators — styled
- * like the board's ViewToggle. Each badge counts that tab's to-dos: open
- * testimony drafts, and bills waiting on a contact. `compact` renders
- * icon-only tabs (counts kept, accessible labels) for the mobile header.
+ * like the board's ViewToggle. Testimony carries one badge: bills with a
+ * hearing still open to the public and no testimony started. `compact`
+ * renders icon-only tabs (count kept, accessible labels) for the mobile header.
  */
 export function TakeActionSubNav({
   compact = false,
@@ -22,25 +22,23 @@ export function TakeActionSubNav({
   className?: string;
 }) {
   const pathname = usePathname();
-  const { items } = useTestimonies();
-  const { toContact, ready } = useContactOpportunities();
+  // Minute clock so a hearing drops out of the count once it starts.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  const { needsTestimony, ready } = useTestimonyOpportunities(now);
 
-  const drafts = items === null ? null : items.filter((item) => item.submittedAt === null).length;
   const tabs = [
     {
       href: TESTIMONY_HREF,
       label: 'Testimony',
       icon: FileText,
-      count: drafts,
-      countLabel: (n: number) => `${n} draft${n === 1 ? '' : 's'}`,
+      count: ready ? needsTestimony : null,
+      countLabel: (n: number) => `${n} hearing${n === 1 ? '' : 's'} open with no testimony yet`,
     },
-    {
-      href: CONTACT_HREF,
-      label: 'Contact Legislators',
-      icon: Landmark,
-      count: ready ? toContact.length : null,
-      countLabel: (n: number) => `${n} bill${n === 1 ? '' : 's'} to contact`,
-    },
+    { href: CONTACT_HREF, label: 'Contact Legislators', icon: Landmark, count: null, countLabel: (n: number) => `${n}` },
   ];
 
   return (

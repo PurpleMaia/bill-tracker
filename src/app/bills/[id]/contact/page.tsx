@@ -49,6 +49,7 @@ import { BillReferencePanel } from '@/components/bills/bill-reference-panel';
 import { BillInfoFab } from '@/components/bills/bill-info-fab';
 import { FlowWalkthrough } from '@/components/tour/flow-walkthrough';
 import { CONTACT_WALKTHROUGH_KEY, REQUESTS_MATTER, contactWalkthrough, type ContactStage } from '@/lib/tour/flow-walkthroughs';
+import { contactRoundFor } from '@/lib/legislators/contact-stage';
 import { isEnacted } from '@/lib/bills/dead-bill';
 import { cn } from '@/lib/core/utils';
 import { RISE_IN, riseDelay } from '@/lib/core/motion';
@@ -374,6 +375,7 @@ export default function ContactLegislatorPage() {
               billId={bill.id}
               billNumber={bill.bill_number}
               stage={contactStage}
+              round={contactStage === 'hearing' ? contactRoundFor(bill) : null}
               suggestedRecipients={uniqueRecipients}
               defaultMethod={governorStage && governorStage !== 'vetoed' ? 'form' : 'email'}
             />
