@@ -595,6 +595,22 @@ to `scripts/backups/` first; archived rows only):
 
 The line parsing is in `src/lib/bills/status-lines.ts`.
 
+### Companion bills
+
+A measure is often introduced in both chambers as a companion pair (HB123 / SB456).
+Usually one advances and the other misses a deadline, so `bills.dead` (which is per
+bill number) is set on the stalled twin even while the measure keeps moving.
+
+`bill-scraper` saves each bill's Capitol companions into `bills.companions`
+(`[{bill_number, year}]`). `getLiveCompanions()` in `src/db/queries/companions.ts`,
+called from `getAdditionalBillData`, pairs each dead bill on a board with a live
+companion. Pairing is symmetric (either bill may list the other), because a stalled
+bill may never be re-scraped. The pure pairing is in `src/lib/bills/companions.ts`.
+The result rides on the client `Bill` as `companion`. When it's present, the card,
+spreadsheet and dialog show `CompanionChip` ("Moving as SB 456 · stage", or "Became
+law as …") instead of reading as failed. On own boards the chip also offers "Track
+SB 456". This is display only: `dead`, `bill_status` and `org_bills` are untouched.
+
 ### The in-app classifier
 
 `classifyStatusWithLLM` in `src/services/llm.ts` classifies a bill from its ten
@@ -714,6 +730,7 @@ calls to the query file.
 | Calendar | `components/calendar/` | `lib/calendar/bill-milestones.ts`, `lib/testimony/hearing-schedule.ts` | `calendar.ts` |
 | Community boards and embed | `components/boards/` | `lib/boards/` | `org-board.ts`, `tenants.ts` |
 | Tags | `components/tags/` | | `tags.ts` |
+| Companion bills | `components/kanban/companion-chip.tsx` | `lib/bills/companions.ts` | `companions.ts` |
 | Proposals | `hooks/bills/use-human-proposals.ts`, `components/kanban/temp-card.tsx` | `lib/auth/permissions.ts` | `proposals.ts` |
 | Org admin and assignment | `components/admin/`, `components/supervisor/` | `lib/auth/permissions.ts` | `admin.ts`, `bill-assignment.ts`, `access.ts` |
 | Navigation (tabs, header, mobile bar) | `components/main/`, section subnavs | `lib/take-action/routes.ts`, `lib/boards/board-routes.ts` | |
