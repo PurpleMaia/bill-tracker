@@ -203,6 +203,13 @@ export function CalendarView() {
         </ul>
 
         <div className={cn('min-w-0 space-y-6', RISE_IN)} style={riseDelay(1)}>
+          <p className="flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+            <span className="mt-0.5 shrink-0 rounded-full border border-current px-1.5 text-[10px] font-semibold uppercase leading-4 tracking-wide">
+              Beta
+            </span>
+            The calendar is still being tested. Dates may be missing or out of date, so confirm hearings on the Legislature&apos;s site.
+          </p>
+
           {isError && (
             <div role="alert" className="flex items-center justify-between rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm">
               Couldn&apos;t load milestone dates.

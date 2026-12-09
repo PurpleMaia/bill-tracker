@@ -4,8 +4,7 @@ import { useMemo, type ReactNode } from 'react';
 import type { BillDetails } from '@/types/legislation';
 import { deriveBriefingFacts } from '@/lib/bills/bill-briefing-facts';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { StageTrack } from '@/components/kanban/stage-track';
 import { PenLine, GitCompare, ScrollText, Phone, Clock, AlertTriangle, Landmark, Users, FileText } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
 import { Term } from '@/components/ui/term';
@@ -35,9 +34,6 @@ export function BillBriefing({
   today,
   dead,
   deadExplanation,
-  progressValue,
-  progressStages,
-  currentStageName,
   onNextStep,
   compact = false,
   description,
@@ -46,9 +42,6 @@ export function BillBriefing({
   today: string;
   dead: boolean;
   deadExplanation: DeadBillExplanation | null;
-  progressValue: number;
-  progressStages: string[];
-  currentStageName: string;
   onNextStep: (a: 'testimony' | 'diff' | 'reports' | 'contact') => void;
   /**
    * Preview for a bill the user hasn't tracked yet (opened from Find Bills):
@@ -81,20 +74,9 @@ export function BillBriefing({
 
       <div className="space-y-3">
       <SectionLabel>Where it&apos;s at</SectionLabel>
-      {/* Progress through the legislative pipeline */}
+      {/* Where the bill sits on the legislative path, section by section. */}
       <div data-bill-tour="stage" className="!mt-0">
-        <TooltipProvider delayDuration={100}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Progress value={progressValue} className="w-full h-1.5" />
-            </TooltipTrigger>
-            <TooltipContent><p>{currentStageName} ({Math.round(progressValue)}%)</p></TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-        <div className="hidden sm:flex justify-between text-xs text-muted-foreground mt-1">
-          {progressStages.map((s) => <span key={s}>{s}</span>)}
-        </div>
-        <div className="sm:hidden text-xs text-muted-foreground mt-1">{currentStageName}</div>
+        <StageTrack status={bill.current_bill_status} dead={dead} />
       </div>
 
       {(dead || enacted) && (

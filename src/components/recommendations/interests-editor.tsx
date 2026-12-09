@@ -83,7 +83,7 @@ export function InterestsEditor({ value, onChange, disabled }: InterestsEditorPr
                 'disabled:cursor-not-allowed disabled:opacity-50',
                 selected
                   ? 'border-transparent bg-primary text-primary-foreground'
-                  : 'bg-background text-foreground hover:bg-accent',
+                  : 'bg-background text-foreground hover:bg-accent hover:text-accent-foreground',
               )}
             >
               {topic.label}

@@ -8,10 +8,10 @@ import { useTrack } from '@/hooks/use-track';
 import { cn } from '@/lib/core/utils';
 
 const VIEW_META = {
-  kanban: { label: 'Kanban', Icon: KanbanSquareIcon },
-  spreadsheet: { label: 'Spreadsheet', Icon: Table },
-  calendar: { label: 'Calendar', Icon: CalendarDaysIcon },
-  admin: { label: 'Admin', Icon: Users2Icon },
+  kanban: { label: 'Kanban', Icon: KanbanSquareIcon, beta: false },
+  spreadsheet: { label: 'Spreadsheet', Icon: Table, beta: false },
+  calendar: { label: 'Calendar', Icon: CalendarDaysIcon, beta: true },
+  admin: { label: 'Admin', Icon: Users2Icon, beta: false },
 } as const;
 
 type ViewId = keyof typeof VIEW_META;
@@ -42,17 +42,23 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
     >
       <TabsList className="bg-secondary">
         {views.map((v) => {
-          const { label, Icon } = VIEW_META[v];
+          const { label, Icon, beta } = VIEW_META[v];
+          const viewName = `${label} view${beta ? ' (beta)' : ''}`;
           return (
             <TabsTrigger
               key={v}
               value={v}
-              aria-label={compact ? `${label} view` : undefined}
-              title={compact ? `${label} view` : undefined}
+              aria-label={compact ? viewName : undefined}
+              title={compact ? viewName : undefined}
               className="data-[state=active]:bg-primary data-[state=active]:text-white text-secondary-foreground"
             >
               <Icon className={cn('h-5 w-5', !compact && 'mr-2')} />
               {!compact && label}
+              {!compact && beta && (
+                <span className="ml-1.5 rounded-full border border-current px-1.5 text-[10px] font-semibold uppercase leading-4 tracking-wide opacity-80">
+                  Beta
+                </span>
+              )}
             </TabsTrigger>
           );
         })}

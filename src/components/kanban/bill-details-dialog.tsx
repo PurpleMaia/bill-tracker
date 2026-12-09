@@ -45,7 +45,6 @@ import { BillDescription } from './bill-description';
 import { BillBriefing } from './bill-briefing';
 import { explainDeadBill } from '@/lib/bills/dead-bill-explanation';
 import { VersionsReportsTab } from './versions-reports-tab';
-import { PROGRESS_STAGES, getProgressValue, getCurrentStageName } from '@/lib/bills/progress-stages';
 import { Term } from '@/components/ui/term';
 import { resolveDeadlineTerm, resolveCommitteeTerm } from '@/lib/glossary/resolvers';
 import { parseCommitteeCodes } from '@/lib/testimony/committees';
@@ -254,8 +253,6 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   const committeeCodes = parseCommitteeCodes(billForPanels.committee_assignment ?? null);
 
   const currentStatus = billDetails?.current_bill_status || bill.current_bill_status;
-  const progressValue = getProgressValue(currentStatus as BillStatus);
-  const currentStageName = getCurrentStageName(currentStatus as BillStatus);
   const isInternInAllBillsView = user?.role === 'user' && viewMode === 'all-bills';
   const canEditBill = !isInternInAllBillsView;
   const canSeeTracking = boardMode !== 'active-boards' && activeTenant?.orgRole === 'admin';
@@ -662,9 +659,6 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     today={today}
                     dead={bill.dead}
                     deadExplanation={deadExplanation}
-                    progressValue={progressValue}
-                    progressStages={PROGRESS_STAGES.map(s => s.shortName)}
-                    currentStageName={currentStageName}
                     compact={isPreview}
                     description={<BillDescription key={bill.id} text={billDetails?.description || bill.description} />}
                     onNextStep={(action) => {

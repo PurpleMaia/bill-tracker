@@ -989,7 +989,8 @@ automatically:
   indexes.
 - `src/lib/bills/dead-bill.ts`: `isPreCrossover` is a deny-list, so an unlisted
   late-stage status counts as pre-crossover. Also the minimum-status checks.
-- `src/lib/bills/progress-stages.ts`, `detailed-stages.ts`, `bill-standing.ts`.
+- `src/lib/bills/progress-stages.ts`, `stage-track.ts` (the dialog's sectioned
+  stage bar), `detailed-stages.ts`, `bill-standing.ts`.
 - `src/lib/testimony/testimony-round.ts`, `conferees.ts`.
 - `src/components/search/status-chip-classes.ts`,
   `src/components/kanban/kanban-column.tsx`, `kanban-board.tsx`.

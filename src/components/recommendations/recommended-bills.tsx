@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, ChevronUp, Info, LogIn, Pencil, RefreshCw, Target } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronUp, Info, LogIn, Pencil, RefreshCw } from 'lucide-react';
 import { LoginLink } from '@/components/auth/login-link';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -59,7 +59,7 @@ function reasonLine(bill: RecommendedBill): string {
 }
 
 /**
- * Recommended bills share one tinted surface and a target "For you" chip, so they
+ * Recommended bills share one tinted surface and a "For you" chip, so they
  * never read as part of the regular results list next to (or below) them.
  */
 const SURFACE = 'rounded-lg border border-primary/20 bg-primary/5';
@@ -73,8 +73,7 @@ export const SHOW_BUTTON =
 
 function ForYouChip() {
   return (
-    <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 text-xs font-medium text-primary">
-      <Target className="h-3 w-3" aria-hidden="true" />
+    <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-primary/10 px-2 text-xs font-medium text-primary">
       For you
     </span>
   );
@@ -143,11 +142,10 @@ function CompactRecommendation({
         </div>
 
         <p
-          className="mt-2 flex min-w-0 items-center gap-1 text-xs text-primary"
+          className="mt-2 truncate text-xs text-primary"
           title={`Recommended because it matched: ${summary}`}
         >
-          <Target className="h-3 w-3 shrink-0" aria-hidden="true" />
-          <span className="truncate">{summary}</span>
+          {summary}
         </p>
       </div>
 
@@ -212,8 +210,16 @@ interface RecommendedBillsProps {
 }
 
 export function RecommendedBills({ variant, onOpenBill, hidden = false, onHiddenChange }: RecommendedBillsProps) {
-  const { user, activeTenant } = useAuth();
+  const { user, activeTenant, preferences } = useAuth();
   const tenantId = activeTenant?.tenantId ?? null;
+  // Part of the query key, so saving new interests starts a fresh query (no
+  // cached data) and the skeleton shows while new matches load, instead of the
+  // old matches lingering until the refetch lands.
+  const interestsKey = [
+    ...(preferences?.interest_topics ?? []),
+    '|',
+    ...(preferences?.interest_keywords ?? []),
+  ].join('\n');
   const [pickerOpen, setPickerOpen] = useState(false);
   // Start of the visible set within the ranked pool; Refresh advances it.
   const [offset, setOffset] = useState(0);
@@ -255,10 +261,15 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
   const { data: recs, isLoading, isError, isFetching, refetch } = useQuery({
     // Keyed by org: which tracked bills are left out depends on the active org.
     // Invalidating ['recommendations'] still refreshes every org's entry.
-    queryKey: ['recommendations', tenantId],
+    queryKey: ['recommendations', tenantId, interestsKey],
     queryFn: () => data.recommendations.get({ tenantId }),
     enabled: !!user,
   });
+
+  // New interests mean a new ranked pool: start again from the top.
+  useEffect(() => {
+    setOffset(0);
+  }, [interestsKey]);
 
   const total = recs?.items.length ?? 0;
   // The panel lays out a full window and hides whatever doesn't fully fit, since
@@ -315,8 +326,7 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
   const collapsed = !isPanel && hidden;
   const header = collapsed ? (
     <div className="flex items-center">
-      <h2 className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate whitespace-nowrap text-sm font-semibold">
-        <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+      <h2 className="mr-1 min-w-0 flex-1 truncate whitespace-nowrap text-sm font-semibold">
         Recommended for you
       </h2>
       <Button
@@ -331,8 +341,7 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
     </div>
   ) : (
     <div className="mb-3 flex items-center">
-      <h2 className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate whitespace-nowrap text-sm font-semibold">
-        <Target className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+      <h2 className="mr-1 min-w-0 flex-1 truncate whitespace-nowrap text-sm font-semibold">
         Recommended for you
       </h2>
       <HowRecommendationsWork />
@@ -403,10 +412,7 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
           isPanel ? 'h-full justify-center px-2' : 'py-3',
         )}
       >
-        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Target className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <p className="mt-3 text-sm font-semibold">See bills that relate to you</p>
+        <p className="text-sm font-semibold">See bills that relate to you</p>
         <p className="mt-1 max-w-xs text-xs text-muted-foreground">
           Login, choose a few topics you care about, and we&apos;ll surface bills that relate to them.
         </p>
@@ -432,9 +438,11 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
     );
   } else if (isLoading || !recs) {
     body = (
-      <div className="space-y-2">
+      <div role="status" aria-live="polite" className="space-y-2">
+        <p className="text-xs text-muted-foreground">Finding bills for you…</p>
         <Skeleton className={isPanel ? 'h-20 w-full' : 'h-28 w-full'} />
         <Skeleton className={isPanel ? 'h-20 w-full' : 'h-28 w-full'} />
+        {isPanel && <Skeleton className="h-20 w-full" />}
       </div>
     );
   } else if (!recs.hasInterests || recs.items.length === 0) {
