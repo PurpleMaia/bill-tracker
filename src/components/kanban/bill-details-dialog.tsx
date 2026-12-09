@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTrack } from '@/hooks/use-track';
 import { sectionForPath } from '@/lib/analytics/paths';
-import { billActionHref } from '@/lib/bills/bill-dialog-url';
+import { billActionHref, withBillParam } from '@/lib/bills/bill-dialog-url';
 import type { Bill, BillStatus, BillDetails, StatusUpdate } from '@/types/legislation';
 import {
   Dialog,
@@ -20,6 +20,8 @@ import { FADE_IN } from '@/lib/core/motion';
 import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
+import { CompanionChip } from './companion-chip';
+import { hasLiveCompanion } from '@/lib/bills/companions';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMemo, useState } from 'react';
 import RefreshStatusesButton from '../scraper/scrape-updates-button';
@@ -432,6 +434,15 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 <SessionYearChip year={bill.year} />
                 {bill.dead && (
                   <Badge variant="destructive" className="text-xs h-5 text-white">Failed</Badge>
+                )}
+                {/* The bill number failed, but its companion carries the measure on. */}
+                {hasLiveCompanion(bill) && (
+                  <CompanionChip
+                    bill={bill}
+                    onOpenCompanion={() => {
+                      if (bill.companion) router.push(withBillParam(window.location.search, bill.companion.id));
+                    }}
+                  />
                 )}
                 {/* Badge is a DIRECT flex child, with the term trigger inside it —
                     wrapping the badge in the trigger introduced an inline,

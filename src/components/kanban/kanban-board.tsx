@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { hasLiveCompanion } from '@/lib/bills/companions';
 import type { Bill, BillStatus, TempBill } from '@/types/legislation';
 import { KANBAN_COLUMNS, COLUMN_TITLES, SIMPLIFIED_COLUMNS, STATUS_TO_SIMPLIFIED } from '@/lib/bills/kanban-columns';
 import { ScrollBar } from '@/components/ui/scroll-area';
@@ -31,11 +32,13 @@ interface KanbanBoardProps {
   orgTestimonyBillIds?: Set<string>;
   trackedBillIds?: Set<string>;
   onTrackForSelf?: (bill: Bill) => void;
+  /** Embed: companion chips link out to this URL instead of opening in-app. */
+  companionHref?: (billId: string) => string;
   /** Replaces opening the bill details dialog, e.g. the embed opens the bill in a new tab. */
   onCardClick?: (bill: Bill) => void;
 }
 
-export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, boardMode = 'own', orgTestimonyBillIds, trackedBillIds, onTrackForSelf, onCardClick }: KanbanBoardProps) {
+export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, boardMode = 'own', orgTestimonyBillIds, trackedBillIds, onTrackForSelf, companionHref, onCardClick }: KanbanBoardProps) {
   const { searchQuery, setSearchQuery, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, columnView, registerPhaseScroll } = useKanbanBoard();
   const { toast } = useToast();
   const { user, activeTenant } = useAuth();
@@ -56,6 +59,8 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   const [, setError] = useState<string | null>(null);
   const [draggingBillId, setDraggingBillId] = useState<string | null>(null);
   const { open: openBill } = useBillDialogParam();
+  const boardBillIds = useMemo(() => new Set(bills.map((b) => b.id)), [bills]);
+  const onTrackCompanion: ((bill: Bill) => Promise<void>) | undefined = undefined;
   const filteredBills = useMemo<Bill[] | null>(
     () => (searchQuery.trim() ? searchBillsLocal(bills, searchQuery) : null),
     [bills, searchQuery]
@@ -345,8 +350,11 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     // within each group, most recent status update first.
     Object.keys(grouped).forEach((status) => {
       grouped[status].sort((a, b) => {
-        // Primary: alive (dead === false) above dead.
-        if (a.dead !== b.dead) return Number(a.dead) - Number(b.dead);
+        // Primary: alive above dead. A dead bill whose companion is still
+        // moving counts as alive (its card doesn't read as failed).
+        const aFailed = a.dead && !hasLiveCompanion(a);
+        const bFailed = b.dead && !hasLiveCompanion(b);
+        if (aFailed !== bFailed) return Number(aFailed) - Number(bFailed);
 
         const getLatestUpdateDate = (bill: Bill): number => {
           if (bill.latest_update && bill.latest_update.date) {
@@ -631,6 +639,9 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                       orgTestimonyBillIds={orgTestimonyBillIds}
                       trackedBillIds={trackedBillIds}
                       onTrackForSelf={onTrackForSelf}
+                      boardBillIds={boardBillIds}
+                      onTrackCompanion={onTrackCompanion}
+                      companionHref={companionHref}
                       highlightedBillId={highlightedBillId}
                     />
                   </div>
@@ -696,6 +707,9 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                             orgTestimonyBillIds={orgTestimonyBillIds}
                             trackedBillIds={trackedBillIds}
                             onTrackForSelf={onTrackForSelf}
+                            boardBillIds={boardBillIds}
+                            onTrackCompanion={onTrackCompanion}
+                            companionHref={companionHref}
                             highlightedBillId={highlightedBillId}
                           >
                             {provided.placeholder}
