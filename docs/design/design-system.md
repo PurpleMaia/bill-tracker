@@ -1,25 +1,26 @@
 # Design system
 
 The UI keeps the original Food+ colours (warm cream, deep teal, olive, ochre,
-coral) and restyles the components so they read as a civic record rather than
-a stock UI kit: square corners, hairlines, monospaced stamps, ink rules. The
+coral) and restyles the components so they feel calm and approachable rather than
+like a stock UI kit: soft 8–10px corners, white cards with a faint shadow,
+pill status chips and pill column heads. The
 component reference, with live previews, is the Design System artifact at
 https://claude.ai/artifact/91Pry4m3geBtCG91Vdc5tB. This page records the rules
 and where each one lives in the code.
 
 ## Principles
 
-1. **Paper, not glass.** Flat surfaces edged with hairlines, square 4px
-   corners. Nothing at rest has a shadow; no gradients, blur or glow.
+1. **Light and calm, not bubbly.** White cards with a hairline and a faint
+   1px shadow, 8–10px corners. No gradients, blur or glow.
 2. **Three voices of type.** Libre Franklin (`font-display`, bold) for page
    titles, dialog titles, column step names and bill headlines; Atkinson
    Hyperlegible Next (`font-sans`, the default) for the interface; IBM Plex
    Mono (`font-mono`, `.docket`) for anything from the official record: bill
    numbers, committee codes, hearing times.
 3. **One action stands out.** The civic action on screen (testify, contact,
-   submit) uses `<Button variant="act">`: deep-teal fill, white bold text and
-   an ink ledge it presses onto. One per view.
-4. **Words carry status.** Every status stamp has a word; colour reinforces it.
+   submit) uses `<Button variant="act">`: solid deep-teal fill and bold white
+   text. One per view.
+4. **Words carry status.** Every status pill has a word; colour reinforces it.
 5. **Hawaiian spelled correctly.** Use the ʻokina (U+02BB) and kahakō; all three
    faces carry them in their `latin` subset, so nothing falls back.
 
@@ -49,21 +50,22 @@ The shadcn roles (`primary`, `secondary`, `muted`, `accent`, `destructive`,
 `ochre`, `coral`, `teal-light`) keep their original values. Tailwind's own
 greys are untouched.
 
-Radius: 4px (`rounded`, `-md`, `-lg`, and `-xl`/`-2xl`/`-3xl` collapse onto
-it); 2px `rounded-sm` for stamps; `rounded-full` only for avatars and counts.
-Shadow: `shadow-lift` only for something in the air (dragged card, menus,
-dialogs).
+Radius: 8px for controls (`rounded`, `-md`, `-lg`); 10px for cards and dialogs
+(`rounded-xl`; `-2xl`/`-3xl` collapse onto it); 18px for board columns;
+`rounded-full` for status pills, the bill-number pill, avatars and counts.
+Shadow: cards carry a faint 1px shadow; `shadow-lift` is only for something in
+the air (dragged card, menus, dialogs).
 
 ## Components in code
 
 | Pattern | Where |
 |---|---|
-| Button variants: `act` (teal with an ink ledge), `default` (teal), `outline`/`secondary`/`ghost` (quiet), `destructive` (lehua outline), `link` (underlined) | `src/components/ui/button.tsx` |
-| Stamp: Badge variants `hearing`, `info`, `passed`, `failed`; the card's `STAMP` class. Square, bordered, mono, uppercase | `src/components/ui/badge.tsx`, `src/components/kanban/kanban-card.tsx` |
+| Button variants: `act` (solid teal, bold), `default` (teal), `outline`/`secondary`/`ghost` (quiet), `destructive` (lehua outline), `link` (underlined) | `src/components/ui/button.tsx` |
+| Status pill: Badge variants `hearing`, `info`, `passed`, `failed`; the card's `STAMP` class. Rounded, borderless tint, sentence case | `src/components/ui/badge.tsx`, `src/components/kanban/kanban-card.tsx` |
 | Tabs: text on a hairline with a 3px ulu underline | `src/components/ui/tabs.tsx` |
 | Inputs: white with a 2px bottom border | `src/components/ui/input.tsx`, `textarea.tsx` |
-| Board column: phase tint, eyebrow + bold Franklin step name, mono count, 2px ink rule | `src/components/kanban/kanban-column.tsx`; phases from `getLegislativePhase`, `PHASE_LABELS`, `COLUMN_STEP_NAMES` in `src/lib/bills/kanban-columns.ts` |
-| Bill card: docket head with a dashed rule, bold Franklin headline, stamps | `src/components/kanban/kanban-card.tsx` |
+| Board column: phase tint, phase label in a white pill, bold Franklin step name, count in a white circle | `src/components/kanban/kanban-column.tsx`; phases from `getLegislativePhase`, `PHASE_LABELS`, `COLUMN_STEP_NAMES` in `src/lib/bills/kanban-columns.ts` |
+| Bill card: bill number in a teal pill, bold Franklin headline, status pills | `src/components/kanban/kanban-card.tsx` |
 | `.docket`, `.eyebrow` utility classes | `src/app/globals.css` |
 
 Board phase tints: first chamber `ulu-100`, crossover `sand`, conference
@@ -74,6 +76,6 @@ recommendation status chips use the same phases
 
 ## Avoid
 
-Inter/Geist/system-font-only UIs, display fonts without the ʻokina, rounded-xl
-"soft" cards, coloured left-border cards, gradient or sparkle "AI" badges,
-emoji in the interface, pill buttons, and more than one `act` button in view.
+Inter/Geist/system-font-only UIs, display fonts without the ʻokina, bubbly
+20px+ corners on cards, coloured left-border cards, gradient or sparkle "AI" badges,
+emoji in the interface, and more than one `act` button in view.

@@ -107,7 +107,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
           // laptop), 4 xl (laptop), 5 2xl (desktop). Phones show one centered
           // column 2.5rem narrower than the board, leaving a ~0.75rem stub of
           // each neighbour peeking in — the cue that the board scrolls sideways.
-          'flex h-full shrink-0 flex-col rounded-lg',
+          'flex h-full shrink-0 flex-col rounded-[18px]',
           'w-[calc(100vw-3.5rem)] sm:w-[calc((100vw-1.5rem)/2)] md:w-[calc((100vw-3rem)/2)]',
           'lg:w-[calc((100vw-4rem)/3)] xl:w-[calc((100vw-5rem)/4)] 2xl:w-[calc((100vw-6rem)/5)]',
           getColumnPhaseBg(columnId),
@@ -116,15 +116,17 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
         )}
         {...props}
       >
-        {/* Header — a newspaper column head: phase eyebrow over a short bold
-            step name, mono count, and a 2px ink rule anchoring the drop zone.
-            The official uppercase title stays available on hover and in the
-            "what does this mean" popover. */}
+        {/* Header: the phase as a small white pill over the step name in the
+            headline face, and the count in a white circle. The official
+            uppercase title stays available on hover and in the "what does
+            this mean" popover. */}
         <div className="px-3 pt-3">
-          <div className="flex items-end justify-between gap-2 border-b-2 border-foreground pb-2" title={title}>
+          <div className="flex items-center justify-between gap-2 pb-1" title={title}>
             <div className="min-w-0">
-              <span className="eyebrow block">{PHASE_LABELS[getLegislativePhase(columnId)]}</span>
-              <h2 className="mt-0.5 font-display text-lg font-bold leading-[22px] tracking-[-0.01em] text-foreground">
+              <span className="inline-block rounded-full bg-paper-raised/75 px-2 py-1 text-[11px] font-semibold leading-none text-ulu">
+                {PHASE_LABELS[getLegislativePhase(columnId)]}
+              </span>
+              <h2 className="mt-1.5 font-display text-lg font-extrabold leading-[22px] tracking-[-0.01em] text-foreground">
                 {getColumnStepName(columnId, title)}
               </h2>
             </div>
@@ -135,8 +137,8 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
                   Pending {pendingCount}
                 </span>
               )}
-              <span className="font-mono text-[13px] font-semibold text-muted-foreground" aria-label={`${bills.length} bills`}>
-                {String(bills.length).padStart(2, '0')}
+              <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-paper-raised px-1.5 text-[13px] font-semibold text-foreground" aria-label={`${bills.length} bills`}>
+                {bills.length}
               </span>
               {/* Tap/click to reveal what this stage means. */}
               <Popover>

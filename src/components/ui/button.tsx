@@ -10,9 +10,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-ulu-600",
-        // The one civic action in view (Testify, Contact, Submit): ʻalaea burnt-orange
-        // fill, white text, and an ink ledge it presses onto. One per screen.
-        act: "border-ink bg-alaea font-bold text-paper-raised hover:bg-alaea-700 shadow-[0_2px_0_hsl(var(--ink))] hover:translate-y-px hover:shadow-[0_1px_0_hsl(var(--ink))] active:translate-y-0.5 active:shadow-none disabled:shadow-none",
+        // The one civic action in view (Testify, Contact, Submit): solid
+        // `alaea` fill (deep teal), bold white text, no glow or gradient.
+        act: "border-alaea bg-alaea font-bold text-paper-raised hover:border-alaea-700 hover:bg-alaea-700 active:translate-y-px",
         destructive:
           "border-lehua bg-paper-raised text-lehua hover:bg-lehua-100",
         outline:
