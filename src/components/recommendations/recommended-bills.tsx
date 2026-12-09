@@ -418,7 +418,7 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
         <p className="mt-1 max-w-xs text-xs text-muted-foreground">
           Login, choose a few topics you care about, and we&apos;ll surface bills that relate to them.
         </p>
-        <Button asChild size="sm" className="mt-4">
+        <Button asChild size="sm" variant="act" className="mt-4">
           <LoginLink>
             <LogIn className="h-4 w-4" aria-hidden="true" />
             Login

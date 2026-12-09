@@ -95,8 +95,10 @@ export default {
   				'100': 'hsl(var(--lehua-100))'
   			},
   			sand: 'hsl(var(--sand))',
+  			sky: 'hsl(var(--sky))',
   			uala: {
-  				'100': 'hsl(var(--uala-100))'
+				DEFAULT: 'hsl(var(--uala))',
+				'100': 'hsl(var(--uala-100))'
   			},
   			olive: {
   				DEFAULT: 'hsl(var(--olive))',

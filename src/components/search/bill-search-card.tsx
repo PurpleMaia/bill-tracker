@@ -162,7 +162,7 @@ function BillSearchCardComponent({
           */}
           <div className={cn(bill.dead && 'opacity-60 grayscale-[35%]')}>
           {/* Headline — the card's primary text, matching the board. */}
-          <h3 className="mt-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em]">
+          <h3 className="mt-2 font-display text-[17px] font-bold text-uala leading-[22px] tracking-[-0.01em]">
             {headline ? highlight(headline, query) : highlight(bill.bill_title, query)}
           </h3>
 

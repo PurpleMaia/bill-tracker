@@ -90,7 +90,7 @@ export function SearchIntro({
               type="button"
               onClick={() => onSuggestionClick(term)}
               className={cn(
-                'inline-flex h-7 items-center rounded-full bg-card px-3 text-xs font-semibold text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60',
+                'inline-flex h-7 items-center rounded-full bg-sky px-3 text-xs font-semibold text-primary transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60',
                 // After the base so tailwind-merge keeps `hidden` on phones.
                 !PHONE_SUGGESTIONS.has(term) && 'hidden sm:inline-flex',
               )}
