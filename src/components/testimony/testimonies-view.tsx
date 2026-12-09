@@ -581,7 +581,7 @@ function HearingBanner({ hearing, now }: { hearing: HearingHighlight; now: Date 
 /** Cards in a section — one per bill, however many hearing rounds it has. */
 /** One card per bill per writer (the user's own, or a teammate's). */
 function cardKey(item: TestimonyListItem): string {
-  return `${item.billId}|${item.mine ? '' : item.writtenBy}`;
+  return `${item.billId}|${item.authorId}`;
 }
 
 function cardCount(entries: DecoratedTestimony[]): number {

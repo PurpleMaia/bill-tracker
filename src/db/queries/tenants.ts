@@ -605,10 +605,29 @@ export async function acceptInviteForUser(
 }
 
 /**
+ * Whether the user has proven they own their email (verification link, or an
+ * OAuth provider's verified email). Registration signs a new account in before
+ * the email is verified, so anything found *by email* — rather than by a token
+ * that was emailed — must check this first.
+ */
+async function hasVerifiedEmail(userId: string): Promise<boolean> {
+  const row = await db
+    .selectFrom('user')
+    .select('email_verified')
+    .where('id', '=', userId)
+    .executeTakeFirst();
+  return row?.email_verified === true;
+}
+
+/**
  * Open invites addressed to the user's email for orgs they haven't joined yet,
- * newest first. The token is theirs to redeem: it was emailed to them.
+ * newest first. Only for a verified email: these tokens are found by address,
+ * so an unverified account registered with someone else's address must not
+ * see them. (The emailed link still works for anyone — holding it proves the
+ * mailbox.)
  */
 export async function listPendingInvitesForUser(user: { id: string; email: string }): Promise<PendingInvite[]> {
+  if (!(await hasVerifiedEmail(user.id))) return [];
   const rows = await db
     .selectFrom('invite_tokens as it')
     .innerJoin('tenants as t', 't.id', 'it.tenant_id')
@@ -640,8 +659,12 @@ export async function listPendingInvitesForUser(user: { id: string; email: strin
   return invites;
 }
 
-/** Declines an open invite addressed to the user. Returns false if there was none to decline. */
-export async function declineInviteForUser(token: string, user: { email: string }): Promise<boolean> {
+/**
+ * Declines an open invite addressed to the user. Returns false if there was
+ * none to decline, or the user's email isn't verified (see listPendingInvitesForUser).
+ */
+export async function declineInviteForUser(token: string, user: { id: string; email: string }): Promise<boolean> {
+  if (!(await hasVerifiedEmail(user.id))) return false;
   const row = await db
     .updateTable('invite_tokens')
     .set({ status: 'declined' })

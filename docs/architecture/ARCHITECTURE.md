@@ -469,8 +469,10 @@ lists what each kind of user can see and do.
    `db/queries/tenants.ts`). Re-opening an invite they already used lands them
    in the org too. Google sign-in from the register page still redeems the
    invite in the OAuth callback.
-5. Independently of the link, a signed-in user with an open invite to their
-   email sees it in the account menu (a dot on the avatar, Join / Decline) and
+5. Independently of the link, a signed-in user with a **verified** email and
+   an open invite to it sees it in the account menu (unverified accounts
+   don't: registration signs in before verification, so finding invites by
+   address needs proof of the mailbox) (a dot on the avatar, Join / Decline) and
    once per session as a toast (`hooks/use-pending-invites.tsx`,
    `data.auth.pendingInvites` / `declineInvite`). Declining sets the invite's
    status to `declined`.

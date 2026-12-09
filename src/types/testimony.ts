@@ -109,6 +109,8 @@ export interface TestimonyListItem extends TestimonyRoundFields {
   isCurrentRound: boolean;
   /** Label of the bill's current hearing round ("Senate · AGL"). */
   currentRoundLabel: string;
+  /** The org member who wrote it (stable key — names aren't unique). */
+  authorId: string;
   /** Display name of the org member who wrote it. */
   writtenBy: string;
   /** The caller wrote it. */

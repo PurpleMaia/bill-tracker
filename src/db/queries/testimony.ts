@@ -599,6 +599,7 @@ async function listTestimonyItems(
       latestStatusText: latestByBillId[row.bill_id] ?? null,
       isCurrentRound: isCurrentRoundTestimony(round, current),
       currentRoundLabel: roundLabel(current),
+      authorId: row.user_id,
       writtenBy,
       mine,
       canEdit,
