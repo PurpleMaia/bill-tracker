@@ -3,7 +3,7 @@ import {
   normalizeCompanionNumber,
   parseCompanionRefs,
   isPair,
-  pickLiveCompanion,
+  pickCompanion,
   hasLiveCompanion,
   companionHeadline,
   reverseLookupProbe,
@@ -73,32 +73,38 @@ describe('isPair', () => {
   });
 });
 
-describe('pickLiveCompanion', () => {
-  it('returns null when every candidate is dead', () => {
-    expect(pickLiveCompanion(deadHB, [cand({ id: 'sb', bill_number: 'SB456', dead: true })])).toBeNull();
+describe('pickCompanion', () => {
+  it('returns a dead companion when no live one exists (both twins failed)', () => {
+    expect(pickCompanion(deadHB, [cand({ id: 'sb', bill_number: 'SB456', dead: true })])?.id).toBe('sb');
+  });
+  it('prefers a live companion over a further-along dead one', () => {
+    const hb = cand({ id: 'hb', bill_number: 'HB123', dead: true, companions: [{ bill_number: 'SB456', year: 2025 }, { bill_number: 'SB789', year: 2025 }] });
+    const deadLate = cand({ id: 'd', bill_number: 'SB456', dead: true, bill_status: 'conferencePassed' });
+    const liveEarly = cand({ id: 'l', bill_number: 'SB789', bill_status: 'introduced' });
+    expect(pickCompanion(hb, [deadLate, liveEarly])?.id).toBe('l');
   });
   it('prefers non-archived over archived', () => {
     const archived = cand({ id: 'a', bill_number: 'SB456', archived: true, bill_status: 'conferencePassed' });
     const hb = cand({ id: 'hb', bill_number: 'HB123', dead: true, companions: [{ bill_number: 'SB456', year: 2025 }, { bill_number: 'SB789', year: 2025 }] });
     const live = cand({ id: 'b', bill_number: 'SB789', bill_status: 'introduced' });
-    expect(pickLiveCompanion(hb, [archived, live])?.id).toBe('b');
+    expect(pickCompanion(hb, [archived, live])?.id).toBe('b');
   });
   it('picks the furthest-along live companion', () => {
     const hb = cand({ id: 'hb', bill_number: 'HB123', dead: true, companions: [{ bill_number: 'SB456', year: 2025 }, { bill_number: 'SB789', year: 2025 }] });
     const early = cand({ id: 'e', bill_number: 'SB456', bill_status: 'introduced' });
     const late = cand({ id: 'l', bill_number: 'SB789', bill_status: 'conferencePassed' });
-    expect(pickLiveCompanion(hb, [early, late])?.id).toBe('l');
+    expect(pickCompanion(hb, [early, late])?.id).toBe('l');
   });
   it('returns an archived enacted companion when it is the only live one', () => {
     const law = cand({ id: 'law', bill_number: 'SB456', archived: true, bill_status: 'governorSigns' });
-    expect(pickLiveCompanion(deadHB, [law])?.id).toBe('law');
+    expect(pickCompanion(deadHB, [law])?.id).toBe('law');
   });
   it('ignores candidates that are not a pair', () => {
-    expect(pickLiveCompanion(deadHB, [cand({ id: 'z', bill_number: 'SB999' })])).toBeNull();
+    expect(pickCompanion(deadHB, [cand({ id: 'z', bill_number: 'SB999' })])).toBeNull();
   });
   it('does not throw on malformed companions', () => {
     const bad = cand({ id: 'hb', bill_number: 'HB123', dead: true, companions: { nope: true } });
-    expect(pickLiveCompanion(bad, [cand({ id: 'sb', bill_number: 'SB456' })])).toBeNull();
+    expect(pickCompanion(bad, [cand({ id: 'sb', bill_number: 'SB456' })])).toBeNull();
   });
 });
 
@@ -110,7 +116,7 @@ describe('statusRank', () => {
 });
 
 describe('companionHeadline', () => {
-  const base: BillCompanion = { id: 'sb', bill_number: 'SB456', year: 2025, status: 'scheduled2', enacted: false };
+  const base: BillCompanion = { id: 'sb', bill_number: 'SB456', year: 2025, status: 'scheduled2', enacted: false, dead: false };
   it('reads "Moving as" for a live companion', () => {
     expect(companionHeadline(base)).toBe('Moving as SB 456');
   });
@@ -120,11 +126,12 @@ describe('companionHeadline', () => {
 });
 
 describe('hasLiveCompanion', () => {
-  const c: BillCompanion = { id: 'sb', bill_number: 'SB456', year: 2025, status: 'introduced', enacted: false };
+  const c: BillCompanion = { id: 'sb', bill_number: 'SB456', year: 2025, status: 'introduced', enacted: false, dead: false };
   it('is true only for a dead bill with a companion', () => {
     expect(hasLiveCompanion({ dead: true, companion: c })).toBe(true);
     expect(hasLiveCompanion({ dead: false, companion: c })).toBe(false);
     expect(hasLiveCompanion({ dead: true, companion: null })).toBe(false);
+    expect(hasLiveCompanion({ dead: true, companion: { ...c, dead: true } })).toBe(false);
   });
 });
 
@@ -147,7 +154,7 @@ describe('suffixedNumberPattern', () => {
 });
 
 describe('syncCompanionStatus', () => {
-  const companion: BillCompanion = { id: 'sb', bill_number: 'SB456', year: 2025, status: 'scheduled1', enacted: false };
+  const companion: BillCompanion = { id: 'sb', bill_number: 'SB456', year: 2025, status: 'scheduled1', enacted: false, dead: false };
   const dead = { id: 'hb', dead: true, companion };
   it('uses the companion card status when the companion is on the board', () => {
     const out = syncCompanionStatus(dead, new Map([['sb', 'crossoverWaiting1']]));

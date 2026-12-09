@@ -60,15 +60,25 @@ export function isPair(a: CompanionCandidate, b: CompanionCandidate): boolean {
   return lists(a, b) || lists(b, a);
 }
 
-/** The best live companion of `dead`: not dead, non-archived first, then furthest along. */
-export function pickLiveCompanion(dead: CompanionCandidate, candidates: CompanionCandidate[]): CompanionCandidate | null {
-  const live = candidates.filter((c) => !c.dead && isPair(dead, c));
-  if (live.length === 0) return null;
-  live.sort(
-    (x, y) => Number(x.archived) - Number(y.archived) || statusRank(y.bill_status) - statusRank(x.bill_status),
+/**
+ * The companion to show for a dead bill: a live one if any (non-archived first, then
+ * furthest along); otherwise a dead one, so the card can say the twin failed too.
+ */
+export function pickCompanion(dead: CompanionCandidate, candidates: CompanionCandidate[]): CompanionCandidate | null {
+  const pairs = candidates.filter((c) => isPair(dead, c));
+  if (pairs.length === 0) return null;
+  pairs.sort(
+    (x, y) =>
+      Number(x.dead) - Number(y.dead) ||
+      Number(x.archived) - Number(y.archived) ||
+      statusRank(y.bill_status) - statusRank(x.bill_status),
   );
-  return live[0];
+  return pairs[0];
 }
+
+/** Plain-language explainer shown wherever a companion is mentioned. */
+export const COMPANION_EXPLAINER =
+  'Lawmakers often introduce the same proposal in both chambers at once: a House bill and a matching Senate bill, called companions. Usually only one of the pair keeps moving, so one can stop while the other carries the idea forward.';
 
 /**
  * LIKE pattern for draft-suffixed rows of a bare number ("SB1432" → "SB1432 %"), as
@@ -104,8 +114,9 @@ export function syncCompanionStatus<T extends { companion?: BillCompanion | null
   return { ...bill, companion: { ...c, status: live } };
 }
 
-export function hasLiveCompanion(bill: { dead: boolean; companion?: unknown }): boolean {
-  return bill.dead && !!bill.companion;
+/** A dead bill whose companion is still alive (or became law): shown in yellow, not as failed. */
+export function hasLiveCompanion(bill: { dead: boolean; companion?: { dead: boolean } | null }): boolean {
+  return bill.dead && !!bill.companion && !bill.companion.dead;
 }
 
 /** "SB456" → "SB 456". */

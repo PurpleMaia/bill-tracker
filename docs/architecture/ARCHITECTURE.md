@@ -602,14 +602,20 @@ Usually one advances and the other misses a deadline, so `bills.dead` (which is 
 bill number) is set on the stalled twin even while the measure keeps moving.
 
 `bill-scraper` saves each bill's Capitol companions into `bills.companions`
-(`[{bill_number, year}]`). `getLiveCompanions()` in `src/db/queries/companions.ts`,
-called from `getAdditionalBillData`, pairs each dead bill on a board with a live
-companion. Pairing is symmetric (either bill may list the other), because a stalled
-bill may never be re-scraped. The pure pairing is in `src/lib/bills/companions.ts`.
-The result rides on the client `Bill` as `companion`. When it's present, the card,
-spreadsheet and dialog show `CompanionChip` ("Moving as SB 456 · stage", or "Became
-law as …") instead of reading as failed. On own boards the chip also offers "Track
-SB 456". This is display only: `dead`, `bill_status` and `org_bills` are untouched.
+(`[{bill_number, year}]`; backfill with `npm run backfill:companions` there).
+`getCompanions()` in `src/db/queries/companions.ts`, called from
+`getAdditionalBillData` and `getBillDetails`, gives each dead bill its companion: a
+live one if any, else a dead one. Pairing is symmetric (either bill may list the
+other), because a stalled bill may never be re-scraped. The pure pairing is in
+`src/lib/bills/companions.ts`. The result rides on the client `Bill` as `companion`.
+
+- **Companion alive (or became law):** the card gets a yellow wash and `CompanionChip`,
+  a yellow "Moving as SB 456 | Info ›" pill, instead of the red Failed pill. Its popover
+  explains what a companion bill is, links to it, and on own boards offers "Track SB 456".
+- **Both twins dead:** the card stays Failed, and the Failed popover names the companion
+  and links to it.
+
+This is display only: `dead`, `bill_status` and `org_bills` are untouched.
 
 ### The in-app classifier
 

@@ -224,7 +224,9 @@ export function KanbanSpreadsheet() {
                 // its tag tint, so the state reads at a glance across the whole row.
                 // A dead bill whose companion is still moving isn't shown as failed.
                 const movingOn = hasLiveCompanion(bill);
-                const tintColor = bill.dead && !movingOn
+                const tintColor = movingOn
+                  ? '#8A6228' // ochre — failed, but its companion lives on
+                  : bill.dead
                   ? '#ef4444' // red-500 — failed
                   : isUrgent
                     ? '#eab308' // yellow-500 — deadline soon

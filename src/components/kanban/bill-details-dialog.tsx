@@ -20,7 +20,7 @@ import { FADE_IN } from '@/lib/core/motion';
 import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
-import { CompanionChip } from './companion-chip';
+import { CompanionChip, CompanionNote, spacedBillNumber } from './companion-chip';
 import { hasLiveCompanion } from '@/lib/bills/companions';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMemo, useState } from 'react';
@@ -163,6 +163,10 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   // extends Bill) so a search result still renders instead of returning null.
   const contextBill = useMemo(() => bills.find(b => b.id === shownId), [bills, shownId]);
   const bill = contextBill ?? billDetails;
+  const openCompanion = () => {
+    const id = bill?.companion?.id;
+    if (id) router.push(withBillParam(window.location.search, id));
+  };
 
   useEffect(() => {
     if (isOpen && billID) {
@@ -432,16 +436,14 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   {bill.bill_number}
                 </DialogTitle>
                 <SessionYearChip year={bill.year} />
-                {bill.dead && (
+                {/* Dead but its companion lives on: the yellow pill replaces "Failed". */}
+                {bill.dead && !hasLiveCompanion(bill) && (
                   <Badge variant="destructive" className="text-xs h-5 text-white">Failed</Badge>
                 )}
-                {/* The bill number failed, but its companion carries the measure on. */}
                 {hasLiveCompanion(bill) && (
                   <CompanionChip
                     bill={bill}
-                    onOpenCompanion={() => {
-                      if (bill.companion) router.push(withBillParam(window.location.search, bill.companion.id));
-                    }}
+                    onOpenCompanion={openCompanion}
                   />
                 )}
                 {/* Badge is a DIRECT flex child, with the term trigger inside it —
@@ -678,6 +680,16 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       else if (action === 'contact') goTo('contact');
                     }}
                   />
+
+                  {/* Both twins failed: still name the companion. */}
+                  {bill.dead && bill.companion?.dead && (
+                    <div className="space-y-2">
+                      <p className="text-sm leading-relaxed">
+                        Its companion, <span className="font-semibold">{spacedBillNumber(bill.companion.bill_number)}</span>, also stopped.
+                      </p>
+                      <CompanionNote companion={bill.companion} onOpenCompanion={openCompanion} />
+                    </div>
+                  )}
 
                   {/* Bill details */}
                   <div className="space-y-4">

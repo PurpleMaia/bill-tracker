@@ -157,6 +157,9 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     // A dead bill whose companion is still alive reads as "moving", not "Failed".
     const movingOn = hasLiveCompanion(bill);
     const showAsFailed = bill.dead && !movingOn;
+    const openCompanion = () => {
+      if (bill.companion) router.push(withBillParam(window.location.search, bill.companion.id));
+    };
 
     const canSeeTracking = activeTenant?.orgRole === 'admin';
     const trackedBy = bill.tracked_by ?? [];
@@ -353,6 +356,8 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 // translucent bg-destructive/5 would replace bg-card and blend
                 // with the olive column behind, reading yellow.
                 showAsFailed && "[background-image:linear-gradient(hsl(var(--destructive)/0.05),hsl(var(--destructive)/0.05))] border-destructive/20",
+                // Dead, but its companion lives on: a yellow wash instead of the red one.
+                movingOn && "[background-image:linear-gradient(hsl(var(--ochre)/0.07),hsl(var(--ochre)/0.07))] border-ochre/30",
                 // Keyboard-only focus ring: :focus-visible stays false for mouse
                 // clicks, so selecting a card with the mouse draws no border.
                 "outline-none focus-visible:ring-2 has-[:focus-visible]:ring-2 ring-ring ring-offset-2",
@@ -635,14 +640,15 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       <CompanionChip
                         bill={bill}
                         linkOutHref={companionHref && bill.companion ? companionHref(bill.companion.id) : undefined}
-                        onOpenCompanion={() => {
-                          if (bill.companion) router.push(withBillParam(window.location.search, bill.companion.id));
-                        }}
+                        onOpenCompanion={openCompanion}
                         onShowWhy={() => onCardClick(bill)}
                         onTrack={onTrackCompanion && !companionOnBoard ? () => onTrackCompanion(bill) : undefined}
                       />
                     ) : showAsFailed ? (
                       <FailedWhyPill
+                        companion={bill.companion}
+                        onOpenCompanion={openCompanion}
+                        companionHref={companionHref && bill.companion ? companionHref(bill.companion.id) : undefined}
                         billNumber={bill.bill_number}
                         year={bill.year}
                         billStatus={bill.current_bill_status}
@@ -878,7 +884,12 @@ const arePropsEqual = (prevProps: KanbanCardProps, nextProps: KanbanCardProps): 
   if (prev.description !== next.description) return false;
   if (prev.current_bill_status !== next.current_bill_status) return false;
   if (prev.dead !== next.dead) return false;
-  if (prev.companion?.id !== next.companion?.id || prev.companion?.status !== next.companion?.status) return false;
+  if (
+    prev.companion?.id !== next.companion?.id ||
+    prev.companion?.status !== next.companion?.status ||
+    prev.companion?.dead !== next.companion?.dead ||
+    prev.companion?.enacted !== next.companion?.enacted
+  ) return false;
   if (prev.committee_assignment !== next.committee_assignment) return false;
   if (prev.llm_suggested !== next.llm_suggested) return false;
   if (prev.llm_processing !== next.llm_processing) return false;

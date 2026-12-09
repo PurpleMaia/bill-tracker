@@ -15,7 +15,7 @@ import { db } from '@/db/kysely/client';
 import { StatusUpdates } from '@/db/types';
 import { Selectable, sql } from 'kysely';
 import { getBatchBillTags } from '@/db/queries/tags';
-import { getLiveCompanions } from '@/db/queries/companions';
+import { getCompanions } from '@/db/queries/companions';
 import { mapBillDataToBillClient, convertDataToBillShape, mapVersionRow, mapReportRow, toBillSearchResult } from '@/db/queries/bill-mappers';
 
 // ==============================================
@@ -269,7 +269,7 @@ export async function getAdditionalBillData(billIds: string[], includeTrackedBy:
   }
 
   // Live companions of dead bills (public data, so not gated on includeTrackedBy).
-  const companions = await getLiveCompanions(billIds, tenantId);
+  const companions = await getCompanions(billIds, tenantId);
 
   return { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses, companions };
 }
@@ -347,7 +347,7 @@ export async function getBillDetails(billId: string): Promise<BillDetails> {
       getStatusUpdatesForBill(billId),
       getBillVersionsAndReports(billId),
       // So a dead bill opened outside a board (e.g. Find Bills) still shows its live companion.
-      getLiveCompanions([billId]),
+      getCompanions([billId]),
     ]);
     console.log(`[BILL DETAILS] Found ${updates.length} status updates, ${versions.length} versions, ${reports.length} reports for bill ${billId.slice(0, 6)}`);
 

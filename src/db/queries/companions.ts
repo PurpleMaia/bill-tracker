@@ -6,22 +6,23 @@ import {
   ENACTED_STATUSES,
   normalizeCompanionNumber,
   parseCompanionRefs,
-  pickLiveCompanion,
+  pickCompanion,
   reverseLookupProbe,
   suffixedNumberPattern,
   type CompanionCandidate,
 } from '@/lib/bills/companions';
 
 /**
- * For the dead bills among `billIds`, the live companion each one has (keyed by the
- * dead bill's id). Pairing is symmetric — either bill's `companions` may list the
+ * For the dead bills among `billIds`, the companion each one has, keyed by the dead
+ * bill's id. A live companion is preferred; a dead one is returned when both twins
+ * failed, so the card can still name it. Pairing is symmetric — either bill's `companions` may list the
  * other — because a stalled bill may never be re-scraped, while its live twin is.
  *
  * Always a fixed number of queries (dead rows, candidates, org statuses), however
  * many bills a board holds. With `tenantId`, a companion the org tracks reports the
  * org's own status; otherwise its public `bill_status`.
  */
-export async function getLiveCompanions(
+export async function getCompanions(
   billIds: string[],
   tenantId?: string,
 ): Promise<Record<string, BillCompanion>> {
@@ -46,7 +47,6 @@ export async function getLiveCompanions(
   const candidates: CompanionCandidate[] = await db
     .selectFrom('bills')
     .select(['id', 'bill_number', 'year', 'dead', 'archived', 'bill_status', 'companions'])
-    .where('dead', '=', false)
     .where((eb) => {
       const ors = [];
       if (forwardNumbers.length > 0) ors.push(eb('bill_number', 'in', forwardNumbers));
@@ -60,8 +60,8 @@ export async function getLiveCompanions(
 
   const picked = new Map<string, CompanionCandidate>();
   for (const dead of deadRows) {
-    const live = pickLiveCompanion(dead, candidates);
-    if (live) picked.set(dead.id, live);
+    const companion = pickCompanion(dead, candidates);
+    if (companion) picked.set(dead.id, companion);
   }
   if (picked.size === 0) return {};
 
@@ -84,6 +84,7 @@ export async function getLiveCompanions(
       year: c.year,
       status: orgStatuses[c.id] ?? c.bill_status ?? '',
       enacted: ENACTED_STATUSES.includes(c.bill_status ?? ''),
+      dead: c.dead,
     };
   }
   return out;

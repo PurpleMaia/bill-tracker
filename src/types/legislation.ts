@@ -92,11 +92,11 @@ export interface Bill {
   tags?: Tag[];
   tracked_count?: number;
   tracked_by?: BillTracker[];
-  /** Set only on a dead bill whose companion (same measure, other chamber) is still alive. */
+  /** Set only on a dead bill that has a companion (same measure, other chamber); live one preferred. */
   companion?: BillCompanion | null;
 }
 
-/** The live companion of a dead bill, as shown on its card. */
+/** The companion of a dead bill, as shown on its card. */
 export interface BillCompanion {
   id: string;
   bill_number: string;
@@ -105,6 +105,8 @@ export interface BillCompanion {
   status: string;
   /** The companion became law (public status governorSigns / lawWithoutSignature). */
   enacted: boolean;
+  /** The companion failed too (both twins dead). */
+  dead: boolean;
 }
 
 export interface BillDetails extends Bill {
