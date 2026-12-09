@@ -43,7 +43,7 @@ export function AuthHeader() {
                 asChild
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 text-primary hover:bg-secondary hover:text-primary"
+                className="h-10 w-10 text-white hover:bg-white/15 hover:text-white"
               >
                 <Link href="/guide" aria-label="Guide">
                   <CircleHelp className="h-5 w-5" />
@@ -58,7 +58,7 @@ export function AuthHeader() {
                 asChild
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 text-primary hover:bg-secondary hover:text-primary"
+                className="h-10 w-10 text-white hover:bg-white/15 hover:text-white"
               >
                 <a href={FEEDBACK_FORM_URL} target="_blank" rel="noopener noreferrer" aria-label="Feedback (opens in new tab)">
                   <MessageSquareText className="h-5 w-5" />
