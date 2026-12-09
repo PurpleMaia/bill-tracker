@@ -4,6 +4,9 @@
 // Spec: docs/superpowers/specs/2026-07-28-ai-version-summaries-design.md
 
 import { describeVersionLabel } from '../versions/version-labels';
+// Re-exported so server code keeps one import site; client code imports
+// ./prompt-versions directly so the prompts stay out of the browser bundle.
+export { SUMMARY_PROMPT_VERSION, isVersionSummaryOutdated } from './prompt-versions';
 import {
   coalesceFragments,
   stripBoilerplate,
@@ -12,12 +15,11 @@ import {
 } from '../versions/version-diff';
 import type { VersionComparison, SectionDiff } from '../versions/version-diff';
 
-/** Bump when the bill-version prompt changes. Provenance only — NOT a cache key. */
-export const SUMMARY_PROMPT_VERSION = 'v1';
 /** Bump when the committee-report prompt changes. Provenance only. */
 export const REPORT_PROMPT_VERSION = 'v1';
-/** Bump when the diff prompt changes. Diff summaries are never persisted. */
+/** Bump when the diff prompt changes. Provenance only (version_diff_summaries). */
 export const DIFF_PROMPT_VERSION = 'v1';
+
 
 export const DOCUMENT_SYSTEM_PROMPT = [
   '# Hawaiʻi Bill Document Summarizer',
@@ -43,6 +45,9 @@ export const DOCUMENT_SYSTEM_PROMPT = [
   '  pipeline context to reach the word count.',
   '- Never invent section numbers, dollar amounts, dates, or agency names. Every',
   '  figure you state must appear in the text.',
+  '- One narrow exception: the "Key terms" list (section 8) may say in general',
+  '  terms what a named body or concept IS. Nowhere else may you add outside',
+  '  knowledge.',
   '',
   '## 3. Pipeline position (supplied, verified)',
   'The user turn gives you where this document sits in the legislative process —',
@@ -87,13 +92,26 @@ export const DOCUMENT_SYSTEM_PROMPT = [
   '  floor amendments are), say plainly what it does procedurally instead of',
   '  manufacturing an impact.',
   '',
+  '## 4a. Find the most significant changes first',
+  'Read EVERY section before writing. Bills often do several unrelated things,',
+  'and the first section is not necessarily the most important. Rank what the',
+  'text changes, most significant first:',
+  '  1. Money appropriated, moved, or taken away (with the amount).',
+  '  2. A body, program, fund, or position created, abolished, or restructured',
+  '     (membership, powers, who appoints).',
+  '  3. New requirements, bans, exemptions, or penalties.',
+  '  4. Definitions, reporting duties, effective dates, and procedure.',
+  'The headline and the first sentences of the summary must cover the top-ranked',
+  'changes. Do not lead with a minor change just because it comes first.',
+  '',
   '## 5. Then cover, if present',
   '1. Who it affects — agencies, industries, populations named in the text.',
   '2. Money: appropriations, fees, or funding sources, with amounts as written.',
   '3. Dates: when it would take effect, deadlines, when it would expire.',
   '',
   '## 6. Style — write for a smart reader who is not a lawyer',
-  '- 100–180 words. No preamble, no "This bill...", no restating the title.',
+  '- Summary: 100–180 words. No preamble, no "This bill...", no restating the',
+  '  title or the headline.',
   '- Short sentences. One idea each. Prefer the everyday word.',
   '- Translate jargon instead of expanding it. Say "takes effect July 1" not',
   '  "shall be effective upon July 1"; "money set aside" not "appropriation',
@@ -104,6 +122,9 @@ export const DOCUMENT_SYSTEM_PROMPT = [
   '  not "inspections would be conducted".',
   '- Use "would" for anything not yet law.',
   '- Prose, not bullets. No markdown headings.',
+  '- Bold (**like this**) the 2–4 short phrases a skimming reader most needs:',
+  '  amounts, who gains or loses something, bodies created or restructured, new',
+  '  requirements. Bold phrases, never whole sentences. No other formatting.',
   '- Neutral in judgment, concrete in substance.',
   '',
   '## 7. Section references',
@@ -121,8 +142,32 @@ export const DOCUMENT_SYSTEM_PROMPT = [
   '  specific figure, deadline, or exemption. Do not cite every sentence.',
   '',
   '## 8. Output',
-  'Return only the summary text. No title, no labels, no commentary. Do not add',
-  'a disclaimer — the interface displays one.',
+  'Return exactly these parts, in this order, and nothing else:',
+  '',
+  '1. One line starting with "Headline: " that names the 1–3 most significant',
+  '   changes (section 4a), most significant first, as short phrases separated',
+  '   by commas. At most 90 characters. Concrete: name the body, program, or',
+  '   group and what happens to it, with amounts. Shapes (placeholders only —',
+  '   never copy their wording):',
+  '     "Headline: <Body> restructured to <N> voting members, <Agency> to receive <$ amount>"',
+  '     "Headline: <Product> banned at <places>, fines up to <$ amount>"',
+  '   Same grounding rules as the summary: only what the text does, no judgment,',
+  '   no bill number, no "This bill". No period at the end. This line is shown as',
+  "   the bill's title on cards, so it must make sense on its own.",
+  '2. A blank line, then the summary text (sections 4–7), with bold phrases.',
+  '3. A blank line, then a line "Key terms:" followed by 0–3 lines of the form',
+  '   "- <Term>: <one plain sentence, at most 15 words, ending with a period>".',
+  '   Include only names and concepts that appear in the text and that a',
+  '   Hawaiʻi resident who is not a lawyer may not know (agencies, trusts, legal',
+  '   terms). Spell out acronyms in',
+  '   the term, e.g. "<ACRONYM> (<full name>)". Use the text\'s own definition',
+  '   when it gives one; otherwise say neutrally what the body or concept is —',
+  "   not its history, politics, or this bill's effect on it. If you are not sure",
+  '   what a term means, leave it out. If no term needs explaining, omit the',
+  '   "Key terms:" line entirely.',
+  '',
+  'No other titles, labels, or commentary. Do not add a disclaimer — the',
+  'interface displays one.',
 ].join('\n');
 
 export const REPORT_SYSTEM_PROMPT = [

@@ -60,6 +60,12 @@ describe('system prompts', () => {
     expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/pursuant to/);
   });
 
+  // parseVersionSummaryOutput reads this exact prefix off the first line.
+  it('the document prompt asks for a "Headline: " first line of at most 90 characters', () => {
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/One line starting with "Headline: "/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/At most 90 characters/);
+  });
+
   // The UI renders the disclaimer, so the model must not emit its own.
   it('both prompts tell the model not to add its own disclaimer', () => {
     expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Do not add\s+a disclaimer/);
@@ -405,5 +411,31 @@ describe('DIFF_SYSTEM_PROMPT — length discipline and stamp handling', () => {
     expect(DIFF_SYSTEM_PROMPT).toMatch(/"Effective <date> \(SD2\)" stamp/);
     expect(DIFF_SYSTEM_PROMPT).toMatch(/That is ONE change/);
     expect(DIFF_SYSTEM_PROMPT).toMatch(/never call it\s+"duplicated"/);
+  });
+});
+
+describe('isVersionSummaryOutdated', () => {
+  it('flags summaries from an older prompt or with no recorded prompt', async () => {
+    const { isVersionSummaryOutdated, SUMMARY_PROMPT_VERSION } = await import('@/lib/ai/summary-prompts');
+    expect(isVersionSummaryOutdated(SUMMARY_PROMPT_VERSION)).toBe(false);
+    expect(isVersionSummaryOutdated('v1')).toBe(true);
+    expect(isVersionSummaryOutdated(null)).toBe(true);
+  });
+});
+
+describe('document prompt v3 output', () => {
+  it('asks for a multi-change headline, bold key phrases, and key terms', () => {
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/1–3 most significant\s+changes/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/\*\*like this\*\*/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Key terms:/);
+  });
+});
+
+describe('document prompt key terms limits', () => {
+  it('caps key terms at 3 short sentences ending with a period', () => {
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/0–3 lines/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/at most 15 words, ending with a period/);
+    // Guards against a dropped comma silently joining two prompt lines.
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Include only names and concepts that appear/);
   });
 });

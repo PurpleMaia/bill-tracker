@@ -2,6 +2,7 @@ import { db } from '@/db/kysely/client';
 import { applyPreferenceDefaults } from '@/lib/core/preferences';
 import { normalizeInterests } from '@/lib/bills/recommendation-topics';
 import type { PreferencesPatch, UserPreferences } from '@/types/preferences';
+import { DEFAULT_AI_PREFERENCE, isAiPreference, type AiPreference } from '@/lib/ai/ai-preference';
 
 /**
  * Returns the user's preferences, applying defaults when no row exists.
@@ -11,7 +12,7 @@ export async function getUserPreferences(userId: string): Promise<UserPreference
   const row = await db
     .selectFrom('user_preferences')
     .select([
-      'ai_opt_in',
+      'ai_preference',
       'kanban_detailed_view',
       'interest_topics',
       'interest_keywords',
@@ -23,6 +24,9 @@ export async function getUserPreferences(userId: string): Promise<UserPreference
   if (!row) return applyPreferenceDefaults(null);
   return applyPreferenceDefaults({
     ...row,
+    // The column is CHECK-constrained, but a value this build doesn't know must
+    // still resolve to a valid position rather than leak through untyped.
+    ai_preference: isAiPreference(row.ai_preference) ? row.ai_preference : DEFAULT_AI_PREFERENCE,
     onboarded_at: row.onboarded_at ? new Date(row.onboarded_at).toISOString() : null,
   });
 }
@@ -38,13 +42,14 @@ export async function updateUserPreferences(
 ): Promise<UserPreferences> {
   // Whitelist the writable fields so callers can't inject arbitrary columns.
   const writable: {
-    ai_opt_in?: boolean;
+    ai_preference?: AiPreference;
     kanban_detailed_view?: boolean;
     interest_topics?: string[];
     interest_keywords?: string[];
     onboarded_at?: Date;
   } = {};
-  if (typeof patch.ai_opt_in === 'boolean') writable.ai_opt_in = patch.ai_opt_in;
+  // Only one of the three positions is accepted; anything else is ignored.
+  if (isAiPreference(patch.ai_preference)) writable.ai_preference = patch.ai_preference;
   if (typeof patch.kanban_detailed_view === 'boolean') {
     writable.kanban_detailed_view = patch.kanban_detailed_view;
   }
@@ -78,4 +83,14 @@ export async function updateUserPreferences(
     .execute();
 
   return getUserPreferences(userId);
+}
+
+/**
+ * The AI setting of whoever is viewing, for gating AI text on read paths.
+ * Null for a signed-out viewer, who is treated as view-only
+ * (see canViewAiSummaries).
+ */
+export async function getViewerAiPreference(userId: string | null | undefined): Promise<AiPreference | null> {
+  if (!userId) return null;
+  return (await getUserPreferences(userId)).ai_preference;
 }

@@ -8,6 +8,7 @@ import { Bills, StatusUpdates, BillVersions, CommitteeReports } from '@/db/types
 import { Selectable } from 'kysely';
 import { hasFinalVeto } from '@/lib/legislators/governor-contact';
 import { resolveContactCommitteeStep } from '@/lib/testimony/committees';
+import { pickLatestVersion } from '@/lib/bills/bill-headline';
 
 // ==============================================
 // BILL HELPER DATA MAPPING FUNCTIONS
@@ -22,6 +23,7 @@ export interface AdditionalBillData {
   orgBillStatuses?: Record<string, string>; // org-scoped bill statuses keyed by bill_id
   versions?: BillVersion[]; // For getBillDetails - direct versions array
   reports?: CommitteeReport[]; // For getBillDetails - direct reports array
+  aiHeadlines?: Record<string, string | null>; // latest version's AI headline keyed by bill_id
 }
 
 export function mapVersionRow(row: Selectable<BillVersions>): BillVersion {
@@ -32,10 +34,12 @@ export function mapVersionRow(row: Selectable<BillVersions>): BillVersion {
     pdfLink: row.pdf_link,
     originalText: row.original_text,
     aiSummary: row.ai_summary,
+    aiHeadline: row.ai_headline,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
     summaryGeneratedAt: row.summary_generated_at
       ? new Date(row.summary_generated_at).toISOString()
       : null,
+    summaryPromptVersion: row.summary_prompt_version,
   };
 }
 
@@ -68,7 +72,7 @@ interface BillData {
  */
 export async function mapBillDataToBillClient(billData: BillData): Promise<Map<string, Bill>> {
   const { bills, additionalData } = billData;
-  const { statusUpdates, tags, trackedBy, trackedCount } = additionalData;
+  const { statusUpdates, tags, trackedBy, trackedCount, aiHeadlines } = additionalData;
 
   const billObjects = new Map<string, Bill>();
 
@@ -81,6 +85,7 @@ export async function mapBillDataToBillClient(billData: BillData): Promise<Map<s
         tags,
         trackedBy,
         trackedCount,
+        aiHeadlines,
       });
       billObjects.set(row.id, bill);
     }
@@ -174,6 +179,12 @@ export async function convertDataToBillShape(
     }),
     introducer: bill.introducer ?? '',
     year: bill.year ?? null,
+    // Only the LATEST version's headline: an older draft's AI text must never
+    // stand in for the bill as it is now.
+    ai_headline:
+      additionalData?.aiHeadlines?.[bill.id] ??
+      pickLatestVersion(additionalData?.versions)?.aiHeadline ??
+      null,
 
     latest_update: updates[0] || null,
     final_veto: hasFinalVeto(updates),
@@ -210,6 +221,7 @@ export function toBillSearchResult(
   r: any,
   update: StatusUpdate | undefined,
   isTracked: boolean,
+  aiHeadline: string | null = null,
 ): BillSearchResult {
   return {
     id: r.id,
@@ -222,6 +234,7 @@ export function toBillSearchResult(
     bill_url: r.bill_url,
     updated_at: r.updated_at ? new Date(r.updated_at).toISOString() : null,
     nickname: r.nickname ?? null,
+    ai_headline: aiHeadline,
     committee_assignment: r.committee_assignment ?? null,
     latest_update: update
       ? {

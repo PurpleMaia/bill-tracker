@@ -57,6 +57,7 @@ export function BillVersionsPanel({
   selectedOlderId,
   selectedNewerId,
   onCompare,
+  onVersionSummarized,
 }: {
   billId: string;
   versions: BillVersion[];
@@ -64,6 +65,8 @@ export function BillVersionsPanel({
   selectedOlderId: string;
   selectedNewerId: string;
   onCompare: (olderId: string, newerId: string) => void;
+  /** Called after the viewer generates a version's summary (keeps the dialog and board card in sync). */
+  onVersionSummarized?: (versionId: string, summary: string, headline: string | null) => void;
 }) {
   const { groups, orphanReports } = useMemo(
     () => groupReportsByVersion(versions, reports),
@@ -120,6 +123,7 @@ export function BillVersionsPanel({
                     documentId={latestVersion.id}
                     existingSummary={latestVersion.aiSummary}
                     noun="version"
+                    onSummarized={(summary, headline) => onVersionSummarized?.(latestVersion.id, summary, headline)}
                   />
                 </div>
               )}

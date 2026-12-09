@@ -6,7 +6,11 @@
 // re-bill the corpus. Regeneration is explicit: clear ai_summary.
 
 import { db } from '@/db/kysely/client';
-import { SUMMARY_PROMPT_VERSION } from '@/lib/ai/summary-prompts';
+import {
+  SUMMARY_PROMPT_VERSION,
+  REPORT_PROMPT_VERSION,
+  DIFF_PROMPT_VERSION,
+} from '@/lib/ai/summary-prompts';
 
 export type SummaryTarget = 'version' | 'report';
 
@@ -20,6 +24,10 @@ export interface SummarySource {
   label: string;
   originalText: string | null;
   aiSummary: string | null;
+  /** Which prompt produced aiSummary (null when never summarized or unrecorded). */
+  promptVersion: string | null;
+  /** bill_versions.ai_headline; always null for reports. */
+  aiHeadline: string | null;
   /** bills.committee_assignment — the same field the status classifier uses. */
   committees: string | null;
   /** committee_reports.report_code (e.g. "HSCR65"); always null for versions. */
@@ -51,6 +59,7 @@ export async function getSummarySource(
       `${TABLE[target]}.label as label`,
       `${TABLE[target]}.original_text as originalText`,
       `${TABLE[target]}.ai_summary as aiSummary`,
+      `${TABLE[target]}.summary_prompt_version as promptVersion`,
       'bills.committee_assignment as committees',
     ])
     .where(`${TABLE[target]}.id`, '=', id)
@@ -72,33 +81,96 @@ export async function getSummarySource(
       .where('id', '=', id)
       .where('bill_id', '=', billId)
       .executeTakeFirst();
-    return { ...row, reportCode: codeRow?.report_code ?? null };
+    return { ...row, reportCode: codeRow?.report_code ?? null, aiHeadline: null };
   }
 
-  return { ...row, reportCode: null };
+  // ai_headline exists only on bill_versions; same scoping as above.
+  const headlineRow = await db
+    .selectFrom('bill_versions')
+    .select('ai_headline')
+    .where('id', '=', id)
+    .where('bill_id', '=', billId)
+    .executeTakeFirst();
+  return { ...row, reportCode: null, aiHeadline: headlineRow?.ai_headline ?? null };
 }
 
 /**
  * Persists a generated summary with its provenance. Scoped by bill_id to match
  * getSummarySource — the read is the authorization check, so the write must be
  * constrained identically or it reintroduces the id-guessing hole on the write
- * side.
+ * side. A version also stores its plain-language headline (null when the model
+ * returned none).
  */
 export async function saveSummary(
   target: SummaryTarget,
   billId: string,
   id: string,
   summary: string,
+  headline: string | null = null,
 ): Promise<void> {
+  const provenance = {
+    ai_summary: summary,
+    summary_generated_at: new Date(),
+  };
+  if (target === 'version') {
+    await db
+      .updateTable('bill_versions')
+      .set({ ...provenance, ai_headline: headline, summary_prompt_version: SUMMARY_PROMPT_VERSION })
+      .where('id', '=', id)
+      .where('bill_id', '=', billId)
+      .execute();
+    return;
+  }
   await db
-    .updateTable(TABLE[target])
-    .set({
-      ai_summary: summary,
-      summary_prompt_version: SUMMARY_PROMPT_VERSION,
-      summary_generated_at: new Date(),
-    })
+    .updateTable('committee_reports')
+    .set({ ...provenance, summary_prompt_version: REPORT_PROMPT_VERSION })
     .where('id', '=', id)
     .where('bill_id', '=', billId)
+    .execute();
+}
+
+// ---------------------------------------------------------------------------
+// Shared cache of "what changed between two versions" summaries. One generate
+// user pays for the inference; everyone allowed to see AI reads the row.
+// ---------------------------------------------------------------------------
+
+/** The cached summary of olderId → newerId on this bill, or null. */
+export async function getCachedDiffSummary(
+  billId: string,
+  olderId: string,
+  newerId: string,
+): Promise<string | null> {
+  const row = await db
+    .selectFrom('version_diff_summaries')
+    .select('ai_summary')
+    .where('bill_id', '=', billId)
+    .where('older_version_id', '=', olderId)
+    .where('newer_version_id', '=', newerId)
+    .executeTakeFirst();
+  return row?.ai_summary ?? null;
+}
+
+/**
+ * Stores a diff summary. Callers must first confirm both versions belong to
+ * billId (getVersionHtmlLinks does); the foreign keys only prove they exist.
+ * A concurrent generation of the same pair keeps the first row.
+ */
+export async function saveDiffSummary(
+  billId: string,
+  olderId: string,
+  newerId: string,
+  summary: string,
+): Promise<void> {
+  await db
+    .insertInto('version_diff_summaries')
+    .values({
+      bill_id: billId,
+      older_version_id: olderId,
+      newer_version_id: newerId,
+      ai_summary: summary,
+      summary_prompt_version: DIFF_PROMPT_VERSION,
+    })
+    .onConflict((oc) => oc.columns(['older_version_id', 'newer_version_id']).doNothing())
     .execute();
 }
 

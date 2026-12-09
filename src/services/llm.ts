@@ -421,17 +421,29 @@ const SUMMARY_TIMEOUT_MS = 90_000;
 
 /** Summaries run 25-180 words; this is generous headroom, not a target. */
 const SUMMARY_MAX_TOKENS = 700;
+/**
+ * Bill-version summaries (prompt v3) also carry a headline and a key-terms
+ * list, so they get more room. 900 cut off the key terms in practice.
+ */
+const VERSION_SUMMARY_MAX_TOKENS = 1400;
 
 /** The configured model, surfaced in the UI's provenance footer. */
 export async function getSummaryModelName(): Promise<string> {
   return process.env.VLLM || process.env.LLM || 'unknown';
 }
 
+/** Model output, and whether it stopped at the token ceiling (cut off). */
+export interface SummaryOutput {
+  text: string;
+  truncated: boolean;
+}
+
 async function runSummary(
   systemPrompt: string,
   userTurn: string,
   rateLimitKey: string,
-): Promise<string | null> {
+  maxTokens: number = SUMMARY_MAX_TOKENS,
+): Promise<SummaryOutput | null> {
   const rl = limitFixedWindow(rateLimitKey, SUMMARY_RATE_LIMIT.limit, SUMMARY_RATE_LIMIT.windowMs);
   if (!rl.ok) {
     console.warn('[LLM] summary rate limited', { rateLimitKey, retryAfterMs: retryAfterMs(rl.resetAt) });
@@ -456,15 +468,21 @@ async function runSummary(
         // Summaries are 25-180 words. Without a ceiling a confused model can
         // run for minutes and get killed by the gateway (observed: HTTP 524,
         // no body) instead of returning something usable.
-        max_tokens: SUMMARY_MAX_TOKENS,
+        max_tokens: maxTokens,
       },
       // Fail fast and locally rather than waiting for the upstream gateway to
       // drop the connection — a 524 arrives with no body and no useful error.
       { timeout: SUMMARY_TIMEOUT_MS },
     );
 
-    const text = response?.choices?.[0]?.message?.content?.trim();
-    return text ? text : null;
+    const choice = response?.choices?.[0];
+    const text = choice?.message?.content?.trim();
+    if (!text) return null;
+    // 'length' = the model hit max_tokens mid-answer. Report it rather than
+    // letting a cut-off summary be cached as if it were complete.
+    const truncated = choice?.finish_reason === 'length';
+    if (truncated) console.warn('[LLM] summary hit the token ceiling', { rateLimitKey, maxTokens });
+    return { text, truncated };
   } catch (error) {
     // A timeout is worth distinguishing: "try again" is bad advice when the
     // request will simply time out again. 524 is the gateway's own timeout.
@@ -488,14 +506,14 @@ export async function summarizeDocumentWithLLM(input: {
   committees: string | null;
   text: string;
   rateLimitKey: string;
-}): Promise<string | null> {
+}): Promise<SummaryOutput | null> {
   const userTurn = buildDocumentUserTurn({
     label: input.label,
     kind: input.kind,
     committees: input.committees,
     text: input.text,
   });
-  return runSummary(DOCUMENT_SYSTEM_PROMPT, userTurn, input.rateLimitKey);
+  return runSummary(DOCUMENT_SYSTEM_PROMPT, userTurn, input.rateLimitKey, VERSION_SUMMARY_MAX_TOKENS);
 }
 
 /**
@@ -518,7 +536,7 @@ export async function summarizeReportWithLLM(input: {
     versionLabel: input.versionLabel,
     text: input.text,
   });
-  return runSummary(REPORT_SYSTEM_PROMPT, userTurn, input.rateLimitKey);
+  return (await runSummary(REPORT_SYSTEM_PROMPT, userTurn, input.rateLimitKey))?.text ?? null;
 }
 
 export async function summarizeDiffWithLLM(input: {
@@ -530,5 +548,5 @@ export async function summarizeDiffWithLLM(input: {
     comparison: input.comparison,
     committees: input.committees,
   });
-  return runSummary(DIFF_SYSTEM_PROMPT, userTurn, input.rateLimitKey);
+  return (await runSummary(DIFF_SYSTEM_PROMPT, userTurn, input.rateLimitKey))?.text ?? null;
 }

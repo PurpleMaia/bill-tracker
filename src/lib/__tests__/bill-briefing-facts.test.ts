@@ -4,8 +4,8 @@ import type { BillDetails, BillVersion } from '@/types/legislation';
 
 const ver = (label: string): BillVersion => ({
   id: label, label, htmlLink: `https://x/${label}.htm`, pdfLink: null,
-  originalText: 'text', aiSummary: null, createdAt: null,
-  summaryGeneratedAt: null,
+  originalText: 'text', aiSummary: null, aiHeadline: null, createdAt: null,
+  summaryGeneratedAt: null, summaryPromptVersion: null,
 });
 
 const baseBill = (over: Partial<BillDetails> = {}): BillDetails => ({

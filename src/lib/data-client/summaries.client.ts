@@ -9,13 +9,14 @@ async function summarizeDocumentFetch(input: {
   target: SummaryTarget;
   billId: string;
   id: string;
+  refresh?: boolean;
 }): Promise<SummaryResult> {
   // The [id] segment carries the BILL id, which the server uses to scope the
   // document lookup — the document's own id goes in the body.
   const res = await fetch(`/api/bills/${input.billId}/summarize`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ target: input.target, id: input.id }),
+    body: JSON.stringify({ target: input.target, id: input.id, refresh: input.refresh === true }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

@@ -12,6 +12,8 @@ import {
   getSummarySource,
   saveSummary,
   getBillCommittees,
+  getCachedDiffSummary,
+  saveDiffSummary,
   type SummaryTarget,
 } from '@/db/queries/summaries';
 import { getVersionHtmlLinks } from '@/db/queries/bills-read';
@@ -24,27 +26,39 @@ import {
 } from '@/services/llm';
 import { compareVersionHtml } from '@/services/bill-diff';
 import { ApiError } from '@/lib/core/errors';
+import { canGenerateAiSummaries } from '@/lib/ai/ai-preference';
+import { parseVersionSummaryOutput } from '@/lib/bills/bill-headline';
+import { canRefreshVersionSummary, trimTruncatedSummary } from '@/lib/ai/summary-display';
 import type { SummaryResult } from '@/types/legislation';
 
-const AI_NOT_OPTED_IN = new ApiError(
+const AI_NOT_GENERATE = new ApiError(
   'AI_NOT_OPTED_IN',
   403,
-  'AI summaries are off for your account. Enable them in Settings.',
+  'Creating AI summaries is off for your account. Choose "Generate & view" in Settings.',
 );
 
-/** Reads consent from the DB. Never trust a client-supplied flag. */
-async function requireAiOptIn(): Promise<void> {
+/**
+ * Only users on "Generate & view" may trigger inference. Reads consent from the
+ * DB; never trust a client-supplied flag. ("View only" users read summaries
+ * others generated through the bill read paths, never through these actions.)
+ */
+async function requireAiGenerate(): Promise<void> {
   const { user } = await requireSession.fromAction();
   const prefs = await getUserPreferences(user.id);
-  if (prefs.ai_opt_in !== true) throw AI_NOT_OPTED_IN;
+  if (!canGenerateAiSummaries(prefs.ai_preference)) throw AI_NOT_GENERATE;
 }
 
 export async function summarizeDocumentAction(input: {
   target: SummaryTarget;
   billId: string;
   id: string;
+  /**
+   * Regenerate a bill-version summary made with an older prompt. Ignored for a
+   * current summary or a report, so it can never re-bill the same output.
+   */
+  refresh?: boolean;
 }): Promise<SummaryResult> {
-  await requireAiOptIn();
+  await requireAiGenerate();
 
   // billId scopes the lookup: the document id is client-supplied, and without
   // this a logged-in opted-in caller could summarize (and persist a summary
@@ -56,8 +70,15 @@ export async function summarizeDocumentAction(input: {
 
   const model = await getSummaryModelName();
 
-  // Cache hit: no inference, no tokens, no write.
-  if (source.aiSummary) return { summary: source.aiSummary, model };
+  // Cache hit: no inference, no tokens, no write. The one exception is an
+  // explicit refresh of a version summary from an older prompt.
+  const refreshing =
+    input.refresh === true &&
+    input.target === 'version' &&
+    canRefreshVersionSummary(source.aiSummary, source.promptVersion);
+  if (source.aiSummary && !refreshing) {
+    return { summary: source.aiSummary, model, headline: source.aiHeadline };
+  }
 
   if (!source.originalText || source.originalText.trim().length === 0) {
     throw new ApiError('NO_TEXT', 422, 'This document has no stored text to summarize.');
@@ -68,31 +89,48 @@ export async function summarizeDocumentAction(input: {
   // amended, deferred, who testified). Summarizing a report with the bill prompt
   // produced a description of the measure and buried the actions.
   const rateLimitKey = `llm:summary:${input.target}:${input.id}`;
-  const summary =
-    input.target === 'report'
-      ? await summarizeReportWithLLM({
-          label: source.label,
-          reportCode: source.reportCode,
-          // A report label embeds the version it belongs to, e.g.
-          // HB139_HD1_HSCR65 -> HB139_HD1.
-          versionLabel: parseVersionLabelFromReport(source.label),
-          text: source.originalText,
-          rateLimitKey,
-        })
-      : await summarizeDocumentWithLLM({
-          label: source.label,
-          kind: 'bill version',
-          committees: source.committees,
-          text: source.originalText,
-          rateLimitKey,
-        });
+  let headline: string | null = null;
+  let summary: string;
+  if (input.target === 'report') {
+    const raw = await summarizeReportWithLLM({
+      label: source.label,
+      reportCode: source.reportCode,
+      // A report label embeds the version it belongs to, e.g.
+      // HB139_HD1_HSCR65 -> HB139_HD1.
+      versionLabel: parseVersionLabelFromReport(source.label),
+      text: source.originalText,
+      rateLimitKey,
+    });
+    summary = raw?.trim() ?? '';
+  } else {
+    const out = await summarizeDocumentWithLLM({
+      label: source.label,
+      kind: 'bill version',
+      committees: source.committees,
+      text: source.originalText,
+      rateLimitKey,
+    });
+    // A version's output starts with a "Headline:" line (prompt v2+).
+    const parsed = out ? parseVersionSummaryOutput(out.text) : null;
+    headline = parsed?.headline ?? null;
+    // Never cache a cut-off answer as if it were complete: drop an unfinished
+    // trailing key term, and refuse a summary whose body was cut off.
+    summary = parsed ? (trimTruncatedSummary(parsed.summary) ?? '') : '';
+    if (out?.truncated && !summary) {
+      throw new ApiError(
+        'SUMMARY_FAILED',
+        502,
+        'The summary was cut off before it finished. Try again.',
+      );
+    }
+  }
 
   if (!summary) {
     throw new ApiError('SUMMARY_FAILED', 502, "Couldn't summarize this document. Try again.");
   }
 
-  await saveSummary(input.target, input.billId, input.id, summary);
-  return { summary, model };
+  await saveSummary(input.target, input.billId, input.id, summary, headline);
+  return { summary, model, headline };
 }
 
 export async function summarizeDiffAction(input: {
@@ -100,12 +138,16 @@ export async function summarizeDiffAction(input: {
   olderId: string;
   newerId: string;
 }): Promise<SummaryResult> {
-  await requireAiOptIn();
+  await requireAiGenerate();
 
-  // Diff summaries are never persisted (spec §2), so this recomputes the
-  // comparison every call. The input is small — changed fragments only.
+  // Scoped lookup first: it proves both versions belong to this bill before the
+  // shared cache is read or written.
   const { older, newer } = await getVersionHtmlLinks(input.billId, input.olderId, input.newerId);
   if (!older || !newer) throw new ApiError('NOT_FOUND', 404, 'Version not found.');
+
+  // Shared cache (version_diff_summaries): someone already paid for this pair.
+  const cached = await getCachedDiffSummary(input.billId, input.olderId, input.newerId);
+  if (cached) return { summary: cached, model: await getSummaryModelName() };
 
   const committees = await getBillCommittees(input.billId);
 
@@ -149,5 +191,6 @@ export async function summarizeDiffAction(input: {
     );
   }
 
+  await saveDiffSummary(input.billId, input.olderId, input.newerId, summary);
   return { summary, model: await getSummaryModelName() };
 }

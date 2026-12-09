@@ -21,7 +21,8 @@ import { usePathname } from 'next/navigation';
 import { BarChart3, Building2, CircleHelp, FileSpreadsheet, LogOut, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus } from 'lucide-react';
 import { FEEDBACK_FORM_URL } from '@/lib/core/feedback';
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
+import { OPEN_SETTINGS_EVENT, type OpenSettingsDetail } from '@/lib/core/settings-events';
 import { CreateOrgDialog } from './create-org-dialog';
 import { ExportCsvDialog } from '@/components/kanban/export-csv-dialog';
 import { SettingsDialog, type SettingsTab } from '@/components/settings/settings-dialog';
@@ -48,6 +49,20 @@ export function UserMenu() {
     setDropdownOpen(false);
     setTimeout(() => setSettingsTab(tab), 0);
   }, []);
+
+  // Other surfaces (e.g. a bill's "Turn on AI summaries" link) open Settings
+  // through an event, since this menu owns the dialog.
+  const [settingsFocus, setSettingsFocus] = useState<OpenSettingsDetail['focus']>(undefined);
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const detail = (e as CustomEvent<OpenSettingsDetail>).detail;
+      if (!detail) return;
+      setSettingsFocus(detail.focus);
+      openSettings(detail.tab);
+    };
+    window.addEventListener(OPEN_SETTINGS_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_SETTINGS_EVENT, onOpen);
+  }, [openSettings]);
 
   const openOrganization = useCallback((tab: OrganizationTab) => {
     setDropdownOpen(false);
@@ -255,7 +270,14 @@ export function UserMenu() {
         onOpenChange={setExportOpen}
         applyFiltersByDefault={pathname === '/tracker'}
       />
-      <SettingsDialog tab={settingsTab} onTabChange={setSettingsTab} />
+      <SettingsDialog
+        tab={settingsTab}
+        focus={settingsFocus}
+        onTabChange={(tab) => {
+          if (tab === null) setSettingsFocus(undefined);
+          setSettingsTab(tab);
+        }}
+      />
       <OrganizationDialog tab={orgTab} onTabChange={setOrgTab} />
     </>
   );
