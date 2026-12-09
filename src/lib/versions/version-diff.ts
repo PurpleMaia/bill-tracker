@@ -40,6 +40,12 @@ export interface VersionComparison {
   /** True when either parse dropped sections — the diff is not complete. */
   parseIncomplete: boolean;
   error: DiffError | null;
+  /**
+   * Shared AI summary of this comparison, when someone generated one and the
+   * viewer may see AI text. Attached by the compare transports, never by the
+   * diff itself.
+   */
+  cachedAiSummary?: string | null;
 }
 
 /** The subset of compareBillContent's output we depend on. */

@@ -83,6 +83,14 @@ export function ActiveFilterChips({ filters, onChange, onClear }: ActiveFilterCh
     });
   }
 
+  if (filters.aiSummarized) {
+    chips.push({
+      key: 'ai-summarized',
+      label: 'has AI summary',
+      onRemove: () => onChange({ ...filters, aiSummarized: false }),
+    });
+  }
+
   for (const stage of filters.stages) {
     chips.push({
       key: `stage-${stage}`,

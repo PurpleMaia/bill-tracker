@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { applyPreferenceDefaults, DEFAULT_PREFERENCES } from '@/lib/core/preferences';
+import type { UserPreferences } from '@/types/preferences';
 
 describe('applyPreferenceDefaults', () => {
   it('returns defaults for null', () => {
     expect(applyPreferenceDefaults(null)).toEqual({
-      ai_opt_in: false,
+      ai_preference: 'view',
       kanban_detailed_view: false,
       interest_topics: [],
       interest_keywords: [],
@@ -17,8 +18,8 @@ describe('applyPreferenceDefaults', () => {
   });
 
   it('fills missing fields from a partial row', () => {
-    expect(applyPreferenceDefaults({ ai_opt_in: true })).toEqual({
-      ai_opt_in: true,
+    expect(applyPreferenceDefaults({ ai_preference: 'generate' })).toEqual({
+      ai_preference: 'generate',
       kanban_detailed_view: false,
       interest_topics: [],
       interest_keywords: [],
@@ -27,8 +28,8 @@ describe('applyPreferenceDefaults', () => {
   });
 
   it('passes a full row through unchanged', () => {
-    const full = {
-      ai_opt_in: true,
+    const full: UserPreferences = {
+      ai_preference: 'generate',
       kanban_detailed_view: true,
       interest_topics: ['dairy'],
       interest_keywords: ['milk'],
@@ -45,8 +46,8 @@ describe('applyPreferenceDefaults', () => {
   });
 
   it('does not mutate the input', () => {
-    const input = { ai_opt_in: true };
+    const input = { ai_preference: 'generate' as const };
     applyPreferenceDefaults(input);
-    expect(input).toEqual({ ai_opt_in: true });
+    expect(input).toEqual({ ai_preference: 'generate' });
   });
 });

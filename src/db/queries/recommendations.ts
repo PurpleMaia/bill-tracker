@@ -1,7 +1,7 @@
 import { sql } from 'kysely';
 import { db } from '@/db/kysely/client';
 import { getUserPreferences } from '@/db/queries/user-preferences';
-import { getLatestStatusUpdates } from '@/db/queries/bills-read';
+import { getLatestStatusUpdates, getLatestVersionHeadlines } from '@/db/queries/bills-read';
 import { toBillSearchResult } from '@/db/queries/bill-mappers';
 import {
   buildInterestTerms,
@@ -114,9 +114,10 @@ export async function getRecommendedBills(
     .execute();
 
   const ids = rows.map((r) => r.id);
-  const [updates, notices] = await Promise.all([
+  const [updates, notices, headlines] = await Promise.all([
     getLatestStatusUpdates(ids),
     getHearingNotices(ids),
+    getLatestVersionHeadlines(ids),
   ]);
 
   const candidates = rows.map((r) => {
@@ -126,7 +127,7 @@ export async function getRecommendedBills(
       for (const label of labels) if (!matched.includes(label)) matched.push(label);
     });
     return {
-      ...toBillSearchResult(r, updates.get(r.id), false),
+      ...toBillSearchResult(r, updates.get(r.id), false, headlines[r.id] ?? null),
       matched,
       hearing_notices: notices.get(r.id) ?? [],
     };

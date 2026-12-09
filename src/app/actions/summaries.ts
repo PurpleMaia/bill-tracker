@@ -12,6 +12,8 @@ import {
   getSummarySource,
   saveSummary,
   getBillCommittees,
+  getCachedDiffSummary,
+  saveDiffSummary,
   type SummaryTarget,
 } from '@/db/queries/summaries';
 import { getVersionHtmlLinks } from '@/db/queries/bills-read';
@@ -24,27 +26,40 @@ import {
 } from '@/services/llm';
 import { compareVersionHtml } from '@/services/bill-diff';
 import { ApiError } from '@/lib/core/errors';
+import { AiServiceError, clipForLog } from '@/lib/ai/ai-errors';
+import { canGenerateAiSummaries } from '@/lib/ai/ai-preference';
+import { parseVersionSummaryOutput } from '@/lib/bills/bill-headline';
+import { canRefreshVersionSummary, trimTruncatedSummary } from '@/lib/ai/summary-display';
 import type { SummaryResult } from '@/types/legislation';
 
-const AI_NOT_OPTED_IN = new ApiError(
+const AI_NOT_GENERATE = new ApiError(
   'AI_NOT_OPTED_IN',
   403,
-  'AI summaries are off for your account. Enable them in Settings.',
+  'Creating AI summaries is off for your account. Choose "Generate & view" in Settings.',
 );
 
-/** Reads consent from the DB. Never trust a client-supplied flag. */
-async function requireAiOptIn(): Promise<void> {
+/**
+ * Only users on "Generate & view" may trigger inference. Reads consent from the
+ * DB; never trust a client-supplied flag. ("View only" users read summaries
+ * others generated through the bill read paths, never through these actions.)
+ */
+async function requireAiGenerate(): Promise<void> {
   const { user } = await requireSession.fromAction();
   const prefs = await getUserPreferences(user.id);
-  if (prefs.ai_opt_in !== true) throw AI_NOT_OPTED_IN;
+  if (!canGenerateAiSummaries(prefs.ai_preference)) throw AI_NOT_GENERATE;
 }
 
 export async function summarizeDocumentAction(input: {
   target: SummaryTarget;
   billId: string;
   id: string;
+  /**
+   * Regenerate a bill-version summary made with an older prompt. Ignored for a
+   * current summary or a report, so it can never re-bill the same output.
+   */
+  refresh?: boolean;
 }): Promise<SummaryResult> {
-  await requireAiOptIn();
+  await requireAiGenerate();
 
   // billId scopes the lookup: the document id is client-supplied, and without
   // this a logged-in opted-in caller could summarize (and persist a summary
@@ -56,8 +71,15 @@ export async function summarizeDocumentAction(input: {
 
   const model = await getSummaryModelName();
 
-  // Cache hit: no inference, no tokens, no write.
-  if (source.aiSummary) return { summary: source.aiSummary, model };
+  // Cache hit: no inference, no tokens, no write. The one exception is an
+  // explicit refresh of a version summary from an older prompt.
+  const refreshing =
+    input.refresh === true &&
+    input.target === 'version' &&
+    canRefreshVersionSummary(source.aiSummary, source.promptVersion);
+  if (source.aiSummary && !refreshing) {
+    return { summary: source.aiSummary, model, headline: source.aiHeadline };
+  }
 
   if (!source.originalText || source.originalText.trim().length === 0) {
     throw new ApiError('NO_TEXT', 422, 'This document has no stored text to summarize.');
@@ -68,31 +90,71 @@ export async function summarizeDocumentAction(input: {
   // amended, deferred, who testified). Summarizing a report with the bill prompt
   // produced a description of the measure and buried the actions.
   const rateLimitKey = `llm:summary:${input.target}:${input.id}`;
-  const summary =
-    input.target === 'report'
-      ? await summarizeReportWithLLM({
-          label: source.label,
-          reportCode: source.reportCode,
-          // A report label embeds the version it belongs to, e.g.
-          // HB139_HD1_HSCR65 -> HB139_HD1.
-          versionLabel: parseVersionLabelFromReport(source.label),
-          text: source.originalText,
-          rateLimitKey,
-        })
-      : await summarizeDocumentWithLLM({
-          label: source.label,
-          kind: 'bill version',
-          committees: source.committees,
-          text: source.originalText,
-          rateLimitKey,
-        });
-
-  if (!summary) {
-    throw new ApiError('SUMMARY_FAILED', 502, "Couldn't summarize this document. Try again.");
+  let headline: string | null = null;
+  let summary: string;
+  // What the model wrote, kept for the server log if it proves unusable.
+  let rawOutput: string | null = null;
+  if (input.target === 'report') {
+    const raw = await summarizeReportWithLLM({
+      label: source.label,
+      reportCode: source.reportCode,
+      // A report label embeds the version it belongs to, e.g.
+      // HB139_HD1_HSCR65 -> HB139_HD1.
+      versionLabel: parseVersionLabelFromReport(source.label),
+      text: source.originalText,
+      rateLimitKey,
+    });
+    summary = raw.trim();
+    if (!summary) rawOutput = raw;
+  } else {
+    const out = await summarizeDocumentWithLLM({
+      label: source.label,
+      kind: 'bill version',
+      committees: source.committees,
+      text: source.originalText,
+      rateLimitKey,
+    });
+    // A version's output starts with a "Headline:" line (prompt v2+).
+    rawOutput = out.text;
+    const parsed = parseVersionSummaryOutput(out.text);
+    headline = parsed.headline;
+    if (!headline) {
+      // Not fatal (the card falls back to the title), but worth seeing why.
+      console.warn('[LLM] version summary had no usable headline line', {
+        label: source.label,
+        output: clipForLog(out.text, 600),
+      });
+    }
+    // Never cache a cut-off answer as if it were complete: drop an unfinished
+    // trailing key term, and refuse a summary whose body was cut off.
+    summary = trimTruncatedSummary(parsed.summary) ?? '';
+    if (out.truncated && !summary) {
+      console.error('[LLM] version summary was cut off mid-body', {
+        label: source.label,
+        output: clipForLog(out.text),
+      });
+      throw new ApiError(
+        'SUMMARY_FAILED',
+        502,
+        'The summary was cut off before it finished. Try again.',
+      );
+    }
   }
 
-  await saveSummary(input.target, input.billId, input.id, summary);
-  return { summary, model };
+  // The model answered, but with nothing usable (e.g. only a "Headline:" line).
+  // Model-server failures never reach here: the LLM service throws a specific
+  // AiServiceError (unreachable, timed out, rate limited, ...) instead.
+  if (!summary) {
+    console.error('[LLM] answer contained no summary', {
+      target: input.target,
+      label: source.label,
+      output: clipForLog(rawOutput),
+    });
+    throw new ApiError('SUMMARY_FAILED', 502, "The AI's answer didn't contain a summary. Try again.");
+  }
+
+  await saveSummary(input.target, input.billId, input.id, summary, headline);
+  return { summary, model, headline };
 }
 
 export async function summarizeDiffAction(input: {
@@ -100,12 +162,16 @@ export async function summarizeDiffAction(input: {
   olderId: string;
   newerId: string;
 }): Promise<SummaryResult> {
-  await requireAiOptIn();
+  await requireAiGenerate();
 
-  // Diff summaries are never persisted (spec §2), so this recomputes the
-  // comparison every call. The input is small — changed fragments only.
+  // Scoped lookup first: it proves both versions belong to this bill before the
+  // shared cache is read or written.
   const { older, newer } = await getVersionHtmlLinks(input.billId, input.olderId, input.newerId);
   if (!older || !newer) throw new ApiError('NOT_FOUND', 404, 'Version not found.');
+
+  // Shared cache (version_diff_summaries): someone already paid for this pair.
+  const cached = await getCachedDiffSummary(input.billId, input.olderId, input.newerId);
+  if (cached) return { summary: cached, model: await getSummaryModelName() };
 
   const committees = await getBillCommittees(input.billId);
 
@@ -130,24 +196,26 @@ export async function summarizeDiffAction(input: {
     throw new ApiError('NO_DIFF', 422, 'These versions could not be compared, so there is nothing to summarize.');
   }
 
-  const summary = await summarizeDiffWithLLM({
-    comparison,
-    committees,
-    rateLimitKey: `llm:diff:${input.olderId}:${input.newerId}`,
-  });
-
-  if (!summary) {
-    // A large comparison is the usual cause here: the model runs past the
-    // gateway timeout and returns nothing. Suggest a smaller comparison rather
-    // than a retry that would time out the same way.
-    throw new ApiError(
-      'SUMMARY_FAILED',
-      502,
-      changedSections.length > 12
-        ? `Couldn't summarize ${changedSections.length} changed sections — that comparison is too large. Try two adjacent drafts instead.`
-        : "Couldn't summarize these changes. Try again.",
-    );
+  let summary: string;
+  try {
+    summary = await summarizeDiffWithLLM({
+      comparison,
+      committees,
+      rateLimitKey: `llm:diff:${input.olderId}:${input.newerId}`,
+    });
+  } catch (error) {
+    // A large comparison is the usual cause of a timeout here. Suggest a
+    // smaller comparison rather than a retry that would time out the same way.
+    if (error instanceof AiServiceError && error.reason === 'timeout' && changedSections.length > 12) {
+      throw new AiServiceError(
+        'timeout',
+        error.upstreamStatus,
+        `The AI server timed out on ${changedSections.length} changed sections — that comparison is too large. Try two adjacent drafts instead.`,
+      );
+    }
+    throw error;
   }
 
+  await saveDiffSummary(input.billId, input.olderId, input.newerId, summary);
   return { summary, model: await getSummaryModelName() };
 }

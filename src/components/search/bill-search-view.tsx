@@ -23,6 +23,7 @@ import { RecommendedBills, SHOW_BUTTON } from '@/components/recommendations/reco
 import { TrackButton } from './track-button';
 import { ScrollToTopButton } from '@/components/main/scroll-to-top-button';
 import { useBillSearch } from '@/hooks/use-bill-search';
+import { useAiPreference } from '@/hooks/use-ai-preference';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useTrack } from '@/hooks/use-track';
 import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
@@ -92,6 +93,11 @@ export function BillSearchView() {
     saveSearchFilters(filters);
   }, [hydrated, filters]);
   const { billId: openBillId, open: openBillDialog } = useBillDialogParam();
+  // "Has a plain-language summary" means nothing to someone who turned AI
+  // off (they never see summaries), so their saved filter is ignored, not lost.
+  const { canView: aiCanView } = useAiPreference();
+  const viewFilters = aiCanView || !filters.aiSummarized ? filters : { ...filters, aiSummarized: false };
+
   const {
     bills,
     totalCount,
@@ -103,7 +109,7 @@ export function BillSearchView() {
     hasNextPage,
     fetchNextPage,
     error,
-  } = useBillSearch(filters, activeTenant?.tenantId);
+  } = useBillSearch(viewFilters, activeTenant?.tenantId);
 
   // One bill_search event per distinct non-empty query, once its results have
   // landed (isFetching also covers the placeholder-data window, where
@@ -181,13 +187,14 @@ export function BillSearchView() {
     filters.trackedFilter,
     filters.introducerIds,
     filters.committees,
+    viewFilters.aiSummarized,
     filters.sort,
   ]);
 
   const hasQuery = filters.q.trim().length > 0;
   // Recommendations only on the untouched page; a search or filter means the
   // user is looking for something specific.
-  const showRecommendations = !hasQuery && activeFilterCount(filters) === 0;
+  const showRecommendations = !hasQuery && activeFilterCount(viewFilters) === 0;
   // Viewer collapsed the recommendations (remembered per browser).
   const [recsHidden, setRecsHidden] = useRecommendationsHidden();
   // Phones: Show pressed during a search/filter keeps it open until the page resets.
@@ -252,7 +259,7 @@ export function BillSearchView() {
       <aside className="sticky top-8 hidden w-60 shrink-0 xl:block" style={sideColumnStyle}>
         <div className="h-full min-h-0 overflow-y-auto pr-2">
           <SearchFilterRail
-            filters={filters}
+            filters={viewFilters}
             onChange={setFilters}
             onClear={handleClear}
             loggedIn={isLoggedIn}
@@ -345,7 +352,7 @@ export function BillSearchView() {
                 </Button>
               )}
               <SearchFiltersSheet
-                filters={filters}
+                filters={viewFilters}
                 onChange={setFilters}
                 onClear={handleClear}
                 loggedIn={isLoggedIn}
@@ -353,7 +360,7 @@ export function BillSearchView() {
             </div>
 
             <div className="empty:hidden [&:not(:empty)]:mt-2.5">
-              <ActiveFilterChips filters={filters} onChange={setFilters} onClear={handleClear} />
+              <ActiveFilterChips filters={viewFilters} onChange={setFilters} onClear={handleClear} />
             </div>
           </div>
 

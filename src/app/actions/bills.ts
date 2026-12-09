@@ -21,6 +21,15 @@ import {
   updateFoodStatusOrCreateBill,
 } from '@/db/queries/bills-write';
 import { compareVersionHtml } from '@/services/bill-diff';
+import { setUserBillNickname, userTracksBill } from '@/db/queries/bill-nicknames';
+import { normalizeNickname } from '@/lib/bills/nickname';
+import { uuidSchema } from '@/lib/auth/validators';
+import { ApiError } from '@/lib/core/errors';
+import {
+  applyViewerToBills,
+  applyViewerToBillDetails,
+  getVisibleDiffSummary,
+} from '@/db/queries/viewer-bill-fields';
 
 // ==============================================
 // BILLS — SERVER ACTION ARM
@@ -52,14 +61,17 @@ export async function getBillsAction(params: GetBillsParams): Promise<Bill[]> {
     await requireMembership.fromAction(tenantId);
   }
 
+  let bills: Bill[];
   if (user && viewMode === 'my-bills') {
-    return getUserTrackedBills(user.id, showArchived, true, tenantId);
+    bills = await getUserTrackedBills(user.id, showArchived, true, tenantId);
   } else if (user && tenantId) {
-    return getAllTrackedBills(showArchived, tenantId, true);
+    bills = await getAllTrackedBills(showArchived, tenantId, true);
   } else if (user) {
-    return getAllFoodRelatedBills(showArchived, true, tenantId);
+    bills = await getAllFoodRelatedBills(showArchived, true, tenantId);
+  } else {
+    bills = await getAllTrackedBills(showArchived);
   }
-  return getAllTrackedBills(showArchived);
+  return applyViewerToBills(bills, user?.id);
 }
 
 export interface UpdateBillStatusParams {
@@ -81,9 +93,13 @@ export async function updateBillStatusAction(params: UpdateBillStatusParams): Pr
   await updateBillStatus(billId, newStatus, tenantId, user.id);
 }
 
-/** Mirrors GET /api/bills/[id]. Public record, so no session required (as the route). */
+/**
+ * Mirrors GET /api/bills/[id]. Public record, so no session required (as the
+ * route); the session only decides whether AI summaries are included.
+ */
 export async function getBillDetailsAction(params: { billId: string }): Promise<BillDetails> {
-  return getBillDetails(params.billId);
+  const { user } = await optionalSession.fromAction();
+  return applyViewerToBillDetails(await getBillDetails(params.billId), user?.id);
 }
 
 /**
@@ -94,16 +110,20 @@ export async function compareVersionsAction(
   params: CompareVersionsParams,
 ): Promise<VersionComparison> {
   const { billId, olderId, newerId } = params;
-  await optionalSession.fromAction();
+  const { user } = await optionalSession.fromAction();
 
   const { older, newer } = await getVersionHtmlLinks(billId, olderId, newerId);
 
-  return compareVersionHtml({
+  const comparison = await compareVersionHtml({
     olderLabel: older?.label ?? 'older',
     newerLabel: newer?.label ?? 'newer',
     olderUrl: older?.htmlLink ?? null,
     newerUrl: newer?.htmlLink ?? null,
   });
+  // Only look up the shared summary once both ids are proven to be this bill's.
+  const cachedAiSummary =
+    older && newer ? await getVisibleDiffSummary(user?.id, billId, olderId, newerId) : null;
+  return { ...comparison, cachedAiSummary };
 }
 
 /**
@@ -114,7 +134,8 @@ export async function searchBillsAction(params: SearchBillsParams): Promise<Bill
   // Resolve the user from the session, never from params — mirrors the route so
   // the client can't spoof another user's tracked state through the action arm.
   const { user } = await optionalSession.fromAction();
-  return searchBills({ ...params, userId: user?.id ?? null });
+  const result = await searchBills({ ...params, userId: user?.id ?? null });
+  return { ...result, items: await applyViewerToBills(result.items, user?.id) };
 }
 
 /** Mirrors POST /api/bills/track. Requires a session; validates org membership. */
@@ -190,4 +211,29 @@ export async function findExistingBillByUrlAction(params: {
 }): Promise<BillDetails | null> {
   await requireAdmin.fromAction(params.tenantId);
   return findExistingBillByURL(params.billUrl);
+}
+
+export interface SetBillNicknameParams {
+  billId: string;
+  /** The new nickname; empty or null removes it. */
+  nickname: string | null;
+}
+
+/**
+ * Mirrors POST /api/bills/nickname. Sets the caller's own nickname for a bill
+ * they track (personal — no one else sees it). Returns the saved nickname, or
+ * null when it was removed.
+ */
+export async function setBillNicknameAction(params: SetBillNicknameParams): Promise<string | null> {
+  const { user } = await requireSession.fromAction();
+  if (!uuidSchema.safeParse(params?.billId).success) {
+    throw new ApiError('INVALID_INPUT', 400, 'Invalid bill.');
+  }
+  const parsed = normalizeNickname(params.nickname);
+  if (!parsed.ok) throw new ApiError('INVALID_INPUT', 400, parsed.error);
+  if (!(await userTracksBill(user.id, params.billId))) {
+    throw new ApiError('NOT_TRACKED', 403, 'Track this bill to give it a nickname.');
+  }
+  await setUserBillNickname(user.id, params.billId, parsed.value);
+  return parsed.value;
 }

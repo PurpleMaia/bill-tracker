@@ -109,8 +109,8 @@ export function TrackButton({
         title: result.tracked ? `${billNumber} tracked` : `${billNumber} was already tracked`,
         description: result.tracked
           ? activeTenant
-            ? `Added to ${activeTenant.name}'s board.`
-            : 'Added to your bills.'
+            ? `Added to ${activeTenant.name}'s board. Open it to give it your own nickname.`
+            : 'Added to your bills. Open it to give it your own nickname.'
           : undefined,
         // Either way the bill is on the board now — offer to jump to it.
         action: (

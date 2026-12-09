@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { optionalSession } from '@/lib/auth/auth-guards';
 import { searchBills } from '@/db/queries/bills-read';
+import { applyViewerToBills } from '@/db/queries/viewer-bill-fields';
 import { parseSearchParams, SEARCH_PAGE_SIZE } from '@/lib/bills/search-params';
 
 export async function GET(request: NextRequest) {
@@ -22,12 +23,15 @@ export async function GET(request: NextRequest) {
       userId: user?.id ?? null,
       tenantId,
     });
+    result.items = await applyViewerToBills(result.items, user?.id);
 
     return NextResponse.json(result, {
       status: 200,
-      // Private + short-lived: a hard remount reuses the browser cache without
-      // any shared cache ever holding a response.
-      headers: { 'Cache-Control': 'private, max-age=60' },
+      // No browser caching. React Query already caches results in the page;
+      // a browser-cached copy made its refetches (after an AI summary, a
+      // nickname or a track) return the OLD results for up to a minute, so a
+      // card kept its old title after the dialog closed.
+      headers: { 'Cache-Control': 'private, no-store' },
     });
   } catch (error: any) {
     if (error?.statusCode) {

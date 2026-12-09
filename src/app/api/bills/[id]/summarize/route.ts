@@ -23,7 +23,7 @@ export async function POST(
       return NextResponse.json({ error: 'Invalid request parameters.' }, { status: 400 });
     }
 
-    const result = await summarizeDocumentAction({ target, billId, id });
+    const result = await summarizeDocumentAction({ target, billId, id, refresh: body.refresh === true });
     return NextResponse.json(result);
   } catch (error: any) {
     if (error?.statusCode) {

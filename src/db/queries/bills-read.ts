@@ -15,6 +15,7 @@ import { db } from '@/db/kysely/client';
 import { StatusUpdates } from '@/db/types';
 import { Selectable, sql } from 'kysely';
 import { getBatchBillTags } from '@/db/queries/tags';
+import { pickLatestVersion } from '@/lib/bills/bill-headline';
 import { mapBillDataToBillClient, convertDataToBillShape, mapVersionRow, mapReportRow, toBillSearchResult } from '@/db/queries/bill-mappers';
 
 // ==============================================
@@ -214,7 +215,7 @@ export async function getUserTrackedBills(userId: string, showArchived: boolean 
 
     const billIds = bills.map(bill => bill.id);
     console.log(`[BILLS FETCH (USER)] Fetching status updates & tags for ${billIds.length} bills...`);
-    const { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses } = await getAdditionalBillData(billIds, includeTrackedBy, tenantId);
+    const { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses, aiHeadlines } = await getAdditionalBillData(billIds, includeTrackedBy, tenantId);
 
     const billObjects = await mapBillDataToBillClient({
       bills,
@@ -224,6 +225,7 @@ export async function getUserTrackedBills(userId: string, showArchived: boolean 
         trackedBy,
         trackedCount,
         orgBillStatuses,
+        aiHeadlines,
       }
     });
 
@@ -266,7 +268,36 @@ export async function getAdditionalBillData(billIds: string[], includeTrackedBy:
     }
   }
 
-  return { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses };
+  const aiHeadlines = await getLatestVersionHeadlines(billIds);
+
+  return { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses, aiHeadlines };
+}
+
+/**
+ * The AI headline of each bill's LATEST version (legislative order, full drafts
+ * only — see pickLatestVersion), keyed by bill_id. Null when the latest version
+ * has none, even if an older version does. Reads labels and headlines only, never
+ * version text.
+ */
+export async function getLatestVersionHeadlines(billIds: string[]): Promise<Record<string, string | null>> {
+  if (billIds.length === 0) return {};
+  const rows = await db
+    .selectFrom('bill_versions')
+    .select(['bill_id', 'label', 'ai_headline'])
+    .where('bill_id', 'in', billIds)
+    .execute();
+
+  const byBill = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const list = byBill.get(row.bill_id) ?? [];
+    list.push(row);
+    byBill.set(row.bill_id, list);
+  }
+  const headlines: Record<string, string | null> = {};
+  for (const [billId, versions] of byBill) {
+    headlines[billId] = pickLatestVersion(versions)?.ai_headline ?? null;
+  }
+  return headlines;
 }
 
 /**
@@ -620,6 +651,7 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
     stages,
     deadFilter,
     trackedFilter,
+    aiSummarized,
     cursor,
     limit = SEARCH_PAGE_SIZE,
     userId,
@@ -666,6 +698,12 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
     // logged-out request can never accidentally hide every bill.
     if (userId && trackedFilter === 'tracked') out = out.where(isTrackedExpr);
     if (userId && trackedFilter === 'untracked') out = out.where(sql<boolean>`not ${isTrackedExpr}`);
+    // Has a shared AI plain-language summary on any of its versions.
+    if (aiSummarized) {
+      out = out.where(
+        sql<boolean>`exists (select 1 from bill_versions bv where bv.bill_id = bills.id and bv.ai_summary is not null)`,
+      );
+    }
     // Introduced by ANY of the picked legislators.
     if (introducerIds.length) {
       out = out.where(
@@ -839,11 +877,16 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
   const hasMore = rows.length > limit;
   const page = hasMore ? rows.slice(0, limit) : rows;
 
-  // Latest status update per bill, for the card's activity line (one batched query).
-  const updateByBillId = await getLatestStatusUpdates(page.map((r: any) => r.id));
+  // Latest status update per bill, for the card's activity line, and the
+  // latest version's shared AI headline (one batched query each).
+  const pageIds = page.map((r: any) => r.id);
+  const [updateByBillId, headlines] = await Promise.all([
+    getLatestStatusUpdates(pageIds),
+    getLatestVersionHeadlines(pageIds),
+  ]);
 
   const items: BillSearchResult[] = page.map((r: any) =>
-    toBillSearchResult(r, updateByBillId.get(r.id), Boolean(r.is_tracked)),
+    toBillSearchResult(r, updateByBillId.get(r.id), Boolean(r.is_tracked), headlines[r.id] ?? null),
   );
 
   const last: any = page[page.length - 1];

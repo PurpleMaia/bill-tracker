@@ -7,10 +7,11 @@ import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { TrackButton } from './track-button';
 import {
   cn,
-  formatBillHeadline,
   formatBillStatusName,
   formatRelativeDate,
 } from '@/lib/core/utils';
+import { getCardHeadline } from '@/lib/bills/bill-headline';
+import { useAiPreference } from '@/hooks/use-ai-preference';
 import { parseCommittees } from '@/lib/bills/dead-bill';
 import { getStatusChipClasses } from './status-chip-classes';
 import type { BillSearchResult } from '@/types/legislation';
@@ -70,7 +71,10 @@ function BillSearchCardComponent({
   footer,
   badge,
 }: BillSearchCardProps) {
-  const headline = formatBillHeadline(bill);
+  const { canView: aiCanView } = useAiPreference();
+  // Same headline as the board card: nickname → the latest version's shared AI
+  // headline → the cleaned RELATING TO title.
+  const headline = getCardHeadline({ ...bill, ai_headline: aiCanView ? bill.ai_headline : null }).text;
   const committeeReferrals = bill.committee_assignment
     ? parseCommittees(bill.committee_assignment)
     : [];

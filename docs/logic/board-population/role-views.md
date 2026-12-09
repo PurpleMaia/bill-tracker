@@ -26,9 +26,11 @@ organization is `activeTenant` in `AuthContext`.
 | Search bills and open a bill | ✓ | ✓ | ✓ | ✓ | Public endpoints |
 | Browse public organization boards | ✓ | ✓ | ✓ | ✓ | Server: only tenants with `public_board` |
 | Track a bill | | ✓ (for themselves) | ✓ | ✓ | Server: `requireSession`, plus `requireMembership` when in an org |
+| Give a bill a personal nickname | | ✓ | ✓ | ✓ | Only for bills they track. Server: `setBillNicknameAction` (`requireSession` + `userTracksBill`) |
 | Follow a public organization | | ✓ | ✓ | ✓ | Server: `requireSession` |
 | Write testimony, log legislator contacts | | ✓ | ✓ | ✓ | Server: `requireSession`, plus `requireMembership` when in an org |
-| Turn on AI summaries | | ✓ | ✓ | ✓ | Server: `requireAiOptIn()` reads the saved preference |
+| See AI summaries others generated | ✓ | ✓ | ✓ | ✓ | Shared by default; hidden from users whose AI setting is `off` — the read paths leave AI text out (`db/queries/viewer-bill-fields.ts`) |
+| Generate AI summaries | | ✓ | ✓ | ✓ | Only with the AI setting on "Generate & view". Server: `requireAiGenerate()` reads the saved preference |
 | See the organization's bills ("All Bills") and tags | | | ✓ | ✓ | Server: `requireMembership` |
 | See an org's tags on its public board | ✓ | ✓ | ✓ | ✓ | Tags ride on the public board's bills (`getOrgBoardContents`). On another org's board, tags are display-only: no tag picker for the viewer's own org |
 | Apply tags to a bill | | | ✓ | ✓ | Server: `requireMembership` + `canApplyTags` (`permissions.ts`) in `updateBillTagsAction` / `POST api/bills/[id]/tags`. UI: `canApplyTags`, own-org boards only (`boardMode !== 'active-boards'`) |

@@ -10,8 +10,8 @@ import type { BillVersion, CommitteeReport } from '@/types/legislation';
 
 const v = (label: string): BillVersion => ({
   id: label, label, htmlLink: null, pdfLink: null,
-  originalText: null, aiSummary: null, createdAt: null,
-  summaryGeneratedAt: null,
+  originalText: null, aiSummary: null, aiHeadline: null, createdAt: null,
+  summaryGeneratedAt: null, summaryPromptVersion: null,
 });
 const r = (label: string, reportCode: string): CommitteeReport => ({
   id: label, label, reportCode, htmlLink: null, pdfLink: null,
@@ -215,7 +215,7 @@ describe('resolveComparisonOrder', () => {
 
 describe('latestReport', () => {
   const rep = (label: string, reportCode: string | null = null) =>
-    ({ id: label, label, reportCode, htmlLink: null, pdfLink: null, originalText: null, aiSummary: null, createdAt: null, summaryGeneratedAt: null });
+    ({ id: label, label, reportCode, htmlLink: null, pdfLink: null, originalText: null, aiSummary: null, aiHeadline: null, createdAt: null, summaryGeneratedAt: null });
   it('returns null for none', () => {
     expect(latestReport([])).toBeNull();
     expect(latestReport(undefined)).toBeNull();

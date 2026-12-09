@@ -25,9 +25,13 @@ export interface BillVersion {
   pdfLink: string | null;
   originalText: string | null;
   aiSummary: string | null;
+  /** Short plain-language headline generated with aiSummary (prompt v2+). */
+  aiHeadline: string | null;
   createdAt: string | null;
   /** When the stored AI summary was generated; null if never summarized. */
   summaryGeneratedAt: string | null;
+  /** Prompt version that produced aiSummary; an older one can be refreshed. */
+  summaryPromptVersion: string | null;
 }
 
 /**
@@ -85,6 +89,11 @@ export interface Bill {
    */
   committee_step?: string[] | null;
   introducer?: string;
+  /**
+   * AI headline of the bill's latest version, when someone generated one.
+   * Null (or absent) for viewers who turned AI off — the server omits it.
+   */
+  ai_headline?: string | null;
 
   // client side attributes
   latest_update: StatusUpdate | null;
@@ -110,6 +119,8 @@ export interface BillDetails extends Bill {
   updates: StatusUpdate[];
   versions: BillVersion[];
   reports: CommitteeReport[];
+  /** Whether the viewer tracks this bill (and so may give it a nickname). */
+  viewer_tracks?: boolean;
 }
 
 export interface BillTracker {
@@ -172,6 +183,8 @@ export interface CompareVersionsParams {
 export interface SummaryResult {
   summary: string;
   model: string;
+  /** Plain-language headline; versions only, null when none was produced. */
+  headline?: string | null;
 }
 
 /**
@@ -189,8 +202,10 @@ export interface BillSearchResult {
   dead: boolean;
   bill_url: string;
   updated_at: string | null;
-  /** Board-style headline source — formatBillHeadline prefers this over the title. */
+  /** The viewer's own nickname when they set one, else the bill's shared one. */
   nickname: string | null;
+  /** AI headline of the latest version; null for viewers who turned AI off. */
+  ai_headline?: string | null;
   /** Committee referral codes, for the card's committee chip. */
   committee_assignment: string | null;
   /** Most recent status update, fetched batched (one DISTINCT ON query per page). */

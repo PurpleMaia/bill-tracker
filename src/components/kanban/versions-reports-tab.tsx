@@ -21,10 +21,13 @@ export function VersionsReportsTab({
   billId,
   versions,
   reports,
+  onVersionSummarized,
 }: {
   billId: string;
   versions: BillVersion[];
   reports: CommitteeReport[];
+  /** Called after the viewer generates a version's summary (keeps the dialog and board card in sync). */
+  onVersionSummarized?: (versionId: string, summary: string, headline: string | null) => void;
 }) {
   const isMobile = useIsMobile();
   const ordered = useMemo(() => sortVersions(versions), [versions]);
@@ -68,12 +71,13 @@ export function VersionsReportsTab({
         selectedOlderId={olderId}
         selectedNewerId={newerId}
         onCompare={handleCompare}
+        onVersionSummarized={onVersionSummarized}
       />
     </div>
   );
 
   const compare = (
-    <div className="min-h-0 flex-1 overflow-auto px-4 pt-3 pb-4">
+    <div data-bill-tour="versions-compare" className="min-h-0 flex-1 overflow-auto px-4 pt-3 pb-4">
       <VersionCompare
         billId={billId}
         versions={versions}

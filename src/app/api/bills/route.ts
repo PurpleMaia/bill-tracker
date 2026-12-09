@@ -8,6 +8,7 @@ import {
   getUserTrackedBills,
 } from '@/db/queries/bills-read';
 import { trackBill } from '@/db/queries/bills-write';
+import { applyViewerToBills } from '@/db/queries/viewer-bill-fields';
 
 export async function GET(request: NextRequest) {
   try {
@@ -41,6 +42,7 @@ export async function GET(request: NextRequest) {
     } else { // Public view with no user = all food-related bills tracked by anyone in Food+
       bills = await getAllTrackedBills(showArchived);
     }
+    bills = await applyViewerToBills(bills, user?.id);
 
     return NextResponse.json({ bills }, { status: 200 });
   } catch (error: any) {

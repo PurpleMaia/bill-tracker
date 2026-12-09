@@ -18,6 +18,7 @@ import {
 } from '@/db/queries/tenants';
 import { getOrgTestimonyBillIds } from '@/db/queries/testimony';
 import { getAllTrackedBills, getUserTrackedBillIds } from '@/db/queries/bills-read';
+import { applyViewerToBills } from '@/db/queries/viewer-bill-fields';
 import { getOrgBoardContents, getOrgBoardInfo } from '@/db/queries/org-board';
 import type {
   GetBoardParams,
@@ -62,11 +63,12 @@ export async function unfollowOrgAction(params: FollowParams): Promise<void> {
 }
 
 export async function getBoardAction(params: GetBoardParams): Promise<Bill[]> {
-  await requireSession.fromAction();
+  const { user } = await requireSession.fromAction();
   const org = await getPublicTenant(params.tenantId);
   if (!org) throw new ApiError('BOARD_NOT_FOUND', 404, 'Board not found');
   // includeTrackedBy: false — person-tracking data never leaves the DB here.
-  return getAllTrackedBills(params.showArchived, params.tenantId, false);
+  const bills = await getAllTrackedBills(params.showArchived, params.tenantId, false);
+  return applyViewerToBills(bills, user.id);
 }
 
 // A public board needs no account: public_board means anyone can view it. No

@@ -3,13 +3,14 @@ import { requireSession } from '@/lib/auth/auth-guards';
 import { getPublicTenant } from '@/db/queries/tenants';
 import { getOrgTestimonyBillIds } from '@/db/queries/testimony';
 import { getAllTrackedBills } from '@/db/queries/bills-read';
+import { applyViewerToBills } from '@/db/queries/viewer-bill-fields';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ tenantId: string }> },
 ) {
   try {
-    await requireSession.fromRequest(request);
+    const { user } = await requireSession.fromRequest(request);
     const { tenantId } = await params;
     const { searchParams } = new URL(request.url);
     const showArchived = searchParams.get('showArchived') === 'true';
@@ -20,7 +21,7 @@ export async function GET(
       return NextResponse.json({ error: 'Board not found' }, { status: 404 });
     }
 
-    const bills = await getAllTrackedBills(showArchived, tenantId, false);
+    const bills = await applyViewerToBills(await getAllTrackedBills(showArchived, tenantId, false), user.id);
 
     if (wantTestimony) {
       const testimonyBillIds = await getOrgTestimonyBillIds(

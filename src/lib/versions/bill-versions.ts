@@ -74,7 +74,7 @@ export function parseVersionLabel(label: string): ParsedVersion {
  * comparison when two versions are otherwise indistinguishable, so ordering is
  * stable and deterministic.
  */
-export function sortVersions(versions: BillVersion[]): BillVersion[] {
+export function sortVersions<T extends { label: string }>(versions: T[]): T[] {
   // Defensive: callers may pass a bill that hasn't loaded its versions yet
   // (a plain Bill from the list has no `versions` field), so tolerate a
   // non-array rather than throwing "versions is not iterable".

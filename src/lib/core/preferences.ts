@@ -1,7 +1,8 @@
 import type { UserPreferences } from '@/types/preferences';
+import { DEFAULT_AI_PREFERENCE } from '@/lib/ai/ai-preference';
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
-  ai_opt_in: false,
+  ai_preference: DEFAULT_AI_PREFERENCE,
   kanban_detailed_view: false,
   interest_topics: [],
   interest_keywords: [],

@@ -12,6 +12,7 @@ import {
   buildDiffUserTurn,
 } from '@/lib/ai/summary-prompts';
 import type { VersionComparison } from '@/lib/versions/version-diff';
+import { AiServiceError, classifyAiError, clipForLog, describeUsage, readCompletion } from '@/lib/ai/ai-errors';
 
 const client = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
@@ -421,31 +422,44 @@ const SUMMARY_TIMEOUT_MS = 90_000;
 
 /** Summaries run 25-180 words; this is generous headroom, not a target. */
 const SUMMARY_MAX_TOKENS = 700;
+/**
+ * Bill-version summaries (prompt v3) also carry a headline and a key-terms
+ * list, so they get more room. 900 cut off the key terms in practice.
+ */
+const VERSION_SUMMARY_MAX_TOKENS = 1400;
 
 /** The configured model, surfaced in the UI's provenance footer. */
 export async function getSummaryModelName(): Promise<string> {
   return process.env.VLLM || process.env.LLM || 'unknown';
 }
 
+/** Model output, and whether it stopped at the token ceiling (cut off). */
+export interface SummaryOutput {
+  text: string;
+  truncated: boolean;
+}
+
 async function runSummary(
   systemPrompt: string,
   userTurn: string,
   rateLimitKey: string,
-): Promise<string | null> {
+  maxTokens: number = SUMMARY_MAX_TOKENS,
+): Promise<SummaryOutput> {
   const rl = limitFixedWindow(rateLimitKey, SUMMARY_RATE_LIMIT.limit, SUMMARY_RATE_LIMIT.windowMs);
   if (!rl.ok) {
     console.warn('[LLM] summary rate limited', { rateLimitKey, retryAfterMs: retryAfterMs(rl.resetAt) });
-    return null;
+    throw new AiServiceError('rate_limited');
   }
 
   const model = process.env.VLLM || process.env.LLM || '';
   if (!model) {
     console.error('[LLM] model not configured. Set VLLM or LLM.');
-    return null;
+    throw new AiServiceError('not_configured');
   }
 
+  let response;
   try {
-    const response = await client.chat.completions.create(
+    response = await client.chat.completions.create(
       {
         model,
         messages: [
@@ -456,46 +470,81 @@ async function runSummary(
         // Summaries are 25-180 words. Without a ceiling a confused model can
         // run for minutes and get killed by the gateway (observed: HTTP 524,
         // no body) instead of returning something usable.
-        max_tokens: SUMMARY_MAX_TOKENS,
+        //
+        // max_tokens caps the whole OUTPUT, and a reasoning model's thinking
+        // counts against it. That is the limit summaries were hitting (thinking
+        // until the cap, no answer), not the context window, which holds the
+        // input plus this output.
+        max_tokens: maxTokens,
+        // Turn thinking off at the source. "/no_think" in the prompt is only a
+        // soft hint the model can ignore; this flag makes vLLM render the
+        // chat template without a thinking block (Qwen3 and similar). Not part
+        // of OpenAI's API, so it is spread in untyped; servers whose template
+        // has no such switch ignore it.
+        ...({ chat_template_kwargs: { enable_thinking: false } } as object),
       },
       // Fail fast and locally rather than waiting for the upstream gateway to
       // drop the connection — a 524 arrives with no body and no useful error.
-      { timeout: SUMMARY_TIMEOUT_MS },
+      // maxRetries: 0 — a down server would otherwise be retried twice,
+      // tripling how long the user waits to be told it is down.
+      { timeout: SUMMARY_TIMEOUT_MS, maxRetries: 0 },
     );
-
-    const text = response?.choices?.[0]?.message?.content?.trim();
-    return text ? text : null;
   } catch (error) {
-    // A timeout is worth distinguishing: "try again" is bad advice when the
-    // request will simply time out again. 524 is the gateway's own timeout.
-    const status = (error as { status?: number })?.status;
-    const isTimeout =
-      status === 524 ||
-      status === 504 ||
-      (error as { name?: string })?.name === 'APIConnectionTimeoutError';
-    if (isTimeout) {
-      console.error('[LLM] summary timed out', { rateLimitKey, status, promptChars: userTurn.length });
-      return null;
-    }
-    console.error('[LLM] summary failed', error);
-    return null;
+    // Say WHY it failed: "the AI server is down" and "the document is too long"
+    // need different responses from the user, and a bare 502 gave them neither.
+    const { reason, upstreamStatus } = classifyAiError(error);
+    const log = reason === 'rate_limited' ? console.warn : console.error;
+    log(`[LLM] summary failed: ${reason}`, {
+      rateLimitKey,
+      upstreamStatus,
+      promptChars: userTurn.length,
+      error: error instanceof Error ? error.message : String(error),
+      // The provider's error body (e.g. vLLM's reason for a 400), if any.
+      body: clipForLog(JSON.stringify((error as { error?: unknown })?.error ?? null)),
+    });
+    throw new AiServiceError(reason, upstreamStatus);
   }
+
+  // "Empty" has three different causes — a non-completion body (a proxy or
+  // maintenance page answered with HTTP 200), a reasoning model that thought
+  // until max_tokens, or a real empty answer — and each needs a different fix.
+  const reading = readCompletion(response);
+  if (!reading.ok) {
+    console.error(`[LLM] summary had no answer: ${reading.reason}`, { rateLimitKey, maxTokens, ...reading.detail });
+    throw new AiServiceError(reading.reason);
+  }
+  // 'length' = the model hit max_tokens mid-answer. Report it rather than
+  // letting a cut-off summary be cached as if it were complete.
+  if (reading.truncated) console.warn('[LLM] summary hit the token ceiling', { rateLimitKey, maxTokens });
+  // One line per summary so token use can be read from the logs: how much of
+  // the context the document took, and how much output (incl. thinking) it used.
+  console.log('[LLM] summary tokens', {
+    rateLimitKey,
+    promptChars: userTurn.length,
+    maxTokens,
+    ...describeUsage(response),
+  });
+  return { text: reading.text, truncated: reading.truncated };
 }
 
+/**
+ * Throws an AiServiceError (a typed ApiError) on any failure, so the route
+ * answers with a status and message that say what went wrong.
+ */
 export async function summarizeDocumentWithLLM(input: {
   label: string;
   kind: 'bill version' | 'committee report';
   committees: string | null;
   text: string;
   rateLimitKey: string;
-}): Promise<string | null> {
+}): Promise<SummaryOutput> {
   const userTurn = buildDocumentUserTurn({
     label: input.label,
     kind: input.kind,
     committees: input.committees,
     text: input.text,
   });
-  return runSummary(DOCUMENT_SYSTEM_PROMPT, userTurn, input.rateLimitKey);
+  return runSummary(DOCUMENT_SYSTEM_PROMPT, userTurn, input.rateLimitKey, VERSION_SUMMARY_MAX_TOKENS);
 }
 
 /**
@@ -511,24 +560,24 @@ export async function summarizeReportWithLLM(input: {
   versionLabel: string | null;
   text: string;
   rateLimitKey: string;
-}): Promise<string | null> {
+}): Promise<string> {
   const userTurn = buildReportUserTurn({
     label: input.label,
     reportCode: input.reportCode,
     versionLabel: input.versionLabel,
     text: input.text,
   });
-  return runSummary(REPORT_SYSTEM_PROMPT, userTurn, input.rateLimitKey);
+  return (await runSummary(REPORT_SYSTEM_PROMPT, userTurn, input.rateLimitKey)).text;
 }
 
 export async function summarizeDiffWithLLM(input: {
   comparison: VersionComparison;
   committees: string | null;
   rateLimitKey: string;
-}): Promise<string | null> {
+}): Promise<string> {
   const userTurn = buildDiffUserTurn({
     comparison: input.comparison,
     committees: input.committees,
   });
-  return runSummary(DIFF_SYSTEM_PROMPT, userTurn, input.rateLimitKey);
+  return (await runSummary(DIFF_SYSTEM_PROMPT, userTurn, input.rateLimitKey)).text;
 }

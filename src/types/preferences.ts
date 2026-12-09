@@ -1,5 +1,7 @@
+import type { AiPreference } from '@/lib/ai/ai-preference';
+
 export interface UserPreferences {
-  ai_opt_in: boolean;
+  ai_preference: AiPreference;
   kanban_detailed_view: boolean;
   interest_topics: string[];
   interest_keywords: string[];
@@ -7,7 +9,7 @@ export interface UserPreferences {
 }
 
 export interface PreferencesPatch {
-  ai_opt_in?: boolean;
+  ai_preference?: AiPreference;
   kanban_detailed_view?: boolean;
   interest_topics?: string[];
   interest_keywords?: string[];

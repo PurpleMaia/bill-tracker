@@ -33,6 +33,7 @@ const FULL: SearchFilters = {
   trackedFilter: 'tracked',
   introducerIds: ['123e4567-e89b-12d3-a456-426614174000'],
   committees: ['AEN', 'WAL'],
+  aiSummarized: true,
   sort: 'title',
 };
 
@@ -45,6 +46,7 @@ const DEFAULTS_SHAPE: SearchFilters = {
   trackedFilter: 'all',
   introducerIds: [],
   committees: [],
+  aiSummarized: false,
   sort: 'auto',
 };
 
@@ -123,6 +125,7 @@ describe('search-filter-storage', () => {
         trackedFilter: 'untracked',
         introducerIds: [],
         committees: [],
+        aiSummarized: false,
         sort: 'auto',
       });
     });

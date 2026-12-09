@@ -42,6 +42,11 @@ import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { TagSelector } from '../tags/tag-selector';
 import { BillDescription } from './bill-description';
+import { BillNicknameControl } from '@/components/bills/bill-nickname-control';
+import { useQueryClient } from '@tanstack/react-query';
+import { formatTopicLabel, getCardHeadline, pickLatestVersion } from '@/lib/bills/bill-headline';
+import { useAiPreference } from '@/hooks/use-ai-preference';
+import { SUMMARY_PROMPT_VERSION } from '@/lib/ai/prompt-versions';
 import { BillBriefing } from './bill-briefing';
 import { explainDeadBill } from '@/lib/bills/dead-bill-explanation';
 import { VersionsReportsTab } from './versions-reports-tab';
@@ -117,6 +122,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   const isPreview = !!trackSlot && !isTracked;
   const { bills, setBills, setTempBills, proposeStatusChange, updateBill, viewMode } = useBills();
   const { user, activeTenant } = useAuth();
+  const { canView: aiCanView } = useAiPreference();
+  const queryClient = useQueryClient();
   const { untrackBill } = useTrackedBills();
   const isMobile = useIsMobile();
   const router = useRouter();
@@ -251,6 +258,47 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   };
 
   const committeeCodes = parseCommitteeCodes(billForPanels.committee_assignment ?? null);
+
+  // A summary generated here (What this bill does, or Versions & Reports) is
+  // written into the loaded details and, when it is the latest version's, into
+  // the board's copy of the bill so its card headline updates without a reload.
+  const handleVersionSummarized = (versionId: string, summary: string, headline: string | null) => {
+    const billId = bill.id;
+    const versions = billDetails?.id === billId ? billDetails.versions : [];
+    const updatedVersions = versions.map((v) =>
+      v.id === versionId
+        ? { ...v, aiSummary: summary, aiHeadline: headline, summaryPromptVersion: SUMMARY_PROMPT_VERSION }
+        : v,
+    );
+    setBillDetails((prev) => (prev && prev.id === billId ? { ...prev, versions: updatedVersions } : prev));
+    if (pickLatestVersion(updatedVersions)?.id === versionId) {
+      updateBill(billId, { ai_headline: headline });
+      // Find Bills results and recommendations carry the headline too.
+      queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
+      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+    }
+  };
+
+  // The viewer's own nickname: update the dialog, the board card, and Find Bills.
+  const handleNicknameSaved = (nickname: string | null) => {
+    const billId = bill.id;
+    setBillDetails((prev) => (prev && prev.id === billId ? { ...prev, nickname } : prev));
+    updateBill(billId, { nickname });
+    queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
+  };
+
+  // Header headline: loaded details know every version, so they decide the
+  // latest version's AI headline; before they load, use the list bill's.
+  const latestAiHeadline = billDetails
+    ? pickLatestVersion(billDetails.versions)?.aiHeadline ?? null
+    : bill.ai_headline ?? null;
+  const dialogHeadline = getCardHeadline({
+    nickname: billDetails?.nickname ?? bill.nickname,
+    ai_headline: aiCanView ? latestAiHeadline : null,
+    description: billDetails?.description || bill.description,
+    bill_title: bill.bill_title,
+  });
+  const dialogTopic = formatTopicLabel(bill.bill_title);
 
   const currentStatus = billDetails?.current_bill_status || bill.current_bill_status;
   const isInternInAllBillsView = user?.role === 'user' && viewMode === 'all-bills';
@@ -452,17 +500,37 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 {/* One entry point for all conceptual explanation, so the
                     surrounding labels can stay unmarked and legible. */}
                 <BillBreakdownButton
+                  view={activeTab}
                   bill={billForPanels}
                   currentStatus={currentStatus}
                   deadlineName={nextDeadline?.name ?? null}
                 />
               </div>
-              {/* w-fit so the spotlight tour's highlight hugs the title text
-                  instead of the full header width; max-w-full keeps a long
-                  title wrapping/clamping as before. */}
-              <DialogDescription data-bill-tour="title" className="w-fit max-w-full text-sm text-muted-foreground line-clamp-2 sm:line-clamp-1">
-                {bill.bill_title}
-              </DialogDescription>
+              {/* What the bill does, then the official title as a topic label.
+                  Same precedence as the card (getCardHeadline); once details
+                  load, the latest version's headline comes from them. w-fit so
+                  the spotlight tour's highlight hugs the text, not the header. */}
+              <div data-bill-tour="title" className="w-fit max-w-full">
+                <DialogDescription className="text-sm text-foreground">
+                  {dialogHeadline.text ?? bill.bill_title}
+                </DialogDescription>
+                {/* The official title, when a nickname or AI headline took its place. */}
+                {dialogTopic && (dialogHeadline.source === 'ai' || dialogHeadline.source === 'nickname') && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    <span className="sr-only">Topic: </span>
+                    {dialogTopic}
+                  </p>
+                )}
+                <BillNicknameControl
+                  key={bill.id}
+                  billId={bill.id}
+                  billNumber={bill.bill_number}
+                  nickname={billDetails?.nickname ?? bill.nickname ?? null}
+                  canEdit={!!user && (!!billDetails?.viewer_tracks || isTracked)}
+                  signedIn={!!user && !!billDetails}
+                  onSaved={handleNicknameSaved}
+                />
+              </div>
             </div>
             {/* Source link — in line with the title, desktop only */}
             {billDetails?.bill_url && (
@@ -487,6 +555,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 scrolls horizontally rather than clipping the last tab.
                 min-w-0 lets it actually shrink inside the flex parent. */}
             <nav
+              data-bill-tour="views"
               aria-label="Bill views"
               className="inline-flex h-10 min-w-0 max-w-full items-center overflow-x-auto rounded-md bg-secondary p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
@@ -669,7 +738,15 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     dead={bill.dead}
                     deadExplanation={deadExplanation}
                     compact={isPreview}
-                    description={<BillDescription key={bill.id} text={billDetails?.description || bill.description} />}
+                    description={
+                      <BillDescription
+                        key={bill.id}
+                        billId={bill.id}
+                        description={billDetails?.description || bill.description}
+                        versions={billForPanels.versions}
+                        onSummarized={handleVersionSummarized}
+                      />
+                    }
                     onNextStep={(action) => {
                       if (action === 'diff' || action === 'reports') setActiveTab('versions');
                       else if (action === 'testimony') goTo('testimony');
@@ -857,7 +934,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       {leftPanel}
                     </TabsContent>
                     <TabsContent value="versions" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
-                      <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} />
+                      <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} onVersionSummarized={handleVersionSummarized} />
                     </TabsContent>
                     <TabsContent value="updates" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
                       {activityPanel}
@@ -935,7 +1012,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                         update emails are sent by the scraper service, not this app. */}
                     {isPreview && (
                       <p className="text-center text-xs text-muted-foreground">
-                        Get email updates when it moves, plus its hearings on your calendar.
+                        Get email updates when it moves, its hearings on your calendar, and your own nickname for it.
                       </p>
                     )}
                   </div>
@@ -955,7 +1032,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   </div>
                 </TabsContent>
                 <TabsContent value="versions" className={cn('flex-1 min-h-0 mt-0 data-[state=inactive]:hidden', FADE_IN)}>
-                  <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} />
+                  <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} onVersionSummarized={handleVersionSummarized} />
                 </TabsContent>
               </Tabs>
             );
