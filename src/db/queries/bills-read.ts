@@ -15,6 +15,7 @@ import { db } from '@/db/kysely/client';
 import { StatusUpdates } from '@/db/types';
 import { Selectable, sql } from 'kysely';
 import { getBatchBillTags } from '@/db/queries/tags';
+import { getLiveCompanions } from '@/db/queries/companions';
 import { mapBillDataToBillClient, convertDataToBillShape, mapVersionRow, mapReportRow, toBillSearchResult } from '@/db/queries/bill-mappers';
 
 // ==============================================
@@ -214,7 +215,7 @@ export async function getUserTrackedBills(userId: string, showArchived: boolean 
 
     const billIds = bills.map(bill => bill.id);
     console.log(`[BILLS FETCH (USER)] Fetching status updates & tags for ${billIds.length} bills...`);
-    const { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses } = await getAdditionalBillData(billIds, includeTrackedBy, tenantId);
+    const { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses, companions } = await getAdditionalBillData(billIds, includeTrackedBy, tenantId);
 
     const billObjects = await mapBillDataToBillClient({
       bills,
@@ -224,6 +225,7 @@ export async function getUserTrackedBills(userId: string, showArchived: boolean 
         trackedBy,
         trackedCount,
         orgBillStatuses,
+        companions,
       }
     });
 
@@ -266,7 +268,10 @@ export async function getAdditionalBillData(billIds: string[], includeTrackedBy:
     }
   }
 
-  return { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses };
+  // Live companions of dead bills (public data, so not gated on includeTrackedBy).
+  const companions = await getLiveCompanions(billIds, tenantId);
+
+  return { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses, companions };
 }
 
 /**
