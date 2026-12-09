@@ -8,6 +8,7 @@ import {
   parseCompanionRefs,
   pickLiveCompanion,
   reverseLookupProbe,
+  suffixedNumberPattern,
   type CompanionCandidate,
 } from '@/lib/bills/companions';
 
@@ -49,6 +50,8 @@ export async function getLiveCompanions(
     .where((eb) => {
       const ors = [];
       if (forwardNumbers.length > 0) ors.push(eb('bill_number', 'in', forwardNumbers));
+      // Rows still stored with draft suffixes ("SB1432 SD2"); isPair normalizes them.
+      for (const n of forwardNumbers) ors.push(eb('bill_number', 'like', suffixedNumberPattern(n)));
       for (const ref of reverseRefs) ors.push(eb('companions', '@>', sql<Json>`${ref}::jsonb`));
       return ors.length > 0 ? eb.or(ors) : eb.val(false);
     })

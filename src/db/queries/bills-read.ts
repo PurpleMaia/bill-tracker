@@ -343,16 +343,18 @@ export async function getBillDetails(billId: string): Promise<BillDetails> {
       throw new Error('Bill not found');
     }
 
-    const [updates, { versions, reports }] = await Promise.all([
+    const [updates, { versions, reports }, companions] = await Promise.all([
       getStatusUpdatesForBill(billId),
       getBillVersionsAndReports(billId),
+      // So a dead bill opened outside a board (e.g. Find Bills) still shows its live companion.
+      getLiveCompanions([billId]),
     ]);
     console.log(`[BILL DETAILS] Found ${updates.length} status updates, ${versions.length} versions, ${reports.length} reports for bill ${billId.slice(0, 6)}`);
 
     // Use the generic converter with includeExtendedFields flag
     const billDetails = await convertDataToBillShape(
       bill,
-      { updates, versions, reports },
+      { updates, versions, reports, companions },
       true  // includeExtendedFields = true to get BillDetails
     );
 

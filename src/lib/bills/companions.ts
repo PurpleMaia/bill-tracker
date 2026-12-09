@@ -71,6 +71,14 @@ export function pickLiveCompanion(dead: CompanionCandidate, candidates: Companio
 }
 
 /**
+ * LIKE pattern for draft-suffixed rows of a bare number ("SB1432" → "SB1432 %"), as
+ * some stored bill_numbers still carry "SD2" etc. The space keeps SB20 off SB200.
+ */
+export function suffixedNumberPattern(bareNumber: string): string {
+  return `${bareNumber.replace(/([%_\\])/g, '\\$1')} %`;
+}
+
+/**
  * jsonb `@>` probe for "a live bill whose companions list this number". Number only:
  * `@>` is an exact JSON match, and the companion's link year can differ from this
  * bill's year (second year of a biennium), so the year check is left to `isPair`.

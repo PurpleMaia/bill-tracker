@@ -7,6 +7,7 @@ import {
   hasLiveCompanion,
   companionHeadline,
   reverseLookupProbe,
+  suffixedNumberPattern,
   type CompanionCandidate,
 } from '../bills/companions';
 import { statusRank } from '../bills/derived-status';
@@ -132,5 +133,14 @@ describe('reverseLookupProbe', () => {
   });
   it('returns null when there is no number', () => {
     expect(reverseLookupProbe(null)).toBeNull();
+  });
+});
+
+describe('suffixedNumberPattern', () => {
+  it('matches draft-suffixed variants with a space boundary', () => {
+    expect(suffixedNumberPattern('SB1432')).toBe('SB1432 %');
+  });
+  it('escapes LIKE metacharacters', () => {
+    expect(suffixedNumberPattern('SB_1%')).toBe('SB\\_1\\% %');
   });
 });
