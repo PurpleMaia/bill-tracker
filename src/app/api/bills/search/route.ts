@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { optionalSession } from '@/lib/auth/auth-guards';
 import { searchBills } from '@/db/queries/bills-read';
+import { applyViewerToBills } from '@/db/queries/viewer-bill-fields';
 import { parseSearchParams, SEARCH_PAGE_SIZE } from '@/lib/bills/search-params';
 
 export async function GET(request: NextRequest) {
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
       userId: user?.id ?? null,
       tenantId,
     });
+    result.items = await applyViewerToBills(result.items, user?.id);
 
     return NextResponse.json(result, {
       status: 200,

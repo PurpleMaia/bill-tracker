@@ -3,12 +3,13 @@ import { validateSession } from '@/lib/auth/session';
 import { getSessionCookie } from '@/lib/auth/cookies';
 import { validateMembership } from '@/db/queries/tenants';
 import { updateBillStatus, untrackBill, removeBillFromOrg } from '@/db/queries/bills-write';
-import { requireAdmin, requireMembership, requireSession } from '@/lib/auth/auth-guards';
+import { optionalSession, requireAdmin, requireMembership, requireSession } from '@/lib/auth/auth-guards';
 import { getBillDetails, getVersionHtmlLinks } from '@/db/queries/bills-read';
 import { updateBillTags } from '@/db/queries/tags';
 import { compareVersionHtml } from '@/services/bill-diff';
 import { limitFixedWindow, retryAfterMs } from '@/lib/core/ratelimit-memory';
 import { getClientIp } from '@/lib/core/client-ip';
+import { applyViewerToBillDetails, getVisibleDiffSummary } from '@/db/queries/viewer-bill-fields';
 
 /**
  * Per-IP ceiling on the version-diff branch. Bill text is public record, so this
@@ -63,10 +64,14 @@ export async function GET(
         olderUrl: older?.htmlLink ?? null,
         newerUrl: newer?.htmlLink ?? null,
       });
-      return NextResponse.json({ comparison }, { status: 200 });
+      const { user: viewer } = await optionalSession.fromRequest(request);
+      const cachedAiSummary =
+        older && newer ? await getVisibleDiffSummary(viewer?.id, id, olderId, newerId) : null;
+      return NextResponse.json({ comparison: { ...comparison, cachedAiSummary } }, { status: 200 });
     }
 
-    const bill = await getBillDetails(id);
+    const { user: viewer } = await optionalSession.fromRequest(request);
+    const bill = await applyViewerToBillDetails(await getBillDetails(id), viewer?.id);
     return NextResponse.json({ bill }, { status: 200 });
   } catch (error: any) {
     console.error('Error in bill GET:', error);

@@ -11,6 +11,8 @@ import {
   untrackBillAction,
   removeBillFromOrgAction,
   getBillDetailsAction,
+  setBillNicknameAction,
+  type SetBillNicknameParams,
   type GetBillsParams,
   type UpdateBillStatusParams,
 } from '@/app/actions/bills';
@@ -151,6 +153,17 @@ async function getBillDetailsFetch(params: { billId: string }): Promise<BillDeta
   return data.bill as BillDetails;
 }
 
+async function setBillNicknameFetch(params: SetBillNicknameParams): Promise<string | null> {
+  const res = await fetch('/api/bills/nickname', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ billId: params.billId, nickname: params.nickname }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Failed to save nickname');
+  return (data.nickname ?? null) as string | null;
+}
+
 export const billsClient = defineClient('bills', {
   getBills: { action: getBillsAction, fetch: getBillsFetch },
   updateStatus: { action: updateBillStatusAction, fetch: updateBillStatusFetch },
@@ -161,4 +174,5 @@ export const billsClient = defineClient('bills', {
   untrack: { action: untrackBillAction, fetch: untrackBillFetch },
   getBillDetails: { action: getBillDetailsAction, fetch: getBillDetailsFetch },
   removeFromOrg: { action: removeBillFromOrgAction, fetch: removeBillFromOrgFetch },
+  setNickname: { action: setBillNicknameAction, fetch: setBillNicknameFetch },
 });
