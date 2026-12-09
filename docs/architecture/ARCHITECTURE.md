@@ -615,6 +615,28 @@ to `scripts/backups/` first; archived rows only):
 
 The line parsing is in `src/lib/bills/status-lines.ts`.
 
+### Companion bills
+
+A measure is often introduced in both chambers as a companion pair (HB123 / SB456).
+Usually one advances and the other misses a deadline, so `bills.dead` (which is per
+bill number) is set on the stalled twin even while the measure keeps moving.
+
+`bill-scraper` saves each bill's Capitol companions into `bills.companions`
+(`[{bill_number, year}]`; backfill with `npm run backfill:companions` there).
+`getCompanions()` in `src/db/queries/companions.ts`, called from
+`getAdditionalBillData` and `getBillDetails`, gives each dead bill its companion: a
+live one if any, else a dead one. Pairing is symmetric (either bill may list the
+other), because a stalled bill may never be re-scraped. The pure pairing is in
+`src/lib/bills/companions.ts`. The result rides on the client `Bill` as `companion`.
+
+- **Companion alive (or became law):** the card gets a yellow wash and `CompanionChip`,
+  a yellow "Moving as SB 456 | Info ›" pill, instead of the red Failed pill. Its popover
+  explains what a companion bill is, links to it, and on own boards offers "Track SB 456".
+- **Both twins dead:** the card stays Failed, and the Failed popover names the companion
+  and links to it.
+
+This is display only: `dead`, `bill_status` and `org_bills` are untouched.
+
 ### The in-app classifier
 
 `classifyStatusWithLLM` in `src/services/llm.ts` classifies a bill from its ten
@@ -735,6 +757,7 @@ calls to the query file.
 | Calendar | `components/calendar/` | `lib/calendar/bill-milestones.ts`, `lib/testimony/hearing-schedule.ts` | `calendar.ts` |
 | Community boards and embed | `components/boards/` | `lib/boards/` | `org-board.ts`, `tenants.ts` |
 | Tags | `components/tags/` | | `tags.ts` |
+| Companion bills | `components/kanban/companion-chip.tsx` | `lib/bills/companions.ts` | `companions.ts` |
 | Proposals | `hooks/bills/use-human-proposals.ts`, `components/kanban/temp-card.tsx` | `lib/auth/permissions.ts` | `proposals.ts` |
 | Org admin and assignment | `components/admin/`, `components/supervisor/` | `lib/auth/permissions.ts` | `admin.ts`, `bill-assignment.ts`, `access.ts` |
 | Navigation (tabs, header, mobile bar) | `components/main/`, section subnavs | `lib/take-action/routes.ts`, `lib/boards/board-routes.ts` | |

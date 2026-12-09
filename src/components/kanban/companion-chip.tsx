@@ -1,0 +1,235 @@
+'use client';
+
+import React, { useState } from 'react';
+import { ArrowRightLeft, ExternalLink, Info, Loader2, Plus } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { cn } from '@/lib/core/utils';
+import { COMPANION_EXPLAINER, companionHeadline } from '@/lib/bills/companions';
+import { stageLabel } from '@/lib/bills/stage-labels';
+import type { Bill, BillCompanion } from '@/types/legislation';
+
+/** "SB1443" → "SB 1443". */
+export function spacedBillNumber(n: string): string {
+  return n.replace(/^([A-Z]+)(\d)/i, '$1 $2');
+}
+
+/**
+ * The "companion" note shared by both popovers: what a companion bill is, plus a
+ * link to this one. Used in the yellow pill's popover and in the Failed popover
+ * when both twins died.
+ */
+export function CompanionNote({
+  companion,
+  onOpenCompanion,
+  linkOutHref,
+}: {
+  companion: BillCompanion;
+  onOpenCompanion?: () => void;
+  linkOutHref?: string;
+}) {
+  const number = spacedBillNumber(companion.bill_number);
+  return (
+    <div className="space-y-2 rounded-md border bg-muted/40 px-3.5 py-3">
+      <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Companion bill</p>
+      <p className="text-sm leading-relaxed text-foreground">{COMPANION_EXPLAINER}</p>
+      {linkOutHref ? (
+        <a
+          href={linkOutHref}
+          target="_blank"
+          rel="noopener"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-teal-700 hover:text-teal-900 hover:underline"
+          onClick={(e) => e.stopPropagation()}
+        >
+          View {number} <ExternalLink className="h-3 w-3" />
+        </a>
+      ) : onOpenCompanion ? (
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-teal-700 hover:text-teal-900 hover:underline"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenCompanion();
+          }}
+        >
+          View {number} <ArrowRightLeft className="h-3 w-3" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+interface CompanionInfoPopoverProps {
+  /** The dead bill's number (the one the user is looking at). */
+  billNumber: string;
+  /** Its live companion (must not be dead). */
+  companion: BillCompanion;
+  /** In-app: open the companion's details. */
+  onOpenCompanion?: () => void;
+  /** Embed: link out to the companion instead. */
+  linkOutHref?: string;
+  /** Open the original bill's details, where its failure is explained. */
+  onShowWhy?: () => void;
+  /** Present only where tracking is allowed and the companion isn't on this board. */
+  onTrack?: () => Promise<void>;
+  /** The trigger: the card pill, or the round info button on Find Bills. */
+  children: React.ReactNode;
+}
+
+/**
+ * Yellow explanation shown in place of the red "why it failed" popover when a dead
+ * bill's companion (same proposal, other chamber) is still alive or became law.
+ */
+export function CompanionInfoPopover({
+  billNumber,
+  companion,
+  onOpenCompanion,
+  linkOutHref,
+  onShowWhy,
+  onTrack,
+  children,
+}: CompanionInfoPopoverProps) {
+  const [tracking, setTracking] = useState(false);
+  const isMobile = useIsMobile();
+  const stage = !companion.enacted && companion.status ? stageLabel(companion.status) : null;
+  const number = spacedBillNumber(companion.bill_number);
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const Heading = isMobile ? DialogTitle : 'h3';
+
+  const content = (
+    <>
+      <div className={cn('flex items-center gap-2.5 rounded-t-lg border-b border-ochre/20 bg-ochre-soft/60 px-4 pb-3 pt-4', isMobile && 'pr-10')}>
+        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-ochre-soft">
+          <Info className="h-4 w-4 text-ochre" />
+        </div>
+        <Heading className="text-[15px] font-semibold text-ochre">
+          Its companion is still active
+        </Heading>
+      </div>
+      <div className="space-y-3.5 px-4 py-4">
+        <p className="text-sm leading-relaxed text-foreground">
+          <span className="font-semibold">{billNumber}</span> stopped, but its companion{' '}
+          <span className="font-semibold">{number}</span>{' '}
+          {companion.enacted ? 'became law' : <>is still moving{stage ? <> (now: {stage})</> : null}</>}. Follow{' '}
+          {number} to keep up with this proposal.
+        </p>
+        <CompanionNote companion={companion} onOpenCompanion={onOpenCompanion} linkOutHref={linkOutHref} />
+        {(onTrack || onShowWhy) && (
+          <div className="flex flex-col gap-1.5">
+            {onTrack && (
+              <Button
+                size="sm"
+                className="justify-start"
+                disabled={tracking}
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  setTracking(true);
+                  try {
+                    await onTrack();
+                  } finally {
+                    setTracking(false);
+                  }
+                }}
+              >
+                {tracking ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1.5 h-3.5 w-3.5" />}
+                Track {number}
+              </Button>
+            )}
+            {onShowWhy && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="justify-start text-muted-foreground"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onShowWhy();
+                }}
+              >
+                <Info className="mr-1.5 h-3.5 w-3.5" /> Why did {billNumber} stop?
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+
+  // Phones: a centered dialog (an anchored popover opens off a narrow screen),
+  // same as the Failed popover. The wrapper stops clicks reaching the card.
+  if (isMobile) {
+    return (
+      <span className="contents" onClick={stop}>
+        <Dialog>
+          <DialogTrigger asChild>{children}</DialogTrigger>
+          <DialogContent
+            className="flex max-h-[85dvh] w-[calc(100vw-2rem)] max-w-[340px] flex-col gap-0 overflow-y-auto rounded-lg p-0"
+            aria-describedby={undefined}
+          >
+            {content}
+          </DialogContent>
+        </Dialog>
+      </span>
+    );
+  }
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild onClick={stop}>
+        {children}
+      </PopoverTrigger>
+      <PopoverContent
+        className="w-[340px] rounded-lg p-0 shadow-lg"
+        side="right"
+        align="start"
+        sideOffset={8}
+        onClick={stop}
+        onPointerDown={stop}
+      >
+        {content}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+interface CompanionChipProps {
+  /** The dead tracked bill; `bill.companion` must be set and alive. */
+  bill: Bill;
+  onOpenCompanion?: () => void;
+  linkOutHref?: string;
+  onShowWhy?: () => void;
+  onTrack?: () => Promise<void>;
+  className?: string;
+}
+
+/**
+ * Yellow pill shown instead of "Failed | Why? ›" on a dead bill whose companion
+ * lives on: a filled label plus an "Info ›" half that opens CompanionInfoPopover.
+ */
+export function CompanionChip({ bill, className, ...popover }: CompanionChipProps) {
+  const companion = bill.companion;
+  if (!companion || companion.dead) return null;
+  const headline = companionHeadline(companion);
+  const stage = !companion.enacted && companion.status ? stageLabel(companion.status) : null;
+
+  return (
+    <CompanionInfoPopover billNumber={bill.bill_number} companion={companion} {...popover}>
+      <button
+        type="button"
+        className={cn(
+          'inline-flex h-[22px] max-w-full shrink-0 items-stretch overflow-hidden rounded-full border border-ochre text-xs font-semibold leading-none',
+          className,
+        )}
+        onClick={(e) => e.stopPropagation()}
+        aria-label={`${headline}${stage ? `, ${stage}` : ''}. ${bill.bill_number} itself stopped. More info.`}
+      >
+        <span className="flex min-w-0 items-center gap-1 bg-ochre px-2 text-white">
+          <ArrowRightLeft className="h-3 w-3 shrink-0" aria-hidden />
+          <span className="truncate">{headline}</span>
+        </span>
+        <span className="flex shrink-0 items-center bg-ochre-soft px-2 text-ochre">Info ›</span>
+      </button>
+    </CompanionInfoPopover>
+  );
+}

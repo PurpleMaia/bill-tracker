@@ -38,6 +38,7 @@ export function BillBriefing({
   onNextStep,
   compact = false,
   description,
+  companionInfo,
 }: {
   bill: BillDetails;
   today: string;
@@ -53,6 +54,11 @@ export function BillBriefing({
   compact?: boolean;
   /** "What this bill does" — the lead of the card. */
   description?: ReactNode;
+  /**
+   * A dead bill whose companion lives on: shown in a yellow box in place of the
+   * "Bill failed" reason (the proposal didn't fail, it moved to the other chamber).
+   */
+  companionInfo?: { heading: string; body: ReactNode } | null;
 }) {
   const facts = useMemo(() => deriveBriefingFacts(bill, today), [bill, today]);
   const committeeNames = useCommitteeNames();
@@ -85,7 +91,8 @@ export function BillBriefing({
           data-bill-tour="standing"
           className={cn(
             'rounded-md border p-2.5',
-            dead && 'border-red-300 bg-red-50',
+            dead && !companionInfo && 'border-red-300 bg-red-50',
+            dead && companionInfo && 'border-ochre/40 bg-ochre-soft',
             enacted && cn('border-green-700/30', getColumnPhaseBg(bill.current_bill_status)),
           )}
         >
@@ -95,13 +102,15 @@ export function BillBriefing({
             <h4
               className={cn(
                 'mb-1 text-xs font-semibold uppercase tracking-wide',
-                dead ? 'text-red-700' : 'text-green-800',
+                companionInfo ? 'text-ochre' : dead ? 'text-red-700' : 'text-green-800',
               )}
             >
-              {dead ? (deadExplanation?.heading === 'Where did this bill end up?' ? 'Where it ended' : 'Bill failed') : 'Signed into law'}
+              {companionInfo ? companionInfo.heading : dead ? (deadExplanation?.heading === 'Where did this bill end up?' ? 'Where it ended' : 'Bill failed') : 'Signed into law'}
             </h4>
           )}
-          {dead ? (
+          {companionInfo ? (
+            companionInfo.body
+          ) : dead ? (
             <div className="space-y-1.5">
               <p className="text-xs text-red-600">
                 {deadExplanation?.summary ?? 'This bill is no longer moving.'}

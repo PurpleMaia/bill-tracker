@@ -98,6 +98,21 @@ export interface Bill {
   tags?: Tag[];
   tracked_count?: number;
   tracked_by?: BillTracker[];
+  /** Set only on a dead bill that has a companion (same measure, other chamber); live one preferred. */
+  companion?: BillCompanion | null;
+}
+
+/** The companion of a dead bill, as shown on its card. */
+export interface BillCompanion {
+  id: string;
+  bill_number: string;
+  year: number | null;
+  /** The org's own status for the companion when the org tracks it, else its public bill_status. */
+  status: string;
+  /** The companion became law (public status governorSigns / lawWithoutSignature). */
+  enacted: boolean;
+  /** The companion failed too (both twins dead). */
+  dead: boolean;
 }
 
 export interface BillDetails extends Bill {
@@ -200,6 +215,8 @@ export interface BillSearchResult {
    * user is resolved (logged-out search), since tracking is user-scoped.
    */
   is_tracked: boolean;
+  /** A dead bill's companion (live one preferred), so the card can show it instead of "Failed". */
+  companion?: BillCompanion | null;
 }
 
 /** A Discover "Recommended for you" row item: a bill matched to the user's interests. */
