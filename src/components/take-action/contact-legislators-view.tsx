@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowRight, Check, CheckCircle2, ChevronDown, ChevronRight, History, Landmark, Loader2, Lock, LogIn, Megaphone, Trash2 } from 'lucide-react';
-import { cn, formatBillStatusName } from '@/lib/core/utils';
+import { cn } from '@/lib/core/utils';
 import { RISE_IN, riseDelay } from '@/lib/core/motion';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useContactOpportunities, useContacts } from '@/hooks/use-contacts';
@@ -17,13 +17,14 @@ import { roundLabel } from '@/lib/testimony/testimony-round';
 import { FROM_CONTACT } from '@/lib/take-action/routes';
 import type { Bill } from '@/types/legislation';
 import type { LegislatorContact } from '@/types/contacts';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { LoginLink } from '@/components/auth/login-link';
 import { LogContactDialog } from './log-contact-dialog';
 import { FilterPillCount, filterPillClassName } from './filter-pill';
 import { MobileHelpSheet } from './mobile-help-sheet';
+import { PageIntro } from '@/components/main/page-intro';
+import { BillBand } from '@/components/bills/bill-band';
 import { GOVERNOR_OFFICE_RECIPIENT } from '@/lib/legislators/governor-contact';
 import { ScrollToTopButton } from '@/components/main/scroll-to-top-button';
 
@@ -59,27 +60,32 @@ export function ContactLegislatorsView() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 md:py-8">
       <div className={cn('mb-6', RISE_IN)}>
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Contact Legislators</h1>
-          <MobileHelpSheet
-            title="Requests matter"
-            description="How contacting legislators works here."
-          >
-            <ContactSidebar />
-          </MobileHelpSheet>
-        </div>
-        {ready && (
-          <p className="mt-1 text-sm text-muted-foreground">
-            {toContact.length > 0 && (
-              <span className="font-medium text-ochre">
-                {toContact.length} bill{toContact.length === 1 ? '' : 's'} to contact ·{' '}
-              </span>
-            )}
-            {contacted.length} contacted
-          </p>
-        )}
+        <PageIntro
+          kicker="Take action · Contact legislators"
+          title="Contact legislators"
+          description="A call or email at the right moment moves a bill. Bills you track show up here when one can help."
+          actions={
+            <MobileHelpSheet
+              title="Requests matter"
+              description="How contacting legislators works here."
+            >
+              <ContactSidebar />
+            </MobileHelpSheet>
+          }
+        >
+          {ready && (
+            <p className="mt-4 flex flex-wrap gap-1.5 border-t border-primary-foreground/20 pt-3 text-xs font-semibold">
+              {toContact.length > 0 && (
+                <span className="rounded-full bg-alaea-100 px-2.5 py-1 text-alaea-800">
+                  {toContact.length} bill{toContact.length === 1 ? '' : 's'} to contact
+                </span>
+              )}
+              <span className="rounded-full bg-kalo-100 px-2.5 py-1 text-kalo">{contacted.length} contacted</span>
+            </p>
+          )}
+        </PageIntro>
         {ready && hasAnything && (
-          <nav aria-label="Filter contacts" data-page-tour="contact-pills" className="mt-3 flex flex-wrap gap-1.5">
+          <nav aria-label="Filter contacts" data-page-tour="contact-pills" className="mt-4 flex flex-wrap gap-1.5">
             {pills.map(({ key, label, icon: Icon, count }) => {
               const active = filter === key;
               return (
@@ -182,12 +188,12 @@ function EarlierSection({ items }: { items: Opportunity[] }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
+        className="mb-3 flex items-center gap-2 font-display text-base font-bold tracking-[-0.01em] text-foreground hover:text-primary"
       >
-        {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-        <History className="h-3.5 w-3.5" />
+        {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        <History className="h-4 w-4 text-primary" />
         Earlier contacts
-        <span className="rounded-full bg-secondary px-1.5 py-0.5 text-xs font-medium text-secondary-foreground">
+        <span className="rounded-full bg-secondary px-2 py-0.5 font-sans text-xs font-semibold text-primary">
           {items.length}
         </span>
       </button>
@@ -219,57 +225,56 @@ function OpportunityCard({ item }: { item: Opportunity }) {
   return (
     <div
       className={cn(
-        'group relative flex rounded-lg border bg-card text-card-foreground shadow-sm transition-all duration-200',
-        pending && 'border-dashed border-amber-300 shadow-none',
+        'group relative flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-[0_1px_3px_hsl(var(--ink)/0.12)] transition-all duration-200',
+        pending && 'border-2 border-dashed border-alaea-800/30 shadow-none',
         // Like the testimony cards: with something to ask, the whole card opens the contact page.
         stage && 'hover:shadow-md hover:-translate-y-px',
         'focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
         navigating && 'opacity-70',
       )}
     >
-      <div className="flex items-start p-4 pr-0">
-        <span
-          className={cn(
-            'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-            pending
-              ? 'bg-amber-100 text-amber-700'
-              : stage
-                ? 'bg-green-100 text-green-700'
-                : 'bg-muted text-muted-foreground',
-          )}
-        >
-          {pending ? <Megaphone className="h-4 w-4" /> : stage ? <Check className="h-4 w-4" /> : <History className="h-4 w-4" />}
-        </span>
-      </div>
+      <BillBand
+        number={
+          stage ? (
+            <Link
+              href={`/bills/${bill.id}/contact?from=${FROM_CONTACT}`}
+              onClick={(e) => {
+                if (!isModifiedClick(e)) setNavigating(true);
+              }}
+              className="after:absolute after:inset-0 focus-visible:outline-none"
+            >
+              {bill.bill_number}
+              <span className="sr-only"> — {pending ? 'contact legislators' : 'contact again'}</span>
+            </Link>
+          ) : (
+            bill.bill_number
+          )
+        }
+        year={bill.year}
+        status={bill.current_bill_status}
+        right={
+          <span
+            className={cn(
+              'inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold',
+              pending
+                ? 'bg-alaea-100 text-alaea-800 ring-1 ring-alaea-800/20'
+                : stage
+                  ? 'bg-kalo-100 text-kalo'
+                  : 'bg-card text-muted-foreground',
+            )}
+          >
+            {pending ? <Megaphone className="h-3.5 w-3.5" /> : stage ? <Check className="h-3.5 w-3.5" /> : <History className="h-3.5 w-3.5" />}
+            {pending ? 'Ask now' : stage ? 'Contacted' : 'Earlier'}
+          </span>
+        }
+      />
 
-      <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {stage ? (
-              <Link
-                href={`/bills/${bill.id}/contact?from=${FROM_CONTACT}`}
-                onClick={(e) => {
-                  if (!isModifiedClick(e)) setNavigating(true);
-                }}
-                className="text-sm font-semibold tracking-tight after:absolute after:inset-0 focus-visible:outline-none"
-              >
-                {bill.bill_number}
-                <span className="sr-only"> — {pending ? 'contact legislators' : 'contact again'}</span>
-              </Link>
-            ) : (
-              <span className="text-sm font-semibold tracking-tight">{bill.bill_number}</span>
-            )}
-            {bill.year && (
-              <Badge variant="secondary" className="h-4 rounded-md px-1 text-xs text-muted-foreground">
-                {bill.year}
-              </Badge>
-            )}
-            <span className="text-xs text-muted-foreground">
-              {formatBillStatusName(bill.current_bill_status)}
-            </span>
-          </div>
-          {billLabel && <p className="mt-0.5 line-clamp-2 sm:line-clamp-1 text-sm text-muted-foreground">{billLabel}</p>}
-        </div>
+      <div className="flex min-w-0 flex-col gap-2 px-4 py-3">
+        {billLabel && (
+          <p className="line-clamp-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em] text-uala">
+            {billLabel}
+          </p>
+        )}
 
         {stage && (
           <p className="text-sm font-medium">
@@ -277,7 +282,7 @@ function OpportunityCard({ item }: { item: Opportunity }) {
             {stage === 'hearing' && round && (
               <span className="ml-1.5 text-xs font-normal text-muted-foreground">· {roundLabel(round)}</span>
             )}
-            {covered && <span className="ml-1.5 text-xs font-normal text-green-700">· done</span>}
+            {covered && <span className="ml-1.5 text-xs font-normal text-kalo">· done</span>}
           </p>
         )}
 
@@ -289,7 +294,7 @@ function OpportunityCard({ item }: { item: Opportunity }) {
         )}
 
         {stage && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-dashed pt-2.5">
             <Button
               size="sm"
               variant="ghost"
@@ -333,7 +338,7 @@ function ContactHistory({ contacts }: { contacts: LegislatorContact[] }) {
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? contacts : contacts.slice(0, HISTORY_PREVIEW);
   return (
-    <div className="rounded-md bg-muted/40 px-3 py-2">
+    <div className="rounded-lg bg-paper-sunk px-3 py-2">
       <ul className="space-y-1">
         {shown.map((contact) => (
           <ContactRow key={contact.id} contact={contact} />
@@ -369,7 +374,7 @@ function ContactRow({ contact }: { contact: LegislatorContact }) {
 
   return (
     <li className="flex items-start gap-2 text-xs text-muted-foreground">
-      <Check className="mt-0.5 h-3 w-3 shrink-0 text-green-700" />
+      <Check className="mt-0.5 h-3 w-3 shrink-0 text-kalo" />
       <div className="min-w-0 flex-1">
         <span className="font-medium text-foreground">{contact.recipient}</span>
         {' · '}
@@ -385,7 +390,7 @@ function ContactRow({ contact }: { contact: LegislatorContact }) {
           type="button"
           onClick={handleRemove}
           disabled={removing}
-          className="shrink-0 rounded p-0.5 hover:bg-background hover:text-red-600 disabled:opacity-50"
+          className="shrink-0 rounded p-0.5 hover:bg-background hover:text-lehua disabled:opacity-50"
           aria-label={`Remove contact with ${contact.recipient}`}
           title="Remove"
         >
@@ -412,19 +417,19 @@ function ContactSidebar() {
     },
   ];
   return (
-    <div className="rounded-lg border bg-card p-4">
-      <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold">
+    <div className="rounded-xl border bg-card p-4 shadow-[0_1px_2px_hsl(var(--ink)/0.08)]">
+      <h3 className="mb-3 flex items-center gap-1.5 font-display text-base font-bold tracking-[-0.01em]">
         <Megaphone className="h-4 w-4 text-primary" />
         Requests matter
       </h3>
       <ol className="space-y-3">
         {steps.map((step, i) => (
           <li key={step.title} className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-primary">
               {i + 1}
             </span>
             <div>
-              <p className="text-sm font-medium">{step.title}</p>
+              <p className="text-sm font-semibold">{step.title}</p>
               <p className="text-xs leading-relaxed text-muted-foreground">{step.body}</p>
             </div>
           </li>
@@ -437,9 +442,12 @@ function ContactSidebar() {
 function ContactLoginWall() {
   return (
     <div className="flex h-full items-center justify-center p-8">
-      <Card className={cn('w-full max-w-md text-center', RISE_IN)}>
+      <Card className={cn('w-full max-w-md overflow-hidden rounded-xl text-center shadow-[0_1px_3px_hsl(var(--ink)/0.12)]', RISE_IN)}>
+        <div className="h-2 bg-primary" aria-hidden="true" />
         <CardHeader>
-          <Lock className="mx-auto h-10 w-10 text-muted-foreground" />
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-primary">
+            <Lock className="h-6 w-6" />
+          </span>
           <CardTitle><h1>Login to contact legislators</h1></CardTitle>
           <CardDescription>
             See which of your bills a call or email can help right now, and keep track of who you
@@ -447,7 +455,7 @@ function ContactLoginWall() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-3">
-          <Button asChild>
+          <Button asChild variant="act">
             <LoginLink>
               <LogIn className="mr-1" />
               Login
@@ -476,9 +484,11 @@ function EmptyState({
   action?: { label: string; onClick: () => void };
 }) {
   return (
-    <div className={cn('flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-16 text-center', RISE_IN)}>
-      <Icon className="h-10 w-10 text-muted-foreground/60" />
-      <h3 className="text-lg font-medium">{title}</h3>
+    <div className={cn('flex flex-col items-center gap-3 rounded-xl border border-dashed border-rule-strong/50 bg-card px-6 py-16 text-center', RISE_IN)}>
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-primary">
+        <Icon className="h-6 w-6" />
+      </span>
+      <h3 className="font-display text-lg font-bold tracking-[-0.01em]">{title}</h3>
       <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
       {cta && (
         <Button asChild variant="outline" size="sm" className="mt-2">
@@ -498,7 +508,7 @@ function ListSkeleton() {
   return (
     <div className="space-y-3" aria-hidden="true">
       {[0, 1, 2].map((i) => (
-        <div key={i} className="flex rounded-lg border bg-card shadow-sm">
+        <div key={i} className="flex rounded-xl border bg-card shadow-[0_1px_3px_hsl(var(--ink)/0.12)]">
           <div className="p-4 pr-0">
             <div className="h-9 w-9 animate-pulse rounded-full bg-muted" />
           </div>

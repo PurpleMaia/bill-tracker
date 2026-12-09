@@ -58,7 +58,7 @@ export function NewTestimonyButton() {
 
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="act" onClick={() => setOpen(true)}>
         <Plus className="h-4 w-4" />
         Testimony
       </Button>
