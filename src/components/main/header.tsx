@@ -15,7 +15,7 @@ export function Header() {
     // below ~1500px and ran over the sub-nav.) Between md and xl there isn't
     // room for all three on one line, so the sub-nav drops to its own centered
     // row under the brand and nav; mobile keeps it inline, icon-only.
-    <header className="sticky top-0 z-chrome grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:gap-x-4 md:gap-y-3 px-3 md:px-8 py-3 md:py-4 border-b-[3px] border-olive bg-primary text-primary-foreground">
+    <header className="sticky top-0 z-chrome grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:gap-x-4 md:gap-y-3 px-3 md:px-8 py-3 md:py-4 border-b-[3px] border-olive bg-ulu-900 text-primary-foreground">
       {/* Brand — logo only on mobile, logo + name on md+. The build credit now
           lives in the Discover hero (the landing page), not under the logo.
           A div, not an h1: the brand repeats on every page, so each page owns
@@ -31,9 +31,9 @@ export function Header() {
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset, no optimization needed */}
           <img
-            src="/favicon.ico"
+            src="/logo.svg"
             alt=""
-            className="h-7 w-7 shrink-0 rounded-md"
+            className="h-10 w-10 shrink-0"
           />
           <span className="hidden truncate text-lg md:block md:text-xl">Hawaiʻi Bill Tracker</span>
           <span className="sr-only md:hidden">Hawaiʻi Bill Tracker</span>

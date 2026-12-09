@@ -50,7 +50,7 @@ export function MobileHamburgerMenu() {
         <SheetHeader className="mb-4 text-left">
           <SheetTitle className="flex items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset, no optimization needed */}
-            <img src="/favicon.ico" alt="" className="h-7 w-7 shrink-0 rounded-md" />
+            <img src="/logo.svg" alt="" className="h-8 w-8 shrink-0" />
             Hawaiʻi Bill Tracker
           </SheetTitle>
           <SheetDescription className="sr-only">Main navigation</SheetDescription>

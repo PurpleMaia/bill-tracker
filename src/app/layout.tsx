@@ -45,8 +45,12 @@ export const metadata: Metadata = {
   description: 'Track Hawaiʻi\'s bills. Stay informed, stay engaged, and make your voice heard.',
   manifest: '/manifest.webmanifest',
   icons: {
-    // Browser tab favicon (the Food+ logo lives in src/app/favicon.ico).
-    icon: '/favicon.ico',
+    // Browser tab favicon: the Opportunity mark (public/logo.svg), with
+    // src/app/favicon.ico as the fallback for browsers without SVG favicons.
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/logo.svg', type: 'image/svg+xml' },
+    ],
     // iOS home-screen bookmark tile — white background, no transparency.
     apple: '/apple-touch-icon.png',
   },

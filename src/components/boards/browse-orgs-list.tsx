@@ -103,6 +103,8 @@ function BrowseIntro({ orgCount, children }: { orgCount: number; children?: Reac
   return (
     <div className={cn('mb-6', RISE_IN)}>
       <PageIntro
+        tone="purple"
+        icon="/icons/pages/community.svg"
         kicker={
           orgCount > 0 ? (
             <>

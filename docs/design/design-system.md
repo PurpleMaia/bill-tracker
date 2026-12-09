@@ -40,6 +40,7 @@ Food+ palette.
 | `rule` / `rule-strong` | #e5e0d8 / #8f897e | Hairlines / control borders (≥3:1) |
 | `ink` / `ink-muted` | #2b3634 / #5e666e | Text / secondary text (≥4.5:1 on every ground and tint) |
 | `ulu`, `ulu-600`, `ulu-100`, `sky` | Dark Blue #285d6c, #2f6d7e, Light Blue tint #e0eaef, Light Blue #c0d6df | Structure, links, selection, focus; first-chamber tint |
+| `ulu-900` | deep Dark Blue #16353d | The nav header, so the green Opportunity logo stands out (both greens ≥3.7:1) |
 | `alaea`, `alaea-700` | Salmon deepened to #c24b31 (white text 4.8:1; pure #ed6b4d is only 3.1:1), #a63a22 | The `act` button fill and its hover |
 | `alaea-100`, `alaea-800` | warm amber #fae0b4 (warmer than crossover's yellow), ochre #7a561f (5.2:1) | Time-sensitive / governor tint; urgency text |
 | `kalo`, `kalo-100` | #1e4620, #d6e8d4 | Passed / enacted; signed-into-law tint |
@@ -79,8 +80,13 @@ recommendation status chips use the same phases
 
 Page sections share three patterns:
 
-- **Title panel** — `PageIntro` (`src/components/main/page-intro.tsx`): the
-  Dark Blue panel with a kicker, a Franklin headline and one sentence. Take
+- **Title panel** — `PageIntro` (`src/components/main/page-intro.tsx`): a
+  panel in the section's colour, matching its page icon (Find Bills Salmon,
+  Take Action Dark Blue, Community Purple). The icon keeps its original
+  colours on a white tile (`PageIcon`), then a kicker, a Franklin headline and
+  one sentence. Text on the panel is full white (Salmon holds only 4.8:1).
+  Page icons are the brand SVGs in `public/icons/pages/`; the header logo is
+  `public/logo.svg`. Take
   Action and Community use it; Find Bills' `SearchIntro` matches it with the
   search box inside. Summary counts sit in it as tinted pills.
 - **Bill band** — `BillBand` (`src/components/bills/bill-band.tsx`): the

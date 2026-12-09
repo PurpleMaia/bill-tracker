@@ -12,32 +12,67 @@ interface PageIntroProps {
   className?: string;
   /** Heading level for the title; pages with their own (sr-only) h1 pass 'h2'. */
   titleAs?: 'h1' | 'h2';
+  /** The section's colour, matching its page icon: Take Action is Dark Blue,
+   *  Community Purple (Find Bills' SearchIntro is Salmon). White text on all. */
+  tone?: 'blue' | 'purple' | 'salmon';
+  /** Path to the section's page icon (an SVG in public/icons/pages), shown in
+   *  its own colours on a white tile left of the title. */
+  icon?: string;
+}
+
+const TONE_BG = { blue: 'bg-primary', purple: 'bg-uala', salmon: 'bg-alaea' } as const;
+
+/**
+ * The section's page icon in its original colours on a white tile, so it
+ * reads on the panel that shares its colour. Decorative: the title names the page.
+ */
+export function PageIcon({ src }: { src: string }) {
+  return (
+    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-paper-raised p-1 shadow-[0_1px_2px_hsl(var(--ink)/0.2)] sm:h-[88px] sm:w-[88px] sm:p-1.5">
+      {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG */}
+      <img src={src} alt="" className="h-full w-full object-contain" />
+    </span>
+  );
 }
 
 /**
- * The Dark Blue title panel for Take Action and Community. It matches Find
+ * The coloured title panel for Take Action and Community. It matches Find
  * Bills' SearchIntro, so each section opens the same way: kicker, Franklin
- * headline, one-sentence description.
+ * headline, one-sentence description, in that section's colour.
  */
-export function PageIntro({ kicker, title, description, actions, children, className, titleAs: Title = 'h1' }: PageIntroProps) {
+export function PageIntro({
+  kicker,
+  title,
+  description,
+  actions,
+  children,
+  className,
+  titleAs: Title = 'h1',
+  tone = 'blue',
+  icon,
+}: PageIntroProps) {
   return (
     <div
       className={cn(
-        'rounded-xl bg-primary p-5 text-primary-foreground shadow-[0_1px_3px_hsl(var(--ink)/0.12)] sm:p-6',
+        'rounded-xl p-5 text-primary-foreground shadow-[0_1px_3px_hsl(var(--ink)/0.12)] sm:p-6',
+        TONE_BG[tone],
         className,
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-primary-foreground/80">{kicker}</p>
-          <Title className="mt-1.5 font-display text-[26px] font-bold leading-[30px] tracking-[-0.025em] sm:text-[30px] sm:leading-[34px]">
-            {title}
-          </Title>
-          {description && (
-            <p className="mt-1 max-w-xl text-sm text-primary-foreground/85">{description}</p>
-          )}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:flex-nowrap">
+        <div className="flex min-w-0 basis-full items-center gap-4 sm:flex-1 sm:basis-auto sm:gap-5">
+          {icon && <PageIcon src={icon} />}
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-primary-foreground">{kicker}</p>
+            <Title className="mt-1.5 font-display text-[26px] font-bold leading-[30px] tracking-[-0.025em] sm:text-[30px] sm:leading-[34px]">
+              {title}
+            </Title>
+            {description && (
+              <p className="mt-1 text-sm text-primary-foreground">{description}</p>
+            )}
+          </div>
         </div>
-        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        {actions && <div className="flex shrink-0 items-center gap-2 self-start">{actions}</div>}
       </div>
       {children}
     </div>
