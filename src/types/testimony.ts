@@ -40,7 +40,7 @@ export interface TestimonyStatus {
 
 /**
  * A tracked bill with a hearing scheduled where the user has not started a
- * testimony yet — surfaced in the "Needs testimony" section.
+ * testimony yet — surfaced under the "To write" pill.
  */
 export interface TestimonyProspect {
   billId: string;
@@ -54,6 +54,8 @@ export interface TestimonyProspect {
   committeeAssignment: string | null;
   /** Most recent scraped status update, for hearing-datetime parsing. */
   latestStatusText: string | null;
+  /** A hearing is scheduled (and still ahead); false while the bill waits for one. */
+  scheduled: boolean;
 }
 
 /**
@@ -129,4 +131,6 @@ export interface TestimonyBillOption {
   scheduled: boolean;
   /** The user already has a testimony covering the current round (picking it opens that one). */
   written: boolean;
+  /** Why public testimony is closed right now (hearing held, conference, ...); null while open. */
+  closedReason: string | null;
 }

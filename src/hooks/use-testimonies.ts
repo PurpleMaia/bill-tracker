@@ -16,13 +16,12 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { data } from '@/lib/data-client';
 import { useAuth } from '@/hooks/contexts/auth-context';
-import type { TestimonyListItem, TestimonyProspect } from '@/types/testimony';
+import type { TestimonyListItem } from '@/types/testimony';
 
 interface TestimoniesState {
   userId: string | null;
   items: TestimonyListItem[] | null;
   /** Tracked bills with a hearing scheduled and no testimony started. */
-  prospects: TestimonyProspect[] | null;
   error: string | null;
   loading: boolean;
 }
@@ -30,7 +29,6 @@ interface TestimoniesState {
 let state: TestimoniesState = {
   userId: null,
   items: null,
-  prospects: null,
   error: null,
   loading: false,
 };
@@ -84,12 +82,14 @@ function loadFor(userId: string, force = false) {
     loading: true,
     error: null,
     items: sameUser ? state.items : null,
-    prospects: sameUser ? state.prospects : null,
   });
-  Promise.all([data.testimony.list(), data.testimony.prospects()])
-    .then(([items, prospects]) => {
+  // The "To write" list is built client-side from the board's bills
+  // (buildTestimonyProspects), so only the user's testimonies are fetched here.
+  data.testimony
+    .list()
+    .then((items) => {
       if (seq === requestSeq && state.userId === userId) {
-        setState({ items, prospects, loading: false });
+        setState({ items, loading: false });
       }
     })
     .catch((err) => {
@@ -107,7 +107,7 @@ export function useTestimonies() {
     if (user) {
       loadFor(user.id);
     } else if (!authLoading && state.userId !== null) {
-      setState({ userId: null, items: null, prospects: null, error: null, loading: false });
+      setState({ userId: null, items: null, error: null, loading: false });
     }
   }, [user, authLoading]);
 
@@ -131,7 +131,6 @@ export function useTestimonies() {
 
   return {
     items: snapshot.items,
-    prospects: snapshot.prospects,
     error: snapshot.error,
     /** True while the list is being (re)fetched. */
     loading: snapshot.loading,

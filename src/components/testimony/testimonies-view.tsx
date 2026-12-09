@@ -9,6 +9,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  FilePlus2,
   FileText,
   Loader2,
   MoreVertical,
@@ -20,10 +21,11 @@ import { cn, formatBillStatusName } from '@/lib/core/utils';
 import { RISE_IN, riseDelay } from '@/lib/core/motion';
 import { data } from '@/lib/data-client';
 import { useAuth } from '@/hooks/contexts/auth-context';
-import { useTestimonies } from '@/hooks/use-testimonies';
+import { useTestimonyOpportunities } from '@/hooks/use-testimony-opportunities';
+import { closesInLabel, type HearingHighlight } from '@/lib/testimony/hearing-highlights';
 import { toast } from '@/hooks/use-toast';
 import { tiptapPlainText } from '@/lib/testimony/tiptap-text';
-import { getTestimonyEligibility } from '@/lib/testimony/testimony-eligibility';
+import { getDraftEligibility } from '@/lib/testimony/testimony-eligibility';
 import { HAWAII_TIME_ZONE, getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
 import { getNextDeadline } from '@/lib/bills/dead-bill';
 import { groupByBill } from '@/lib/testimony/testimony-round';
@@ -67,7 +69,7 @@ import { TestimonyFilterTabs } from './testimony-filter-tabs';
 import { FROM_TESTIMONY, TESTIMONY_FILTER_HREFS } from '@/lib/take-action/routes';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 
-export type TestimoniesFilter = 'all' | 'drafts' | 'submitted';
+export type TestimoniesFilter = 'hearings' | 'toWrite' | 'drafts' | 'submitted';
 
 interface DecoratedTestimony {
   item: TestimonyListItem;
@@ -102,13 +104,16 @@ function decorate(item: TestimonyListItem, now: Date): DecoratedTestimony {
     closed = true;
     closedNote = item.dead ? null : `That hearing has passed — the bill is now at ${item.currentRoundLabel}`;
   } else if (isDraft) {
-    const eligibility = getTestimonyEligibility({
+    // The draft rule, not the public window: a draft for the next committee
+    // isn't "closed" just because that committee hasn't scheduled its hearing.
+    const eligibility = getDraftEligibility({
       dead: item.dead,
       billStatus: item.billStatus as BillStatus,
       committeeAssignment: item.committeeAssignment,
       deadlines: deadlinesForYear(item.year),
       today: now.toISOString().split('T')[0],
       latestStatusText: item.latestStatusText,
+      billYear: item.year,
     });
 
     if (!eligibility.allowed) {
@@ -149,6 +154,8 @@ interface DecoratedProspect {
   hearingAt: Date | null;
   countdown: string | null;
   urgent: boolean;
+  /** No hearing yet: the next session deadline the bill must clear, for context. */
+  nextDeadline: DeadlineEntry | null;
 }
 
 /** Null when the hearing has already happened — nothing actionable to show. */
@@ -159,16 +166,31 @@ function decorateProspect(item: TestimonyProspect, now: Date): DecoratedProspect
     now,
   });
   if (deadline.hearingPassed) return null;
+  const nextDeadline =
+    !item.scheduled && item.committeeAssignment
+      ? getNextDeadline(
+          item.billNumber,
+          item.billStatus as BillStatus,
+          item.committeeAssignment,
+          deadlinesForYear(item.year),
+          now.toISOString().split('T')[0],
+        )
+      : null;
   return {
     item,
     hearingAt: deadline.hearingAt,
     countdown: deadline.countdown,
     urgent: deadline.urgent,
+    nextDeadline,
   };
 }
 
+/** Hearings first (soonest leading), then bills still waiting for one, by bill number. */
 function compareProspects(a: DecoratedProspect, b: DecoratedProspect): number {
-  return (a.hearingAt?.getTime() ?? Infinity) - (b.hearingAt?.getTime() ?? Infinity);
+  if (a.item.scheduled !== b.item.scheduled) return a.item.scheduled ? -1 : 1;
+  const byHearing = (a.hearingAt?.getTime() ?? Infinity) - (b.hearingAt?.getTime() ?? Infinity);
+  if (byHearing !== 0 && !Number.isNaN(byHearing)) return byHearing;
+  return a.item.billNumber.localeCompare(b.item.billNumber, undefined, { numeric: true });
 }
 
 /**
@@ -195,8 +217,6 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
     setFilter(next);
     window.history.replaceState(null, '', TESTIMONY_FILTER_HREFS[next]);
   };
-  const { items, prospects, error, refetch, removeItem } = useTestimonies();
-
   // Coarse clock so countdowns/urgency/closed states stay live while the
   // page sits open — deadline info frozen at mount time would silently lie.
   const [now, setNow] = useState(() => new Date());
@@ -205,10 +225,15 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
     return () => clearInterval(timer);
   }, []);
 
+  // "Hearings" and "To write" come from the board's bills (same list and scope
+  // as Contact Legislators: My Bills / All Bills, active org).
+  const { prospects, hearings, ready, testimonies } = useTestimonyOpportunities(now);
+  const { items, error, refetch, removeItem } = testimonies;
+
   const { needed, drafts, submitted } = useMemo(() => {
     const decorated = (items ?? []).map((item) => decorate(item, now));
     return {
-      needed: (prospects ?? [])
+      needed: prospects
         .map((prospect) => decorateProspect(prospect, now))
         .filter((p): p is DecoratedProspect => p !== null)
         .sort(compareProspects),
@@ -217,19 +242,13 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
     };
   }, [items, prospects, now]);
 
-  // The All view keeps a bill's hearing rounds on one card: a bill with any
-  // draft round sits under Drafts with its submitted rounds alongside. The
-  // Drafts / Submitted filters show only their own kind.
-  const { listDrafts, listSubmitted } = useMemo(() => {
-    if (filter !== 'all') return { listDrafts: drafts, listSubmitted: submitted };
-    const draftBills = new Set(drafts.map((d) => d.item.billId));
-    return {
-      listDrafts: [...drafts, ...submitted.filter((d) => draftBills.has(d.item.billId))],
-      listSubmitted: submitted.filter((d) => !draftBills.has(d.item.billId)),
-    };
-  }, [filter, drafts, submitted]);
+  const counts =
+    !ready
+      ? null
+      : { hearings: hearings.length, toWrite: needed.length, drafts: billCount(drafts), submitted: billCount(submitted) };
 
   const dueSoonCount = drafts.filter((d) => d.urgent).length;
+  const hearingCount = needed.filter((p) => p.item.scheduled).length;
   const hasAnything = (items?.length ?? 0) > 0 || needed.length > 0;
 
   return (
@@ -251,8 +270,9 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
         {items !== null && hasAnything && (
           <p className="mt-1 text-sm text-muted-foreground">
             {needed.length > 0 && (
-              <span className="font-medium text-ochre">
-                {needed.length} bill{needed.length === 1 ? ' needs' : 's need'} testimony ·{' '}
+              <span className={cn(hearingCount > 0 && 'font-medium text-ochre')}>
+                {needed.length} bill{needed.length === 1 ? '' : 's'} to testify on
+                {hearingCount > 0 && <> ({hearingCount} with a hearing)</>} ·{' '}
               </span>
             )}
             {drafts.length} draft{drafts.length === 1 ? '' : 's'}
@@ -262,13 +282,13 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
             <span> · {submitted.length} submitted</span>
           </p>
         )}
-        {user && <TestimonyFilterTabs filter={filter} onSelect={selectFilter} className="mt-3" />}
+        {user && <TestimonyFilterTabs filter={filter} onSelect={selectFilter} counts={counts} className="mt-3" />}
       </div>
 
       {/* Testimony list grounded left; guide rail fills the right */}
       <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
-          {authLoading || (user && items === null && !error) ? (
+          {authLoading || (user && (items === null || (filter !== 'drafts' && filter !== 'submitted' && !ready)) && !error) ? (
             <ListSkeleton />
           ) : !user ? (
             <EmptyState
@@ -290,9 +310,11 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
                 key={filter}
                 filter={filter}
                 onSelectFilter={selectFilter}
+                hearings={hearings}
+                now={now}
                 needed={needed}
-                drafts={listDrafts}
-                submitted={listSubmitted}
+                drafts={drafts}
+                submitted={submitted}
                 onDeleted={removeItem}
               />
             </TooltipProvider>
@@ -316,6 +338,8 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
 function FilteredList({
   filter,
   onSelectFilter,
+  hearings,
+  now,
   needed,
   drafts,
   submitted,
@@ -323,112 +347,154 @@ function FilteredList({
 }: {
   filter: TestimoniesFilter;
   onSelectFilter: (filter: TestimoniesFilter) => void;
+  hearings: HearingHighlight[];
+  now: Date;
   needed: DecoratedProspect[];
   drafts: DecoratedTestimony[];
   submitted: DecoratedTestimony[];
   onDeleted: (testimonyId: string) => void;
 }) {
-  const neededSection = needed.length > 0 && (
-    <section aria-label="Needs testimony">
-      <SectionHeading icon={CalendarClock} label="Needs testimony" count={needed.length} />
-      <ul className="space-y-3">
+  if (filter === 'hearings') {
+    if (hearings.length === 0) {
+      return (
+        <EmptyState
+          icon={CalendarClock}
+          title="No hearings coming up"
+          description="When a committee schedules a hearing for a bill on your board, it shows up here with the time left to submit testimony."
+          action={needed.length > 0 ? { label: 'See bills to write for', onClick: () => onSelectFilter('toWrite') } : undefined}
+        />
+      );
+    }
+    return (
+      <ul className="space-y-3" aria-label="Upcoming hearings">
+        {hearings.map((hearing, i) => (
+          <li key={hearing.billId} className={RISE_IN} style={riseDelay(i)}>
+            <HearingBanner hearing={hearing} now={now} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  if (filter === 'toWrite') {
+    if (needed.length === 0) {
+      return (
+        <EmptyState
+          icon={FilePlus2}
+          title="Nothing to write right now"
+          description="Bills on your board show up here while they're open to public testimony and you haven't started one for their current committee."
+          action={drafts.length > 0 ? { label: 'View your drafts', onClick: () => onSelectFilter('drafts') } : undefined}
+          cta={drafts.length > 0 ? undefined : { href: '/tracker', label: 'Go to Your Tracker' }}
+        />
+      );
+    }
+    return (
+      <ul className="space-y-3" aria-label="Bills to write testimony for">
         {needed.map((prospect, i) => (
           <li key={prospect.item.billId} className={RISE_IN} style={riseDelay(i)}>
             <ProspectCard prospect={prospect} />
           </li>
         ))}
       </ul>
-    </section>
-  );
+    );
+  }
 
   if (filter === 'drafts') {
-    if (needed.length === 0 && drafts.length === 0) {
-      return (
-        <EmptyState
-          icon={PenLine}
-          title="No drafts in progress"
-          description="Start a testimony from any bill on your board — drafts save automatically and show up here."
-          cta={{ href: '/tracker', label: 'Go to Your Tracker' }}
-        />
-      );
-    }
-    return (
-      <div className="space-y-8">
-        {neededSection}
-        {drafts.length > 0 && (
-          <section aria-label="Drafts">
-            <SectionHeading icon={PenLine} label="Drafts" count={billCount(drafts)} />
-            <TestimonyCardList entries={drafts} onDeleted={onDeleted} staggerFrom={needed.length} />
-          </section>
-        )}
-      </div>
-    );
-  }
-
-  if (filter === 'submitted') {
-    return submitted.length === 0 ? (
+    return drafts.length === 0 ? (
       <EmptyState
-        icon={Check}
-        title="Nothing submitted yet"
-        description="When you mark a testimony as submitted on the capitol site, it will appear here."
-        action={{ label: 'View your drafts', onClick: () => onSelectFilter('drafts') }}
+        icon={PenLine}
+        title="No drafts in progress"
+        description="Pick a bill under To write to start one — drafts save automatically and show up here."
+        action={{ label: 'See bills to write for', onClick: () => onSelectFilter('toWrite') }}
       />
     ) : (
-      <TestimonyCardList entries={submitted} onDeleted={onDeleted} />
+      <TestimonyCardList entries={drafts} onDeleted={onDeleted} />
     );
   }
 
-  if (needed.length === 0 && drafts.length === 0 && submitted.length === 0) {
-    return (
-      <EmptyState
-        icon={FileText}
-        title="No testimonies yet"
-        description="Open a bill on your board and choose Write Testimony — your drafts and submissions will be tracked here."
-        cta={{ href: '/tracker', label: 'Go to Your Tracker' }}
-      />
-    );
-  }
-
-  return (
-    <div className="space-y-8">
-      {neededSection}
-      {drafts.length > 0 && (
-        <section aria-label="Drafts">
-          <SectionHeading icon={PenLine} label="Drafts" count={billCount(drafts)} />
-          <TestimonyCardList entries={drafts} onDeleted={onDeleted} staggerFrom={needed.length} />
-        </section>
-      )}
-      {submitted.length > 0 && (
-        <section aria-label="Submitted">
-          <SectionHeading icon={Check} label="Submitted" count={billCount(submitted)} />
-          <TestimonyCardList
-            entries={submitted}
-            onDeleted={onDeleted}
-            staggerFrom={needed.length + billCount(drafts)}
-          />
-        </section>
-      )}
-    </div>
+  return submitted.length === 0 ? (
+    <EmptyState
+      icon={Check}
+      title="Nothing submitted yet"
+      description="When you mark a testimony as submitted on the capitol site, it will appear here."
+      action={{ label: 'View your drafts', onClick: () => onSelectFilter('drafts') }}
+    />
+  ) : (
+    <TestimonyCardList entries={submitted} onDeleted={onDeleted} />
   );
 }
 
-function SectionHeading({
-  icon: Icon,
-  label,
-  count,
-}: {
-  icon: typeof PenLine;
-  label: string;
-  count: number;
-}) {
+const HEARING_DAY = new Intl.DateTimeFormat('en-US', { day: 'numeric', timeZone: HAWAII_TIME_ZONE });
+const HEARING_WEEKDAY_SHORT = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: HAWAII_TIME_ZONE });
+const HEARING_MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: HAWAII_TIME_ZONE });
+const HEARING_WEEKDAY = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: HAWAII_TIME_ZONE });
+const HEARING_TIME = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: HAWAII_TIME_ZONE });
+
+/**
+ * One upcoming hearing, called out: the date, who hears the bill and when, and
+ * the time left to submit testimony (due 24 hours before), with the next step —
+ * write, continue the draft, or view what was submitted.
+ */
+function HearingBanner({ hearing, now }: { hearing: HearingHighlight; now: Date }) {
+  const { billId, billNumber, billLabel, hearingAt, committee, urgent, testimony } = hearing;
+  const [navigating, setNavigating] = useState(false);
+  const href = testimony
+    ? `/bills/${billId}/testimony?from=${FROM_TESTIMONY}&t=${testimony.id}`
+    : `/bills/${billId}/testimony?from=${FROM_TESTIMONY}&round=current`;
+  const action = !testimony ? 'Write testimony' : testimony.submitted ? 'View testimony' : 'Continue draft';
+
   return (
-    <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-      <Icon className="h-3.5 w-3.5" />
-      {label}
-      <span className="rounded-full bg-secondary px-1.5 py-0.5 text-xs font-medium text-secondary-foreground">
-        {count}
-      </span>
-    </h3>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border border-ochre/25 bg-ochre-soft/70 p-4">
+      <div className="flex min-w-0 flex-1 items-center gap-4 sm:gap-5">
+        <div className="w-12 shrink-0 text-center" aria-hidden="true">
+          <div className="text-3xl font-bold leading-none tracking-tight">{HEARING_DAY.format(hearingAt)}</div>
+          <div className="mt-1 whitespace-nowrap text-xs font-medium text-ochre">
+            {HEARING_WEEKDAY_SHORT.format(hearingAt)} · {HEARING_MONTH.format(hearingAt)}
+          </div>
+        </div>
+        <div className="h-12 w-px shrink-0 bg-ochre/30" aria-hidden="true" />
+        <div className="min-w-0">
+          <p className="text-base font-semibold leading-snug sm:text-lg">
+            {committee ?? 'Committee'} hears {billNumber} {HEARING_WEEKDAY.format(hearingAt)} at{' '}
+            {HEARING_TIME.format(hearingAt)}
+            <span className="sr-only"> ({formatHearing(hearingAt)})</span>
+          </p>
+          {billLabel && <p className="line-clamp-1 text-sm text-muted-foreground">{billLabel}</p>}
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {testimony?.submitted ? (
+              <span className="inline-flex items-center gap-1 text-green-700">
+                <Check className="h-3.5 w-3.5" />
+                Testimony submitted
+              </span>
+            ) : (
+              <>
+                Testimony is due 24 hours before.{' '}
+                <span className={cn('whitespace-nowrap font-mono text-xs font-medium', urgent ? 'text-red-700' : 'text-ochre')}>
+                  {closesInLabel(hearingAt, now)}
+                </span>
+              </>
+            )}
+          </p>
+        </div>
+      </div>
+      <Button
+        asChild
+        size="sm"
+        variant={testimony?.submitted ? 'outline' : 'default'}
+        className="h-9 w-full shrink-0 sm:w-auto"
+      >
+        <Link
+          href={href}
+          onClick={(e) => {
+            if (!isModifiedClick(e)) setNavigating(true);
+          }}
+        >
+          {navigating && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+          {action}
+          <span className="sr-only"> for {billNumber}</span>
+        </Link>
+      </Button>
+    </div>
   );
 }
 
@@ -521,11 +587,12 @@ function HearingCountdown({
 }
 
 /**
- * A tracked bill with a hearing coming up and no testimony started —
- * dashed border signals "not yet created"; the card starts a new draft.
+ * A tracked bill open to testimony with none started for its current round —
+ * dashed border signals "not yet created"; the card starts a new draft. Amber
+ * (red when urgent) once a hearing is scheduled, neutral while it waits for one.
  */
 function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
-  const { item, hearingAt, countdown, urgent } = prospect;
+  const { item, hearingAt, countdown, urgent, nextDeadline } = prospect;
   const billLabel = item.nickname || item.billTitle || '';
   const [navigating, setNavigating] = useState(false);
 
@@ -533,7 +600,7 @@ function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
     <div
       className={cn(
         'group relative flex rounded-lg border border-dashed bg-card text-card-foreground transition-all duration-200',
-        urgent ? 'border-red-300' : 'border-amber-300',
+        !item.scheduled ? 'border-border' : urgent ? 'border-red-300' : 'border-amber-300',
         'hover:shadow-md hover:-translate-y-px focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
         navigating && 'opacity-70',
       )}
@@ -542,7 +609,11 @@ function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
         <span
           className={cn(
             'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-            urgent ? 'bg-red-100 text-red-700 ring-2 ring-red-200' : 'bg-amber-100 text-amber-700',
+            !item.scheduled
+              ? 'bg-muted text-muted-foreground'
+              : urgent
+                ? 'bg-red-100 text-red-700 ring-2 ring-red-200'
+                : 'bg-amber-100 text-amber-700',
           )}
         >
           {urgent && (
@@ -551,7 +622,7 @@ function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
               aria-hidden="true"
             />
           )}
-          <CalendarClock className="relative h-4 w-4" />
+          {item.scheduled ? <CalendarClock className="relative h-4 w-4" /> : <PenLine className="relative h-4 w-4" />}
         </span>
       </div>
 
@@ -591,9 +662,16 @@ function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {countdown && hearingAt ? (
             <HearingCountdown hearingAt={hearingAt} countdown={countdown} urgent={urgent} />
-          ) : (
+          ) : item.scheduled ? (
             <span className="text-xs text-muted-foreground">
               Hearing scheduled — time not posted yet
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              No hearing yet — you can start a draft now
+              {nextDeadline && (
+                <> · Next deadline: {nextDeadline.name} · {formatDate(nextDeadline.date + 'T00:00:00')}</>
+              )}
             </span>
           )}
 

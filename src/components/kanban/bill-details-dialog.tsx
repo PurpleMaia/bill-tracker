@@ -53,7 +53,7 @@ import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { BillBreakdownButton } from './bill-breakdown';
 import { getNextDeadline, isFiscalBill, isEnacted } from '@/lib/bills/dead-bill';
 import { getGovernorStage } from '@/lib/legislators/governor-contact';
-import { getTestimonyEligibility, isTestimonyUrgent } from '@/lib/testimony/testimony-eligibility';
+import { getDraftEligibility, getTestimonyEligibility, isTestimonyUrgent } from '@/lib/testimony/testimony-eligibility';
 import { HAWAII_TIME_ZONE, getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import type { BoardMode } from '@/lib/bills/board-display';
@@ -349,7 +349,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     now: new Date(),
   });
 
-  const testimonyEligibility = getTestimonyEligibility({
+  const eligibilityInput = {
     dead: bill.dead,
     billStatus: currentStatus as DBBillStatus,
     committeeAssignment: committeeAssign ?? null,
@@ -357,7 +357,12 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     today,
     hearingPassed: testimonyDeadline.hearingPassed,
     latestStatusText: latestUpdateText,
-  });
+    billYear: bill.year,
+  };
+  const testimonyEligibility = getTestimonyEligibility(eligibilityInput);
+  // Writing is allowed a little earlier than public testimony opens: a bill
+  // waiting on its next committee can be drafted for before the hearing notice.
+  const draftEligibility = getDraftEligibility(eligibilityInput);
   const testimonyUrgent =
     testimonyEligibility.allowed && isTestimonyUrgent(currentStatus as DBBillStatus);
   const hearingAt = testimonyDeadline.hearingAt;
@@ -543,7 +548,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     </Button>
                   )}
                 </>
-              ) : testimonyEligibility.allowed ? (
+              ) : draftEligibility.allowed ? (
                 <>
                   {testimonyUrgent && testimonyCountdown && (
                     <span className="text-xs font-medium text-red-600 whitespace-nowrap">
@@ -570,11 +575,15 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                           Write Testimony
                         </Button>
                       </TooltipTrigger>
-                      {testimonyUrgent && (
+                      {testimonyUrgent ? (
                         <TooltipContent>
                           <p>{urgentTooltip}</p>
                         </TooltipContent>
-                      )}
+                      ) : !testimonyEligibility.allowed ? (
+                        <TooltipContent>
+                          <p>Not open to the public yet — you can start a draft now.</p>
+                        </TooltipContent>
+                      ) : null}
                     </Tooltip>
                   </TooltipProvider>
                 </>
@@ -590,7 +599,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       </span>
                     </TooltipTrigger>
                     <TooltipContent>
-                      <p>Testimony closed! {testimonyEligibility.reason}</p>
+                      <p>Testimony closed! {draftEligibility.reason}</p>
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
@@ -893,7 +902,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                           <Button
                             variant="outline"
                             className="h-11 w-full px-2"
-                            disabled={!testimonyEligibility.allowed || navigatingTo !== null}
+                            disabled={!draftEligibility.allowed || navigatingTo !== null}
                             onClick={() => goTo('testimony')}
                           >
                             {navigatingTo === 'testimony' ? <Loader2 className="mr-1.5 h-4 w-4 shrink-0 animate-spin" /> : <PenLine className="mr-1.5 h-4 w-4 shrink-0" />}

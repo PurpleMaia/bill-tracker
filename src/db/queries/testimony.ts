@@ -10,7 +10,8 @@ import {
   isCurrentRoundTestimony,
   roundLabel,
   sameRound,
-  testimonyOpenNow,
+  canDraftTestimonyNow,
+  testimonyDraftBlockedReason,
   type TestimonyChamber,
   type TestimonyRound,
 } from '@/lib/testimony/testimony-round';
@@ -378,10 +379,11 @@ async function currentRoundCoverage(
 }
 
 /**
- * Tracked bills with a hearing scheduled where the user has no testimony for
- * the bill's CURRENT hearing round — the "needs testimony" list. A bill the
- * user testified on in the House comes back once it is heard in the Senate.
- * Dead and archived bills excluded.
+ * Tracked bills still open to public testimony where the user has no
+ * testimony for the bill's CURRENT hearing round — the "can write testimony"
+ * list, whether or not a hearing is scheduled yet (`scheduled` says which). A
+ * bill the user testified on in the House comes back once it is heard in the
+ * Senate. Dead and archived bills excluded.
  */
 export async function listTestimonyProspects(userId: string): Promise<TestimonyProspect[]> {
   const rows = await db
@@ -404,28 +406,30 @@ export async function listTestimonyProspects(userId: string): Promise<TestimonyP
     .where('ub.user_id', '=', userId)
     .where('b.dead', '=', false)
     .where('b.archived', '=', false)
-    .where('b.bill_status', 'in', SCHEDULED_STATUSES)
     .execute();
 
   if (rows.length === 0) return [];
 
-  // Same open-to-testimony rule as the bill dialog and the picker — e.g.
+  // Same can-draft rule as the bill dialog and the picker (open now, or waiting
+  // on its next committee's hearing) — e.g.
   // conferenceScheduled is a "scheduled" status but takes no public testimony.
   const latestByBillId = await latestStatusTextByBillId(rows.map((r) => r.id));
   const now = new Date();
   const open = rows.filter((row) =>
-    testimonyOpenNow({
+    canDraftTestimonyNow({
       dead: row.dead,
       billStatus: row.bill_status ?? 'unassigned',
       committeeAssignment: row.committee_assignment,
       latestStatusText: latestByBillId[row.id] ?? null,
       deadlines: deadlinesForYear(row.year),
+      year: row.year,
       now,
     }),
   );
   if (open.length === 0) return [];
 
   const coverage = await currentRoundCoverage(userId, open);
+  const scheduled = new Set<string>(SCHEDULED_STATUSES);
 
   return open
     .filter((row) => !coverage.get(row.id)?.covered)
@@ -440,6 +444,8 @@ export async function listTestimonyProspects(userId: string): Promise<TestimonyP
       billStatus: row.bill_status ?? 'unassigned',
       committeeAssignment: row.committee_assignment,
       latestStatusText: latestByBillId[row.id] ?? null,
+      // An open bill in a scheduled status has its hearing still ahead.
+      scheduled: row.bill_status !== null && scheduled.has(row.bill_status),
     }));
 }
 
@@ -565,9 +571,10 @@ export async function getOrgTestimonyBillIds(
 }
 
 /**
- * Every non-archived bill the user follows that is still open to public
- * testimony (testimonyOpenNow), for the "New testimony" picker: bills with a
- * hearing scheduled first, then by bill number.
+ * Every bill the user follows (not failed or archived) for the "New
+ * testimony" picker, whether or not public testimony is open: open bills with
+ * a hearing scheduled first, then other open bills, then closed ones (each
+ * with its closedReason), by bill number within each.
  */
 export async function listTestimonyBillOptions(userId: string): Promise<TestimonyBillOption[]> {
   const rows = await db
@@ -590,29 +597,25 @@ export async function listTestimonyBillOptions(userId: string): Promise<Testimon
     .where('b.archived', '=', false)
     .execute();
 
-  // Only bills still open to public testimony by the same rule the bill dialog
-  // uses (testimonyOpenNow: enacted, conference-or-later, hearing held, final
-  // hearing deadline, …), so the picker never leads into a closed flow.
+  // Closed bills stay listed (marked) so a user can still draft for any bill
+  // they follow; the reason uses the bill dialog's rule (testimonyDraftBlockedReason).
   const latestByBillId = await latestStatusTextByBillId(rows.map((r) => r.id));
   const now = new Date();
-  const open = rows.filter((row) =>
-    testimonyOpenNow({
-      dead: row.dead,
-      billStatus: row.bill_status ?? 'unassigned',
-      committeeAssignment: row.committee_assignment,
-      latestStatusText: latestByBillId[row.id] ?? null,
-      deadlines: deadlinesForYear(row.year),
-      now,
-    }),
-  );
-  const coverage = await currentRoundCoverage(userId, open);
+  const coverage = await currentRoundCoverage(userId, rows);
   const scheduled = new Set<string>(SCHEDULED_STATUSES);
-  // A scheduled status on an open bill means its hearing is still ahead.
-  const hearingOpen = (row: (typeof open)[number]) => row.bill_status !== null && scheduled.has(row.bill_status);
 
-  return open
+  return rows
     .map((row) => {
       const { round, covered } = coverage.get(row.id)!;
+      const closedReason = testimonyDraftBlockedReason({
+        dead: row.dead,
+        billStatus: row.bill_status ?? 'unassigned',
+        committeeAssignment: row.committee_assignment,
+        latestStatusText: latestByBillId[row.id] ?? null,
+        deadlines: deadlinesForYear(row.year),
+        year: row.year,
+        now,
+      });
       return {
         billId: row.id,
         billNumber: row.bill_number ?? '',
@@ -620,12 +623,15 @@ export async function listTestimonyBillOptions(userId: string): Promise<Testimon
         nickname: row.nickname,
         billStatus: row.bill_status ?? 'unassigned',
         roundLabel: roundLabel(round),
-        scheduled: hearingOpen(row),
+        // A scheduled status on an open bill means its hearing is still ahead.
+        scheduled: closedReason === null && row.bill_status !== null && scheduled.has(row.bill_status),
         written: covered,
+        closedReason,
       };
     })
     .sort(
       (a, b) =>
+        Number(a.closedReason !== null) - Number(b.closedReason !== null) ||
         Number(b.scheduled) - Number(a.scheduled) ||
         a.billNumber.localeCompare(b.billNumber, undefined, { numeric: true }),
     );
