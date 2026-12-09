@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { CompanionChip, CompanionNote, spacedBillNumber } from './companion-chip';
 import { hasLiveCompanion } from '@/lib/bills/companions';
+import { stageLabel } from '@/lib/bills/stage-labels';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMemo, useState } from 'react';
 import RefreshStatusesButton from '../scraper/scrape-updates-button';
@@ -672,6 +673,26 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     today={today}
                     dead={bill.dead}
                     deadExplanation={deadExplanation}
+                    companionInfo={
+                      hasLiveCompanion(bill) && bill.companion
+                        ? {
+                            heading: bill.companion.enacted ? 'Its companion became law' : 'Its companion is still alive',
+                            body: (
+                              <div className="space-y-2">
+                                <p className="text-xs text-foreground/90">
+                                  {bill.bill_number} stopped, but its companion{' '}
+                                  <span className="font-semibold">{spacedBillNumber(bill.companion.bill_number)}</span>{' '}
+                                  {bill.companion.enacted
+                                    ? 'became law'
+                                    : <>is still moving{bill.companion.status ? <> (now: {stageLabel(bill.companion.status)})</> : null}</>}
+                                  . Follow it to keep up with this proposal.
+                                </p>
+                                <CompanionNote companion={bill.companion} onOpenCompanion={openCompanion} />
+                              </div>
+                            ),
+                          }
+                        : null
+                    }
                     compact={isPreview}
                     description={<BillDescription key={bill.id} text={billDetails?.description || bill.description} />}
                     onNextStep={(action) => {
