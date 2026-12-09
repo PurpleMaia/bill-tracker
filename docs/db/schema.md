@@ -168,6 +168,7 @@ organizations relate to bills through `user_bills` / `org_bills`.
 | introducer               | text \| null              |                                                          |
 | committee_assignment     | text \| null              | ordered committee list; **first = met first** (referral order) |
 | current_committee        | text[] \| null            | acronyms of the committee(s) the bill is waiting in now. NULL outside live session years or when unresolved. GIN-indexed |
+| companions               | jsonb \| null             | companion measures from the Capitol, written by bill-scraper: `[{"bill_number":"SB456","year":2025}]` (year from the companion's own link). NULL = not scraped, `[]` = none. Read by `db/queries/companions.ts` (`000042`) |
 | current_status_string    | text                      | raw status text from the scraper                         |
 | bill_status              | enum `BillStatus` \| null (Gen.) | **derived public status** (see `deriveBillStatus`) |
 | ai_status                | enum `BillStatus` \| null | status classified from official records (the floor for derivation). **NULL for most rows**, so seed org statuses from `bill_status` |
