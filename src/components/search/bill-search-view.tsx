@@ -292,7 +292,7 @@ export function BillSearchView() {
                     }}
                   />
                 </div>
-                <h2 className="mt-6 text-sm font-semibold">All bills</h2>
+                <h2 className="mt-6 font-display text-lg font-bold tracking-[-0.01em]">All bills</h2>
               </div>
             )}
 
@@ -359,7 +359,7 @@ export function BillSearchView() {
           </div>
 
           {error && (
-            <div className="rounded-md border border-destructive/50 bg-destructive/10 p-4 text-sm text-destructive">
+            <div className="rounded-xl border border-destructive/40 bg-lehua-100 p-4 text-sm font-medium text-lehua">
               Could not load bills: {error.message}
             </div>
           )}
@@ -367,7 +367,7 @@ export function BillSearchView() {
           {isLoading ? (
             <div className="space-y-4">
               {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-28 w-full" />
+                <Skeleton key={i} className="h-32 w-full rounded-xl" />
               ))}
             </div>
           ) : !error && filters.committees.length > 0 && totalCount === 0 ? (
@@ -382,7 +382,7 @@ export function BillSearchView() {
             </div>
           ) : bills.length === 0 ? (
             <div className={cn('py-16 text-center', RISE_IN)}>
-              <p className="text-sm font-medium">No bills found</p>
+              <p className="font-display text-lg font-bold tracking-[-0.01em]">No bills found</p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Try a different search term or clear your filters.
               </p>

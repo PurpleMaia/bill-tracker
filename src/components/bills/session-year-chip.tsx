@@ -24,10 +24,11 @@ export function SessionYearChip({ year, className }: SessionYearChipProps) {
           className={cn(
             'inline-flex h-5 shrink-0 cursor-default items-center whitespace-nowrap rounded-full px-2 text-xs font-semibold leading-none focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
             past
-              ? // Recedes: the soft teal badge with muted text.
-                'bg-secondary text-muted-foreground'
-              : // Stands out: solid brand teal, so the live session reads first.
-                'bg-primary text-primary-foreground',
+              ? // Recedes: a sunk grey pill with muted text.
+                'bg-paper-sunk text-muted-foreground'
+              : // Stands out: teal outline, so the live session reads first
+                // without competing with the teal bill-number pill beside it.
+                'border border-primary/40 bg-card text-primary',
             className,
           )}
         >

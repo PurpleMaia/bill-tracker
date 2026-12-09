@@ -109,7 +109,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
           Filters
         </h2>
         {activeFilterCount(filters) > 0 && (
@@ -120,7 +120,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-medium">Session</legend>
+        <legend className="mb-2 text-[13px] font-bold">Session</legend>
         {YEARS.map((year) => (
           <div key={year} className="flex items-center gap-2">
             <Checkbox
@@ -139,7 +139,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-medium">Chamber</legend>
+        <legend className="mb-2 text-[13px] font-bold">Chamber</legend>
         {(['house', 'senate'] as Chamber[]).map((chamber) => (
           <div key={chamber} className="flex items-center gap-2">
             <Checkbox
@@ -155,7 +155,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-medium">Status</legend>
+        <legend className="mb-2 text-[13px] font-bold">Status</legend>
         <RadioGroup
           value={filters.deadFilter}
           onValueChange={(value) => onChange({ ...filters, deadFilter: value as DeadFilter })}
@@ -172,7 +172,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-medium">Tracking</legend>
+        <legend className="mb-2 text-[13px] font-bold">Tracking</legend>
         {/* User-scoped: a logged-out visitor has no tracked set, so the control
             is disabled and a hover tooltip says why rather than silently doing
             nothing. Kept visible (not hidden) so the capability is discoverable. */}
@@ -292,7 +292,7 @@ function LegendWithReset({
 }) {
   return (
     <div className="mb-2 flex items-center justify-between">
-      <legend className="text-sm font-medium">{label}</legend>
+      <legend className="text-[13px] font-bold">{label}</legend>
       {showReset && (
         <button
           type="button"

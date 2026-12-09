@@ -37,6 +37,11 @@ interface TrackButtonProps {
    * instead of the board's "Track Bill" wording, with no extra icon margin.
    */
   compact?: boolean;
+  /**
+   * Outline instead of solid teal. Used on the Find Bills result list, where a
+   * solid button on every card made the list read as a wall of CTAs.
+   */
+  quiet?: boolean;
   /** Extra classes, merged last (e.g. a smaller size inside the recommendations panel). */
   className?: string;
 }
@@ -50,6 +55,7 @@ export function TrackButton({
   billNumber,
   initialTracked = false,
   compact = false,
+  quiet = false,
   className,
 }: TrackButtonProps) {
   const trackLabel = compact ? 'Track' : 'Track Bill';
@@ -74,7 +80,7 @@ export function TrackButton({
 
   if (!user) {
     return (
-      <Button asChild size="sm" className={cn(COMPACT_ON_MOBILE, className)}>
+      <Button asChild size="sm" variant={quiet ? 'outline' : 'default'} className={cn(COMPACT_ON_MOBILE, className)}>
         <LoginLink aria-label={`Track ${billNumber}`}>
           <UserPlus className={cn('h-4 w-4', iconGap)} aria-hidden="true" />
           <span className="hidden sm:inline">{trackLabel}</span>
@@ -137,7 +143,7 @@ export function TrackButton({
        not a call to action. */
     <Button
       size="sm"
-      variant={isTracked ? 'secondary' : 'default'}
+      variant={isTracked ? 'secondary' : quiet ? 'outline' : 'default'}
       onClick={handleTrack}
       disabled={isTracking || isTracked}
       aria-label={isTracked ? `${billNumber} is tracked` : `Track ${billNumber}`}

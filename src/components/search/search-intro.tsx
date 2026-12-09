@@ -56,62 +56,60 @@ export function SearchIntro({
       : String(sessionYears[0] ?? '');
 
   return (
-    /* Solid deep teal (--primary): the previous near-white gradient let the
-       favicon blend into the card and the hero read as another result row. */
-    <div className="rounded-lg bg-primary p-5 shadow-sm sm:p-6">
-      <div className="text-center">
-        {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset, no optimization needed */}
-        <img src="/favicon.ico" alt="" className="mx-auto h-11 w-11 shrink-0" />
-
-        <h1 className="mt-3 text-lg font-semibold tracking-tight text-primary-foreground sm:text-xl">
-          Search Hawai&#699;i legislation
-        </h1>
-        <p className="mx-auto mt-1.5 max-w-lg text-sm text-primary-foreground/80">
-          <Link
-            href="/guide"
-            className="whitespace-nowrap font-medium text-primary-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
-          >
-            New here? Quick guide
-          </Link>
+    /* A plain white card with the page title set left like a headline, not a
+       centred logo-over-tagline splash: the solid teal block read as a stock
+       landing hero and echoed the header above it. */
+    <div className="rounded-xl border bg-card p-5 shadow-[0_1px_2px_hsl(var(--ink)/0.08)] sm:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-xs font-semibold text-muted-foreground">
+          Hawai&#699;i State Legislature{sessionLabel && <> &middot; {sessionLabel} {sessionYears.length > 1 ? 'sessions' : 'session'}</>}
         </p>
+        <Link
+          href="/guide"
+          className="text-sm font-semibold text-primary underline decoration-primary/30 underline-offset-[3px] hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          New here? Read the quick guide
+        </Link>
       </div>
+      <h1 className="mt-1.5 font-display text-[26px] font-bold leading-[30px] tracking-[-0.025em] sm:text-[30px] sm:leading-[34px]">
+        Search Hawai&#699;i legislation
+      </h1>
+      <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+        Find a bill by number, topic or any word in its text, then track it or speak up on it.
+      </p>
 
       {/* The search input itself. */}
-      <div className="mx-auto mt-4 max-w-xl">{children}</div>
+      <div className="mt-4">{children}</div>
 
       {showSuggestions && (
-        <div className="mt-4 text-center">
-          <p className="text-xs font-medium uppercase tracking-wide text-primary-foreground/70">
-            Try searching for
-          </p>
-          <div className="mt-2 flex flex-wrap justify-center gap-2">
-            {SUGGESTIONS.map((term) => (
-              <button
-                key={term}
-                type="button"
-                onClick={() => onSuggestionClick(term)}
-                className={cn(
-                  !PHONE_SUGGESTIONS.has(term) && 'hidden sm:inline-block',
-                  'rounded-full border border-primary-foreground/25 bg-primary-foreground/10 px-3 py-1.5 text-sm text-primary-foreground transition-colors hover:bg-primary-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60',
-                )}
-              >
-                {term}
-              </button>
-            ))}
-          </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-muted-foreground">Try</span>
+          {SUGGESTIONS.map((term) => (
+            <button
+              key={term}
+              type="button"
+              onClick={() => onSuggestionClick(term)}
+              className={cn(
+                'inline-flex h-7 items-center rounded-full bg-secondary px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                // After the base so tailwind-merge keeps `hidden` on phones.
+                !PHONE_SUGGESTIONS.has(term) && 'hidden sm:inline-flex',
+              )}
+            >
+              {term}
+            </button>
+          ))}
         </div>
       )}
 
       {/* Build credit — relocated here from the header so the logo stays a clean
-          link home. The hero shares the header's deep-teal background, so the
-          same primary-foreground link treatment carries over unchanged. */}
-      <p className="mt-5 text-center text-xs text-primary-foreground/70">
+          link home. Quiet, at the foot of the card. */}
+      <p className="mt-5 border-t pt-3 text-xs text-muted-foreground">
         Made by{' '}
         <a
           href="https://www.foodpluspolicy.com/"
           target="_blank"
           rel="noreferrer"
-          className="underline decoration-primary-foreground/30 underline-offset-2 hover:decoration-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
+          className="font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Hawai&#699;i Food+ Policy
           <NewTabHint />
@@ -121,7 +119,7 @@ export function SearchIntro({
           href="https://www.purplemaia.org/"
           target="_blank"
           rel="noreferrer"
-          className="underline decoration-primary-foreground/30 underline-offset-2 hover:decoration-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
+          className="font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Purple Mai&#699;a Foundation
           <NewTabHint />

@@ -127,7 +127,7 @@ export function ActiveFilterChips({ filters, onChange, onClear }: ActiveFilterCh
           onClick={chip.onRemove}
           aria-label={`Remove ${chip.label} filter`}
           className={cn(
-            'inline-flex items-center gap-1 rounded-full border bg-muted/60 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             !chip.keepCase && 'capitalize',
           )}
         >

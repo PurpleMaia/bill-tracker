@@ -81,7 +81,7 @@ function BillSearchCardComponent({
   return (
     <div
       className={cn(
-        'group relative w-full rounded-lg border bg-card text-card-foreground shadow-sm transition-all duration-200 hover:shadow-md',
+        'group relative w-full rounded-xl border bg-card text-card-foreground shadow-[0_1px_2px_hsl(var(--ink)/0.08)] transition-colors duration-150 hover:border-rule-strong',
         bill.dead &&
           '[background-image:linear-gradient(hsl(var(--destructive)/0.05),hsl(var(--destructive)/0.05))] border-destructive/20',
         'outline-none ring-ring ring-offset-2 focus-visible:ring-2 has-[:focus-visible]:ring-2',
@@ -89,7 +89,7 @@ function BillSearchCardComponent({
     >
       <div className="flex flex-col">
         <div
-          className="flex w-full cursor-pointer flex-col p-3"
+          className="flex w-full cursor-pointer flex-col px-4 py-3.5"
           onClick={handleClick}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -103,12 +103,12 @@ function BillSearchCardComponent({
         >
           {/* Reference row: bill number + year + status, with Track pinned right. */}
           <div className="flex items-center gap-1.5">
-            <span className="docket text-foreground">
+            <span className="docket rounded-full bg-secondary px-2 py-[3px] text-primary">
               {highlight(bill.bill_number, query)}
             </span>
             <SessionYearChip year={bill.year} />
             {bill.dead ? (
-              <span className="inline-flex h-5 shrink-0 items-center rounded-sm border border-lehua bg-lehua-100 px-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-lehua">
+              <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-transparent bg-lehua-100 px-2 text-xs font-semibold text-lehua">
                 Failed
               </span>
             ) : (
@@ -140,6 +140,7 @@ function BillSearchCardComponent({
                 billNumber={bill.bill_number}
                 initialTracked={bill.is_tracked}
                 compact
+                quiet
               />
             </div>
           </div>
@@ -152,13 +153,13 @@ function BillSearchCardComponent({
           */}
           <div className={cn(bill.dead && 'opacity-60 grayscale-[35%]')}>
           {/* Headline — the card's primary text, matching the board. */}
-          <h3 className="mt-1.5 text-sm font-semibold leading-snug">
+          <h3 className="mt-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em]">
             {headline ? highlight(headline, query) : highlight(bill.bill_title, query)}
           </h3>
 
           {/* The full RELATING TO line, kept because it's a searchable field and
               users scanning results expect to see the term they matched on. */}
-          <p className="mt-0.5 text-xs uppercase tracking-wide text-muted-foreground">
+          <p className="mt-1 text-[11px] font-semibold uppercase leading-[14px] tracking-[0.06em] text-muted-foreground">
             {highlight(bill.bill_title, query)}
           </p>
 
@@ -167,9 +168,9 @@ function BillSearchCardComponent({
           </p>
 
           {bill.latest_update && (
-            <div className="mt-2 flex items-center gap-1 rounded-md bg-border/30 px-2 py-1.5">
-              <History className="h-3 w-3 shrink-0 text-foreground/70" aria-hidden="true" />
-              <span className="shrink-0 text-xs font-medium text-foreground/70">
+            <div className="mt-2.5 flex items-center gap-1.5 border-t border-dashed pt-2">
+              <History className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span className="shrink-0 text-xs font-semibold text-foreground">
                 {formatRelativeDate(bill.latest_update.date)}
               </span>
               <p className="min-w-0 line-clamp-2 sm:line-clamp-1 text-xs text-muted-foreground">
@@ -191,7 +192,7 @@ function BillSearchCardComponent({
               {committeeCodes && (
                 <span
                   className={cn(
-                    'inline-flex h-5 shrink-0 items-center rounded-full border border-border bg-secondary/60 px-2 text-xs font-medium text-secondary-foreground',
+                    'inline-flex h-6 shrink-0 items-center rounded-full border border-border bg-card px-2.5 font-mono text-[11px] font-semibold tracking-[0.02em] text-muted-foreground',
                     bill.dead && 'opacity-60 grayscale-[35%]',
                   )}
                 >

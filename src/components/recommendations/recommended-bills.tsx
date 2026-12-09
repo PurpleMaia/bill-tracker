@@ -62,7 +62,7 @@ function reasonLine(bill: RecommendedBill): string {
  * Recommended bills share one tinted surface and a target "For you" chip, so they
  * never read as part of the regular results list next to (or below) them.
  */
-const SURFACE = 'rounded-lg border border-primary/20 bg-primary/5';
+const SURFACE = 'rounded-xl border bg-card shadow-[0_1px_2px_hsl(var(--ink)/0.08)]';
 
 /** Header icon buttons: compact and tight together so four fit beside the title. */
 const HEADER_ICON = 'h-7 w-7 text-muted-foreground';
@@ -73,7 +73,7 @@ export const SHOW_BUTTON =
 
 function ForYouChip() {
   return (
-    <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 text-xs font-medium text-primary">
+    <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full bg-secondary px-2 text-xs font-semibold text-primary">
       <Target className="h-3 w-3" aria-hidden="true" />
       For you
     </span>
@@ -95,7 +95,7 @@ function CompactRecommendation({
   const open = () => onOpenBill(bill);
   const summary = matchSummary(bill);
   return (
-    <div className="flex overflow-hidden rounded-md border bg-card shadow-sm transition-shadow hover:shadow-md has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+    <div className="flex overflow-hidden rounded-lg border bg-card transition-colors hover:border-rule-strong has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
       <div
         role="button"
         tabIndex={0}
@@ -110,12 +110,12 @@ function CompactRecommendation({
         className="w-5/6 min-w-0 cursor-pointer p-3 focus-visible:outline-none"
       >
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="shrink-0 text-xs font-medium tracking-wide text-muted-foreground">
+          <span className="docket shrink-0 rounded-full bg-secondary px-2 py-[3px] text-[12px] text-primary">
             {bill.bill_number}
           </span>
           <SessionYearChip year={bill.year} />
           {bill.dead ? (
-            <span className="inline-flex h-5 shrink-0 items-center rounded-sm border border-lehua bg-lehua-100 px-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.04em] text-lehua">
+            <span className="inline-flex h-5 shrink-0 items-center rounded-full border border-transparent bg-lehua-100 px-2 text-xs font-semibold text-lehua">
               Failed
             </span>
           ) : (
@@ -134,7 +134,7 @@ function CompactRecommendation({
         </div>
 
         <div className={cn(bill.dead && 'opacity-60')}>
-          <p className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug">
+          <p className="mt-2 line-clamp-2 font-display text-[15px] font-bold leading-5 tracking-[-0.01em]">
             {formatBillHeadline(bill) || bill.bill_title}
           </p>
           {bill.description && (
@@ -374,7 +374,7 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
   // plus Refresh to step to the next set (there's no scrolling).
   const hasList = !!user && !isError && !!recs && recs.hasInterests && recs.items.length > 0;
   const footer = hasList ? (
-    <div className={cn('flex shrink-0 items-center gap-2', isPanel ? 'mt-2 border-t border-primary/15 pt-2' : 'mt-2')}>
+    <div className={cn('flex shrink-0 items-center gap-2', isPanel ? 'mt-2 border-t pt-2' : 'mt-2')}>
       <p className="text-xs text-muted-foreground" aria-live="polite">
         {pageRangeLabel(offset, visibleCount, total)} recommended
       </p>
@@ -403,10 +403,10 @@ export function RecommendedBills({ variant, onOpenBill, hidden = false, onHidden
           isPanel ? 'h-full justify-center px-2' : 'py-3',
         )}
       >
-        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-secondary text-primary">
           <Target className="h-5 w-5" aria-hidden="true" />
         </span>
-        <p className="mt-3 text-sm font-semibold">See bills that relate to you</p>
+        <p className="mt-3 font-display text-base font-bold tracking-[-0.01em]">See bills that relate to you</p>
         <p className="mt-1 max-w-xs text-xs text-muted-foreground">
           Login, choose a few topics you care about, and we&apos;ll surface bills that relate to them.
         </p>
