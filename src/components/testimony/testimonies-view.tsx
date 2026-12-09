@@ -16,7 +16,7 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import { cn, formatBillStatusName } from '@/lib/core/utils';
+import { cn } from '@/lib/core/utils';
 import { RISE_IN, riseDelay } from '@/lib/core/motion';
 import { data } from '@/lib/data-client';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -34,7 +34,6 @@ import type { TestimonyListItem, TestimonyPosition, TestimonyProspect } from '@/
 // card / dialog / spreadsheet. Previously this view hardcoded the real 2026
 // calendar, so it ignored demo mode and closed testimony once the real session ended.
 import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Tooltip,
@@ -63,6 +62,8 @@ import { TestimoniesSidebar } from './testimonies-sidebar';
 import { MobileHelpSheet } from '@/components/take-action/mobile-help-sheet';
 import { ScrollToTopButton } from '@/components/main/scroll-to-top-button';
 import { NewTestimonyButton } from './new-testimony-dialog';
+import { PageIntro } from '@/components/main/page-intro';
+import { BillBand } from '@/components/bills/bill-band';
 import { TestimonyFilterTabs } from './testimony-filter-tabs';
 import { FROM_TESTIMONY, TESTIMONY_FILTER_HREFS } from '@/lib/take-action/routes';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
@@ -236,33 +237,40 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
     <div className="mx-auto w-full max-w-6xl px-4 py-6 md:py-8">
       {/* Page heading + summary */}
       <div className={cn('mb-6', RISE_IN)}>
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Your Testimonies</h1>
-          <div className="flex shrink-0 items-center gap-2">
-            <MobileHelpSheet
-              title="How testimony works"
-              description="The steps to submit, the official how-to video, and this session's deadlines."
-            >
-              <TestimoniesSidebar />
-            </MobileHelpSheet>
-            {user && <NewTestimonyButton />}
-          </div>
-        </div>
-        {items !== null && hasAnything && (
-          <p className="mt-1 text-sm text-muted-foreground">
-            {needed.length > 0 && (
-              <span className="font-medium text-ochre">
-                {needed.length} bill{needed.length === 1 ? ' needs' : 's need'} testimony ·{' '}
+        <PageIntro
+          kicker="Take action · Testimony"
+          title="Your testimonies"
+          description="Write testimony for the bills you follow, then submit it on capitol.hawaii.gov before the hearing."
+          actions={
+            <>
+              <MobileHelpSheet
+                title="How testimony works"
+                description="The steps to submit, the official how-to video, and this session's deadlines."
+              >
+                <TestimoniesSidebar />
+              </MobileHelpSheet>
+              {user && <NewTestimonyButton />}
+            </>
+          }
+        >
+          {items !== null && hasAnything && (
+            <p className="mt-4 flex flex-wrap gap-1.5 border-t border-primary-foreground/20 pt-3 text-xs font-semibold">
+              {needed.length > 0 && (
+                <span className="rounded-full bg-alaea-100 px-2.5 py-1 text-alaea-800">
+                  {needed.length} bill{needed.length === 1 ? ' needs' : 's need'} testimony
+                </span>
+              )}
+              {dueSoonCount > 0 && (
+                <span className="rounded-full bg-lehua-100 px-2.5 py-1 text-lehua">{dueSoonCount} due soon</span>
+              )}
+              <span className="rounded-full bg-sky px-2.5 py-1 text-primary">
+                {drafts.length} draft{drafts.length === 1 ? '' : 's'}
               </span>
-            )}
-            {drafts.length} draft{drafts.length === 1 ? '' : 's'}
-            {dueSoonCount > 0 && (
-              <span className="font-medium text-red-600"> · {dueSoonCount} due soon</span>
-            )}
-            <span> · {submitted.length} submitted</span>
-          </p>
-        )}
-        {user && <TestimonyFilterTabs filter={filter} onSelect={selectFilter} className="mt-3" />}
+              <span className="rounded-full bg-kalo-100 px-2.5 py-1 text-kalo">{submitted.length} submitted</span>
+            </p>
+          )}
+        </PageIntro>
+        {user && <TestimonyFilterTabs filter={filter} onSelect={selectFilter} className="mt-4" />}
       </div>
 
       {/* Testimony list grounded left; guide rail fills the right */}
@@ -422,10 +430,10 @@ function SectionHeading({
   count: number;
 }) {
   return (
-    <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-      <Icon className="h-3.5 w-3.5" />
+    <h3 className="mb-3 flex items-center gap-2 font-display text-base font-bold tracking-[-0.01em] text-foreground">
+      <Icon className="h-4 w-4 text-primary" />
       {label}
-      <span className="rounded-full bg-secondary px-1.5 py-0.5 text-xs font-medium text-secondary-foreground">
+      <span className="rounded-full bg-secondary px-2 py-0.5 font-sans text-xs font-semibold text-primary">
         {count}
       </span>
     </h3>
@@ -467,9 +475,23 @@ function isModifiedClick(event: React.MouseEvent): boolean {
 }
 
 /** The card's right-aligned action label, swapping to a spinner once navigation starts. */
-function CardActionLabel({ label, navigating }: { label: string; navigating: boolean }) {
+function CardActionLabel({
+  label,
+  navigating,
+  act = false,
+}: {
+  label: string;
+  navigating: boolean;
+  /** Salmon call-to-action pill (starting or finishing testimony) instead of a quiet link. */
+  act?: boolean;
+}) {
   return (
-    <span className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-primary">
+    <span
+      className={cn(
+        'ml-auto inline-flex items-center gap-1 text-xs font-semibold',
+        act ? 'h-7 rounded-full bg-alaea px-3 text-paper-raised group-hover:bg-alaea-700' : 'text-primary',
+      )}
+    >
       {navigating ? (
         <>
           Opening…
@@ -501,10 +523,10 @@ function HearingCountdown({
         <TooltipTrigger asChild>
           <span
             className={cn(
-              'inline-flex cursor-default items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium',
+              'inline-flex h-6 cursor-default items-center gap-1 rounded-full border px-2.5 text-xs font-semibold',
               urgent
-                ? 'border-red-200 bg-red-50 text-red-700'
-                : 'border-amber-200 bg-amber-50 text-amber-700',
+                ? 'border-transparent bg-lehua-100 text-lehua'
+                : 'border-transparent bg-alaea-100 text-alaea-800',
             )}
           >
             <CalendarClock className="h-3 w-3" />
@@ -532,63 +554,51 @@ function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
   return (
     <div
       className={cn(
-        'group relative flex rounded-lg border border-dashed bg-card text-card-foreground transition-all duration-200',
-        urgent ? 'border-red-300' : 'border-amber-300',
-        'hover:shadow-md hover:-translate-y-px focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
+        'group relative flex flex-col overflow-hidden rounded-xl border-2 border-dashed bg-card text-card-foreground transition-[border-color,box-shadow] duration-150',
+        urgent ? 'border-lehua/40' : 'border-alaea-800/30',
+        'hover:shadow-[0_2px_8px_hsl(var(--ink)/0.14)] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
         navigating && 'opacity-70',
       )}
     >
-      <div className="flex items-start p-4 pr-0">
-        <span
-          className={cn(
-            'relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-            urgent ? 'bg-red-100 text-red-700 ring-2 ring-red-200' : 'bg-amber-100 text-amber-700',
-          )}
-        >
-          {urgent && (
-            <span
-              className="absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-40 motion-safe:animate-ping"
-              aria-hidden="true"
-            />
-          )}
-          <CalendarClock className="relative h-4 w-4" />
-        </span>
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Link
-              href={`/bills/${item.billId}/testimony?from=${FROM_TESTIMONY}&round=current`}
-              onClick={(e) => {
-                if (!isModifiedClick(e)) setNavigating(true);
-              }}
-              className="text-sm font-semibold tracking-tight after:absolute after:inset-0 focus-visible:outline-none"
-            >
-              {item.billNumber}
-              <span className="sr-only"> — start testimony</span>
-            </Link>
-            {item.year && (
-              <Badge variant="secondary" className="h-4 rounded-md px-1 text-xs text-muted-foreground">
-                {item.year}
-              </Badge>
+      <BillBand
+        number={
+          <Link
+            href={`/bills/${item.billId}/testimony?from=${FROM_TESTIMONY}&round=current`}
+            onClick={(e) => {
+              if (!isModifiedClick(e)) setNavigating(true);
+            }}
+            className="after:absolute after:inset-0 focus-visible:outline-none"
+          >
+            {item.billNumber}
+            <span className="sr-only"> — start testimony</span>
+          </Link>
+        }
+        year={item.year}
+        status={item.billStatus}
+        right={
+          <span
+            className={cn(
+              'relative inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold',
+              urgent ? 'bg-lehua text-paper-raised' : 'bg-alaea-100 text-alaea-800 ring-1 ring-alaea-800/20',
             )}
-            <span className="text-xs text-muted-foreground">
-              {formatBillStatusName(item.billStatus)}
-            </span>
-          </div>
-          {billLabel && (
-            <p className="mt-0.5 line-clamp-2 sm:line-clamp-1 text-sm text-muted-foreground">{billLabel}</p>
-          )}
-        </div>
+          >
+            <CalendarClock className="h-3.5 w-3.5" />
+            {urgent ? 'Due soon' : 'Needs testimony'}
+          </span>
+        }
+      />
 
-        {item.description && (
-          <p className="line-clamp-1 text-sm leading-relaxed text-foreground/80">
-            {item.description}
+      <div className="flex min-w-0 flex-col gap-2 px-4 py-3">
+        {billLabel && (
+          <p className="line-clamp-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em] text-uala">
+            {billLabel}
           </p>
         )}
+        {item.description && (
+          <p className="line-clamp-2 text-sm leading-relaxed text-foreground/80">{item.description}</p>
+        )}
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-dashed pt-2">
           {countdown && hearingAt ? (
             <HearingCountdown hearingAt={hearingAt} countdown={countdown} urgent={urgent} />
           ) : (
@@ -597,7 +607,7 @@ function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
             </span>
           )}
 
-          <CardActionLabel label="Start testimony" navigating={navigating} />
+          <CardActionLabel label="Start testimony" navigating={navigating} act />
         </div>
       </div>
     </div>
@@ -622,58 +632,53 @@ function TestimonyCard({
   return (
     <div
       className={cn(
-        'group relative flex rounded-lg border bg-card text-card-foreground shadow-sm transition-all duration-200',
-        'hover:shadow-md hover:-translate-y-px focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
+        'group relative flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-[0_1px_3px_hsl(var(--ink)/0.12)] transition-[border-color,box-shadow] duration-150',
+        'hover:border-rule-strong hover:shadow-[0_2px_8px_hsl(var(--ink)/0.14)] focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
+        isDraft && urgent && !closed && 'border-lehua/40',
+        item.dead && 'border-destructive/25',
         navigating && 'opacity-70',
       )}
     >
-      {/* State medallion */}
-      <div className="flex items-start p-4 pr-0">
-        <StateMedallion isDraft={isDraft} urgent={urgent} dead={item.dead} closed={closed} />
-      </div>
-
-      <div className={cn('flex min-w-0 flex-1 flex-col gap-2 p-4', item.dead && 'opacity-60')}>
-        {/* Bill identity + position */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {/* Stretched link — the whole card navigates to the testimony writer */}
-              <Link
-                href={`/bills/${item.billId}/testimony?from=${FROM_TESTIMONY}&t=${item.id}`}
-                onClick={(e) => {
-                  if (!isModifiedClick(e)) setNavigating(true);
-                }}
-                className="text-sm font-semibold tracking-tight after:absolute after:inset-0 focus-visible:outline-none"
-              >
-                {item.billNumber}
-                <span className="sr-only">
-                  {!isDraft
-                    ? ' — view submitted testimony'
-                    : closed
-                      ? ' — view draft (testimony closed)'
-                      : ' — continue testimony draft'}
-                </span>
-              </Link>
-              {item.year && (
-                <Badge variant="secondary" className="h-4 rounded-md px-1 text-xs text-muted-foreground">
-                  {item.year}
-                </Badge>
-              )}
-              {item.dead && (
-                <Badge variant="destructive" className="h-4 rounded-full px-1.5 text-xs text-white">
-                  Failed
-                </Badge>
-              )}
-              <span className="text-xs text-muted-foreground">
-                {formatBillStatusName(item.billStatus)}
-              </span>
+      <BillBand
+        number={
+          /* Stretched link — the whole card navigates to the testimony writer */
+          <Link
+            href={`/bills/${item.billId}/testimony?from=${FROM_TESTIMONY}&t=${item.id}`}
+            onClick={(e) => {
+              if (!isModifiedClick(e)) setNavigating(true);
+            }}
+            className="after:absolute after:inset-0 focus-visible:outline-none"
+          >
+            {item.billNumber}
+            <span className="sr-only">
+              {!isDraft
+                ? ' — view submitted testimony'
+                : closed
+                  ? ' — view draft (testimony closed)'
+                  : ' — continue testimony draft'}
+            </span>
+          </Link>
+        }
+        year={item.year}
+        status={item.billStatus}
+        dead={item.dead}
+        right={
+          <>
+            <PositionBadge position={item.position} />
+            {/* Card actions menu — layered above the stretched link */}
+            <div className="relative z-10 -my-1 -mr-2">
+              <TestimonyCardMenu item={item} isDraft={isDraft} showRound={entries.length > 1} onDeleted={onDeleted} />
             </div>
-            {billLabel && (
-              <p className="mt-0.5 line-clamp-2 sm:line-clamp-1 text-sm text-muted-foreground">{billLabel}</p>
-            )}
-          </div>
-          <PositionBadge position={item.position} />
-        </div>
+          </>
+        }
+      />
+
+      <div className={cn('flex min-w-0 flex-col gap-2 px-4 py-3', item.dead && 'opacity-60 grayscale-[35%]')}>
+        {billLabel && (
+          <p className="line-clamp-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em] text-uala">
+            {billLabel}
+          </p>
+        )}
 
         {entries.length > 1 && (
           <RoundPills entries={entries} selectedId={entry.item.id} onSelect={setSelectedId} />
@@ -687,7 +692,7 @@ function TestimonyCard({
         )}
 
         {/* State + deadline + action */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-dashed pt-2">
           {!isDraft && <SubmittedChip submittedAt={item.submittedAt} />}
 
           {closed && closedNote && (
@@ -734,13 +739,9 @@ function TestimonyCard({
                     : 'Continue draft'
             }
             navigating={navigating}
+            act={isDraft && urgent && !closed}
           />
         </div>
-      </div>
-
-      {/* Card actions menu — layered above the stretched link */}
-      <div className="relative z-10 flex items-start p-2">
-        <TestimonyCardMenu item={item} isDraft={isDraft} showRound={entries.length > 1} onDeleted={onDeleted} />
       </div>
     </div>
   );
@@ -772,11 +773,11 @@ function RoundPills({
             className={cn(
               'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium transition-colors',
               selected
-                ? 'border-primary/40 bg-primary/10 text-foreground ring-1 ring-primary/30'
-                : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                ? 'border-transparent bg-primary text-primary-foreground'
+                : 'border-transparent bg-secondary text-primary hover:bg-sky',
             )}
           >
-            {isDraft ? <PenLine className="h-3 w-3" /> : <Check className="h-3 w-3 text-green-700" />}
+            {isDraft ? <PenLine className="h-3 w-3" /> : <Check className="h-3 w-3" />}
             {item.label}
           </button>
         );
@@ -902,59 +903,10 @@ function TestimonyCardMenu({
   );
 }
 
-/**
- * Circular state indicator at the left of each card: green check for
- * submitted, blue pen for drafts — ringed in red with a pulse when the
- * testimony deadline is imminent — and muted for dead bills or drafts
- * whose submission window has closed.
- */
-function StateMedallion({
-  isDraft,
-  urgent,
-  dead,
-  closed,
-}: {
-  isDraft: boolean;
-  urgent: boolean;
-  dead: boolean;
-  closed: boolean;
-}) {
-  if (dead || (isDraft && closed)) {
-    return (
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-        {dead ? <XCircle className="h-4 w-4" /> : <PenLine className="h-4 w-4" />}
-      </span>
-    );
-  }
-  if (!isDraft) {
-    return (
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
-        <Check className="h-4 w-4" />
-      </span>
-    );
-  }
-  if (urgent) {
-    return (
-      <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700 ring-2 ring-red-200">
-        <span
-          className="absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-40 motion-safe:animate-ping"
-          aria-hidden="true"
-        />
-        <PenLine className="relative h-4 w-4" />
-      </span>
-    );
-  }
-  return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700">
-      <PenLine className="h-4 w-4" />
-    </span>
-  );
-}
-
 const POSITION_STYLES: Record<TestimonyPosition, { label: string; className: string }> = {
-  support: { label: 'Support', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
-  oppose: { label: 'Oppose', className: 'border-red-200 bg-red-50 text-red-700' },
-  comments: { label: 'Comments', className: 'border-slate-200 bg-slate-50 text-slate-600' },
+  support: { label: 'Support', className: 'border-transparent bg-kalo-100 text-kalo' },
+  oppose: { label: 'Oppose', className: 'border-transparent bg-lehua-100 text-lehua' },
+  comments: { label: 'Comments', className: 'border-transparent bg-uala-100 text-uala' },
 };
 
 function PositionBadge({ position }: { position: TestimonyPosition }) {
@@ -962,7 +914,7 @@ function PositionBadge({ position }: { position: TestimonyPosition }) {
   return (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-xs font-medium',
+        'inline-flex h-6 shrink-0 items-center rounded-full border px-2.5 text-xs font-semibold',
         className,
       )}
     >
@@ -973,7 +925,7 @@ function PositionBadge({ position }: { position: TestimonyPosition }) {
 
 function SubmittedChip({ submittedAt }: { submittedAt: string | null }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-green-200 bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
+    <span className="inline-flex h-6 items-center gap-1 rounded-full bg-kalo-100 px-2.5 text-xs font-semibold text-kalo">
       <Check className="h-3 w-3" />
       Submitted{submittedAt ? ` ${formatDate(submittedAt)}` : ''}
     </span>
@@ -994,9 +946,11 @@ function EmptyState({
   action?: { label: string; onClick: () => void };
 }) {
   return (
-    <div className={cn('flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-16 text-center', RISE_IN)}>
-      <Icon className="h-10 w-10 text-muted-foreground/60" />
-      <h3 className="text-lg font-medium">{title}</h3>
+    <div className={cn('flex flex-col items-center gap-3 rounded-xl border border-dashed border-rule-strong/50 bg-card px-6 py-16 text-center', RISE_IN)}>
+      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-primary">
+        <Icon className="h-6 w-6" />
+      </span>
+      <h3 className="font-display text-lg font-bold tracking-[-0.01em]">{title}</h3>
       <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
       {cta && (
         <Button asChild variant="outline" size="sm" className="mt-2">
@@ -1016,7 +970,7 @@ function ListSkeleton() {
   return (
     <div className="space-y-3" aria-hidden="true">
       {[0, 1, 2].map((i) => (
-        <div key={i} className="flex rounded-lg border bg-card shadow-sm">
+        <div key={i} className="flex rounded-xl border bg-card shadow-[0_1px_3px_hsl(var(--ink)/0.12)]">
           <div className="p-4 pr-0">
             <div className="h-9 w-9 animate-pulse rounded-full bg-muted" />
           </div>

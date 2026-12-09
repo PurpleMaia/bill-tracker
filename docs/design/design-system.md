@@ -77,6 +77,21 @@ signature) `kalo-100`, vetoed `lehua-100`. Search and
 recommendation status chips use the same phases
 (`src/components/search/status-chip-classes.ts`).
 
+Page sections share three patterns:
+
+- **Title panel** — `PageIntro` (`src/components/main/page-intro.tsx`): the
+  Dark Blue panel with a kicker, a Franklin headline and one sentence. Take
+  Action and Community use it; Find Bills' `SearchIntro` matches it with the
+  search box inside. Summary counts sit in it as tinted pills.
+- **Bill band** — `BillBand` (`src/components/bills/bill-band.tsx`): the
+  phase-tinted strip across the top of a bill card (bill number, year and
+  status as white pills; red when failed). Testimony and Contact cards use it;
+  Find Bills cards draw the same band inline. Card titles are Purple Franklin.
+- **Calls to action** — starting or finishing something (new testimony, start
+  testimony, contact, follow, log in) uses the Salmon `act` button; the quieter
+  next step stays a Dark Blue text link. Org cards on Community open with a
+  Light Blue band instead of a phase tint.
+
 ## Avoid
 
 Inter/Geist/system-font-only UIs, display fonts without the ʻokina, bubbly

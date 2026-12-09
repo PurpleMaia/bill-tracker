@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, CheckCircle2, ExternalLink } from 'lucide-react';
+import { CalendarDays, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { SessionDeadlines } from '@/lib/bills/dead-bill';
 import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
@@ -74,16 +74,16 @@ export function TestimoniesSidebar() {
   return (
     <div className="space-y-4">
       {/* Condensed submission guide */}
-      <section className="rounded-lg border bg-card p-4" aria-label="How testimony works">
-        <h3 className="mb-3 text-sm font-semibold">How testimony works</h3>
+      <section className="rounded-xl border bg-card p-4 shadow-[0_1px_2px_hsl(var(--ink)/0.08)]" aria-label="How testimony works">
+        <h3 className="mb-3 font-display text-base font-bold tracking-[-0.01em]">How testimony works</h3>
         <ol className="space-y-3">
           {GUIDE_STEPS.map((step, index) => (
             <li key={index} className="flex gap-2.5">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-primary">
+                {index + 1}
+              </span>
               <div>
-                <p className="text-sm font-medium leading-snug">
-                  {index + 1}. {step.title}
-                </p>
+                <p className="text-sm font-semibold leading-snug">{step.title}</p>
                 <p className="text-xs leading-relaxed text-muted-foreground">{step.body}</p>
               </div>
             </li>
@@ -103,7 +103,7 @@ export function TestimoniesSidebar() {
       </section>
 
       {/* Official how-to video */}
-      <section className="overflow-hidden rounded-lg border bg-card" aria-label="Video guide">
+      <section className="overflow-hidden rounded-xl border bg-card shadow-[0_1px_2px_hsl(var(--ink)/0.08)]" aria-label="Video guide">
         <div className="aspect-video w-full">
           <iframe
             className="h-full w-full"
@@ -124,8 +124,8 @@ export function TestimoniesSidebar() {
       </section>
 
       {/* Session deadlines */}
-      <section className="rounded-lg border bg-card p-4" aria-label="Session deadlines">
-        <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold">
+      <section className="rounded-xl border bg-card p-4 shadow-[0_1px_2px_hsl(var(--ink)/0.08)]" aria-label="Session deadlines">
+        <h3 className="mb-3 flex items-center gap-1.5 font-display text-base font-bold tracking-[-0.01em]">
           <CalendarDays className="h-4 w-4 text-primary" />
           {SESSION_DEADLINES.session} session deadlines
         </h3>

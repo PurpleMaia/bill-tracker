@@ -16,9 +16,12 @@ import { RISE_IN } from '@/lib/core/motion';
 export function BoardsLoginWall() {
   return (
     <div className="flex h-full items-center justify-center p-8">
-      <Card className={cn('w-full max-w-md text-center', RISE_IN)}>
+      <Card className={cn('w-full max-w-md overflow-hidden rounded-xl text-center shadow-[0_1px_3px_hsl(var(--ink)/0.12)]', RISE_IN)}>
+        <div className="h-2 bg-primary" aria-hidden="true" />
         <CardHeader>
-          <Lock className="mx-auto h-10 w-10 text-muted-foreground" />
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-primary">
+            <Lock className="h-6 w-6" />
+          </span>
           <CardTitle>Login to see boards you follow</CardTitle>
           <CardDescription>
             Boards from organizations you follow appear here once you log in. You can still
@@ -26,7 +29,7 @@ export function BoardsLoginWall() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-3">
-          <Button asChild>
+          <Button asChild variant="act">
             <LoginLink>
               <LogIn className="mr-1" />
               Login
