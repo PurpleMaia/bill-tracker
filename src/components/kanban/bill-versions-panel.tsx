@@ -27,7 +27,7 @@ function LinkButtons({ link, type }: { link: string | null; type: 'version' | 'r
 
 function ReportRow({ billId, report }: { billId: string; report: CommitteeReport }) {
   return (
-    <div className="rounded-md border border-border/60 bg-card/60 p-2.5">
+    <div data-bill-tour="versions-report" className="rounded-md border border-border/60 bg-card/60 p-2.5">
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <ScrollText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -101,7 +101,7 @@ export function BillVersionsPanel({
         <div className="p-4 sm:p-5 space-y-5">
           {/* Zone A — Latest card */}
           {(latestVersion || latestReport) && (
-            <div className="rounded-lg border border-primary/20 bg-card p-3.5 shadow-sm space-y-3">
+            <div data-bill-tour="versions-latest" className="rounded-lg border border-primary/20 bg-card p-3.5 shadow-sm space-y-3">
               {latestVersion && (
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-1.5">
@@ -155,7 +155,7 @@ export function BillVersionsPanel({
           )}
 
           {/* Zone B — Timeline */}
-          <div>
+          <div data-bill-tour="versions-timeline">
             <h4 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Timeline</h4>
             <ol className="relative space-y-4 border-l border-border/70 pl-4">
               {groups.slice().reverse().map((group, revIdx) => {
@@ -189,6 +189,7 @@ export function BillVersionsPanel({
                         {/* The base version has no predecessor, so nothing to compare against. */}
                         {previous && (
                           <Button
+                            data-bill-tour="versions-compare-button"
                             variant="ghost"
                             size="sm"
                             onClick={() => onCompare(previous.id, group.version.id)}

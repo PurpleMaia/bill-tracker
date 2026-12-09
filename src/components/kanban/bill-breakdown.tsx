@@ -18,7 +18,7 @@ import { cn } from '@/lib/core/utils';
 import { sortVersions } from '@/lib/versions/bill-versions';
 import { buildReadingSteps, type ReadingStep } from '@/lib/bills/bill-reading-steps';
 import { pickLatestVersion } from '@/lib/bills/bill-headline';
-import { buildSpotlightSteps } from '@/lib/bills/bill-spotlight-steps';
+import { buildSpotlightSteps, buildVersionsSpotlightSteps } from '@/lib/bills/bill-spotlight-steps';
 import { BillSpotlightTour } from './bill-spotlight-tour';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 
@@ -278,10 +278,13 @@ export function BillBreakdownFooter({ billId }: { billId: string }) {
  * place so the bill dialog only has to render a single element in its header.
  */
 export function BillBreakdownButton({
+  view = 'overview',
   bill,
   currentStatus,
   deadlineName,
 }: {
+  /** The dialog tab on screen; the tour explains that tab's parts. */
+  view?: 'overview' | 'versions' | 'updates';
   bill: BillDetails;
   currentStatus: string;
   deadlineName?: string | null;
@@ -291,7 +294,16 @@ export function BillBreakdownButton({
   const [tourOpen, setTourOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
   const readingSteps = useReadingSteps(bill, currentStatus, deadlineName);
-  const spotlightSteps = useMemo(() => buildSpotlightSteps(readingSteps), [readingSteps]);
+  const spotlightSteps = useMemo(() => {
+    if (view !== 'versions') return buildSpotlightSteps(readingSteps);
+    const reports = bill.reports ?? [];
+    const latestReport = reports[reports.length - 1];
+    return buildVersionsSpotlightSteps(readingSteps, {
+      versionCount: bill.versions?.length ?? 0,
+      reportCount: reports.length,
+      latestReportCode: latestReport ? latestReport.reportCode ?? latestReport.label : null,
+    });
+  }, [view, readingSteps, bill.versions, bill.reports]);
 
   return (
     <>

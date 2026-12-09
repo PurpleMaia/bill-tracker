@@ -500,6 +500,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 {/* One entry point for all conceptual explanation, so the
                     surrounding labels can stay unmarked and legible. */}
                 <BillBreakdownButton
+                  view={activeTab}
                   bill={billForPanels}
                   currentStatus={currentStatus}
                   deadlineName={nextDeadline?.name ?? null}
@@ -554,6 +555,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 scrolls horizontally rather than clipping the last tab.
                 min-w-0 lets it actually shrink inside the flex parent. */}
             <nav
+              data-bill-tour="views"
               aria-label="Bill views"
               className="inline-flex h-10 min-w-0 max-w-full items-center overflow-x-auto rounded-md bg-secondary p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >

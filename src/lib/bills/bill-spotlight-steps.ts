@@ -14,7 +14,14 @@ export type SpotlightTarget =
   | 'version'
   | 'introducers'
   | 'updates'
-  | 'actions';
+  | 'actions'
+  // Versions & Reports tab
+  | 'views'
+  | 'versions-latest'
+  | 'versions-timeline'
+  | 'versions-report'
+  | 'versions-compare-button'
+  | 'versions-compare';
 
 export interface SpotlightStep {
   id: string;
@@ -107,6 +114,95 @@ export function buildSpotlightSteps(reading: readonly ReadingStep[]): SpotlightS
     label: 'Take action',
     value: null,
     body: 'Track the bill to follow it, write testimony before its hearing, or contact a legislator.',
+  });
+
+  return steps;
+}
+
+export interface VersionsTabFacts {
+  versionCount: number;
+  reportCount: number;
+  /** e.g. "HSCR65"; the newest committee report's code, if any. */
+  latestReportCode: string | null;
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * Spotlight steps for the Versions & Reports tab, in the order the tab reads:
+ * where you are, the latest draft and report, the timeline, a report, then
+ * comparing drafts. The tour skips any whose element isn't on screen (no
+ * reports yet; Compare is its own sub-tab on phones). The version label's
+ * meaning comes from the reading steps, so it matches the Overview tour.
+ */
+export function buildVersionsSpotlightSteps(
+  reading: readonly ReadingStep[],
+  facts: VersionsTabFacts,
+): SpotlightStep[] {
+  const version = reading.find((s) => s.id === 'version');
+  const steps: SpotlightStep[] = [];
+
+  steps.push({
+    id: 'views',
+    target: 'views',
+    label: 'Versions & Reports',
+    value:
+      facts.versionCount + facts.reportCount > 0
+        ? `${plural(facts.versionCount, 'version')} · ${plural(facts.reportCount, 'committee report')}`
+        : null,
+    body:
+      'This view shows every draft of the bill and the committee reports written about it. ' +
+      'Switch back to Overview here at any time.',
+  });
+
+  steps.push({
+    id: 'versions-latest',
+    target: 'versions-latest',
+    label: 'Latest version',
+    value: version?.value ?? null,
+    body:
+      (version ? `${version.explanation} ` : '') +
+      'This card shows where the bill stands now. Open the PDF for the official text, or use ' +
+      'Summarize to have AI explain it in plain language. One summary is shared with everyone.',
+  });
+
+  steps.push({
+    id: 'versions-timeline',
+    target: 'versions-timeline',
+    label: 'Timeline',
+    value: null,
+    body:
+      'Every draft, newest first. When a committee amends the bill it becomes a new draft: HD1, HD2 ' +
+      'in the House, SD1 in the Senate, CD1 in conference. Each committee report sits under the ' +
+      'draft it produced.',
+  });
+
+  steps.push({
+    id: 'versions-report',
+    target: 'versions-report',
+    label: 'Committee report',
+    value: facts.latestReportCode,
+    body:
+      'A committee report records what a committee did with the bill: passed it, amended it, or held ' +
+      'it, and who testified. It explains why the bill changed. Summarize it for the short version.',
+  });
+
+  steps.push({
+    id: 'versions-compare-button',
+    target: 'versions-compare-button',
+    label: 'Compare with the previous draft',
+    value: null,
+    body: 'Compare shows exactly what this draft changed from the one before it.',
+  });
+
+  steps.push({
+    id: 'versions-compare',
+    target: 'versions-compare',
+    label: 'Compare versions',
+    value: null,
+    body:
+      'Pick any two drafts to see what changed between them, section by section, with added and ' +
+      'removed text marked. Summarize these changes to get them in plain language.',
   });
 
   return steps;

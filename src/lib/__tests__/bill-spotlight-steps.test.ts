@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildReadingSteps, type ReadingInput } from '../bills/bill-reading-steps';
-import { buildSpotlightSteps } from '../bills/bill-spotlight-steps';
+import { buildSpotlightSteps, buildVersionsSpotlightSteps } from '../bills/bill-spotlight-steps';
 
 const input: ReadingInput = {
   billNumber: 'HB100',
@@ -78,5 +78,49 @@ describe('buildSpotlightSteps', () => {
       expect(s.label.length).toBeGreaterThan(0);
       expect(s.body.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('buildVersionsSpotlightSteps', () => {
+  const reading = buildReadingSteps(input);
+  const facts = { versionCount: 3, reportCount: 2, latestReportCode: 'HSCR65' };
+
+  it('walks the Versions & Reports tab in reading order', () => {
+    expect(buildVersionsSpotlightSteps(reading, facts).map((s) => s.target)).toEqual([
+      'views',
+      'versions-latest',
+      'versions-timeline',
+      'versions-report',
+      'versions-compare-button',
+      'versions-compare',
+    ]);
+  });
+
+  it('shows the bill’s real counts, latest version and report', () => {
+    const steps = buildVersionsSpotlightSteps(reading, facts);
+    expect(steps.find((s) => s.id === 'views')?.value).toBe('3 versions · 2 committee reports');
+    expect(steps.find((s) => s.id === 'versions-latest')?.value).toBe('HB100_HD1');
+    expect(steps.find((s) => s.id === 'versions-report')?.value).toBe('HSCR65');
+  });
+
+  it('explains the Summarize buttons', () => {
+    const steps = buildVersionsSpotlightSteps(reading, facts);
+    expect(steps.find((s) => s.id === 'versions-latest')?.body).toContain('Summarize');
+    expect(steps.find((s) => s.id === 'versions-compare')?.body).toContain('Summarize these changes');
+  });
+
+  it('handles a bill with nothing filed yet', () => {
+    const steps = buildVersionsSpotlightSteps(
+      buildReadingSteps({ ...input, latestVersionLabel: null }),
+      { versionCount: 0, reportCount: 0, latestReportCode: null },
+    );
+    expect(steps[0].value).toBeNull();
+    expect(steps.find((s) => s.id === 'versions-latest')?.value).toBeNull();
+    expect(steps[0].body).toContain('Switch back to Overview');
+  });
+
+  it('uses singular words for one of each', () => {
+    const steps = buildVersionsSpotlightSteps(reading, { versionCount: 1, reportCount: 1, latestReportCode: null });
+    expect(steps[0].value).toBe('1 version · 1 committee report');
   });
 });

@@ -77,7 +77,7 @@ export function VersionsReportsTab({
   );
 
   const compare = (
-    <div className="min-h-0 flex-1 overflow-auto px-4 pt-3 pb-4">
+    <div data-bill-tour="versions-compare" className="min-h-0 flex-1 overflow-auto px-4 pt-3 pb-4">
       <VersionCompare
         billId={billId}
         versions={versions}
