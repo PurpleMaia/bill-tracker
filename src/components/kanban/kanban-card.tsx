@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { cn, formatBillHeadline, formatBillStatusName, formatRelativeDate, parseLocalDate, todayHawaii } from '@/lib/core/utils';
+import { cn, formatBillStatusName, formatRelativeDate, parseLocalDate, todayHawaii } from '@/lib/core/utils';
 import { canAssignBills } from '@/lib/auth/permissions';
 import { parseCommittees } from '@/lib/bills/dead-bill';
 import { isAwaitingHearing } from '@/lib/bills/kanban-columns';
@@ -37,6 +37,8 @@ import { DeadBillInfoPopover } from './dead-bill-info-popover';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { useAiPreference } from '@/hooks/use-ai-preference';
+import { formatTopicLabel, getCardHeadline } from '@/lib/bills/bill-headline';
 import { AssignBillDialog } from './assign-bill-dialog';
 import { RemoveFromBoardDialog } from './remove-from-board-dialog';
 import { useFirstFailedPulse } from '@/hooks/use-first-failed-pulse';
@@ -141,6 +143,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const [showTrackDialog, setShowTrackDialog] = useState(false);
     const { acceptLLMChange, rejectLLMChange, testimonyStatuses, showArchived } = useBills();
     const { user, activeTenant } = useAuth();
+    const { canView: aiCanView } = useAiPreference();
     const committeeNames = useCommitteeNames();
     const router = useRouter();
     const contacts = useContacts();
@@ -159,7 +162,13 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     // themselves (org workers, and default/no-org users removing their own list).
     const canUntrack = vis.showRemoveAssign && !canRemoveFromBoard && showUnadoptButton && !!onUnadopt;
 
-    const headline = formatBillHeadline(bill);
+    // Headline: the viewer's nickname → the latest version's shared AI headline
+    // → the cleaned "RELATING TO" title. An AI headline already says what the
+    // bill does, so it replaces the description and the title moves beside the
+    // bill number as a topic label; every other headline keeps the description.
+    const headline = getCardHeadline({ ...bill, ai_headline: aiCanView ? bill.ai_headline : null });
+    const isAiHeadline = headline.source === 'ai';
+    const topic = isAiHeadline ? formatTopicLabel(bill.bill_title) : null;
     const committeeReferrals = bill.committee_assignment ? parseCommittees(bill.committee_assignment) : [];
     const committeeCodes = committeeReferrals.length > 0 ? committeeReferrals.join(' · ') : null;
 
@@ -431,9 +440,16 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 <div className="flex items-center gap-1.5 mt-1">
                   <div className={cn("flex items-center gap-1.5 min-w-0", bill.dead && deadDim)}>
                     {/* Reference label — the headline below is the card's primary text */}
-                    <span className="text-xs font-medium tracking-wide text-muted-foreground">
+                    <span className="shrink-0 text-xs font-medium tracking-wide text-muted-foreground">
                       {bill.bill_number}
                     </span>
+                    {topic && (
+                      <span className="min-w-0 truncate text-xs text-muted-foreground" title={bill.bill_title}>
+                        <span aria-hidden="true">· </span>
+                        <span className="sr-only">Topic: </span>
+                        {topic}
+                      </span>
+                    )}
                     {/* A past-session bill is always flagged; a live-session year is
                         only shown when archived bills are mixed into the board. */}
                     {(showArchived || isPastSessionYear(bill.year)) && (
@@ -506,20 +522,21 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 </div>
 
                 <div className={bill.dead ? cn("flex flex-col", deadDim) : "contents"}>
-                {/* Headline — curated nickname or cleaned-up official title */}
-                {headline && (
-                  <p className="mt-1 text-sm font-semibold leading-snug truncate" title={headline}>
-                    {headline}
-                  </p>
+                {/* Headline, shown in full (never truncated). */}
+                {headline.text && (
+                  <p className="mt-1 text-sm font-semibold leading-snug">{headline.text}</p>
                 )}
 
-                {/* Description — 2 lines with ellipsis */}
-                <p className={cn(
-                  'line-clamp-2 leading-relaxed',
-                  headline ? 'mt-0.5 text-xs text-muted-foreground' : 'mt-1 text-sm text-foreground'
-                )}>
-                  {bill.description}
-                </p>
+                {/* Description — 2 lines with ellipsis, unless an AI headline
+                    already says what the bill does. */}
+                {!isAiHeadline && bill.description && (
+                  <p className={cn(
+                    'line-clamp-2 leading-relaxed',
+                    headline.text ? 'mt-0.5 text-xs text-muted-foreground' : 'mt-1 text-sm text-foreground'
+                  )}>
+                    {bill.description}
+                  </p>
+                )}
 
                 {/* Latest activity — relative time for scannability; the full
                     date and untruncated text live in the tooltip */}
@@ -848,6 +865,7 @@ const arePropsEqual = (prevProps: KanbanCardProps, nextProps: KanbanCardProps): 
   if (prev.bill_number !== next.bill_number) return false;
   if (prev.year !== next.year) return false;
   if (prev.nickname !== next.nickname) return false;
+  if (prev.ai_headline !== next.ai_headline) return false;
   if (prev.bill_title !== next.bill_title) return false;
   if (prev.description !== next.description) return false;
   if (prev.current_bill_status !== next.current_bill_status) return false;

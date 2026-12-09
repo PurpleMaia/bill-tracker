@@ -1,32 +1,107 @@
 'use client';
 
 import { useState } from 'react';
+import { Info, Loader2, Sparkles } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { AiSummaryCta } from '@/components/llm/ai-summary-cta';
+import { RichSummary } from '@/components/llm/rich-summary';
+import { canRefreshVersionSummary, summaryLooksTruncated } from '@/lib/ai/summary-display';
+import { useAiPreference } from '@/hooks/use-ai-preference';
+import { pickLatestVersion } from '@/lib/bills/bill-headline';
+import { data } from '@/lib/data-client';
 import { cn } from '@/lib/core/utils';
+import type { BillVersion } from '@/types/legislation';
 
 /** Rough length past which a 4-line clamp would actually cut text on a phone. */
 const CLAMP_THRESHOLD = 220;
 
+interface BillDescriptionProps {
+  billId: string;
+  /** The Legislature's description — shown in full when there is no AI summary. */
+  description: string | null | undefined;
+  /** The bill's versions; the LATEST one's shared AI summary leads when present. */
+  versions: BillVersion[];
+  /** Called after this viewer generates the latest version's summary. */
+  onSummarized?: (versionId: string, summary: string, headline: string | null) => void;
+}
+
 /**
- * "What this bill does" — the plain-language hook that leads the bill
- * briefing card, so someone deciding whether to track a bill first
- * learns what it is about. Clamped to four lines on phones (with Read more)
- * so the rest of the overview stays in view; full text from sm: up.
+ * "What this bill does" — the plain-language hook that leads the bill briefing
+ * card, so someone deciding whether to track a bill first learns what it is
+ * about.
+ *
+ * Shows the AI summary of the bill's LATEST version when anyone has generated
+ * one (summaries are shared with everyone who hasn't turned AI off), with the
+ * official description one click away. Otherwise shows the full official
+ * description. An older version's summary is never shown here: after an
+ * amendment it would describe a bill that no longer exists.
+ *
+ * Clamped to four lines on phones (with Read more) so the rest of the overview
+ * stays in view; full text from sm: up.
  */
-export function BillDescription({ text }: { text: string | null | undefined }) {
-  const [expanded, setExpanded] = useState(false);
-  if (!text) return null;
-  const long = text.length > CLAMP_THRESHOLD;
+export function BillDescription({ billId, description, versions, onSummarized }: BillDescriptionProps) {
+  const { canView, canGenerate } = useAiPreference();
+  const latest = pickLatestVersion(versions);
+  const aiSummary = canView ? latest?.aiSummary ?? null : null;
+  const official = description?.trim() || null;
+
+  if (!aiSummary && !official) return null;
 
   return (
-    // Leads the bill briefing card, in full-strength text, so it reads before
-    // the procedural facts below it.
     <section aria-labelledby="bill-description-heading">
-      <h3
-        id="bill-description-heading"
-        className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-      >
-        What this bill does
-      </h3>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <h3
+          id="bill-description-heading"
+          className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+        >
+          What this bill does
+        </h3>
+        {aiSummary && latest && (
+          <span
+            className="inline-flex items-center gap-1 rounded-full bg-olive-soft/60 px-2 py-0.5 text-[11px] font-medium text-olive-dark"
+            title={`Written by AI from ${latest.label}. It can make mistakes — the official text is the authority.`}
+          >
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            AI summary · {latest.label}
+          </span>
+        )}
+      </div>
+
+      {aiSummary ? (
+        <>
+          <RichSummary
+            text={aiSummary}
+            className="text-base leading-relaxed text-foreground/90 sm:text-[15px]"
+          />
+          <p className="mt-2 flex items-start gap-1 text-xs leading-snug text-muted-foreground">
+            <Info className="mt-px h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>AI-generated and may be incomplete or wrong. Read the official text before relying on it or testifying.</span>
+          </p>
+          {official && <OfficialDescription text={official} />}
+        </>
+      ) : (
+        official && <ClampedText text={official} />
+      )}
+
+      {canGenerate && latest?.originalText && (!aiSummary || canRefreshVersionSummary(aiSummary, latest.summaryPromptVersion)) && (
+        <SummarizeLatest
+          billId={billId}
+          version={latest}
+          refresh={aiSummary ? (summaryLooksTruncated(aiSummary) ? 'cut-off' : 'outdated') : null}
+          onSummarized={onSummarized}
+        />
+      )}
+
+      <AiSummaryCta hasSummary={!!aiSummary} className="mt-2" />
+    </section>
+  );
+}
+
+function ClampedText({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const long = text.length > CLAMP_THRESHOLD;
+  return (
+    <>
       <p className={cn('text-base leading-relaxed text-foreground sm:text-[15px]', long && !expanded && 'line-clamp-4 sm:line-clamp-none')}>
         {text}
       </p>
@@ -40,6 +115,78 @@ export function BillDescription({ text }: { text: string | null | undefined }) {
           {expanded ? 'Show less' : 'Read more'}
         </button>
       )}
-    </section>
+    </>
+  );
+}
+
+function OfficialDescription({ text }: { text: string }) {
+  return (
+    <details className="group mt-2 text-sm">
+      <summary className="cursor-pointer text-xs font-medium text-primary hover:underline">
+        Official description
+      </summary>
+      <p className="mt-1 leading-relaxed text-foreground/80">{text}</p>
+    </details>
+  );
+}
+
+/** "Generate & view" users only — the server re-checks before any inference. */
+function SummarizeLatest({
+  billId,
+  version,
+  refresh,
+  onSummarized,
+}: {
+  billId: string;
+  version: BillVersion;
+  /**
+   * Regenerate a cached summary that was cut off or made with an older prompt
+   * (the server re-checks); null for a first summary.
+   */
+  refresh: 'cut-off' | 'outdated' | null;
+  onSummarized?: (versionId: string, summary: string, headline: string | null) => void;
+}) {
+  const [state, setState] = useState<{ status: 'idle' | 'loading' } | { status: 'error'; message: string }>({ status: 'idle' });
+
+  async function summarize() {
+    setState({ status: 'loading' });
+    try {
+      const result = await data.summaries.summarizeDocument({ target: 'version', billId, id: version.id, refresh: refresh !== null });
+      onSummarized?.(version.id, result.summary, result.headline ?? null);
+      setState({ status: 'idle' });
+    } catch (error: any) {
+      setState({ status: 'error', message: error?.message || "Couldn't summarize — try again." });
+    }
+  }
+
+  return (
+    <div className="mt-2 flex flex-col gap-1">
+      <Button
+        variant="ghost"
+        size="xs"
+        onClick={summarize}
+        disabled={state.status === 'loading'}
+        className="gap-1 self-start px-1.5 text-olive-dark hover:bg-transparent hover:text-olive-dark/80 focus-visible:bg-transparent"
+      >
+        {state.status === 'loading' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+        {state.status === 'loading'
+          ? 'Summarizing…'
+          : refresh === 'cut-off'
+            ? 'Finish this summary'
+            : refresh === 'outdated'
+              ? 'Update summary (key terms & fuller headline)'
+              : `Summarize ${version.label} in plain language`}
+      </Button>
+      {state.status === 'error' && (
+        <span className="px-1.5 text-xs text-destructive">{state.message}</span>
+      )}
+      <span className="px-1.5 text-xs text-muted-foreground">
+        {refresh === 'cut-off'
+          ? 'This summary was cut off. Regenerating replaces it for everyone.'
+          : refresh === 'outdated'
+            ? 'This summary was made with an older format. Updating replaces it for everyone.'
+            : 'Shared with everyone who views this bill.'}
+      </span>
+    </div>
   );
 }

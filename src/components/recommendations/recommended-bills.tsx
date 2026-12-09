@@ -13,7 +13,9 @@ import { TrackButton } from '@/components/search/track-button';
 import { InterestPickerDialog } from './interest-picker-dialog';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { data } from '@/lib/data-client';
-import { cn, formatBillHeadline, formatBillStatusName } from '@/lib/core/utils';
+import { cn, formatBillStatusName } from '@/lib/core/utils';
+import { getCardHeadline } from '@/lib/bills/bill-headline';
+import { useAiPreference } from '@/hooks/use-ai-preference';
 import { FADE_IN, RISE_IN, riseDelay } from '@/lib/core/motion';
 import { getStatusChipClasses } from '@/components/search/status-chip-classes';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
@@ -92,6 +94,8 @@ function CompactRecommendation({
   onOpenBill: (bill: RecommendedBill) => void;
 }) {
   const open = () => onOpenBill(bill);
+  const { canView: aiCanView } = useAiPreference();
+  const headline = getCardHeadline({ ...bill, ai_headline: aiCanView ? bill.ai_headline : null });
   const summary = matchSummary(bill);
   return (
     <div className="flex overflow-hidden rounded-md border bg-card shadow-sm transition-shadow hover:shadow-md has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
@@ -133,10 +137,11 @@ function CompactRecommendation({
         </div>
 
         <div className={cn(bill.dead && 'opacity-60')}>
-          <p className="mt-1.5 line-clamp-2 text-sm font-semibold leading-snug">
-            {formatBillHeadline(bill) || bill.bill_title}
+          <p className="mt-1.5 text-sm font-semibold leading-snug">
+            {headline.text || bill.bill_title}
           </p>
-          {bill.description && (
+          {/* An AI headline already says what the bill does. */}
+          {headline.source !== 'ai' && bill.description && (
             <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{bill.description}</p>
           )}
         </div>
