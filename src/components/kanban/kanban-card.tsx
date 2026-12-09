@@ -32,7 +32,7 @@ import { CardTagSelector } from '../tags/card-tag-selector';
 import { getNextDeadline, getDeadlineTier, formatDeadlineStanding } from '@/lib/bills/dead-bill';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { HAWAII_TIME_ZONE, getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
-import { hasCommitteeRecommendation } from '@/lib/testimony/testimony-eligibility';
+import { getTestimonyEligibility, hasCommitteeRecommendation } from '@/lib/testimony/testimony-eligibility';
 import { DeadBillInfoPopover } from './dead-bill-info-popover';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import { useBills } from '@/hooks/contexts/bills-context';
@@ -293,7 +293,22 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const showActions = !!user && vis.showTestimonyAlert && !bill.dead;
     const testimonyOpen =
       !recommended && !!testimonyDeadline && !testimonyDeadline.hearingPassed && !!hearingAt;
-    const testimonyCta = showActions && testimonyOpen && testimonyState !== 'submitted';
+    // Same eligibility rules as the dialog and testimony page (closed in
+    // conference and later, and after the final hearing deadline), so the card
+    // never offers a flow that's already closed.
+    const testimonyCta =
+      showActions &&
+      testimonyOpen &&
+      testimonyState !== 'submitted' &&
+      getTestimonyEligibility({
+        dead: bill.dead,
+        billStatus: bill.current_bill_status as DBBillStatus,
+        committeeAssignment: bill.committee_assignment ?? null,
+        deadlines: deadlinesForYear(bill.year),
+        today,
+        hearingPassed: testimonyDeadline?.hearingPassed,
+        latestStatusText: bill.latest_update?.statustext ?? null,
+      }).allowed;
     const contactStage = showActions
       ? getContactStage({
           status: bill.current_bill_status,
