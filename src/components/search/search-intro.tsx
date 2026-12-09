@@ -56,17 +56,17 @@ export function SearchIntro({
       : String(sessionYears[0] ?? '');
 
   return (
-    /* A plain white card with the page title set left like a headline, not a
-       centred logo-over-tagline splash: the solid teal block read as a stock
-       landing hero and echoed the header above it. */
-    <div className="rounded-xl border border-primary/15 bg-secondary p-5 sm:p-6">
+    /* Deep teal (--primary) card with the page title set left like a
+       headline, not a centred logo-over-tagline splash. The white search box
+       and suggestion pills stand out on it. */
+    <div className="rounded-xl bg-primary p-5 text-primary-foreground shadow-[0_1px_3px_hsl(var(--ink)/0.12)] sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="text-xs font-semibold text-muted-foreground">
+        <p className="text-xs font-semibold text-primary-foreground/80">
           Hawai&#699;i State Legislature{sessionLabel && <> &middot; {sessionLabel} {sessionYears.length > 1 ? 'sessions' : 'session'}</>}
         </p>
         <Link
           href="/guide"
-          className="text-sm font-semibold text-primary underline decoration-primary/30 underline-offset-[3px] hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="text-sm font-semibold text-primary-foreground underline decoration-primary-foreground/40 underline-offset-[3px] hover:decoration-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
         >
           New here? Read the quick guide
         </Link>
@@ -74,7 +74,7 @@ export function SearchIntro({
       <h1 className="mt-1.5 font-display text-[26px] font-bold leading-[30px] tracking-[-0.025em] sm:text-[30px] sm:leading-[34px]">
         Search Hawai&#699;i legislation
       </h1>
-      <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+      <p className="mt-1 max-w-xl text-sm text-primary-foreground/85">
         Find a bill by number, topic or any word in its text, then track it or speak up on it.
       </p>
 
@@ -83,14 +83,14 @@ export function SearchIntro({
 
       {showSuggestions && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-muted-foreground">Try</span>
+          <span className="text-xs font-semibold text-primary-foreground/80">Try</span>
           {SUGGESTIONS.map((term) => (
             <button
               key={term}
               type="button"
               onClick={() => onSuggestionClick(term)}
               className={cn(
-                'inline-flex h-7 items-center rounded-full bg-card px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'inline-flex h-7 items-center rounded-full bg-card px-3 text-xs font-semibold text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60',
                 // After the base so tailwind-merge keeps `hidden` on phones.
                 !PHONE_SUGGESTIONS.has(term) && 'hidden sm:inline-flex',
               )}
@@ -103,13 +103,13 @@ export function SearchIntro({
 
       {/* Build credit — relocated here from the header so the logo stays a clean
           link home. Quiet, at the foot of the card. */}
-      <p className="mt-5 border-t border-primary/15 pt-3 text-xs text-muted-foreground">
+      <p className="mt-5 border-t border-primary-foreground/20 pt-3 text-xs text-primary-foreground/80">
         Made by{' '}
         <a
           href="https://www.foodpluspolicy.com/"
           target="_blank"
           rel="noreferrer"
-          className="font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="font-medium text-primary-foreground underline decoration-primary-foreground/30 underline-offset-2 hover:decoration-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
         >
           Hawai&#699;i Food+ Policy
           <NewTabHint />
@@ -119,7 +119,7 @@ export function SearchIntro({
           href="https://www.purplemaia.org/"
           target="_blank"
           rel="noreferrer"
-          className="font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="font-medium text-primary-foreground underline decoration-primary-foreground/30 underline-offset-2 hover:decoration-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
         >
           Purple Mai&#699;a Foundation
           <NewTabHint />
