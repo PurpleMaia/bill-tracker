@@ -9,6 +9,7 @@ import { canRefreshVersionSummary, summaryLooksTruncated } from '@/lib/ai/summar
 import { useAiPreference } from '@/hooks/use-ai-preference';
 import { pickLatestVersion } from '@/lib/bills/bill-headline';
 import { data } from '@/lib/data-client';
+import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/core/utils';
 import type { BillVersion } from '@/types/legislation';
 
@@ -59,7 +60,7 @@ export function BillDescription({ billId, description, versions, onSummarized }:
         {aiSummary && latest && (
           <span
             className="inline-flex items-center gap-1 rounded-full bg-olive-soft/60 px-2 py-0.5 text-[11px] font-medium text-olive-dark"
-            title={`Written by AI from ${latest.label}. It can make mistakes — the official text is the authority.`}
+            title={`Written by AI from the full text of ${latest.label}, not the short official description. It can make mistakes — the official text is the authority.`}
           >
             <Sparkles className="h-3 w-3" aria-hidden="true" />
             AI summary · {latest.label}
@@ -75,7 +76,7 @@ export function BillDescription({ billId, description, versions, onSummarized }:
           />
           <p className="mt-2 flex items-start gap-1 text-xs leading-snug text-muted-foreground">
             <Info className="mt-px h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>AI-generated and may be incomplete or wrong. Read the official text before relying on it or testifying.</span>
+            <span>AI-generated from the full text of {latest?.label ?? 'the latest version'}, and may be incomplete or wrong. Read the official text before relying on it or testifying.</span>
           </p>
           {official && <OfficialDescription text={official} />}
         </>
@@ -123,7 +124,7 @@ function OfficialDescription({ text }: { text: string }) {
   return (
     <details className="group mt-2 text-sm">
       <summary className="cursor-pointer text-xs font-medium text-primary hover:underline">
-        Official description
+        Official description (the Legislature's short summary)
       </summary>
       <p className="mt-1 leading-relaxed text-foreground/80">{text}</p>
     </details>
@@ -146,16 +147,22 @@ function SummarizeLatest({
   refresh: 'cut-off' | 'outdated' | null;
   onSummarized?: (versionId: string, summary: string, headline: string | null) => void;
 }) {
-  const [state, setState] = useState<{ status: 'idle' | 'loading' } | { status: 'error'; message: string }>({ status: 'idle' });
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
 
   async function summarize() {
-    setState({ status: 'loading' });
+    setLoading(true);
     try {
       const result = await data.summaries.summarizeDocument({ target: 'version', billId, id: version.id, refresh: refresh !== null });
       onSummarized?.(version.id, result.summary, result.headline ?? null);
-      setState({ status: 'idle' });
     } catch (error: any) {
-      setState({ status: 'error', message: error?.message || "Couldn't summarize — try again." });
+      toast({
+        variant: 'destructive',
+        title: "Couldn't create the AI summary",
+        description: error?.message || 'Something went wrong. Try again.',
+      });
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -165,27 +172,24 @@ function SummarizeLatest({
         variant="ghost"
         size="xs"
         onClick={summarize}
-        disabled={state.status === 'loading'}
+        disabled={loading}
         className="gap-1 self-start px-1.5 text-olive-dark hover:bg-transparent hover:text-olive-dark/80 focus-visible:bg-transparent"
       >
-        {state.status === 'loading' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-        {state.status === 'loading'
-          ? 'Summarizing…'
+        {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+        {loading
+          ? `Reading the full text of ${version.label}…`
           : refresh === 'cut-off'
             ? 'Finish this summary'
             : refresh === 'outdated'
               ? 'Update summary (key terms & fuller headline)'
-              : `Summarize ${version.label} in plain language`}
+              : `Summarize the full text of ${version.label} in plain language`}
       </Button>
-      {state.status === 'error' && (
-        <span className="px-1.5 text-xs text-destructive">{state.message}</span>
-      )}
       <span className="px-1.5 text-xs text-muted-foreground">
         {refresh === 'cut-off'
           ? 'This summary was cut off. Regenerating replaces it for everyone.'
           : refresh === 'outdated'
             ? 'This summary was made with an older format. Updating replaces it for everyone.'
-            : 'Shared with everyone who views this bill.'}
+            : `Reads the current bill version, which is usually more specific than the official description. Updates the headline and description for everyone who views this bill.`}
       </span>
     </div>
   );

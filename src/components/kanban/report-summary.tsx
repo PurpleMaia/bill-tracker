@@ -6,6 +6,7 @@ import { useAiPreference } from '@/hooks/use-ai-preference';
 import { AiSummaryCta } from '@/components/llm/ai-summary-cta';
 import { RichSummary } from '@/components/llm/rich-summary';
 import { data } from '@/lib/data-client';
+import { useToast } from '@/hooks/use-toast';
 import { Sparkles, Loader2, Info } from 'lucide-react';
 
 interface SummarySectionProps {
@@ -53,6 +54,7 @@ export function SummarySection({
   const { canView, canGenerate } = useAiPreference();
 
   const [state, setState] = useState<State>({ status: 'idle' });
+  const { toast } = useToast();
 
   // Checked before any summary is read so toggling AI off hides one that is
   // already on screen, rather than only suppressing the next generation.
@@ -87,6 +89,11 @@ export function SummarySection({
       onSummarized?.(result.summary, result.headline ?? null);
     } catch (error: any) {
       setState({ status: 'error', message: error?.message || "Couldn't summarize — try again." });
+      toast({
+        variant: 'destructive',
+        title: "Couldn't create the AI summary",
+        description: error?.message || 'Something went wrong. Try again.',
+      });
     }
   }
 
@@ -102,9 +109,6 @@ export function SummarySection({
         {state.status === 'loading' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
         {state.status === 'loading' ? 'Summarizing…' : 'Summarize'}
       </Button>
-      {state.status === 'error' && (
-        <span className="px-1.5 text-xs text-destructive">{state.message}</span>
-      )}
     </div>
   );
 }

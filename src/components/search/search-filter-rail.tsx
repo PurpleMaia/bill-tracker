@@ -18,6 +18,7 @@ import {
 import { stageLabel } from '@/lib/bills/stage-labels';
 import { useLegislatorOptions } from '@/hooks/use-legislator-options';
 import { useCommitteeOptions } from '@/hooks/use-committee-options';
+import { useAiPreference } from '@/hooks/use-ai-preference';
 import { LegislatorCombobox } from './legislator-combobox';
 import { CommitteeCombobox } from './committee-combobox';
 import {
@@ -52,6 +53,7 @@ interface SearchFilterRailProps {
  * which are keyboard-navigable and screen-reader-labeled by default.
  */
 export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: SearchFilterRailProps) {
+  const { canView: aiCanView } = useAiPreference();
   const toggleYear = (year: number) => {
     const years = filters.years.includes(year)
       ? filters.years.filter((y) => y !== year)
@@ -189,6 +191,22 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
           </Tooltip>
         )}
       </fieldset>
+
+      {/* Hidden for viewers who turned AI off: they never see summaries. */}
+      {aiCanView && (
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-sm font-medium">Plain-language summary</legend>
+          <label htmlFor="filter-ai-summarized" className="flex cursor-pointer items-start gap-2">
+            <Checkbox
+              id="filter-ai-summarized"
+              className="mt-0.5 shrink-0"
+              checked={filters.aiSummarized}
+              onCheckedChange={(checked) => onChange({ ...filters, aiSummarized: checked === true })}
+            />
+            <span className="text-sm leading-tight">Only bills with an AI summary</span>
+          </label>
+        </fieldset>
+      )}
 
       <fieldset className="space-y-2">
         <LegendWithReset

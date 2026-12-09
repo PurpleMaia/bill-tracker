@@ -12,6 +12,7 @@ import {
   buildDiffUserTurn,
 } from '@/lib/ai/summary-prompts';
 import type { VersionComparison } from '@/lib/versions/version-diff';
+import { AiServiceError, classifyAiError, readCompletion } from '@/lib/ai/ai-errors';
 
 const client = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
@@ -443,21 +444,22 @@ async function runSummary(
   userTurn: string,
   rateLimitKey: string,
   maxTokens: number = SUMMARY_MAX_TOKENS,
-): Promise<SummaryOutput | null> {
+): Promise<SummaryOutput> {
   const rl = limitFixedWindow(rateLimitKey, SUMMARY_RATE_LIMIT.limit, SUMMARY_RATE_LIMIT.windowMs);
   if (!rl.ok) {
     console.warn('[LLM] summary rate limited', { rateLimitKey, retryAfterMs: retryAfterMs(rl.resetAt) });
-    return null;
+    throw new AiServiceError('rate_limited');
   }
 
   const model = process.env.VLLM || process.env.LLM || '';
   if (!model) {
     console.error('[LLM] model not configured. Set VLLM or LLM.');
-    return null;
+    throw new AiServiceError('not_configured');
   }
 
+  let response;
   try {
-    const response = await client.chat.completions.create(
+    response = await client.chat.completions.create(
       {
         model,
         messages: [
@@ -472,41 +474,49 @@ async function runSummary(
       },
       // Fail fast and locally rather than waiting for the upstream gateway to
       // drop the connection — a 524 arrives with no body and no useful error.
-      { timeout: SUMMARY_TIMEOUT_MS },
+      // maxRetries: 0 — a down server would otherwise be retried twice,
+      // tripling how long the user waits to be told it is down.
+      { timeout: SUMMARY_TIMEOUT_MS, maxRetries: 0 },
     );
-
-    const choice = response?.choices?.[0];
-    const text = choice?.message?.content?.trim();
-    if (!text) return null;
-    // 'length' = the model hit max_tokens mid-answer. Report it rather than
-    // letting a cut-off summary be cached as if it were complete.
-    const truncated = choice?.finish_reason === 'length';
-    if (truncated) console.warn('[LLM] summary hit the token ceiling', { rateLimitKey, maxTokens });
-    return { text, truncated };
   } catch (error) {
-    // A timeout is worth distinguishing: "try again" is bad advice when the
-    // request will simply time out again. 524 is the gateway's own timeout.
-    const status = (error as { status?: number })?.status;
-    const isTimeout =
-      status === 524 ||
-      status === 504 ||
-      (error as { name?: string })?.name === 'APIConnectionTimeoutError';
-    if (isTimeout) {
-      console.error('[LLM] summary timed out', { rateLimitKey, status, promptChars: userTurn.length });
-      return null;
-    }
-    console.error('[LLM] summary failed', error);
-    return null;
+    // Say WHY it failed: "the AI server is down" and "the document is too long"
+    // need different responses from the user, and a bare 502 gave them neither.
+    const { reason, upstreamStatus } = classifyAiError(error);
+    const log = reason === 'rate_limited' ? console.warn : console.error;
+    log(`[LLM] summary failed: ${reason}`, {
+      rateLimitKey,
+      upstreamStatus,
+      promptChars: userTurn.length,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw new AiServiceError(reason, upstreamStatus);
   }
+
+  // "Empty" has three different causes — a non-completion body (a proxy or
+  // maintenance page answered with HTTP 200), a reasoning model that thought
+  // until max_tokens, or a real empty answer — and each needs a different fix.
+  const reading = readCompletion(response);
+  if (!reading.ok) {
+    console.error(`[LLM] summary had no answer: ${reading.reason}`, { rateLimitKey, maxTokens, ...reading.detail });
+    throw new AiServiceError(reading.reason);
+  }
+  // 'length' = the model hit max_tokens mid-answer. Report it rather than
+  // letting a cut-off summary be cached as if it were complete.
+  if (reading.truncated) console.warn('[LLM] summary hit the token ceiling', { rateLimitKey, maxTokens });
+  return { text: reading.text, truncated: reading.truncated };
 }
 
+/**
+ * Throws an AiServiceError (a typed ApiError) on any failure, so the route
+ * answers with a status and message that say what went wrong.
+ */
 export async function summarizeDocumentWithLLM(input: {
   label: string;
   kind: 'bill version' | 'committee report';
   committees: string | null;
   text: string;
   rateLimitKey: string;
-}): Promise<SummaryOutput | null> {
+}): Promise<SummaryOutput> {
   const userTurn = buildDocumentUserTurn({
     label: input.label,
     kind: input.kind,
@@ -529,24 +539,24 @@ export async function summarizeReportWithLLM(input: {
   versionLabel: string | null;
   text: string;
   rateLimitKey: string;
-}): Promise<string | null> {
+}): Promise<string> {
   const userTurn = buildReportUserTurn({
     label: input.label,
     reportCode: input.reportCode,
     versionLabel: input.versionLabel,
     text: input.text,
   });
-  return (await runSummary(REPORT_SYSTEM_PROMPT, userTurn, input.rateLimitKey))?.text ?? null;
+  return (await runSummary(REPORT_SYSTEM_PROMPT, userTurn, input.rateLimitKey)).text;
 }
 
 export async function summarizeDiffWithLLM(input: {
   comparison: VersionComparison;
   committees: string | null;
   rateLimitKey: string;
-}): Promise<string | null> {
+}): Promise<string> {
   const userTurn = buildDiffUserTurn({
     comparison: input.comparison,
     committees: input.committees,
   });
-  return (await runSummary(DIFF_SYSTEM_PROMPT, userTurn, input.rateLimitKey))?.text ?? null;
+  return (await runSummary(DIFF_SYSTEM_PROMPT, userTurn, input.rateLimitKey)).text;
 }

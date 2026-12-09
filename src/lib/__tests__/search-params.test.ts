@@ -216,6 +216,21 @@ describe('trackedFilter query-string round-trip', () => {
 const U1 = '123e4567-e89b-12d3-a456-426614174000';
 const U2 = 'ABCDEF01-2345-6789-ABCD-EF0123456789';
 
+describe('aiSummarized filter', () => {
+  it('is off by default and counts as one active filter when on', () => {
+    expect(DEFAULT_FILTERS.aiSummarized).toBe(false);
+    expect(activeFilterCount({ ...DEFAULT_FILTERS, aiSummarized: true })).toBe(1);
+  });
+
+  it('round-trips through the query string as ai=1', () => {
+    expect(filtersToQueryString(DEFAULT_FILTERS)).not.toContain('ai=');
+    const qs = filtersToQueryString({ ...DEFAULT_FILTERS, aiSummarized: true });
+    expect(qs).toContain('ai=1');
+    expect(parseSearchParams(new URLSearchParams(qs)).aiSummarized).toBe(true);
+    expect(parseSearchParams(new URLSearchParams('ai=yes')).aiSummarized).toBe(false);
+  });
+});
+
 describe('isUuid', () => {
   it('accepts canonical uuids in any case', () => {
     expect(isUuid(U1)).toBe(true);

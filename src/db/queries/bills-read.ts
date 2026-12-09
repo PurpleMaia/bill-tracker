@@ -651,6 +651,7 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
     stages,
     deadFilter,
     trackedFilter,
+    aiSummarized,
     cursor,
     limit = SEARCH_PAGE_SIZE,
     userId,
@@ -697,6 +698,12 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
     // logged-out request can never accidentally hide every bill.
     if (userId && trackedFilter === 'tracked') out = out.where(isTrackedExpr);
     if (userId && trackedFilter === 'untracked') out = out.where(sql<boolean>`not ${isTrackedExpr}`);
+    // Has a shared AI plain-language summary on any of its versions.
+    if (aiSummarized) {
+      out = out.where(
+        sql<boolean>`exists (select 1 from bill_versions bv where bv.bill_id = bills.id and bv.ai_summary is not null)`,
+      );
+    }
     // Introduced by ANY of the picked legislators.
     if (introducerIds.length) {
       out = out.where(

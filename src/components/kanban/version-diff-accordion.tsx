@@ -11,6 +11,7 @@ import { cn } from '@/lib/core/utils';
 import { useAiPreference } from '@/hooks/use-ai-preference';
 import { AiSummaryCta } from '@/components/llm/ai-summary-cta';
 import { data } from '@/lib/data-client';
+import { useToast } from '@/hooks/use-toast';
 
 // Hawaii prints bills with deletions struck through and insertions underlined.
 // These fragments carry the source document's own marks, so we render the same
@@ -64,6 +65,7 @@ type DiffSummaryState =
 export function VersionDiffAccordion({ comparison, billId, olderId, newerId }: VersionDiffAccordionProps) {
   const { canView, canGenerate } = useAiPreference();
   const [aiState, setAiState] = useState<DiffSummaryState>({ status: 'idle' });
+  const { toast } = useToast();
 
   const { changed, unchanged } = useMemo(() => {
     const sections = comparison.sections;
@@ -113,6 +115,11 @@ export function VersionDiffAccordion({ comparison, billId, olderId, newerId }: V
       setAiState({ status: 'done', summary: result.summary, model: result.model });
     } catch (error: any) {
       setAiState({ status: 'error', message: error?.message || "Couldn't summarize — try again." });
+      toast({
+        variant: 'destructive',
+        title: "Couldn't create the AI summary",
+        description: error?.message || 'Something went wrong. Try again.',
+      });
     }
   }
 
@@ -138,9 +145,6 @@ export function VersionDiffAccordion({ comparison, billId, olderId, newerId }: V
               {aiState.status === 'loading' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
               {aiState.status === 'loading' ? 'Summarizing…' : 'Summarize changes'}
             </Button>
-            {aiState.status === 'error' && (
-              <span className="px-1.5 text-xs text-destructive">{aiState.message}</span>
-            )}
           </div>
         )}
         {shownSummary && (

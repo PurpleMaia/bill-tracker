@@ -26,6 +26,7 @@ import {
 } from '@/services/llm';
 import { compareVersionHtml } from '@/services/bill-diff';
 import { ApiError } from '@/lib/core/errors';
+import { AiServiceError } from '@/lib/ai/ai-errors';
 import { canGenerateAiSummaries } from '@/lib/ai/ai-preference';
 import { parseVersionSummaryOutput } from '@/lib/bills/bill-headline';
 import { canRefreshVersionSummary, trimTruncatedSummary } from '@/lib/ai/summary-display';
@@ -101,7 +102,7 @@ export async function summarizeDocumentAction(input: {
       text: source.originalText,
       rateLimitKey,
     });
-    summary = raw?.trim() ?? '';
+    summary = raw.trim();
   } else {
     const out = await summarizeDocumentWithLLM({
       label: source.label,
@@ -111,12 +112,12 @@ export async function summarizeDocumentAction(input: {
       rateLimitKey,
     });
     // A version's output starts with a "Headline:" line (prompt v2+).
-    const parsed = out ? parseVersionSummaryOutput(out.text) : null;
-    headline = parsed?.headline ?? null;
+    const parsed = parseVersionSummaryOutput(out.text);
+    headline = parsed.headline;
     // Never cache a cut-off answer as if it were complete: drop an unfinished
     // trailing key term, and refuse a summary whose body was cut off.
-    summary = parsed ? (trimTruncatedSummary(parsed.summary) ?? '') : '';
-    if (out?.truncated && !summary) {
+    summary = trimTruncatedSummary(parsed.summary) ?? '';
+    if (out.truncated && !summary) {
       throw new ApiError(
         'SUMMARY_FAILED',
         502,
@@ -125,8 +126,11 @@ export async function summarizeDocumentAction(input: {
     }
   }
 
+  // The model answered, but with nothing usable (e.g. only a "Headline:" line).
+  // Model-server failures never reach here: the LLM service throws a specific
+  // AiServiceError (unreachable, timed out, rate limited, ...) instead.
   if (!summary) {
-    throw new ApiError('SUMMARY_FAILED', 502, "Couldn't summarize this document. Try again.");
+    throw new ApiError('SUMMARY_FAILED', 502, "The AI's answer didn't contain a summary. Try again.");
   }
 
   await saveSummary(input.target, input.billId, input.id, summary, headline);
@@ -172,23 +176,24 @@ export async function summarizeDiffAction(input: {
     throw new ApiError('NO_DIFF', 422, 'These versions could not be compared, so there is nothing to summarize.');
   }
 
-  const summary = await summarizeDiffWithLLM({
-    comparison,
-    committees,
-    rateLimitKey: `llm:diff:${input.olderId}:${input.newerId}`,
-  });
-
-  if (!summary) {
-    // A large comparison is the usual cause here: the model runs past the
-    // gateway timeout and returns nothing. Suggest a smaller comparison rather
-    // than a retry that would time out the same way.
-    throw new ApiError(
-      'SUMMARY_FAILED',
-      502,
-      changedSections.length > 12
-        ? `Couldn't summarize ${changedSections.length} changed sections — that comparison is too large. Try two adjacent drafts instead.`
-        : "Couldn't summarize these changes. Try again.",
-    );
+  let summary: string;
+  try {
+    summary = await summarizeDiffWithLLM({
+      comparison,
+      committees,
+      rateLimitKey: `llm:diff:${input.olderId}:${input.newerId}`,
+    });
+  } catch (error) {
+    // A large comparison is the usual cause of a timeout here. Suggest a
+    // smaller comparison rather than a retry that would time out the same way.
+    if (error instanceof AiServiceError && error.reason === 'timeout' && changedSections.length > 12) {
+      throw new AiServiceError(
+        'timeout',
+        error.upstreamStatus,
+        `The AI server timed out on ${changedSections.length} changed sections — that comparison is too large. Try two adjacent drafts instead.`,
+      );
+    }
+    throw error;
   }
 
   await saveDiffSummary(input.billId, input.olderId, input.newerId, summary);
