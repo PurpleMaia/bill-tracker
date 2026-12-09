@@ -226,11 +226,12 @@ Individual status lines scraped for a bill (the newest ~10 feed the LLM).
 | statustext  | text                |               |
 
 ### user_bill_preferences
-**Unused.** Meant for per-user bill nicknames. It is written only by
-`api/bills/nickname/route.ts`, which nothing calls, and it is never read (the
-app shows `bills.nickname`). It has no tenant column. Do not use it as a
-pattern for per-user bill data; model that on `user_bills`. Unique on
-`(user_id, bill_id)`.
+A user's personal nicknames for bills they track (personal, so no tenant
+column). Written by `setBillNicknameAction` (`db/queries/bill-nicknames.ts`),
+read by `db/queries/viewer-bill-fields.ts`, which overlays it on `nickname` in
+every bill read path (falling back to `bills.nickname`). Other per-user bill
+data that needs org scoping should be modeled on `user_bills` instead. Unique
+on `(user_id, bill_id)`.
 
 | Column      | Type                | Notes        |
 | ----------- | ------------------- | ------------ |
@@ -247,7 +248,8 @@ Per-user app settings (one row per user; `user_id` is the PK).
 | Column               | Type                 | Notes                                  |
 | -------------------- | -------------------- | -------------------------------------- |
 | user_id              | uuid PK FK           | → `user.id` (CASCADE)                  |
-| ai_opt_in            | boolean (Generated)  | opt in to AI features                  |
+| ai_preference        | text (Generated)     | `generate` \| `view` (default) \| `off` — the AI slider in Settings; CHECK-constrained (000043) |
+| ai_opt_in            | boolean (Generated)  | **deprecated, no longer read** (replaced by `ai_preference`; kept for deploy safety) |
 | kanban_detailed_view | boolean (Generated)  | detailed vs. simplified board columns  |
 | interest_topics      | text[] (Generated)   | topics picked for recommended bills    |
 | interest_keywords    | text[] (Generated)   | free-text interests for recommendations |
@@ -330,11 +332,26 @@ optional AI summary with provenance (`summary_prompt_version`,
 | html_link               | text \| null             |                                         |
 | pdf_link                | text \| null             |                                         |
 | original_text           | text \| null             | extracted plain text                    |
-| ai_summary              | text \| null             |                                         |
+| ai_summary              | text \| null             | shared plain-language summary           |
+| ai_headline             | text \| null             | short headline generated with `ai_summary` (prompt v2+); app-owned (000043) |
 | summary_prompt_version  | text \| null             | which prompt produced the summary       |
 | summary_generated_at    | timestamp \| null        |                                         |
 | created_at              | timestamp \| null (Gen.) |                                         |
 | updated_at              | timestamp \| null (Gen.) |                                         |
+
+### version_diff_summaries
+Shared cache of "what changed between two versions" AI summaries (000043).
+One row per version pair; generated once, read by everyone not on AI `off`.
+
+| Column                  | Type                     | Notes                          |
+| ----------------------- | ------------------------ | ------------------------------ |
+| id                      | uuid PK (Generated)      |                                |
+| bill_id                 | uuid FK                  | → `bills.id` (CASCADE)         |
+| older_version_id        | uuid FK                  | → `bill_versions.id` (CASCADE) |
+| newer_version_id        | uuid FK                  | → `bill_versions.id` (CASCADE); unique with `older_version_id` |
+| ai_summary              | text                     |                                |
+| summary_prompt_version  | text                     |                                |
+| summary_generated_at    | timestamptz (Generated)  |                                |
 
 ### committee_reports
 
