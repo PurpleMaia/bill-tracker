@@ -6,6 +6,7 @@ import {
   describeSummaryHttpFailure,
   readCompletion,
   clipForLog,
+  describeUsage,
 } from '@/lib/ai/ai-errors';
 
 describe('classifyAiError', () => {
@@ -153,5 +154,28 @@ describe('clipForLog', () => {
     expect(clipped.startsWith('START')).toBe(true);
     expect(clipped.endsWith('END')).toBe(true);
     expect(clipped).toContain('chars omitted');
+  });
+});
+
+describe('describeUsage', () => {
+  it('reads prompt, completion and reasoning token counts', () => {
+    expect(
+      describeUsage({
+        usage: { prompt_tokens: 30000, completion_tokens: 1400, completion_tokens_details: { reasoning_tokens: 1380 } },
+      }),
+    ).toEqual({ promptTokens: 30000, completionTokens: 1400, reasoningTokens: 1380 });
+  });
+
+  it('is undefined when the response has no usage', () => {
+    expect(describeUsage({})).toBeUndefined();
+    expect(describeUsage(null)).toBeUndefined();
+  });
+
+  it('is attached to a thinking-only failure', () => {
+    const r = readCompletion({
+      choices: [{ message: { content: '', reasoning_content: 'hmm' }, finish_reason: 'length' }],
+      usage: { prompt_tokens: 12, completion_tokens: 1400 },
+    });
+    if (!r.ok) expect(r.detail.usage).toMatchObject({ promptTokens: 12, completionTokens: 1400 });
   });
 });

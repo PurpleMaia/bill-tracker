@@ -181,7 +181,7 @@ function SummarizeLatest({
           ? 'Finish Summary'
           : refresh === 'outdated'
             ? 'Update Summary'
-            : `Summarize`
+            : `Summarize & Dive Deeper`
       }
       info={
         refresh === 'cut-off'

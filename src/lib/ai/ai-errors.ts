@@ -192,6 +192,7 @@ export function readCompletion(response: unknown): CompletionReading {
     hasMessage: !!choice.message,
     content: clipForLog(raw),
     reasoning: clipForLog(reasoning),
+    usage: describeUsage(response),
   };
   if (thoughtInContent || reasoning.trim().length > 0) {
     return { ok: false, reason: 'thinking_only', detail };
@@ -205,4 +206,25 @@ function safeJson(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+/**
+ * Token counts from a completion's `usage`, for the log. promptTokens is how
+ * much of the context window the input (system prompt + document) took;
+ * completionTokens is the output, which max_tokens caps — reasoning included.
+ */
+export function describeUsage(response: unknown): {
+  promptTokens?: number;
+  completionTokens?: number;
+  reasoningTokens?: number;
+} | undefined {
+  const usage = (response as { usage?: Record<string, unknown> } | null)?.usage;
+  if (!usage || typeof usage !== 'object') return undefined;
+  const num = (v: unknown) => (typeof v === 'number' ? v : undefined);
+  const details = usage.completion_tokens_details as Record<string, unknown> | undefined;
+  return {
+    promptTokens: num(usage.prompt_tokens),
+    completionTokens: num(usage.completion_tokens),
+    reasoningTokens: num(details?.reasoning_tokens),
+  };
 }

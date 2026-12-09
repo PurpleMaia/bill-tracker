@@ -12,7 +12,7 @@ import {
   buildDiffUserTurn,
 } from '@/lib/ai/summary-prompts';
 import type { VersionComparison } from '@/lib/versions/version-diff';
-import { AiServiceError, classifyAiError, clipForLog, readCompletion } from '@/lib/ai/ai-errors';
+import { AiServiceError, classifyAiError, clipForLog, describeUsage, readCompletion } from '@/lib/ai/ai-errors';
 
 const client = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
@@ -470,7 +470,18 @@ async function runSummary(
         // Summaries are 25-180 words. Without a ceiling a confused model can
         // run for minutes and get killed by the gateway (observed: HTTP 524,
         // no body) instead of returning something usable.
+        //
+        // max_tokens caps the whole OUTPUT, and a reasoning model's thinking
+        // counts against it. That is the limit summaries were hitting (thinking
+        // until the cap, no answer), not the context window, which holds the
+        // input plus this output.
         max_tokens: maxTokens,
+        // Turn thinking off at the source. "/no_think" in the prompt is only a
+        // soft hint the model can ignore; this flag makes vLLM render the
+        // chat template without a thinking block (Qwen3 and similar). Not part
+        // of OpenAI's API, so it is spread in untyped; servers whose template
+        // has no such switch ignore it.
+        ...({ chat_template_kwargs: { enable_thinking: false } } as object),
       },
       // Fail fast and locally rather than waiting for the upstream gateway to
       // drop the connection — a 524 arrives with no body and no useful error.
@@ -505,6 +516,14 @@ async function runSummary(
   // 'length' = the model hit max_tokens mid-answer. Report it rather than
   // letting a cut-off summary be cached as if it were complete.
   if (reading.truncated) console.warn('[LLM] summary hit the token ceiling', { rateLimitKey, maxTokens });
+  // One line per summary so token use can be read from the logs: how much of
+  // the context the document took, and how much output (incl. thinking) it used.
+  console.log('[LLM] summary tokens', {
+    rateLimitKey,
+    promptChars: userTurn.length,
+    maxTokens,
+    ...describeUsage(response),
+  });
   return { text: reading.text, truncated: reading.truncated };
 }
 
