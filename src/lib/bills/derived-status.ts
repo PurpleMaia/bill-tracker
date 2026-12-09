@@ -12,6 +12,11 @@ const EXTENDED_INDEX: Record<string, number> = {
   conferenceDeferred: COLUMN_INDEX['conferenceScheduled'] ?? 15,
 };
 
+/** Pipeline position of a status (deferred statuses map to their logical spot); 0 when unknown. */
+export function statusRank(status: string | null): number {
+  return status ? EXTENDED_INDEX[status] ?? 0 : 0;
+}
+
 /**
  * Pure function: computes the derived public status from AI + org statuses.
  * Algorithm B: AI as floor, org consensus as ceiling.

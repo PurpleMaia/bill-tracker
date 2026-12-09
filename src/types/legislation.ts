@@ -92,6 +92,19 @@ export interface Bill {
   tags?: Tag[];
   tracked_count?: number;
   tracked_by?: BillTracker[];
+  /** Set only on a dead bill whose companion (same measure, other chamber) is still alive. */
+  companion?: BillCompanion | null;
+}
+
+/** The live companion of a dead bill, as shown on its card. */
+export interface BillCompanion {
+  id: string;
+  bill_number: string;
+  year: number | null;
+  /** The org's own status for the companion when the org tracks it, else its public bill_status. */
+  status: string;
+  /** The companion became law (public status governorSigns / lawWithoutSignature). */
+  enacted: boolean;
 }
 
 export interface BillDetails extends Bill {
