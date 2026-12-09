@@ -20,7 +20,7 @@ import { FADE_IN } from '@/lib/core/motion';
 import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
-import { CompanionChip, CompanionNote, spacedBillNumber } from './companion-chip';
+import { CompanionNote, spacedBillNumber } from './companion-chip';
 import { hasLiveCompanion } from '@/lib/bills/companions';
 import { stageLabel } from '@/lib/bills/stage-labels';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -437,15 +437,10 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   {bill.bill_number}
                 </DialogTitle>
                 <SessionYearChip year={bill.year} />
-                {/* Dead but its companion lives on: the yellow pill replaces "Failed". */}
+                {/* Dead but its companion lives on: no "Failed" badge; the briefing's
+                    yellow box explains the companion instead. */}
                 {bill.dead && !hasLiveCompanion(bill) && (
                   <Badge variant="destructive" className="text-xs h-5 text-white">Failed</Badge>
-                )}
-                {hasLiveCompanion(bill) && (
-                  <CompanionChip
-                    bill={bill}
-                    onOpenCompanion={openCompanion}
-                  />
                 )}
                 {/* Badge is a DIRECT flex child, with the term trigger inside it —
                     wrapping the badge in the trigger introduced an inline,
@@ -676,7 +671,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     companionInfo={
                       hasLiveCompanion(bill) && bill.companion
                         ? {
-                            heading: bill.companion.enacted ? 'Its companion became law' : 'Its companion is still alive',
+                            heading: 'Its companion is still active',
                             body: (
                               <div className="space-y-2">
                                 <p className="text-xs text-foreground/90">

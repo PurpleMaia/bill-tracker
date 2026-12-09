@@ -105,7 +105,7 @@ export function CompanionInfoPopover({
           <Info className="h-4 w-4 text-ochre" />
         </div>
         <Heading className="text-[15px] font-semibold text-ochre">
-          {companion.enacted ? 'Its companion became law' : 'Its companion is still alive'}
+          Its companion is still active
         </Heading>
       </div>
       <div className="space-y-3.5 px-4 py-4">
