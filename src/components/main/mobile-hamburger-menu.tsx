@@ -56,7 +56,7 @@ export function MobileHamburgerMenu() {
           <SheetDescription className="sr-only">Main navigation</SheetDescription>
         </SheetHeader>
         <nav aria-label="Primary" className="flex flex-col gap-1">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+          {NAV_ITEMS.map(({ href, label, icon: Icon, image }) => {
             const active = isNavItemActive(href, pathname);
             return (
               <Link
@@ -65,11 +65,21 @@ export function MobileHamburgerMenu() {
                 onClick={() => setOpen(false)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex h-12 items-center gap-3 rounded-md px-3 text-base transition-colors',
+                  'flex h-14 items-center gap-3 rounded-lg px-2 text-base transition-colors',
                   active ? 'bg-primary font-semibold text-primary-foreground' : 'hover:bg-muted'
                 )}
               >
-                <Icon className="h-5 w-5" />
+                {/* Brand icons are drawn for a white ground, so each sits on a
+                    white tile; the tile also keeps rows aligned on the active
+                    (dark) row. */}
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-paper-raised p-0.5 ring-1 ring-border">
+                  {image ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- tiny static asset
+                    <img src={image} alt="" className="h-full w-full" />
+                  ) : (
+                    <Icon className="h-5 w-5 text-primary" />
+                  )}
+                </span>
                 {label}
               </Link>
             );
