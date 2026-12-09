@@ -25,7 +25,7 @@ import { useTestimonyOpportunities } from '@/hooks/use-testimony-opportunities';
 import { closesInLabel, type HearingHighlight } from '@/lib/testimony/hearing-highlights';
 import { toast } from '@/hooks/use-toast';
 import { tiptapPlainText } from '@/lib/testimony/tiptap-text';
-import { getDraftEligibility } from '@/lib/testimony/testimony-eligibility';
+import { getDraftEligibility, isTestimonyUrgent } from '@/lib/testimony/testimony-eligibility';
 import { HAWAII_TIME_ZONE, getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
 import { getNextDeadline } from '@/lib/bills/dead-bill';
 import { groupByBill } from '@/lib/testimony/testimony-round';
@@ -121,11 +121,16 @@ function decorate(item: TestimonyListItem, now: Date): DecoratedTestimony {
       // The Dead badge already explains dead bills — no need to say it twice.
       closedNote = item.dead ? null : eligibility.reason;
     } else {
-      const deadline = getTestimonyDeadline({
-        billStatus: item.billStatus as BillStatus,
-        latestStatusText: item.latestStatusText,
-        now,
-      });
+      // Only a hearing the bill is scheduled for now counts. A bill waiting on
+      // its next committee still carries the previous committee's notice in
+      // its latest line; that hearing passing doesn't close a draft for the next one.
+      const deadline = isTestimonyUrgent(item.billStatus as BillStatus)
+        ? getTestimonyDeadline({
+            billStatus: item.billStatus as BillStatus,
+            latestStatusText: item.latestStatusText,
+            now,
+          })
+        : { hearingAt: null, countdown: null, urgent: false, hearingPassed: false };
       hearingAt = deadline.hearingAt;
       countdown = deadline.countdown;
       urgent = deadline.urgent;
@@ -158,13 +163,20 @@ interface DecoratedProspect {
   nextDeadline: DeadlineEntry | null;
 }
 
-/** Null when the hearing has already happened — nothing actionable to show. */
+/**
+ * Null when the bill's scheduled hearing has already happened — nothing
+ * actionable to show. Only a current scheduled hearing counts: a bill waiting
+ * on its next committee still carries the previous committee's (passed)
+ * hearing in its latest line, and stays draftable.
+ */
 function decorateProspect(item: TestimonyProspect, now: Date): DecoratedProspect | null {
-  const deadline = getTestimonyDeadline({
-    billStatus: item.billStatus as BillStatus,
-    latestStatusText: item.latestStatusText,
-    now,
-  });
+  const deadline = item.scheduled
+    ? getTestimonyDeadline({
+        billStatus: item.billStatus as BillStatus,
+        latestStatusText: item.latestStatusText,
+        now,
+      })
+    : { hearingAt: null, countdown: null, urgent: false, hearingPassed: false };
   if (deadline.hearingPassed) return null;
   const nextDeadline =
     !item.scheduled && item.committeeAssignment

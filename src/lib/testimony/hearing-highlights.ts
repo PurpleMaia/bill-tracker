@@ -72,7 +72,7 @@ export interface HearingHighlight {
  * or whose hearing has started, is left out (To write still lists it).
  */
 export function buildHearingHighlights(
-  bills: readonly (ProspectBill & { current_committee?: string[] | null })[],
+  bills: readonly (ProspectBill & { current_committee?: string[] | null; committee_step?: string[] | null })[],
   testimonies: readonly HighlightTestimony[],
   now: Date,
 ): HearingHighlight[] {
@@ -108,7 +108,11 @@ export function buildHearingHighlights(
       hearingAt: deadline.hearingAt,
       committee:
         parseHearingCommittee(latestStatusText) ??
-        (bill.current_committee && bill.current_committee.length > 0 ? bill.current_committee.join('/') : null),
+        (bill.committee_step?.length
+          ? bill.committee_step.join('/')
+          : bill.current_committee?.length
+            ? bill.current_committee.join('/')
+            : null),
       urgent: deadline.urgent,
       testimony: mine ? { id: mine.id, submitted: mine.submittedAt !== null } : null,
     });

@@ -78,6 +78,12 @@ export interface Bill {
   committee_assignment: string | null;
   /** Stored current committee step (upper-cased codes; joint = two); null when none. */
   current_committee?: string[] | null;
+  /**
+   * The committee step the bill waits on, resolved server-side from the full
+   * status history (current_committee when stored, else inferred) — so list
+   * views, which carry no history, agree with the bill's detail pages.
+   */
+  committee_step?: string[] | null;
   introducer?: string;
 
   // client side attributes

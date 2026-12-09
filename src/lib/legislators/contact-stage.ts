@@ -138,6 +138,8 @@ export interface ContactRoundBill {
   bill_number: string;
   current_bill_status: string | null;
   current_committee?: string[] | null;
+  /** Server-resolved committee step (a `Bill` from the list carries it, with no history). */
+  committee_step?: string[] | null;
   committee_assignment?: string | null;
   updates?: StatusLine[] | null;
   dead: boolean;
@@ -152,7 +154,9 @@ export function contactRoundFor(bill: ContactRoundBill): ContactRound | null {
   const round = currentTestimonyRound({
     billNumber: bill.bill_number,
     billStatus: bill.current_bill_status || null,
-    currentCommittee: bill.current_committee ?? null,
+    // Prefer the server-resolved step: a list `Bill` has no history, so the
+    // live inference below would fall back to the first referral.
+    currentCommittee: bill.committee_step?.length ? bill.committee_step : (bill.current_committee ?? null),
     committeeAssignment: bill.committee_assignment ?? null,
     updates: bill.updates,
     dead: bill.dead,
@@ -212,6 +216,7 @@ export interface ContactableBill {
   dead: boolean;
   committee_assignment?: string | null;
   current_committee?: string[] | null;
+  committee_step?: string[] | null;
   archived: boolean;
   latest_update: { statustext: string; date: string } | null;
   final_veto?: boolean;

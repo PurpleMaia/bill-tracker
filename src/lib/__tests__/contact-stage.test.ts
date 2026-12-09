@@ -137,6 +137,18 @@ describe('contactRoundFor', () => {
     ).toBe('AGL/WTL');
   });
 
+  it('prefers the server-resolved step over a first-referral guess with no history', () => {
+    expect(
+      contactRoundFor({
+        bill_number: 'HB12',
+        current_bill_status: 'waiting2',
+        committee_assignment: 'AGR, FIN',
+        committee_step: ['FIN'],
+        dead: false,
+      }),
+    ).toEqual({ chamber: 'house', committee: 'FIN' });
+  });
+
   it('is null when no committee step is known', () => {
     expect(contactRoundFor({ bill_number: 'HB12', current_bill_status: 'introduced', dead: false })).toBeNull();
   });
