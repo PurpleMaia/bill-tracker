@@ -15,6 +15,8 @@ import {
   MoreVertical,
   PenLine,
   Trash2,
+  UserRound,
+  Users,
   XCircle,
 } from 'lucide-react';
 import { cn, formatBillStatusName } from '@/lib/core/utils';
@@ -69,7 +71,7 @@ import { TestimonyFilterTabs } from './testimony-filter-tabs';
 import { FROM_TESTIMONY, TESTIMONY_FILTER_HREFS } from '@/lib/take-action/routes';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 
-export type TestimoniesFilter = 'hearings' | 'toWrite' | 'drafts' | 'submitted';
+export type TestimoniesFilter = 'hearings' | 'toWrite' | 'drafts' | 'submitted' | 'team';
 
 interface DecoratedTestimony {
   item: TestimonyListItem;
@@ -218,7 +220,8 @@ function compareDrafts(a: DecoratedTestimony, b: DecoratedTestimony): number {
 }
 
 export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFilter }) {
-  const { user, loading: authLoading } = useAuth();
+  const { user, activeTenant, loading: authLoading } = useAuth();
+  const tenantId = activeTenant?.tenantId ?? null;
 
   // The pills switch the list in place, like Contact Legislators: state, not
   // navigation, so the heading and sidebar stay put and only the list rises
@@ -241,6 +244,7 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
   // as Contact Legislators: My Bills / All Bills, active org).
   const { prospects, hearings, ready, testimonies } = useTestimonyOpportunities(now);
   const { items, error, refetch, removeItem } = testimonies;
+  const team = useTeamTestimonies(user?.id ?? null, tenantId);
 
   const { needed, drafts, submitted } = useMemo(() => {
     const decorated = (items ?? []).map((item) => decorate(item, now));
@@ -254,10 +258,21 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
     };
   }, [items, prospects, now]);
 
+  const teamEntries = useMemo(
+    () => (team.items ?? []).map((item) => decorate(item, now)),
+    [team.items, now],
+  );
+
   const counts =
     !ready
       ? null
-      : { hearings: hearings.length, toWrite: needed.length, drafts: billCount(drafts), submitted: billCount(submitted) };
+      : {
+          hearings: hearings.length,
+          toWrite: needed.length,
+          drafts: billCount(drafts),
+          submitted: billCount(submitted),
+          team: team.items === null ? null : teamCardCount(teamEntries),
+        };
 
   const dueSoonCount = drafts.filter((d) => d.urgent).length;
   const hearingCount = needed.filter((p) => p.item.scheduled).length;
@@ -294,13 +309,21 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
             <span> · {submitted.length} submitted</span>
           </p>
         )}
-        {user && <TestimonyFilterTabs filter={filter} onSelect={selectFilter} counts={counts} className="mt-3" />}
+        {user && (
+          <TestimonyFilterTabs
+            filter={filter}
+            onSelect={selectFilter}
+            counts={counts}
+            showTeam={!!tenantId}
+            className="mt-3"
+          />
+        )}
       </div>
 
       {/* Testimony list grounded left; guide rail fills the right */}
       <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
-          {authLoading || (user && (items === null || (filter !== 'drafts' && filter !== 'submitted' && !ready)) && !error) ? (
+          {authLoading || (user && (items === null || (filter !== 'drafts' && filter !== 'submitted' && filter !== 'team' && !ready)) && !error) ? (
             <ListSkeleton />
           ) : !user ? (
             <EmptyState
@@ -328,6 +351,10 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
                 drafts={drafts}
                 submitted={submitted}
                 onDeleted={removeItem}
+                team={team.items === null ? null : teamEntries}
+                teamError={team.error}
+                onRetryTeam={team.refetch}
+                tenantId={tenantId}
               />
             </TooltipProvider>
           )}
@@ -356,6 +383,10 @@ function FilteredList({
   drafts,
   submitted,
   onDeleted,
+  team,
+  teamError,
+  onRetryTeam,
+  tenantId,
 }: {
   filter: TestimoniesFilter;
   onSelectFilter: (filter: TestimoniesFilter) => void;
@@ -365,7 +396,44 @@ function FilteredList({
   drafts: DecoratedTestimony[];
   submitted: DecoratedTestimony[];
   onDeleted: (testimonyId: string) => void;
+  /** Teammates' testimonies for the active org; null while loading. */
+  team: DecoratedTestimony[] | null;
+  teamError: string | null;
+  onRetryTeam: () => void;
+  tenantId: string | null;
 }) {
+  if (filter === 'team') {
+    if (!tenantId) {
+      return (
+        <EmptyState
+          icon={Users}
+          title="Team testimony is for organizations"
+          description="Switch to an organization to see the testimony your teammates are writing and have submitted."
+        />
+      );
+    }
+    if (teamError) {
+      return (
+        <EmptyState
+          icon={AlertCircle}
+          title="Couldn't load your team's testimony"
+          description={teamError}
+          action={{ label: 'Try again', onClick: onRetryTeam }}
+        />
+      );
+    }
+    if (team === null) return <ListSkeleton />;
+    return team.length === 0 ? (
+      <EmptyState
+        icon={Users}
+        title="No team testimony yet"
+        description="When someone else in your organization writes testimony while the organization is active, it shows up here with who wrote it and whether it's been submitted."
+      />
+    ) : (
+      <TestimonyCardList entries={team} onDeleted={onDeleted} byWriter tenantId={tenantId} />
+    );
+  }
+
   if (filter === 'hearings') {
     if (hearings.length === 0) {
       return (
@@ -515,24 +583,69 @@ function billCount(entries: DecoratedTestimony[]): number {
   return new Set(entries.map((entry) => entry.item.billId)).size;
 }
 
+/** Team cards: one per bill per teammate. */
+function teamCardKey(item: TestimonyListItem): string {
+  return `${item.billId}|${item.writtenBy}`;
+}
+
+function teamCardCount(entries: DecoratedTestimony[]): number {
+  return new Set(entries.map((entry) => teamCardKey(entry.item))).size;
+}
+
+/**
+ * Teammates' testimonies for the active org (not the user's own), refetched
+ * when the user or org changes and whenever the view mounts.
+ */
+function useTeamTestimonies(userId: string | null, tenantId: string | null) {
+  const [items, setItems] = useState<TestimonyListItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    setItems(null);
+    setError(null);
+    if (!userId || !tenantId) return;
+    let cancelled = false;
+    data.testimony
+      .listTeam(tenantId)
+      .then((list) => {
+        if (!cancelled) setItems(list);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load your team's testimony");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, tenantId, attempt]);
+  return { items, error, refetch: () => setAttempt((n) => n + 1) };
+}
+
 function TestimonyCardList({
   entries,
   onDeleted,
   staggerFrom = 0,
+  byWriter = false,
+  tenantId = null,
 }: {
   entries: DecoratedTestimony[];
   onDeleted: (testimonyId: string) => void;
   /** Cards in the sections above, so the cascade runs top to bottom across
    *  sections instead of every section starting at once. */
   staggerFrom?: number;
+  /** Team list: one card per bill per teammate instead of per bill. */
+  byWriter?: boolean;
+  /** Active org, for reading a teammate's testimony (Copy). */
+  tenantId?: string | null;
 }) {
-  // One card per bill; a bill with several hearing-round testimonies gets round pills.
-  const groups = groupByBill(entries.map((entry) => ({ billId: entry.item.billId, entry })));
+  // One card per bill (per teammate on Team); a bill with several hearing-round testimonies gets round pills.
+  const groups = groupByBill(
+    entries.map((entry) => ({ billId: byWriter ? teamCardKey(entry.item) : entry.item.billId, entry })),
+  );
   return (
     <ul className="space-y-3">
       {groups.map((group, i) => (
         <li key={group.billId} className={RISE_IN} style={riseDelay(staggerFrom + i)}>
-          <TestimonyCard entries={group.items.map((g) => g.entry)} onDeleted={onDeleted} />
+          <TestimonyCard entries={group.items.map((g) => g.entry)} onDeleted={onDeleted} tenantId={tenantId} />
         </li>
       ))}
     </ul>
@@ -697,10 +810,12 @@ function ProspectCard({ prospect }: { prospect: DecoratedProspect }) {
 function TestimonyCard({
   entries,
   onDeleted,
+  tenantId,
 }: {
   /** This bill's testimonies in this section — one per hearing round. */
   entries: DecoratedTestimony[];
   onDeleted: (testimonyId: string) => void;
+  tenantId: string | null;
 }) {
   const [selectedId, setSelectedId] = useState(entries[0].item.id);
   // Falls back to the first round when the selected one is deleted or filtered out.
@@ -737,10 +852,11 @@ function TestimonyCard({
               >
                 {item.billNumber}
                 <span className="sr-only">
+                  {!item.mine && ` — ${item.writtenBy}'s testimony`}
                   {!isDraft
                     ? ' — view submitted testimony'
-                    : closed
-                      ? ' — view draft (testimony closed)'
+                    : closed || !item.canEdit
+                      ? ' — view draft'
                       : ' — continue testimony draft'}
                 </span>
               </Link>
@@ -760,6 +876,12 @@ function TestimonyCard({
             </div>
             {billLabel && (
               <p className="mt-0.5 line-clamp-2 sm:line-clamp-1 text-sm text-muted-foreground">{billLabel}</p>
+            )}
+            {!item.mine && (
+              <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-foreground/80">
+                <UserRound className="h-3 w-3" />
+                {item.writtenBy}
+              </p>
             )}
           </div>
           <PositionBadge position={item.position} />
@@ -819,6 +941,10 @@ function TestimonyCard({
                 ? 'View testimony'
                 : closed
                   ? 'View draft'
+                  : !item.mine
+                    ? item.canEdit
+                      ? 'Open draft'
+                      : 'View draft'
                   : urgent
                     ? 'Finish & submit'
                     : 'Continue draft'
@@ -830,7 +956,13 @@ function TestimonyCard({
 
       {/* Card actions menu — layered above the stretched link */}
       <div className="relative z-10 flex items-start p-2">
-        <TestimonyCardMenu item={item} isDraft={isDraft} showRound={entries.length > 1} onDeleted={onDeleted} />
+        <TestimonyCardMenu
+          item={item}
+          isDraft={isDraft}
+          showRound={entries.length > 1}
+          onDeleted={onDeleted}
+          tenantId={tenantId}
+        />
       </div>
     </div>
   );
@@ -880,12 +1012,15 @@ function TestimonyCardMenu({
   isDraft,
   showRound,
   onDeleted,
+  tenantId,
 }: {
   item: TestimonyListItem;
   isDraft: boolean;
   /** The bill has several testimonies — name the round in messages. */
   showRound: boolean;
   onDeleted: (testimonyId: string) => void;
+  /** Active org, for reading a teammate's testimony. */
+  tenantId: string | null;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const which = showRound ? `${item.billNumber} (${item.label})` : item.billNumber;
@@ -893,7 +1028,7 @@ function TestimonyCardMenu({
 
   const handleCopy = async () => {
     try {
-      const draft = await data.testimony.getById(item.id);
+      const draft = await data.testimony.getById(item.id, item.mine ? null : tenantId);
       const text = tiptapPlainText(draft?.contentJson);
       if (!text) {
         toast({ title: 'Nothing to copy', description: 'This testimony has no text yet.' });
@@ -950,14 +1085,19 @@ function TestimonyCardMenu({
             <Copy className="mr-2 h-4 w-4" />
             Copy testimony text
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="text-red-600 focus:text-red-600"
-            onClick={() => setConfirmOpen(true)}
-          >
-            <Trash2 className="mr-2 h-4 w-4" />
-            {isDraft ? 'Delete draft' : 'Remove testimony record'}
-          </DropdownMenuItem>
+          {/* Only the author can delete — teammates (admins included) can't. */}
+          {item.mine && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="text-red-600 focus:text-red-600"
+                onClick={() => setConfirmOpen(true)}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                {isDraft ? 'Delete draft' : 'Remove testimony record'}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
