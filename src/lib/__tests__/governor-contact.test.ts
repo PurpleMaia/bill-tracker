@@ -79,9 +79,9 @@ describe('buildGovernorCallScript', () => {
 describe('parseIntroducers', () => {
   it('places introducers in the originating chamber', () => {
     expect(parseIntroducers('KIM, CHANG, Wakai', 'SB3262')).toEqual([
-      { surname: 'KIM', chamber: 'Senate', isChair: false },
-      { surname: 'CHANG', chamber: 'Senate', isChair: false },
-      { surname: 'Wakai', chamber: 'Senate', isChair: false },
+      { surname: 'KIM', chamber: 'Senate', isChair: false, role: 'Conferee' },
+      { surname: 'CHANG', chamber: 'Senate', isChair: false, role: 'Conferee' },
+      { surname: 'Wakai', chamber: 'Senate', isChair: false, role: 'Conferee' },
     ]);
     expect(parseIntroducers('WOODSON', 'HB1')[0].chamber).toBe('House');
   });
