@@ -77,6 +77,7 @@ export default {
   			},
   			ulu: {
   				DEFAULT: 'hsl(var(--ulu))',
+  				'900': 'hsl(var(--ulu-900))',
   				'600': 'hsl(var(--ulu-600))',
   				'100': 'hsl(var(--ulu-100))'
   			},

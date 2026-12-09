@@ -28,7 +28,7 @@ const TONE_BG = { blue: 'bg-primary', purple: 'bg-uala', salmon: 'bg-alaea' } as
  */
 export function PageIcon({ src }: { src: string }) {
   return (
-    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-paper-raised p-2.5 shadow-[0_1px_2px_hsl(var(--ink)/0.2)] sm:h-[88px] sm:w-[88px] sm:p-3">
+    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-paper-raised p-1 shadow-[0_1px_2px_hsl(var(--ink)/0.2)] sm:h-[88px] sm:w-[88px] sm:p-1.5">
       {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG */}
       <img src={src} alt="" className="h-full w-full object-contain" />
     </span>
@@ -59,8 +59,8 @@ export function PageIntro({
         className,
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div className="flex min-w-0 items-start gap-4 sm:gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:flex-nowrap">
+        <div className="flex min-w-0 basis-full items-center gap-4 sm:flex-1 sm:basis-auto sm:gap-5">
           {icon && <PageIcon src={icon} />}
           <div className="min-w-0">
             <p className="text-xs font-semibold text-primary-foreground">{kicker}</p>
@@ -68,11 +68,11 @@ export function PageIntro({
               {title}
             </Title>
             {description && (
-              <p className="mt-1 max-w-xl text-sm text-primary-foreground">{description}</p>
+              <p className="mt-1 text-sm text-primary-foreground">{description}</p>
             )}
           </div>
         </div>
-        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        {actions && <div className="flex shrink-0 items-center gap-2 self-start">{actions}</div>}
       </div>
       {children}
     </div>

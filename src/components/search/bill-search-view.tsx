@@ -41,7 +41,6 @@ import {
   type SortMode,
 } from '@/lib/bills/search-params';
 import { loadSearchFilters, saveSearchFilters } from '@/lib/bills/search-filter-storage';
-import { SESSION_YEARS } from '@/lib/bills/session-years';
 import { cn } from '@/lib/core/utils';
 import { RISE_IN, riseDelay } from '@/lib/core/motion';
 
@@ -267,7 +266,6 @@ export function BillSearchView() {
           <div className={cn('mb-6', RISE_IN)}>
             <SearchIntro
               onSuggestionClick={(term) => setFilters({ ...filters, q: term })}
-              sessionYears={SESSION_YEARS}
               showSuggestions={!hasQuery}
             >
               {searchInput}
