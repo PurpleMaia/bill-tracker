@@ -40,7 +40,7 @@ export function MobileHamburgerMenu() {
           // The welcome tour spotlights this on phones, where the nav links
           // themselves are hidden inside the drawer.
           data-tour={MENU_TOUR_TARGET}
-          className="h-10 w-10 shrink-0 text-primary hover:bg-secondary hover:text-primary"
+          className="h-10 w-10 shrink-0 text-white hover:bg-white/15 hover:text-white"
         >
           <Menu className="h-6 w-6" />
           <span className="sr-only">Open menu</span>
@@ -48,15 +48,13 @@ export function MobileHamburgerMenu() {
       </SheetTrigger>
       <SheetContent side="left" className="w-72 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <SheetHeader className="mb-4 text-left">
-          <SheetTitle className="flex items-center gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset, no optimization needed */}
-            <img src="/logo.svg" alt="" className="h-8 w-8 shrink-0" />
+          <SheetTitle>
             Hawaiʻi Bill Tracker
           </SheetTitle>
           <SheetDescription className="sr-only">Main navigation</SheetDescription>
         </SheetHeader>
         <nav aria-label="Primary" className="flex flex-col gap-1">
-          {NAV_ITEMS.map(({ href, label, icon: Icon, image }) => {
+          {NAV_ITEMS.map(({ href, label, image }) => {
             const active = isNavItemActive(href, pathname);
             return (
               <Link
@@ -73,12 +71,8 @@ export function MobileHamburgerMenu() {
                     white tile; the tile also keeps rows aligned on the active
                     (dark) row. */}
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-paper-raised p-0.5 ring-1 ring-border">
-                  {image ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- tiny static asset
-                    <img src={image} alt="" className="h-full w-full" />
-                  ) : (
-                    <Icon className="h-5 w-5 text-primary" />
-                  )}
+                  {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset */}
+                  <img src={image} alt="" className="h-full w-full" />
                 </span>
                 {label}
               </Link>

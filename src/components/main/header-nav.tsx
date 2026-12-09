@@ -9,9 +9,10 @@ import { isActiveBoardsPath } from '@/lib/boards/board-routes';
 
 export const NAV_ITEMS = [
   // `image` is the section's brand icon (also on its page title panel), shown in
-  // the mobile menu. Your Tracker has none yet, so it falls back to `icon`.
+  // the mobile menu (Your Tracker uses the main logo). `icon` is kept for any
+  // future compact use.
   { href: '/find-bills', label: 'Find Bills', icon: Search, image: '/icons/pages/find-bills.svg' },
-  { href: '/tracker', label: 'Your Tracker', icon: KanbanSquareIcon, image: null },
+  { href: '/tracker', label: 'Your Tracker', icon: KanbanSquareIcon, image: '/logo.svg' },
   // Testimony + Contact Legislators; /take-action lands on the Testimony tab.
   {
     href: TAKE_ACTION_ROOT,
@@ -51,10 +52,10 @@ export function HeaderNav() {
             aria-current={active ? 'page' : undefined}
             className={cn(
               'whitespace-nowrap text-sm font-medium underline-offset-8 transition-colors duration-150',
-              'rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'rounded-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
               active
-                ? 'font-semibold text-primary underline decoration-olive decoration-[3px]'
-                : 'text-ink-muted hover:text-primary'
+                ? 'font-semibold underline decoration-coral decoration-[3px]'
+                : 'hover:underline hover:decoration-white/60 hover:decoration-2'
             )}
           >
             {label}
