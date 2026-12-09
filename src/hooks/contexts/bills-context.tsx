@@ -16,6 +16,8 @@ import type { Bill, BillStatus, TempBill } from '@/types/legislation';
 import type { TeamTestimonyStatus } from '@/types/testimony';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { data } from '@/lib/data-client';
+import { takeJoinedOrgNote } from '@/lib/tenants/join-org';
+import { toast } from '@/hooks/use-toast';
 import { useBillCrud } from '@/hooks/bills/use-bill-crud';
 import { useLlmSuggestions } from '@/hooks/bills/use-llm-suggestions';
 import { useHumanProposals } from '@/hooks/bills/use-human-proposals';
@@ -86,6 +88,18 @@ export function BillsProvider({ children }: { children: ReactNode }) {
   const [, setError] = useState<string | null>(null);
   const [loadingBills, setLoadingBills] = useState(false);
   const [viewMode, setViewMode] = useState<'my-bills' | 'all-bills'>('my-bills');
+
+  // Just joined an org (openJoinedOrg reloaded into the board): open on its
+  // bills, not the new member's empty My Bills, and say hello once.
+  useEffect(() => {
+    const joined = takeJoinedOrgNote();
+    if (!joined) return;
+    setViewMode('all-bills');
+    toast({
+      title: joined.orgName ? `Welcome to ${joined.orgName}` : 'Welcome to your organization',
+      description: "You've joined the organization. These are the bills it's tracking.",
+    });
+  }, []);
   const [showArchived, setShowArchived] = useState(false);
   const { user, loading: userLoading, activeTenant } = useAuth();
   const pathname = usePathname();

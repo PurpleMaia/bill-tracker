@@ -5,64 +5,47 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '@/hooks/contexts/auth-context';
-import { useBills } from '@/hooks/contexts/bills-context';
 import { data } from '@/lib/data-client';
 import { loginHref } from '@/lib/auth/return-path';
+import { JOINED_ORG_PATH, openJoinedOrg } from '@/lib/tenants/join-org';
 import { toast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 
-/** Where a new member lands: the tracker, showing the org's bills. */
-const ORG_DASHBOARD = '/tracker';
+const ORG_DASHBOARD = JOINED_ORG_PATH;
 
 /**
  * Accepts an org invite for someone who already has an account. The invite
  * email links to /register?invite=…, which forwards here when the invited
  * email is already registered. Signed out → log in and come back. Signed in →
- * join the org, switch to it, and open its board.
+ * join, then reload into the org's board (openJoinedOrg), so no client state
+ * from before the join can leave them on the wrong page or org.
  */
 export default function AcceptInvitePage() {
   const { token } = useParams<{ token: string }>();
   const router = useRouter();
-  const { user, loading, memberships, setActiveTenant, checkSession } = useAuth();
-  const { setViewMode } = useBills();
+  const { user, loading } = useAuth();
   const [error, setError] = useState<string | null>(null);
-  // The org just joined, waiting for the refreshed memberships to include it.
-  const [joinedTenantId, setJoinedTenantId] = useState<string | null>(null);
   const started = useRef(false);
 
   const here = `/invite/${encodeURIComponent(token)}`;
 
   useEffect(() => {
     if (loading || started.current) return;
+    started.current = true;
     if (!user) {
-      started.current = true;
       toast({ title: 'Log in to accept your invite', description: 'You already have an account. Log in and you will join the organization.' });
       router.replace(loginHref(here));
       return;
     }
-    started.current = true;
     (async () => {
       try {
         const { tenantId } = await data.auth.acceptInvite(token);
-        // Reload memberships so the new org can be made active.
-        await checkSession();
-        setJoinedTenantId(tenantId);
+        openJoinedOrg(tenantId); // reloads the page
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Could not accept the invite.');
       }
     })();
-  }, [loading, user, token, here, router, checkSession]);
-
-  // Once the new membership is loaded: switch to that org and open its board.
-  useEffect(() => {
-    if (!joinedTenantId) return;
-    const membership = memberships.find((m) => m.tenantId === joinedTenantId);
-    if (!membership) return;
-    setActiveTenant(joinedTenantId);
-    setViewMode('all-bills');
-    toast({ title: `Welcome to ${membership.name}`, description: "You've joined the organization." });
-    router.replace(ORG_DASHBOARD);
-  }, [joinedTenantId, memberships, setActiveTenant, setViewMode, router]);
+  }, [loading, user, token, here, router]);
 
   if (error) {
     return (

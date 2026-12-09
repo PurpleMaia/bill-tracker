@@ -463,12 +463,21 @@ lists what each kind of user can see and do.
    matches, then creates the user and the membership.
 4. If the invited email already has an account, `/api/invites/validate` says
    so (`accountExists`) and the register page forwards to `/invite/TOKEN`
-   instead. That page sends a signed-out user to log in and back, then accepts
-   the invite for the signed-in user (`data.auth.acceptInvite`,
-   `acceptInviteForUser` in `db/queries/tenants.ts`), switches to the org and
-   opens `/tracker` on All Bills. Re-opening an invite they already used lands
-   them in the org too. Google sign-in from the register page still redeems
-   the invite in the OAuth callback.
+   instead (its "Log in" link also returns there). That page sends a
+   signed-out user to log in and back, then accepts the invite for the
+   signed-in user (`data.auth.acceptInvite`, `acceptInviteForUser` in
+   `db/queries/tenants.ts`). Re-opening an invite they already used lands them
+   in the org too. Google sign-in from the register page still redeems the
+   invite in the OAuth callback.
+5. Independently of the link, a signed-in user with an open invite to their
+   email sees it in the account menu (a dot on the avatar, Join / Decline) and
+   once per session as a toast (`hooks/use-pending-invites.tsx`,
+   `data.auth.pendingInvites` / `declineInvite`). Declining sets the invite's
+   status to `declined`.
+6. Every join finishes with `openJoinedOrg` (`lib/tenants/join-org.ts`): it
+   saves the org as the active one and reloads into `/tracker`, where the
+   board opens on All Bills. A full reload, so no state from before the join
+   survives. Invite emails match case-insensitively.
 
 ## Multi-tenancy
 

@@ -41,6 +41,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ valid: false, reason: 'Invite not found.' }, { status: 404 });
     }
 
+    if (invite.status === 'declined') {
+      return NextResponse.json({ valid: false, reason: 'This invite was declined. Ask the admin to send a new one.' }, { status: 200 });
+    }
+
     if (invite.status === 'revoked') {
       return NextResponse.json({ valid: false, reason: 'This invite is no longer valid.' }, { status: 200 });
     }

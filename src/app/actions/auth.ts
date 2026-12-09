@@ -7,7 +7,12 @@ import { limitFixedWindow } from '@/lib/core/ratelimit-memory';
 import { getClientIp } from '@/lib/core/client-ip';
 import { FORGOT_PASSWORD_RATE_LIMIT } from '@/lib/auth/rate-limits';
 import { requireSession } from '@/lib/auth/auth-guards';
-import { acceptInviteForUser } from '@/db/queries/tenants';
+import {
+  acceptInviteForUser,
+  declineInviteForUser,
+  listPendingInvitesForUser,
+} from '@/db/queries/tenants';
+import type { PendingInvite } from '@/types/tenant';
 
 /**
  * Server-action arm for data.auth.forgotPassword.
@@ -55,4 +60,17 @@ export async function acceptInviteAction(
   if (typeof token !== 'string' || !token) return { ok: false, error: 'No invite provided.' };
   const result = await acceptInviteForUser(token, user);
   return result.ok ? { ok: true, tenantId: result.tenantId } : { ok: false, error: result.reason };
+}
+
+/** Server-action arm for data.auth.pendingInvites. Open invites to the caller's email. */
+export async function listPendingInvitesAction(): Promise<PendingInvite[]> {
+  const { user } = await requireSession.fromAction();
+  return listPendingInvitesForUser(user);
+}
+
+/** Server-action arm for data.auth.declineInvite. Declines an invite addressed to the caller. */
+export async function declineInviteAction(token: string): Promise<void> {
+  const { user } = await requireSession.fromAction();
+  if (typeof token !== 'string' || !token) return;
+  await declineInviteForUser(token, user);
 }

@@ -222,7 +222,7 @@ The DB-backed `recomputeDerivedStatus()` (reads `ai_status` + `org_bills`, write
 1. Admin sends invite via `/api/tenants/[id]/invite` (creates `invite_tokens` row, sends email).
 2. Recipient clicks link to `/register?invite=TOKEN`.
 3. Registration route atomically claims the token (`UPDATE ... WHERE status='pending' RETURNING ...`), verifies the email matches, then creates user + membership.
-4. If the invited email already has an account, the register page forwards to `/invite/TOKEN`, which logs them in if needed, accepts the invite (`acceptInviteForUser`), and opens the org's board.
+4. If the invited email already has an account, the register page forwards to `/invite/TOKEN`, which logs them in if needed and accepts the invite (`acceptInviteForUser`). Signed-in users also see open invites in the account menu (`use-pending-invites.tsx`). Every join ends in `openJoinedOrg` (`lib/tenants/join-org.ts`): set the active org and do a full reload into the org's board — don't patch auth/bills state client-side.
 
 ## Key Conventions
 
