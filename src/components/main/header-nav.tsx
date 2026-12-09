@@ -8,13 +8,20 @@ import { TAKE_ACTION_ROOT, isTakeActionPath } from '@/lib/take-action/routes';
 import { isActiveBoardsPath } from '@/lib/boards/board-routes';
 
 export const NAV_ITEMS = [
-  { href: '/find-bills', label: 'Find Bills', icon: Search },
-  { href: '/tracker', label: 'Your Tracker', icon: KanbanSquareIcon },
+  // `image` is the section's brand icon (also on its page title panel), shown in
+  // the mobile menu. Your Tracker has none yet, so it falls back to `icon`.
+  { href: '/find-bills', label: 'Find Bills', icon: Search, image: '/icons/pages/find-bills.svg' },
+  { href: '/tracker', label: 'Your Tracker', icon: KanbanSquareIcon, image: null },
   // Testimony + Contact Legislators; /take-action lands on the Testimony tab.
-  { href: TAKE_ACTION_ROOT, label: 'Take Action', icon: Megaphone },
+  {
+    href: TAKE_ACTION_ROOT,
+    label: 'Take Action',
+    icon: Megaphone,
+    image: '/icons/pages/take-action.svg',
+  },
   // Lands on Browse, the first tab: every public board opens from there, even
   // signed out. Following is one tab over.
-  { href: '/community', label: 'Community', icon: Users },
+  { href: '/community', label: 'Community', icon: Users, image: '/icons/pages/community.svg' },
 ] as const;
 
 export function isNavItemActive(href: string, pathname: string) {
