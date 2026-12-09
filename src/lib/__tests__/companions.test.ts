@@ -8,6 +8,7 @@ import {
   companionHeadline,
   reverseLookupProbe,
   suffixedNumberPattern,
+  syncCompanionStatus,
   type CompanionCandidate,
 } from '../bills/companions';
 import { statusRank } from '../bills/derived-status';
@@ -142,5 +143,18 @@ describe('suffixedNumberPattern', () => {
   });
   it('escapes LIKE metacharacters', () => {
     expect(suffixedNumberPattern('SB_1%')).toBe('SB\\_1\\% %');
+  });
+});
+
+describe('syncCompanionStatus', () => {
+  const companion: BillCompanion = { id: 'sb', bill_number: 'SB456', year: 2025, status: 'scheduled1', enacted: false };
+  const dead = { id: 'hb', dead: true, companion };
+  it('uses the companion card status when the companion is on the board', () => {
+    const out = syncCompanionStatus(dead, new Map([['sb', 'crossoverWaiting1']]));
+    expect(out.companion?.status).toBe('crossoverWaiting1');
+  });
+  it('returns the same object when nothing changed or the companion is off the board', () => {
+    expect(syncCompanionStatus(dead, new Map([['sb', 'scheduled1']]))).toBe(dead);
+    expect(syncCompanionStatus(dead, new Map())).toBe(dead);
   });
 });

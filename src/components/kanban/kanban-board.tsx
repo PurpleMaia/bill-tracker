@@ -61,7 +61,9 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   const [, setError] = useState<string | null>(null);
   const [draggingBillId, setDraggingBillId] = useState<string | null>(null);
   const { open: openBill } = useBillDialogParam();
-  const boardBillIds = useMemo(() => new Set(bills.map((b) => b.id)), [bills]);
+  // Each board bill's current status: tells a chip whether its companion is on this
+  // board, and keeps the chip's stage in step when that companion's card is moved.
+  const boardStatusById = useMemo(() => new Map(bills.map((b) => [b.id, b.current_bill_status])), [bills]);
   const { refreshBills } = useBills();
   // "Track SB 456" on a dead bill's companion chip. Own boards only. Tracking seeds
   // the org's status from the companion's own public status (never the dead twin's);
@@ -669,7 +671,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                       orgTestimonyBillIds={orgTestimonyBillIds}
                       trackedBillIds={trackedBillIds}
                       onTrackForSelf={onTrackForSelf}
-                      boardBillIds={boardBillIds}
+                      boardStatusById={boardStatusById}
                       onTrackCompanion={onTrackCompanion}
                       companionHref={companionHref}
                       highlightedBillId={highlightedBillId}
@@ -737,7 +739,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                             orgTestimonyBillIds={orgTestimonyBillIds}
                             trackedBillIds={trackedBillIds}
                             onTrackForSelf={onTrackForSelf}
-                            boardBillIds={boardBillIds}
+                            boardStatusById={boardStatusById}
                             onTrackCompanion={onTrackCompanion}
                             companionHref={companionHref}
                             highlightedBillId={highlightedBillId}

@@ -88,6 +88,22 @@ export function reverseLookupProbe(billNumber: string | null | undefined): strin
   return n ? JSON.stringify([{ bill_number: n }]) : null;
 }
 
+/**
+ * The companion's status is a snapshot taken at board load. When the companion is on
+ * the same board and someone moves its card, show its card's current status instead.
+ * Returns the same object when nothing changes (keeps card memoization cheap).
+ */
+export function syncCompanionStatus<T extends { companion?: BillCompanion | null }>(
+  bill: T,
+  statusById: Map<string, string>,
+): T {
+  const c = bill.companion;
+  if (!c) return bill;
+  const live = statusById.get(c.id);
+  if (!live || live === c.status) return bill;
+  return { ...bill, companion: { ...c, status: live } };
+}
+
 export function hasLiveCompanion(bill: { dead: boolean; companion?: unknown }): boolean {
   return bill.dead && !!bill.companion;
 }
