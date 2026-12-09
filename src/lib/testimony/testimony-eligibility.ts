@@ -70,6 +70,13 @@ export function getTestimonyEligibility(params: {
    * carries no parseable hearing date for hearingPassed to key off.
    */
   latestStatusText?: string | null;
+  /**
+   * The bill's session year. When it is later than `deadlines.session` (a
+   * session whose calendar isn't published yet, so deadlinesForYear fell back
+   * to the latest one), the final-deadline check is skipped: last session's
+   * deadline says nothing about a session that hasn't started.
+   */
+  billYear?: number | null;
 }): TestimonyEligibility {
   if (isEnacted(params.billStatus)) {
     return { allowed: false, reason: 'This bill has been enacted into law' };
@@ -100,9 +107,27 @@ export function getTestimonyEligibility(params: {
   const finalHearingDeadline = fiscal
     ? params.deadlines.deadlines.final_decking_fiscal
     : params.deadlines.deadlines.final_decking_non_fiscal;
-  if (params.today > finalHearingDeadline) {
+  const calendarIsForThisSession = params.billYear == null || params.billYear <= params.deadlines.session;
+  if (calendarIsForThisSession && params.today > finalHearingDeadline) {
     return { allowed: false, reason: 'The final hearing deadline has passed' };
   }
 
   return { allowed: true, reason: null };
+}
+
+/**
+ * Whether the user may START or keep drafting testimony, which is looser than
+ * whether public testimony is open (getTestimonyEligibility). A bill that has
+ * cleared one committee and waits on the next isn't open yet — the last status
+ * line is the previous committee's vote — but a draft for the next committee
+ * is still useful, so for a bill not currently in a hearing status the
+ * "hearing already held" checks are skipped. Enacted, failed, conference-or-
+ * later and past-final-deadline bills stay closed, as does a bill whose
+ * scheduled hearing just happened (its next committee isn't known yet).
+ */
+export function getDraftEligibility(
+  params: Parameters<typeof getTestimonyEligibility>[0],
+): TestimonyEligibility {
+  if (SCHEDULED_STATUSES.includes(params.billStatus)) return getTestimonyEligibility(params);
+  return getTestimonyEligibility({ ...params, hearingPassed: false, latestStatusText: null });
 }

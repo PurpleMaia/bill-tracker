@@ -12,7 +12,7 @@ import { tiptapHasText } from '@/lib/testimony/tiptap-text';
 import { RETURN_TO_PARAM, stripBillParam } from '@/lib/bills/bill-dialog-url';
 import { takeActionBackHref } from '@/lib/take-action/routes';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
-import { coversRound, currentTestimonyRound, opensNewRound, testimonyOpenNow, roundLabel, sameRound } from '@/lib/testimony/testimony-round';
+import { canDraftTestimonyNow, coversRound, currentTestimonyRound, opensNewRound, roundLabel, sameRound } from '@/lib/testimony/testimony-round';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { invalidateTestimonies } from '@/hooks/use-testimonies';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -170,7 +170,7 @@ export default function TestimonyPage() {
           list.find((t) => t.id === requestedIdRef.current) ??
           list.find((t) => sameRound(t, round)) ??
           null;
-        // From "Needs testimony" or the New testimony picker (?round=current) on a bill
+        // From "To write" or the New testimony picker (?round=current) on a bill
         // testified on in an earlier round: start this round's testimony now, copied
         // from the newest one. (Pre-round testimonies alone count as covering it.)
         if (
@@ -179,12 +179,13 @@ export default function TestimonyPage() {
           list.length > 0 &&
           !coversRound(list, round) &&
           opensNewRound(round) &&
-          testimonyOpenNow({
+          canDraftTestimonyNow({
             dead: details.dead,
             billStatus: details.current_bill_status,
             committeeAssignment: details.committee_assignment,
             latestStatusText: details.updates[0]?.statustext ?? null,
             deadlines: deadlinesForYear(details.year),
+            year: details.year,
             now: new Date(),
           })
         ) {
@@ -438,17 +439,19 @@ export default function TestimonyPage() {
     dead: bill.dead,
   });
   // Offer a new testimony only once one exists, none covers the bill's current
-  // committee round, and public testimony is still open (same rule as the bill dialog).
+  // committee round, and drafting is allowed (same rule as the bill dialog: open now,
+  // or waiting on the next committee's hearing).
   const newRoundLabel =
     activeId &&
     opensNewRound(currentRound) &&
     !testimonies.some((t) => sameRound(t, currentRound)) &&
-    testimonyOpenNow({
+    canDraftTestimonyNow({
       dead: bill.dead,
       billStatus: bill.current_bill_status,
       committeeAssignment: bill.committee_assignment,
       latestStatusText: bill.updates[0]?.statustext ?? null,
       deadlines: deadlinesForYear(bill.year),
+      year: bill.year,
       now: new Date(),
     })
       ? roundLabel(currentRound)
