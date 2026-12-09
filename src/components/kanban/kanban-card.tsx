@@ -20,7 +20,11 @@ function ChipTooltip({ content, children }: { content: React.ReactNode; children
     </TooltipProvider>
   );
 }
-import { Sparkles, X, Check, Users, PenLine, UserPlus, Hourglass, AlarmClock, History, Loader2, Plus } from 'lucide-react';
+import { Sparkles, X, Check, Users, PenLine, UserPlus, Hourglass, AlarmClock, History, Loader2, Plus, Landmark, ArrowRight } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useContacts } from '@/hooks/use-contacts';
+import { CONTACT_STAGE_ACTIONS, coversCurrentStage, getContactStage } from '@/lib/legislators/contact-stage';
+import { billActionHref, stripBillParam } from '@/lib/bills/bill-dialog-url';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { isPastSessionYear } from '@/lib/bills/session-years';
 import { Button } from '@/components/ui/button';
@@ -49,6 +53,9 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { cardVisibility } from '@/lib/bills/board-display';
+
+/** Shared shape for every status stamp in the card footer. */
+const STAMP = 'inline-flex items-center gap-1 rounded-full border px-2 h-5 text-xs font-medium shrink-0';
 
 /** Grays out a failed card's content; the corner X and "Why?" pill stay sharp. */
 const deadDim = 'opacity-50 grayscale-[50%]';
@@ -135,6 +142,9 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const { acceptLLMChange, rejectLLMChange, testimonyStatuses, showArchived } = useBills();
     const { user, activeTenant } = useAuth();
     const committeeNames = useCommitteeNames();
+    const router = useRouter();
+    const contacts = useContacts();
+    const [navigatingTo, setNavigatingTo] = useState<'testimony' | 'contact' | null>(null);
     const vis = cardVisibility(boardMode, { signedIn: !!user });
 
     const canSeeTracking = activeTenant?.orgRole === 'admin';
@@ -274,6 +284,36 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const testimonyChipTitle = hearingAt
       ? `Hearing ${hearingAt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: HAWAII_TIME_ZONE })} — submit testimony at least 24 hours before the hearing`
       : 'Hearing scheduled — submit testimony at least 24 hours before the hearing';
+    // Call-to-action strip. Only on your own board while signed in: the
+    // testimony and contact flows need an account, and another org's board is
+    // read-only. Hearing still open and nothing submitted → testimony CTA.
+    // Somewhere a contact can move the bill and nobody on the team has
+    // contacted for this stage yet → contact CTA (same rule as Take Action's
+    // "Need to contact"). Hidden until contacts load so it doesn't flash.
+    const showActions = !!user && vis.showTestimonyAlert && !bill.dead;
+    const testimonyOpen =
+      !recommended && !!testimonyDeadline && !testimonyDeadline.hearingPassed && !!hearingAt;
+    const testimonyCta = showActions && testimonyOpen && testimonyState !== 'submitted';
+    const contactStage = showActions
+      ? getContactStage({
+          status: bill.current_bill_status,
+          dead: bill.dead,
+          latestStatusText: bill.latest_update?.statustext ?? null,
+          finalVeto: bill.final_veto,
+        })
+      : null;
+    const billContacts = contacts.items?.filter((c) => c.billId === bill.id) ?? [];
+    const contactCovered =
+      !!contactStage && coversCurrentStage(billContacts, contactStage, bill.latest_update?.date);
+    const contactCta = !!contactStage && contacts.items !== null && !contactCovered;
+    const goTo = (e: React.MouseEvent, action: 'testimony' | 'contact') => {
+      e.stopPropagation();
+      if (navigatingTo) return;
+      setNavigatingTo(action);
+      const here = stripBillParam(window.location.pathname + window.location.search);
+      router.push(billActionHref(bill.id, action, here));
+    };
+
     const testimonyClosedTitle = hearingAt
       ? `Hearing was held ${hearingAt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: HAWAII_TIME_ZONE })} — the testimony submission window has closed`
       : 'The testimony submission window has closed';
@@ -498,29 +538,36 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     Bottom-right: deadline countdown, superseded by Failed. */}
                 <div className="flex items-center flex-wrap gap-1.5 mt-2.5">
                   <div className={bill.dead ? cn("flex items-center flex-wrap gap-1.5 min-w-0", deadDim) : "contents"}>
+                    {/* Committee is the bill's identity, so it always shows;
+                        progress stamps sit beside it. Hover/focus tooltip only —
+                        a tap falls through to the card. */}
+                    {committeeCodes && (
+                      <ChipTooltip content={committeeTooltip}>
+                        <span className={cn(STAMP, 'border-border bg-secondary/60 text-secondary-foreground')}>
+                          {committeeCodes}
+                        </span>
+                      </ChipTooltip>
+                    )}
                     {testimonyState === 'submitted' && (
                       <ChipTooltip content="You submitted testimony for this bill">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 h-5 text-xs font-medium text-primary shrink-0">
+                        <span className={cn(STAMP, 'border-primary/30 bg-primary/10 text-primary')}>
                           <Check className="h-2.5 w-2.5" />
-                          Submitted
+                          Testified
                         </span>
                       </ChipTooltip>
                     )}
-                    {testimonyState === 'draft' && (
+                    {testimonyState === 'draft' && !testimonyCta && (
                       <ChipTooltip content="You have a testimony draft for this bill">
-                        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary px-2 h-5 text-xs font-medium text-secondary-foreground shrink-0">
+                        <span className={cn(STAMP, 'border-border bg-secondary text-secondary-foreground')}>
                           <PenLine className="h-2.5 w-2.5" />
-                          Draft written
+                          Draft
                         </span>
                       </ChipTooltip>
                     )}
-                    {testimonyDue && (
+                    {/* The CTA below carries the countdown when it shows. */}
+                    {testimonyDue && !testimonyCta && (
                       <ChipTooltip content={testimonyChipTitle}>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 h-5 text-xs font-medium text-destructive shrink-0">
-                          <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-                            <span className="absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75 motion-safe:animate-ping" />
-                            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-destructive" />
-                          </span>
+                        <span className={cn(STAMP, 'border-destructive/30 bg-destructive/10 text-destructive')}>
                           <PenLine className="h-2.5 w-2.5" />
                           {countdownLabel ? `Testimony ${countdownLabel}` : 'Testimony due'}
                         </span>
@@ -528,20 +575,17 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     )}
                     {testimonyClosed && (
                       <ChipTooltip content={testimonyClosedTitle}>
-                        <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 h-5 text-xs font-medium text-muted-foreground shrink-0">
+                        <span className={cn(STAMP, 'border-border bg-muted text-muted-foreground')}>
                           <History className="h-2.5 w-2.5" />
                           Testimony closed
                         </span>
                       </ChipTooltip>
                     )}
-                    {!testimonyState && !testimonyDue && !testimonyClosed && committeeCodes && (
-                      /* Plain hover/focus tooltip — no click affordance. The chip
-                         spells out each committee (and flags joint referrals) on
-                         hover; it opens nothing, so a tap just falls through to
-                         the card. */
-                      <ChipTooltip content={committeeTooltip}>
-                        <span className="inline-flex items-center rounded-full border border-border bg-secondary/60 px-2 h-5 text-xs font-medium text-secondary-foreground shrink-0">
-                          {committeeCodes}
+                    {contactCovered && contactStage && (
+                      <ChipTooltip content={`Your team logged a contact for this stage (${CONTACT_STAGE_ACTIONS[contactStage].toLowerCase()})`}>
+                        <span className={cn(STAMP, 'border-primary/30 bg-primary/10 text-primary')}>
+                          <Check className="h-2.5 w-2.5" />
+                          Contacted
                         </span>
                       </ChipTooltip>
                     )}
@@ -597,7 +641,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       >
                         <span
                           className={cn(
-                            'inline-flex items-center gap-1 rounded-full border px-2 h-5 text-xs font-medium shrink-0',
+                            STAMP,
                             deadlineTier === 'urgent' && 'border-destructive/30 bg-destructive/10 text-destructive',
                             deadlineTier === 'warning' && 'border-ochre/40 bg-ochre-soft text-ochre',
                             deadlineTier === 'safe' && 'border-border bg-secondary/60 text-muted-foreground'
@@ -619,6 +663,53 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
             </div>
 
             <div className={bill.dead ? cn("flex flex-col", deadDim) : "contents"}>
+            {/* Call-to-action strip: what this bill needs from you now. */}
+            {(testimonyCta || contactCta) && (
+              <div className={cn('grid gap-1.5 px-3 pb-3 pt-2 border-t border-border', testimonyCta && contactCta ? 'grid-cols-2' : 'grid-cols-1')}>
+                {testimonyCta && (
+                  <ChipTooltip content={testimonyChipTitle}>
+                    <Button
+                      size="xs"
+                      className="w-full min-w-0 justify-between gap-1.5"
+                      disabled={navigatingTo !== null}
+                      onClick={(e) => goTo(e, 'testimony')}
+                      aria-label={`${testimonyState === 'draft' ? 'Finish testimony draft' : 'Write testimony'} for ${bill.bill_number}`}
+                    >
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        {navigatingTo === 'testimony'
+                          ? <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+                          : <PenLine className="h-3 w-3 shrink-0" />}
+                        <span className="truncate">{testimonyState === 'draft' ? 'Finish draft' : 'Write testimony'}</span>
+                      </span>
+                      {countdownLabel && (
+                        <span className="shrink-0 rounded-sm bg-white/20 px-1 text-[11px] font-semibold tabular-nums">
+                          {countdownLabel}
+                        </span>
+                      )}
+                    </Button>
+                  </ChipTooltip>
+                )}
+                {contactCta && contactStage && (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    className="w-full min-w-0 justify-between gap-1.5 border-ochre/40 bg-ochre-soft text-foreground hover:bg-ochre/20 hover:text-foreground"
+                    disabled={navigatingTo !== null}
+                    onClick={(e) => goTo(e, 'contact')}
+                    aria-label={`${CONTACT_STAGE_ACTIONS[contactStage]} for ${bill.bill_number}`}
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {navigatingTo === 'contact'
+                        ? <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+                        : <Landmark className="h-3 w-3 shrink-0 text-ochre" />}
+                      <span className="truncate">{CONTACT_STAGE_ACTIONS[contactStage]}</span>
+                    </span>
+                    <ArrowRight className="h-3 w-3 shrink-0" />
+                  </Button>
+                )}
+              </div>
+            )}
+
             {/* LLM Action Buttons */}
             {vis.showLlmActions && bill.llm_suggested && !bill.llm_processing && (
               <div className="px-3 pb-3 flex gap-2 pt-2 border-t border-border">
