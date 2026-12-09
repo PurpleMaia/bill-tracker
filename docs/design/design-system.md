@@ -41,7 +41,7 @@ Food+ palette.
 | `ink` / `ink-muted` | #2b3634 / #5e666e | Text / secondary text (≥4.5:1 on every ground and tint) |
 | `ulu`, `ulu-600`, `ulu-100`, `sky` | Dark Blue #285d6c, #2f6d7e, Light Blue tint #e0eaef, Light Blue #c0d6df | Structure, links, selection, focus; first-chamber tint |
 | `alaea`, `alaea-700` | Salmon deepened to #c24b31 (white text 4.8:1; pure #ed6b4d is only 3.1:1), #a63a22 | The `act` button fill and its hover |
-| `alaea-100`, `alaea-800` | Food+ yellow #f7efde, ochre #8a6328 (4.7:1) | Time-sensitive / governor tint; urgency text |
+| `alaea-100`, `alaea-800` | warm amber #fae0b4 (warmer than crossover's yellow), ochre #7a561f (5.2:1) | Time-sensitive / governor tint; urgency text |
 | `kalo`, `kalo-100` | #1e4620, #d6e8d4 | Passed / enacted; signed-into-law tint |
 | `lehua`, `lehua-100` | #b41d1d, #f8d7d2 | Failed / vetoed / destructive; vetoed tint |
 | `sand` | Food+ yellow #f7efde (text: `alaea-800` ochre) | Crossover / waiting tint |
