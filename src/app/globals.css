@@ -27,7 +27,6 @@
     --ink: 170 11% 19%; /* #2b3634 text — 12.6:1 on white */
     --ink-muted: 210 8% 40%; /* #5e666e secondary text — 5.5:1 on cream, ≥4.5:1 on every tint */
     --ulu: 193 46% 29%; /* #285d6c brand Dark Blue: structure, links, focus — white text 7.3:1 */
-    --ulu-900: 193 47% 16.3%; /* #16353d deep Dark Blue: nav header — Opportunity logo greens hold 6.1:1 and 3.7:1, white text 13:1 */
     --ulu-600: 193 46% 33.9%; /* #2f6d7e Dark Blue hover — white text 5.8:1 */
     --sky: 197 33% 81.4%; /* #c0d6df brand Light Blue — Dark Blue text 4.9:1 */
     --ulu-100: 200 32% 90.8%; /* #e0eaef brand Light Blue (#c0d6df) lightened: first-chamber tint — Dark Blue text 6.0:1, ink-muted 4.8:1 */

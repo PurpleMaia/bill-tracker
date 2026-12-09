@@ -87,7 +87,7 @@ export function UserMenu() {
         <DropdownMenuTrigger asChild>
           <Button
             aria-label={profileIncomplete ? 'Account menu — profile incomplete' : 'Account menu'}
-            className="relative h-8 w-8 rounded-full bg-slate-200 text-black transition-shadow hover:bg-slate-200 hover:ring-2 hover:ring-white/50 focus-visible:ring-2 focus-visible:ring-white/70"
+            className="relative h-8 w-8 rounded-full bg-secondary text-primary transition-shadow hover:bg-secondary hover:ring-2 hover:ring-primary/30 focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Avatar className="h-8 w-8 border border-slate-300">
               <AvatarFallback>{user ? getInitials(user) : ''}</AvatarFallback>

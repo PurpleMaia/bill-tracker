@@ -4,8 +4,8 @@
   "description": "Track Hawaiʻi's bills. Stay informed, stay engaged, and make your voice heard.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#16353D",
-  "theme_color": "#16353D",
+  "background_color": "#FAF8F5",
+  "theme_color": "#FFFFFF",
   "icons": [
     {
       "src": "/icon-192.png",

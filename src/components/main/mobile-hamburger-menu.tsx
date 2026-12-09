@@ -40,7 +40,7 @@ export function MobileHamburgerMenu() {
           // The welcome tour spotlights this on phones, where the nav links
           // themselves are hidden inside the drawer.
           data-tour={MENU_TOUR_TARGET}
-          className="h-10 w-10 shrink-0 text-primary-foreground hover:bg-white/10 hover:text-white"
+          className="h-10 w-10 shrink-0 text-primary hover:bg-secondary hover:text-primary"
         >
           <Menu className="h-6 w-6" />
           <span className="sr-only">Open menu</span>
