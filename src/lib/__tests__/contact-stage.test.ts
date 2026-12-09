@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildContactOpportunities,
+  contactRoundFor,
   coversCurrentStage,
   getContactStage,
   hawaiiDay,
@@ -118,7 +119,77 @@ describe('coversCurrentStage', () => {
   });
 });
 
+describe('contactRoundFor', () => {
+  it('is the chamber and committee step the bill waits on', () => {
+    expect(
+      contactRoundFor({ bill_number: 'HB12', current_bill_status: 'waiting2', current_committee: ['FIN'], dead: false }),
+    ).toEqual({ chamber: 'house', committee: 'FIN' });
+  });
+
+  it('joins a joint referral and flips chamber after crossover', () => {
+    expect(
+      contactRoundFor({
+        bill_number: 'HB12',
+        current_bill_status: 'crossoverWaiting1',
+        current_committee: ['AGL', 'WTL'],
+        dead: false,
+      })?.committee,
+    ).toBe('AGL/WTL');
+  });
+
+  it('is null when no committee step is known', () => {
+    expect(contactRoundFor({ bill_number: 'HB12', current_bill_status: 'introduced', dead: false })).toBeNull();
+  });
+});
+
+describe('coversCurrentStage with committees', () => {
+  const agr = { chamber: 'house' as const, committee: 'AGR' };
+  const fin = { chamber: 'house' as const, committee: 'FIN' };
+  const hearing = (committee: string | null, contactedAt = '2026-02-10T20:00:00Z'): ContactRecord => ({
+    billId: 'b1',
+    stage: 'hearing',
+    contactedAt,
+    chamber: committee ? 'house' : null,
+    committee,
+  });
+
+  it('a contact for the current committee covers it, even after later status lines', () => {
+    expect(coversCurrentStage([hearing('AGR')], 'hearing', '3/1/2026', agr)).toBe(true);
+  });
+
+  it('a contact for an earlier committee does not cover the next one, even the same day', () => {
+    expect(coversCurrentStage([hearing('AGR')], 'hearing', '2/10/2026', fin)).toBe(false);
+  });
+
+  it('matches committees case-insensitively but not across chambers', () => {
+    expect(coversCurrentStage([hearing('agr')], 'hearing', null, agr)).toBe(true);
+    expect(coversCurrentStage([hearing('AGR')], 'hearing', null, { chamber: 'senate', committee: 'AGR' })).toBe(false);
+  });
+
+  it('falls back to the status date for contacts logged without a committee', () => {
+    expect(coversCurrentStage([hearing(null)], 'hearing', '2/1/2026', fin)).toBe(true);
+    expect(coversCurrentStage([hearing(null)], 'hearing', '2/20/2026', fin)).toBe(false);
+  });
+
+  it('falls back to the status date when the current committee is unknown', () => {
+    expect(coversCurrentStage([hearing('AGR')], 'hearing', '2/1/2026', null)).toBe(true);
+    expect(coversCurrentStage([hearing('AGR')], 'hearing', '2/20/2026', null)).toBe(false);
+  });
+});
+
 describe('buildContactOpportunities', () => {
+  it('asks again when the bill moves to its next committee', () => {
+    const contacts: ContactRecord[] = [
+      { billId: 'a', stage: 'hearing', contactedAt: '2026-02-20T20:00:00Z', chamber: 'house', committee: 'AGR' },
+    ];
+    const inAgr = bill({ id: 'a', bill_number: 'HB1', current_committee: ['AGR'], latest_update: { statustext: 'x', date: '2/25/2026' } });
+    const inFin = bill({ id: 'a', bill_number: 'HB1', current_bill_status: 'waiting2', current_committee: ['FIN'], latest_update: { statustext: 'x', date: '2/20/2026' } });
+    expect(buildContactOpportunities([inAgr], contacts).contacted).toHaveLength(1);
+    const next = buildContactOpportunities([inFin], contacts);
+    expect(next.toContact).toHaveLength(1);
+    expect(next.toContact[0].round).toEqual({ chamber: 'house', committee: 'FIN' });
+  });
+
   it('splits bills into to-contact, contacted and earlier', () => {
     const bills = [
       bill({ id: 'a', current_bill_status: 'introduced', latest_update: { statustext: 'Referred to AGR.', date: '1/20/2026' } }),
