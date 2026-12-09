@@ -83,6 +83,7 @@ export interface BillTags {
 }
 
 export interface BillVersions {
+  ai_headline: string | null;
   ai_summary: string | null;
   bill_id: string;
   created_at: Generated<Timestamp | null>;
@@ -343,6 +344,7 @@ export interface UserBills {
 
 export interface UserPreferences {
   ai_opt_in: Generated<boolean>;
+  ai_preference: Generated<string>;
   created_at: Generated<Timestamp>;
   interest_keywords: Generated<string[]>;
   interest_topics: Generated<string[]>;
@@ -350,6 +352,16 @@ export interface UserPreferences {
   onboarded_at: Timestamp | null;
   updated_at: Generated<Timestamp>;
   user_id: string;
+}
+
+export interface VersionDiffSummaries {
+  ai_summary: string;
+  bill_id: string;
+  id: Generated<string>;
+  newer_version_id: string;
+  older_version_id: string;
+  summary_generated_at: Generated<Timestamp>;
+  summary_prompt_version: string;
 }
 
 export interface DB {
@@ -383,4 +395,5 @@ export interface DB {
   user_bill_preferences: UserBillPreferences;
   user_bills: UserBills;
   user_preferences: UserPreferences;
+  version_diff_summaries: VersionDiffSummaries;
 }
