@@ -15,7 +15,7 @@ export function Header() {
     // below ~1500px and ran over the sub-nav.) Between md and xl there isn't
     // room for all three on one line, so the sub-nav drops to its own centered
     // row under the brand and nav; mobile keeps it inline, icon-only.
-    <header className="sticky top-0 z-chrome grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:gap-x-4 md:gap-y-3 px-3 md:px-8 py-3 md:py-4 border-b-[3px] border-coral bg-olive-700 text-white shadow-[0_1px_3px_hsl(var(--ink)/0.12)]">
+    <header className="sticky top-0 z-chrome grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:gap-x-4 md:gap-y-3 px-3 md:px-8 py-3 md:py-4 border-b-[3px] border-olive bg-primary text-white shadow-[0_1px_3px_hsl(var(--ink)/0.12)]">
       {/* Brand — logo only on mobile, logo + name on md+. The build credit now
           lives in the Discover hero (the landing page), not under the logo.
           A div, not an h1: the brand repeats on every page, so each page owns
@@ -30,7 +30,7 @@ export function Header() {
           className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           {/* The logo is drawn for a white ground (its gaps are see-through),
-              so it sits on a white tile on the green bar. */}
+              so it sits on a white tile on the teal bar. */}
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-paper-raised p-0.5">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset, no optimization needed */}
             <img src="/logo.svg" alt="" className="h-full w-full" />

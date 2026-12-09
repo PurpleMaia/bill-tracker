@@ -73,7 +73,6 @@
 
     /* Food+ brand accent tokens (original values) */
     --olive: 66 38% 55.3%; /* #b0b862 brand Green — fills and borders only, never text */
-    --olive-700: 64 36% 33.1%; /* #6f7336 deep logo Green — header bar; white text 5.0:1 */
     --olive-dark: 67 52% 24.3%; /* #575e1e — 6.9:1 on white, 5.7:1 on olive-soft */
     --olive-soft: 67 38% 86.7%; /* #e7ead0 */
     --teal-light: 181 46% 33%; /* #2c7a7c */
