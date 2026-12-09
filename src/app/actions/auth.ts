@@ -6,6 +6,8 @@ import { forgotPasswordSchema } from '@/lib/auth/validators';
 import { limitFixedWindow } from '@/lib/core/ratelimit-memory';
 import { getClientIp } from '@/lib/core/client-ip';
 import { FORGOT_PASSWORD_RATE_LIMIT } from '@/lib/auth/rate-limits';
+import { requireSession } from '@/lib/auth/auth-guards';
+import { acceptInviteForUser } from '@/db/queries/tenants';
 
 /**
  * Server-action arm for data.auth.forgotPassword.
@@ -37,4 +39,20 @@ export async function forgotPasswordAction(
     console.error('[FORGOT PASSWORD]', error);
   }
   return { ok: true };
+}
+
+/**
+ * Server-action arm for data.auth.acceptInvite. Joins the signed-in user to
+ * the invite's org (the invite must be addressed to their email). Returns a
+ * result rather than throwing so the reason reaches the user in production.
+ */
+export async function acceptInviteAction(
+  token: string
+): Promise<{ ok: true; tenantId: string } | { ok: false; error: string }> {
+  const { user } = await requireSession.fromAction();
+  const rl = limitFixedWindow(`accept-invite:${user.id}`, 20, 15 * 60_000);
+  if (!rl.ok) return { ok: false, error: 'Too many attempts. Please try again later.' };
+  if (typeof token !== 'string' || !token) return { ok: false, error: 'No invite provided.' };
+  const result = await acceptInviteForUser(token, user);
+  return result.ok ? { ok: true, tenantId: result.tenantId } : { ok: false, error: result.reason };
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db/kysely/client';
 import { limitFixedWindow, retryAfterMs } from '@/lib/core/ratelimit-memory';
+import { accountExistsForEmail } from '@/db/queries/tenants';
 
 const VALIDATE_RATE_LIMIT = { limit: 60, windowMs: 15 * 60_000 };
 
@@ -44,8 +45,16 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ valid: false, reason: 'This invite is no longer valid.' }, { status: 200 });
     }
 
+    // An invitee who already has an account accepts by signing in, not by
+    // registering again (`accountExists` sends the register page to
+    // /invite/<token>). Only told to someone holding the token, which already
+    // names the email.
     if (invite.status === 'accepted') {
-      return NextResponse.json({ valid: false, reason: 'This invite has already been used.' }, { status: 200 });
+      return NextResponse.json({
+        valid: false,
+        reason: 'This invite has already been used.',
+        accountExists: await accountExistsForEmail(invite.email),
+      }, { status: 200 });
     }
 
     if (new Date(invite.expires_at) < new Date()) {
@@ -56,6 +65,7 @@ export async function GET(request: NextRequest) {
       valid: true,
       orgName: invite.orgName,
       email: invite.email,
+      accountExists: await accountExistsForEmail(invite.email),
     }, { status: 200 });
   } catch (error: any) {
     console.error('Validate invite error:', error);

@@ -550,6 +550,48 @@ export async function redeemInviteToken(
   return check.ok ? { ok: false, reason: INVITE_INVALID } : check;
 }
 
+/** Whether an account already uses `email`, so its invite is accepted by signing in, not registering. */
+export async function accountExistsForEmail(email: string): Promise<boolean> {
+  const row = await db.selectFrom('user').select('id').where('email', '=', email).executeTakeFirst();
+  return !!row;
+}
+
+/**
+ * The org of an invite issued to `email` that `userId` already belongs to, or
+ * null. Lets a member who re-opens an invite link they already used land in
+ * the org instead of on an "already used" error.
+ */
+export async function joinedInviteTenant(
+  token: string,
+  email: string,
+  userId: string
+): Promise<string | null> {
+  const row = await db
+    .selectFrom('invite_tokens as it')
+    .innerJoin('members as m', (join) =>
+      join.onRef('m.tenant_id', '=', 'it.tenant_id').on('m.user_id', '=', userId)
+    )
+    .select('it.tenant_id')
+    .where('it.token', '=', token)
+    .where('it.email', '=', email)
+    .executeTakeFirst();
+  return row?.tenant_id ?? null;
+}
+
+/**
+ * Accepts an invite for a signed-in user: redeems it (joining the org), or —
+ * if they already joined through this same invite — reports that org again.
+ */
+export async function acceptInviteForUser(
+  token: string,
+  user: { id: string; email: string }
+): Promise<InviteResult> {
+  const redeemed = await redeemInviteToken(token, user.email, user.id);
+  if (redeemed.ok) return redeemed;
+  const joined = await joinedInviteTenant(token, user.email, user.id);
+  return joined ? { ok: true, tenantId: joined } : redeemed;
+}
+
 /**
  * Finds a free slug for `name` using `trx`: the base derivation, or the first
  * suffixed candidate (`-2`, `-3`, …) whose slug no tenant currently uses.

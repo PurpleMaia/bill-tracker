@@ -233,6 +233,7 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | `/learn` | "How a bill becomes law" walkthrough |
 | `/analytics` | Usage dashboard. Sysadmin only; everyone else gets a 404 |
 | `/login`, `/register`, `/verify-email`, `/reset-password` | Auth pages |
+| `/invite/[token]` | Accepts an org invite for someone who already has an account |
 
 Older URLs (`/discover`, `/your-bills`, `/boards`, `/testimonies`, `/org/:slug`)
 redirect to the current ones. The redirects and the framing headers are in
@@ -460,6 +461,14 @@ lists what each kind of user can see and do.
 3. Registration claims the token atomically
    (`UPDATE … WHERE status = 'pending' RETURNING …`), checks that the email
    matches, then creates the user and the membership.
+4. If the invited email already has an account, `/api/invites/validate` says
+   so (`accountExists`) and the register page forwards to `/invite/TOKEN`
+   instead. That page sends a signed-out user to log in and back, then accepts
+   the invite for the signed-in user (`data.auth.acceptInvite`,
+   `acceptInviteForUser` in `db/queries/tenants.ts`), switches to the org and
+   opens `/tracker` on All Bills. Re-opening an invite they already used lands
+   them in the org too. Google sign-in from the register page still redeems
+   the invite in the OAuth callback.
 
 ## Multi-tenancy
 

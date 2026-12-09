@@ -1,5 +1,5 @@
 import { defineClient } from './define-client';
-import { forgotPasswordAction } from '@/app/actions/auth';
+import { acceptInviteAction, forgotPasswordAction } from '@/app/actions/auth';
 
 // ---- action arm (unwraps the result into a throw, like the fetch arm) ----
 
@@ -22,6 +22,26 @@ async function forgotPasswordFetch(email: string): Promise<void> {
   }
 }
 
+async function acceptInviteViaAction(token: string): Promise<{ tenantId: string }> {
+  const result = await acceptInviteAction(token);
+  if (!result.ok) throw new Error(result.error);
+  return { tenantId: result.tenantId };
+}
+
+// ---- fetch arm (hits /api/invites/accept) ----
+
+async function acceptInviteFetch(token: string): Promise<{ tenantId: string }> {
+  const res = await fetch('/api/invites/accept', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof body.error === 'string' ? body.error : 'Could not accept the invite');
+  return { tenantId: body.tenantId };
+}
+
 export const authClient = defineClient('auth', {
   forgotPassword: { action: forgotPasswordViaAction, fetch: forgotPasswordFetch },
+  acceptInvite: { action: acceptInviteViaAction, fetch: acceptInviteFetch },
 });

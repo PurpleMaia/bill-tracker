@@ -42,9 +42,14 @@ function RegisterForm() {
 
     setInviteToken(token);
 
-    fetch(`/api/invites/validate?token=${token}`)
+    fetch(`/api/invites/validate?token=${encodeURIComponent(token)}`)
       .then(res => res.json())
       .then(data => {
+        // Already has an account: accept by signing in instead of registering again.
+        if (data.accountExists) {
+          router.replace(`/invite/${encodeURIComponent(token)}`);
+          return;
+        }
         if (data.valid) {
           setInviteOrgName(data.orgName);
           if (data.email) setEmail(data.email);
@@ -55,7 +60,7 @@ function RegisterForm() {
       .catch(() => {
         setInviteError('Failed to validate invite. Please try again.');
       });
-  }, [searchParams]);
+  }, [searchParams, router]);
 
   const isInviteFlow = !!inviteToken;
 
