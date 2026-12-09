@@ -16,6 +16,7 @@ import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-p
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
 import { useToast } from '@/hooks/use-toast';
+import { useQueryClient } from '@tanstack/react-query';
 import { UrlBillDetailsDialog } from './url-bill-details-dialog';
 import { Button } from '@/components/ui/button';
 import { useBills } from '@/hooks/contexts/bills-context';
@@ -65,6 +66,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   // board, and keeps the chip's stage in step when that companion's card is moved.
   const boardStatusById = useMemo(() => new Map(bills.map((b) => [b.id, b.current_bill_status])), [bills]);
   const { refreshBills } = useBills();
+  const queryClient = useQueryClient();
   // "Track SB 456" on a dead bill's companion chip. Own boards only. Tracking seeds
   // the org's status from the companion's own public status (never the dead twin's);
   // the dead bill's tags are copied when this user may tag.
@@ -83,6 +85,9 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
         await updateBillTagsAction({ billId: companion.id, tagIds, tenantId });
       }
       await refreshBills();
+      // Same as TrackButton: Find Bills / recommendations cache tracked state.
+      queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
+      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
       toast({ title: `Now tracking ${companion.bill_number}` });
     } catch (err) {
       toast({
@@ -91,7 +96,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
         variant: 'destructive',
       });
     }
-  }, [activeTenant?.tenantId, activeTenant?.orgRole, refreshBills, toast]);
+  }, [activeTenant?.tenantId, activeTenant?.orgRole, refreshBills, toast, queryClient]);
   const onTrackCompanion = boardMode === 'own' && user ? trackCompanion : undefined;
   const filteredBills = useMemo<Bill[] | null>(
     () => (searchQuery.trim() ? searchBillsLocal(bills, searchQuery) : null),
