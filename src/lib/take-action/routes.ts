@@ -1,6 +1,6 @@
 /**
  * Take Action section — the one place its URLs live. The section has two
- * tabs: Testimony (with Hearings / To write / Drafts / Submitted / Team filters) and Contact
+ * tabs: Testimony (with Hearings / To write / Drafts / Submitted filters) and Contact
  * Legislators. The old /testimonies URLs redirect here (next.config.ts).
  */
 
@@ -9,16 +9,14 @@ export const TESTIMONY_HREF = '/take-action/testimony';
 export const TESTIMONY_HEARINGS_HREF = '/take-action/testimony/hearings';
 export const TESTIMONY_DRAFTS_HREF = '/take-action/testimony/drafts';
 export const TESTIMONY_SUBMITTED_HREF = '/take-action/testimony/submitted';
-export const TESTIMONY_TEAM_HREF = '/take-action/testimony/team';
 export const CONTACT_HREF = '/take-action/contact';
 
-/** URL for each Testimony filter pill (Hearings / To write / Drafts / Submitted / Team). */
+/** URL for each Testimony filter pill (Hearings / To write / Drafts / Submitted). */
 export const TESTIMONY_FILTER_HREFS = {
   hearings: TESTIMONY_HEARINGS_HREF,
   toWrite: TESTIMONY_HREF,
   drafts: TESTIMONY_DRAFTS_HREF,
   submitted: TESTIMONY_SUBMITTED_HREF,
-  team: TESTIMONY_TEAM_HREF,
 } as const;
 
 /**

@@ -16,7 +16,6 @@ import {
   PenLine,
   Trash2,
   UserRound,
-  Users,
   XCircle,
 } from 'lucide-react';
 import { cn, formatBillStatusName } from '@/lib/core/utils';
@@ -71,7 +70,7 @@ import { TestimonyFilterTabs } from './testimony-filter-tabs';
 import { FROM_TESTIMONY, TESTIMONY_FILTER_HREFS } from '@/lib/take-action/routes';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 
-export type TestimoniesFilter = 'hearings' | 'toWrite' | 'drafts' | 'submitted' | 'team';
+export type TestimoniesFilter = 'hearings' | 'toWrite' | 'drafts' | 'submitted';
 
 interface DecoratedTestimony {
   item: TestimonyListItem;
@@ -246,22 +245,24 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
   const { items, error, refetch, removeItem } = testimonies;
   const team = useTeamTestimonies(user?.id ?? null, tenantId);
 
-  const { needed, drafts, submitted } = useMemo(() => {
-    const decorated = (items ?? []).map((item) => decorate(item, now));
+  // Drafts and Submitted list the user's own testimony plus, in an org, what
+  // teammates wrote for it — one card per bill per writer.
+  const { needed, ownDrafts, ownSubmitted, drafts, submitted } = useMemo(() => {
+    const own = (items ?? []).map((item) => decorate(item, now));
+    const teammates = (team.items ?? []).map((item) => decorate(item, now));
+    const ownDrafts = own.filter((d) => d.isDraft);
+    const ownSubmitted = own.filter((d) => !d.isDraft);
     return {
       needed: prospects
         .map((prospect) => decorateProspect(prospect, now))
         .filter((p): p is DecoratedProspect => p !== null)
         .sort(compareProspects),
-      drafts: decorated.filter((d) => d.isDraft).sort(compareDrafts),
-      submitted: decorated.filter((d) => !d.isDraft),
+      ownDrafts,
+      ownSubmitted,
+      drafts: [...ownDrafts, ...teammates.filter((d) => d.isDraft)].sort(compareDrafts),
+      submitted: [...ownSubmitted, ...teammates.filter((d) => !d.isDraft)].sort(compareSubmitted),
     };
-  }, [items, prospects, now]);
-
-  const teamEntries = useMemo(
-    () => (team.items ?? []).map((item) => decorate(item, now)),
-    [team.items, now],
-  );
+  }, [items, team.items, prospects, now]);
 
   const counts =
     !ready
@@ -269,12 +270,13 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
       : {
           hearings: hearings.length,
           toWrite: needed.length,
-          drafts: billCount(drafts),
-          submitted: billCount(submitted),
-          team: team.items === null ? null : teamCardCount(teamEntries),
+          drafts: cardCount(drafts),
+          submitted: cardCount(submitted),
         };
+  // Teammates' testimony is still loading (Drafts and Submitted wait for it so cards don't jump).
+  const teamPending = !!tenantId && team.items === null && !team.error;
 
-  const dueSoonCount = drafts.filter((d) => d.urgent).length;
+  const dueSoonCount = ownDrafts.filter((d) => d.urgent).length;
   const hearingCount = needed.filter((p) => p.item.scheduled).length;
   const hasAnything = (items?.length ?? 0) > 0 || needed.length > 0;
 
@@ -283,7 +285,7 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
       {/* Page heading + summary */}
       <div className={cn('mb-6', RISE_IN)}>
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Your Testimonies</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{tenantId ? 'Testimonies' : 'Your Testimonies'}</h1>
           <div className="flex shrink-0 items-center gap-2">
             <MobileHelpSheet
               title="How testimony works"
@@ -302,11 +304,11 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
                 {hearingCount > 0 && <> ({hearingCount} with a hearing)</>} ·{' '}
               </span>
             )}
-            {drafts.length} draft{drafts.length === 1 ? '' : 's'}
+            {ownDrafts.length} draft{ownDrafts.length === 1 ? '' : 's'}
             {dueSoonCount > 0 && (
               <span className="font-medium text-red-600"> · {dueSoonCount} due soon</span>
             )}
-            <span> · {submitted.length} submitted</span>
+            <span> · {ownSubmitted.length} submitted</span>
           </p>
         )}
         {user && (
@@ -314,7 +316,6 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
             filter={filter}
             onSelect={selectFilter}
             counts={counts}
-            showTeam={!!tenantId}
             className="mt-3"
           />
         )}
@@ -323,7 +324,7 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
       {/* Testimony list grounded left; guide rail fills the right */}
       <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
-          {authLoading || (user && (items === null || (filter !== 'drafts' && filter !== 'submitted' && filter !== 'team' && !ready)) && !error) ? (
+          {authLoading || (user && (items === null || (filter !== 'drafts' && filter !== 'submitted' ? !ready : teamPending)) && !error) ? (
             <ListSkeleton />
           ) : !user ? (
             <EmptyState
@@ -351,7 +352,7 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
                 drafts={drafts}
                 submitted={submitted}
                 onDeleted={removeItem}
-                team={team.items === null ? null : teamEntries}
+                ownDraftCount={ownDrafts.length}
                 teamError={team.error}
                 onRetryTeam={team.refetch}
                 tenantId={tenantId}
@@ -383,7 +384,7 @@ function FilteredList({
   drafts,
   submitted,
   onDeleted,
-  team,
+  ownDraftCount,
   teamError,
   onRetryTeam,
   tenantId,
@@ -396,44 +397,13 @@ function FilteredList({
   drafts: DecoratedTestimony[];
   submitted: DecoratedTestimony[];
   onDeleted: (testimonyId: string) => void;
-  /** Teammates' testimonies for the active org; null while loading. */
-  team: DecoratedTestimony[] | null;
+  /** The user's own drafts (To write's empty state points at them). */
+  ownDraftCount: number;
+  /** Loading teammates' testimony failed; the lists show the user's own only. */
   teamError: string | null;
   onRetryTeam: () => void;
   tenantId: string | null;
 }) {
-  if (filter === 'team') {
-    if (!tenantId) {
-      return (
-        <EmptyState
-          icon={Users}
-          title="Team testimony is for organizations"
-          description="Switch to an organization to see the testimony your teammates are writing and have submitted."
-        />
-      );
-    }
-    if (teamError) {
-      return (
-        <EmptyState
-          icon={AlertCircle}
-          title="Couldn't load your team's testimony"
-          description={teamError}
-          action={{ label: 'Try again', onClick: onRetryTeam }}
-        />
-      );
-    }
-    if (team === null) return <ListSkeleton />;
-    return team.length === 0 ? (
-      <EmptyState
-        icon={Users}
-        title="No team testimony yet"
-        description="When someone else in your organization writes testimony while the organization is active, it shows up here with who wrote it and whether it's been submitted."
-      />
-    ) : (
-      <TestimonyCardList entries={team} onDeleted={onDeleted} byWriter tenantId={tenantId} />
-    );
-  }
-
   if (filter === 'hearings') {
     if (hearings.length === 0) {
       return (
@@ -463,8 +433,8 @@ function FilteredList({
           icon={FilePlus2}
           title="Nothing to write right now"
           description="Bills on your board show up here while they're open to public testimony and you haven't started one for their current committee."
-          action={drafts.length > 0 ? { label: 'View your drafts', onClick: () => onSelectFilter('drafts') } : undefined}
-          cta={drafts.length > 0 ? undefined : { href: '/tracker', label: 'Go to Your Tracker' }}
+          action={ownDraftCount > 0 ? { label: 'View your drafts', onClick: () => onSelectFilter('drafts') } : undefined}
+          cta={ownDraftCount > 0 ? undefined : { href: '/tracker', label: 'Go to Your Tracker' }}
         />
       );
     }
@@ -479,28 +449,58 @@ function FilteredList({
     );
   }
 
+  const teamNote = teamError ? (
+    <p className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+      <AlertCircle className="h-3.5 w-3.5" />
+      Couldn&rsquo;t load your organization&rsquo;s testimony — showing yours only.
+      <button type="button" onClick={onRetryTeam} className="font-medium text-foreground underline underline-offset-2">
+        Try again
+      </button>
+    </p>
+  ) : null;
+
   if (filter === 'drafts') {
     return drafts.length === 0 ? (
-      <EmptyState
-        icon={PenLine}
-        title="No drafts in progress"
-        description="Pick a bill under To write to start one — drafts save automatically and show up here."
-        action={{ label: 'See bills to write for', onClick: () => onSelectFilter('toWrite') }}
-      />
+      <>
+        {teamNote}
+        <EmptyState
+          icon={PenLine}
+          title="No drafts in progress"
+          description={
+            tenantId
+              ? 'Pick a bill under To write to start one. Drafts save automatically and show up here, along with drafts others in your organization are writing.'
+              : 'Pick a bill under To write to start one — drafts save automatically and show up here.'
+          }
+          action={{ label: 'See bills to write for', onClick: () => onSelectFilter('toWrite') }}
+        />
+      </>
     ) : (
-      <TestimonyCardList entries={drafts} onDeleted={onDeleted} />
+      <>
+        {teamNote}
+        <TestimonyCardList entries={drafts} onDeleted={onDeleted} tenantId={tenantId} />
+      </>
     );
   }
 
   return submitted.length === 0 ? (
-    <EmptyState
-      icon={Check}
-      title="Nothing submitted yet"
-      description="When you mark a testimony as submitted on the capitol site, it will appear here."
-      action={{ label: 'View your drafts', onClick: () => onSelectFilter('drafts') }}
-    />
+    <>
+      {teamNote}
+      <EmptyState
+        icon={Check}
+        title="Nothing submitted yet"
+        description={
+          tenantId
+            ? 'When you or someone in your organization marks a testimony as submitted on the capitol site, it will appear here.'
+            : 'When you mark a testimony as submitted on the capitol site, it will appear here.'
+        }
+        action={{ label: 'View drafts', onClick: () => onSelectFilter('drafts') }}
+      />
+    </>
   ) : (
-    <TestimonyCardList entries={submitted} onDeleted={onDeleted} />
+    <>
+      {teamNote}
+      <TestimonyCardList entries={submitted} onDeleted={onDeleted} tenantId={tenantId} />
+    </>
   );
 }
 
@@ -579,17 +579,18 @@ function HearingBanner({ hearing, now }: { hearing: HearingHighlight; now: Date 
 }
 
 /** Cards in a section — one per bill, however many hearing rounds it has. */
-function billCount(entries: DecoratedTestimony[]): number {
-  return new Set(entries.map((entry) => entry.item.billId)).size;
+/** One card per bill per writer (the user's own, or a teammate's). */
+function cardKey(item: TestimonyListItem): string {
+  return `${item.billId}|${item.mine ? '' : item.writtenBy}`;
 }
 
-/** Team cards: one per bill per teammate. */
-function teamCardKey(item: TestimonyListItem): string {
-  return `${item.billId}|${item.writtenBy}`;
+function cardCount(entries: DecoratedTestimony[]): number {
+  return new Set(entries.map((entry) => cardKey(entry.item))).size;
 }
 
-function teamCardCount(entries: DecoratedTestimony[]): number {
-  return new Set(entries.map((entry) => teamCardKey(entry.item))).size;
+/** Newest submission first. */
+function compareSubmitted(a: DecoratedTestimony, b: DecoratedTestimony): number {
+  return (b.item.submittedAt ?? '').localeCompare(a.item.submittedAt ?? '');
 }
 
 /**
@@ -624,7 +625,6 @@ function TestimonyCardList({
   entries,
   onDeleted,
   staggerFrom = 0,
-  byWriter = false,
   tenantId = null,
 }: {
   entries: DecoratedTestimony[];
@@ -632,15 +632,11 @@ function TestimonyCardList({
   /** Cards in the sections above, so the cascade runs top to bottom across
    *  sections instead of every section starting at once. */
   staggerFrom?: number;
-  /** Team list: one card per bill per teammate instead of per bill. */
-  byWriter?: boolean;
   /** Active org, for reading a teammate's testimony (Copy). */
   tenantId?: string | null;
 }) {
-  // One card per bill (per teammate on Team); a bill with several hearing-round testimonies gets round pills.
-  const groups = groupByBill(
-    entries.map((entry) => ({ billId: byWriter ? teamCardKey(entry.item) : entry.item.billId, entry })),
-  );
+  // One card per bill per writer; a bill with several hearing-round testimonies gets round pills.
+  const groups = groupByBill(entries.map((entry) => ({ billId: cardKey(entry.item), entry })));
   return (
     <ul className="space-y-3">
       {groups.map((group, i) => (
@@ -877,12 +873,7 @@ function TestimonyCard({
             {billLabel && (
               <p className="mt-0.5 line-clamp-2 sm:line-clamp-1 text-sm text-muted-foreground">{billLabel}</p>
             )}
-            {!item.mine && (
-              <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-foreground/80">
-                <UserRound className="h-3 w-3" />
-                {item.writtenBy}
-              </p>
-            )}
+            {!item.mine && <WriterPill name={item.writtenBy} isDraft={isDraft} />}
           </div>
           <PositionBadge position={item.position} />
         </div>
@@ -1129,6 +1120,26 @@ function TestimonyCardMenu({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/**
+ * Who wrote a teammate's testimony and where it stands, at a glance:
+ * "Kai is drafting" or "Submitted by Kai". The user's own cards carry none.
+ */
+function WriterPill({ name, isDraft }: { name: string; isDraft: boolean }) {
+  return (
+    <span
+      className={cn(
+        'mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium',
+        isDraft
+          ? 'border-ochre/40 bg-ochre/10 text-ochre'
+          : 'border-primary/30 bg-primary/10 text-primary',
+      )}
+    >
+      <UserRound className="h-3 w-3 shrink-0" />
+      <span className="truncate">{isDraft ? `${name} is drafting` : `Submitted by ${name}`}</span>
+    </span>
   );
 }
 
