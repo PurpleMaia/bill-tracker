@@ -13,6 +13,7 @@ import React, {
 } from 'react';
 import { usePathname } from 'next/navigation';
 import type { Bill, BillStatus, TempBill } from '@/types/legislation';
+import type { TeamTestimonyStatus } from '@/types/testimony';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { data } from '@/lib/data-client';
 import { useBillCrud } from '@/hooks/bills/use-bill-crud';
@@ -68,8 +69,13 @@ export interface BillsContextType {
 
   // Testimony progress (current user): billId -> 'draft' | 'submitted'
   testimonyStatuses: Record<string, 'draft' | 'submitted'>;
+  // Teammates' testimony in the active org: billId -> who submitted / is drafting
+  teamTestimony: Record<string, TeamTestimonyStatus>;
   refreshTestimonyStatuses: () => Promise<void>;
 }
+
+/** Pages that render bill cards with testimony chips. */
+const BOARD_PATHS = new Set(['/', '/find-bills', '/tracker']);
 
 export const BillsContext = createContext<BillsContextType | undefined>(undefined);
 
@@ -296,26 +302,39 @@ export function BillsProvider({ children }: { children: ReactNode }) {
     Record<string, 'draft' | 'submitted'>
   >({});
 
+  const [teamTestimony, setTeamTestimony] = useState<Record<string, TeamTestimonyStatus>>({});
+  const teamTenantId = activeTenant?.tenantId ?? null;
+
   const refreshTestimonyStatuses = useCallback(async () => {
     if (!user) {
       setTestimonyStatuses({});
+      setTeamTestimony({});
       return;
     }
-    try {
-      const statuses = await data.testimony.getStatuses();
+    const [mine, team] = await Promise.allSettled([
+      data.testimony.getStatuses(),
+      teamTenantId ? data.testimony.teamStatuses(teamTenantId) : Promise.resolve([]),
+    ]);
+    if (mine.status === 'fulfilled') {
       setTestimonyStatuses(
-        Object.fromEntries(statuses.map((s) => [s.billId, s.submitted ? 'submitted' : 'draft'])),
+        Object.fromEntries(mine.value.map((s) => [s.billId, s.submitted ? 'submitted' : 'draft'])),
       );
-    } catch (err) {
-      console.error('Failed to load testimony statuses:', err);
+    } else {
+      console.error('Failed to load testimony statuses:', mine.reason);
     }
-  }, [user]);
+    if (team.status === 'fulfilled') {
+      setTeamTestimony(Object.fromEntries(team.value.map((s) => [s.billId, s])));
+    } else {
+      console.error('Failed to load team testimony statuses:', team.reason);
+    }
+  }, [user, teamTenantId]);
 
-  // Refetch on login/logout and whenever the user lands back on the board,
-  // so a draft written on the testimony page shows up without a full reload.
+  // Refetch on login/logout, org switch, and whenever the user lands back on a
+  // page with bill cards, so a draft written on the testimony page shows up
+  // without a full reload.
   useEffect(() => {
     if (userLoading) return;
-    if (pathname !== '/') return;
+    if (!BOARD_PATHS.has(pathname)) return;
     refreshTestimonyStatuses();
   }, [userLoading, pathname, refreshTestimonyStatuses]);
 
@@ -369,6 +388,7 @@ export function BillsProvider({ children }: { children: ReactNode }) {
 
       // Testimony progress
       testimonyStatuses,
+      teamTestimony,
       refreshTestimonyStatuses,
     }),
     [
@@ -398,6 +418,7 @@ export function BillsProvider({ children }: { children: ReactNode }) {
       resetBills,
       refreshBills,
       testimonyStatuses,
+      teamTestimony,
       refreshTestimonyStatuses,
     ]
   );
