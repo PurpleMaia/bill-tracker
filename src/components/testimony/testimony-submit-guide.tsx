@@ -10,6 +10,7 @@ import { toast } from '@/hooks/use-toast';
 import { ArrowLeft, Check, CheckCircle2, ExternalLink, FileText, Loader2, SquareKanban, TriangleAlert } from 'lucide-react';
 import { TESTIMONY_HREF } from '@/lib/take-action/routes';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 interface TestimonySubmitGuideProps {
   bill: BillDetails;
@@ -119,7 +120,7 @@ export function TestimonySubmitGuide({
         <div className="mt-5 flex flex-wrap gap-2">
           {bill.bill_url && (
             <Button asChild variant="outline" size="sm">
-              <a href={bill.bill_url} target="_blank" rel="noopener noreferrer">
+              <a href={toPublicCapitolUrl(bill.bill_url)} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
                 Open {bill.bill_number} on capitol.hawaii.gov
                 <NewTabHint />

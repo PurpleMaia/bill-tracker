@@ -58,6 +58,7 @@ import type { BillStatus as DBBillStatus } from '@/db/types';
 import type { BoardMode } from '@/lib/bills/board-display';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 export interface BillDetailsDialogProps {
   billID: string | null;
@@ -467,7 +468,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
             {/* Source link — in line with the title, desktop only */}
             {billDetails?.bill_url && (
               <a
-                href={billDetails.bill_url}
+                href={toPublicCapitolUrl(billDetails.bill_url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hidden sm:inline-flex align-middle pt-4 text-sm shrink-0 items-center gap-1.5 text-primary hover:text-primary/80 hover:underline whitespace-nowrap"

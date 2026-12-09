@@ -69,6 +69,7 @@ import { NewTestimonyButton } from './new-testimony-dialog';
 import { TestimonyFilterTabs } from './testimony-filter-tabs';
 import { FROM_TESTIMONY, TESTIMONY_FILTER_HREFS } from '@/lib/take-action/routes';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 export type TestimoniesFilter = 'hearings' | 'toWrite' | 'drafts' | 'submitted';
 
@@ -1066,7 +1067,7 @@ function TestimonyCardMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem asChild>
-            <a href={item.billUrl} target="_blank" rel="noopener noreferrer">
+            <a href={toPublicCapitolUrl(item.billUrl)} target="_blank" rel="noopener noreferrer">
               <ExternalLink className="mr-2 h-4 w-4" />
               Open on Capitol site
               <NewTabHint />

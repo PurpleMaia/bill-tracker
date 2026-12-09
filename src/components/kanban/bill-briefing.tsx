@@ -21,6 +21,7 @@ import type { DeadBillExplanation } from '@/lib/bills/dead-bill-explanation';
 import { getColumnPhaseBg } from '@/lib/bills/kanban-columns';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 import { groupConfereesByRole, type ParsedConferee } from '@/lib/testimony/conferees';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 const STEP_ICON = { testimony: PenLine, diff: GitCompare, reports: ScrollText, contact: Phone } as const;
 
@@ -251,7 +252,7 @@ export function BillBriefing({
                   {facts.latestVersionHtml ? (
                     /* The label is a link here, so the link keeps the tap and a
                        sibling ⓘ carries the definition — never a button in an <a>. */
-                    <a href={facts.latestVersionHtml} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{facts.latestVersionLabel}<NewTabHint /></a>
+                    <a href={toPublicCapitolUrl(facts.latestVersionHtml)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{facts.latestVersionLabel}<NewTabHint /></a>
                   ) : (
                     facts.latestVersionLabel
                   )}
@@ -276,7 +277,7 @@ export function BillBriefing({
               {facts.latestReport ? (
                 <>
                   {facts.latestReport.href ? (
-                    <a href={facts.latestReport.href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                    <a href={toPublicCapitolUrl(facts.latestReport.href)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                       {facts.latestReport.code}
                       <NewTabHint />
                     </a>

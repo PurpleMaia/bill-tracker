@@ -12,6 +12,7 @@ import type { StatusUpdate } from '@/lib/bills/dead-bill';
 import { cn, todayHawaii } from '@/lib/core/utils';
 import { deadlinesForYear, SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 interface DeadBillInfoPopoverProps {
   billNumber: string;
@@ -110,7 +111,7 @@ export function DeadBillInfoPopover({
           <span className="text-xs text-muted-foreground">Source: capitol.hawaii.gov</span>
           {billUrl ? (
             <a
-              href={billUrl}
+              href={toPublicCapitolUrl(billUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 hover:underline"
