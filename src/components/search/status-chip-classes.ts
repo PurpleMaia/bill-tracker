@@ -16,7 +16,7 @@ export function getStatusPhase(status: string | null | undefined): StatusPhase {
 
 const PHASE_CHIP_CLASSES: Record<StatusPhase, string> = {
   first: 'border-transparent bg-ulu-100 text-ulu',
-  crossover: 'border-transparent bg-sand text-olive-dark',
+  crossover: 'border-transparent bg-sand text-alaea-800',
   conference: 'border-transparent bg-uala-100 text-uala',
   governor: 'border-transparent bg-alaea-100 text-alaea-800',
   enacted: 'border-transparent bg-kalo-100 text-kalo',

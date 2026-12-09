@@ -10,8 +10,8 @@
  * Salmon action fill is deepened so white text passes WCAG AA.
  * Token names (ulu, alaea, kalo, …) are role names:
  *   ulu = Dark Blue (primary)   ulu-100 = Light Blue tint (first chamber)
- *   alaea = Salmon action fill   alaea-100/800 = Salmon tint/text (governor)
- *   sand = Green tint (crossover)   uala/uala-100 = Purple / tint (conference)
+ *   alaea = Salmon action fill   alaea-100/800 = yellow tint/ochre text (governor)
+ *   sand = the same yellow tint (crossover)   uala/uala-100 = Purple / tint (conference)
  *   kalo = enacted green   lehua = failed / destructive red
  * The shadcn variables are mapped onto them. Contrast pairs are noted
  * inline (WCAG 2).
@@ -32,13 +32,13 @@
     --ulu-100: 200 32% 90.8%; /* #e0eaef brand Light Blue (#c0d6df) lightened: first-chamber tint — Dark Blue text 6.0:1, ink-muted 4.8:1 */
     --alaea: 11 60% 47.6%; /* #c24b31 brand Salmon (#ed6b4d) deepened so bold white text holds 4.8:1: the civic-action fill */
     --alaea-700: 11 66% 39.2%; /* #a63a22 action hover — white text 6.5:1 */
-    --alaea-100: 11 80% 92.2%; /* #fbe1db Salmon tint: time-sensitive / governor tint — ink-muted 4.7:1 */
-    --alaea-800: 11 66% 39.2%; /* #a63a22 urgency text — 5.2:1 on alaea-100 */
+    --alaea-100: 40 60% 92%; /* #f7efde Food+ yellow (ochre-soft): governor tint — ink-muted 5.1:1 */
+    --alaea-800: 36 55% 35%; /* #8a6328 ochre text — 4.8:1 on the yellow tint */
     --kalo: 123 40% 19.6%; /* #1e4620 enacted text — 8.4:1 on kalo-100 */
     --kalo-100: 115 32% 87%; /* #d6e8d4 enacted / signed-into-law tint */
     --lehua: 0 72% 41%; /* #b41d1d Food+ destructive red, a shade deeper so stamp text holds 5.0:1 on lehua-100 */
     --lehua-100: 8 71% 90%; /* #f8d7d2 vetoed tint */
-    --sand: 67 38% 86.7%; /* #e7ead0 brand Green (#b0b862) lightened: crossover / waiting tint — ink-muted 4.7:1 */
+    --sand: 40 60% 92%; /* #f7efde Food+ yellow (ochre-soft): crossover / waiting tint */
     --uala-100: 292 20% 91.7%; /* #ede6ee brand Purple tint: conference — ink-muted 4.8:1, Purple text 9.5:1 */
     --uala: 292 23% 24.5%; /* #49304d brand Purple: conference text, deep accents — white text 11.6:1 */
 
@@ -77,8 +77,8 @@
     --olive-soft: 67 38% 86.7%; /* #e7ead0 */
     --teal-light: 181 46% 33%; /* #2c7a7c */
     --coral: 11 82% 61.6%; /* #ed6b4d brand Salmon — decorative only (white text 3.1:1) */
-    --ochre: 11 66% 39.2%; /* #a63a22 — urgency text/icons */
-    --ochre-soft: 11 80% 92.2%; /* urgency chip background */
+    --ochre: 36 55% 35%; /* #8a6228 — urgency text/icons */
+    --ochre-soft: 40 60% 92%; /* urgency chip background */
 
     /* Sidebar variables */
     --sidebar-background: var(--paper);

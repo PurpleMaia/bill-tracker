@@ -41,16 +41,16 @@ Food+ palette.
 | `ink` / `ink-muted` | #2b3634 / #5e666e | Text / secondary text (≥4.5:1 on every ground and tint) |
 | `ulu`, `ulu-600`, `ulu-100`, `sky` | Dark Blue #285d6c, #2f6d7e, Light Blue tint #e0eaef, Light Blue #c0d6df | Structure, links, selection, focus; first-chamber tint |
 | `alaea`, `alaea-700` | Salmon deepened to #c24b31 (white text 4.8:1; pure #ed6b4d is only 3.1:1), #a63a22 | The `act` button fill and its hover |
-| `alaea-100`, `alaea-800` | Salmon tint #fbe1db, #a63a22 | Time-sensitive / governor tint; urgency text |
+| `alaea-100`, `alaea-800` | Food+ yellow #f7efde, ochre #8a6328 (4.7:1) | Time-sensitive / governor tint; urgency text |
 | `kalo`, `kalo-100` | #1e4620, #d6e8d4 | Passed / enacted; signed-into-law tint |
 | `lehua`, `lehua-100` | #b41d1d, #f8d7d2 | Failed / vetoed / destructive; vetoed tint |
-| `sand` | Green tint #e7ead0 (text: `olive-dark` #575e1e) | Crossover / waiting tint |
+| `sand` | Food+ yellow #f7efde (text: `alaea-800` ochre) | Crossover / waiting tint |
 | `uala`, `uala-100` | Purple #49304d, Purple tint #ede6ee | Conference text and tint; Find Bills card titles |
 
 The shadcn roles (`primary`, `secondary`, `muted`, `accent`, `destructive`,
 `border`, `input`, `ring`, `chart-*`) map onto these. The older Food+ names now carry brand values: `olive` = Green,
-`olive-dark` #575e1e, `olive-soft` = Green tint, `ochre`/`ochre-soft` = Salmon
-text/tint, `coral` = Salmon (decorative only); `teal-light` is unchanged. Tailwind's own
+`olive-dark` #575e1e, `olive-soft` = Green tint, `ochre`/`ochre-soft` keep the original
+ochre and yellow, `coral` = Salmon (decorative only); `teal-light` is unchanged. Tailwind's own
 greys are untouched.
 
 Radius: 8px for controls (`rounded`, `-md`, `-lg`); 10px for cards and dialogs
