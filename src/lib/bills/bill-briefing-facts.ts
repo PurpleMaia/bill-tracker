@@ -7,7 +7,7 @@ import { getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
 import { getNextDeadline, isFiscalBill, isEnacted, formatDeadlineStanding, parseCommittees } from '@/lib/bills/dead-bill';
 import { COLUMN_DESCRIPTIONS, COLUMN_TITLES, isAwaitingHearing } from '@/lib/bills/kanban-columns';
 import { formatBillStatusName } from '@/lib/core/utils';
-import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
+import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { sortVersions, latestReport, parseVersionLabelFromReport } from '@/lib/versions/bill-versions';
 import { parseCommitteeCodes } from '@/lib/testimony/committees';
 import { parseConferees, isConferenceStatus, type ParsedConferee } from '@/lib/testimony/conferees';
@@ -83,7 +83,7 @@ export function deriveBriefingFacts(bill: BillDetails, today: string): BriefingF
     dead: bill.dead,
     billStatus: status,
     committeeAssignment,
-    deadlines: SESSION_DEADLINES,
+    deadlines: deadlinesForYear(bill.year),
     today,
     hearingPassed: testimonyDeadline.hearingPassed,
     latestStatusText: bill.latest_update?.statustext ?? null,
@@ -113,7 +113,7 @@ export function deriveBriefingFacts(bill: BillDetails, today: string): BriefingF
     standing = 'This bill is no longer moving (marked failed).';
   } else {
     const next = committeeAssignment
-      ? getNextDeadline(bill.bill_number, status, committeeAssignment, SESSION_DEADLINES, today)
+      ? getNextDeadline(bill.bill_number, status, committeeAssignment, deadlinesForYear(bill.year), today)
       : null;
     if (next) {
       const daysAway = Math.ceil(

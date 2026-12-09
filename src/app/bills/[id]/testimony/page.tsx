@@ -11,7 +11,7 @@ import { fullNameOrUsername } from '@/lib/auth/profile';
 import { tiptapHasText } from '@/lib/testimony/tiptap-text';
 import { RETURN_TO_PARAM, stripBillParam } from '@/lib/bills/bill-dialog-url';
 import { takeActionBackHref } from '@/lib/take-action/routes';
-import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
+import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { coversRound, currentTestimonyRound, opensNewRound, testimonyOpenNow, roundLabel, sameRound } from '@/lib/testimony/testimony-round';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { invalidateTestimonies } from '@/hooks/use-testimonies';
@@ -184,7 +184,7 @@ export default function TestimonyPage() {
             billStatus: details.current_bill_status,
             committeeAssignment: details.committee_assignment,
             latestStatusText: details.updates[0]?.statustext ?? null,
-            deadlines: SESSION_DEADLINES,
+            deadlines: deadlinesForYear(details.year),
             now: new Date(),
           })
         ) {
@@ -448,7 +448,7 @@ export default function TestimonyPage() {
       billStatus: bill.current_bill_status,
       committeeAssignment: bill.committee_assignment,
       latestStatusText: bill.updates[0]?.statustext ?? null,
-      deadlines: SESSION_DEADLINES,
+      deadlines: deadlinesForYear(bill.year),
       now: new Date(),
     })
       ? roundLabel(currentRound)

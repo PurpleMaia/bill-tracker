@@ -45,7 +45,6 @@ import { BillDescription } from './bill-description';
 import { BillBriefing } from './bill-briefing';
 import { explainDeadBill } from '@/lib/bills/dead-bill-explanation';
 import { VersionsReportsTab } from './versions-reports-tab';
-import { PROGRESS_STAGES, getProgressValue, getCurrentStageName } from '@/lib/bills/progress-stages';
 import { Term } from '@/components/ui/term';
 import { resolveDeadlineTerm, resolveCommitteeTerm } from '@/lib/glossary/resolvers';
 import { parseCommitteeCodes } from '@/lib/testimony/committees';
@@ -57,7 +56,7 @@ import { getTestimonyEligibility, isTestimonyUrgent } from '@/lib/testimony/test
 import { HAWAII_TIME_ZONE, getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import type { BoardMode } from '@/lib/bills/board-display';
-import { SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
+import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 
 export interface BillDetailsDialogProps {
@@ -254,8 +253,6 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   const committeeCodes = parseCommitteeCodes(billForPanels.committee_assignment ?? null);
 
   const currentStatus = billDetails?.current_bill_status || bill.current_bill_status;
-  const progressValue = getProgressValue(currentStatus as BillStatus);
-  const currentStageName = getCurrentStageName(currentStatus as BillStatus);
   const isInternInAllBillsView = user?.role === 'user' && viewMode === 'all-bills';
   const canEditBill = !isInternInAllBillsView;
   const canSeeTracking = boardMode !== 'active-boards' && activeTenant?.orgRole === 'admin';
@@ -320,7 +317,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
           committeeAssignment: committeeAssign ?? null,
         },
         (billDetails.updates || []).map(u => ({ statustext: u.statustext, date: u.date, chamber: u.chamber })),
-        SESSION_DEADLINES,
+        deadlinesForYear(bill.year),
         today,
       )
     : null;
@@ -330,7 +327,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
         bill.bill_number,
         (billDetails?.current_bill_status || bill.current_bill_status) as DBBillStatus,
         committeeAssign,
-        SESSION_DEADLINES,
+        deadlinesForYear(bill.year),
         today
       )
     : null;
@@ -353,7 +350,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     dead: bill.dead,
     billStatus: currentStatus as DBBillStatus,
     committeeAssignment: committeeAssign ?? null,
-    deadlines: SESSION_DEADLINES,
+    deadlines: deadlinesForYear(bill.year),
     today,
     hearingPassed: testimonyDeadline.hearingPassed,
     latestStatusText: latestUpdateText,
@@ -662,9 +659,6 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     today={today}
                     dead={bill.dead}
                     deadExplanation={deadExplanation}
-                    progressValue={progressValue}
-                    progressStages={PROGRESS_STAGES.map(s => s.shortName)}
-                    currentStageName={currentStageName}
                     compact={isPreview}
                     description={<BillDescription key={bill.id} text={billDetails?.description || bill.description} />}
                     onNextStep={(action) => {
