@@ -1,14 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Info, Loader2, Sparkles } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Info, Sparkles } from 'lucide-react';
 import { AiSummaryCta } from '@/components/llm/ai-summary-cta';
 import { RichSummary } from '@/components/llm/rich-summary';
 import { canRefreshVersionSummary, summaryLooksTruncated } from '@/lib/ai/summary-display';
 import { useAiPreference } from '@/hooks/use-ai-preference';
 import { pickLatestVersion } from '@/lib/bills/bill-headline';
 import { data } from '@/lib/data-client';
+import { SummarizeButton } from '@/components/llm/summarize-button';
+import { summaryStages } from '@/lib/ai/summary-stages';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/core/utils';
 import type { BillVersion } from '@/types/legislation';
@@ -124,7 +125,7 @@ function OfficialDescription({ text }: { text: string }) {
   return (
     <details className="group mt-2 text-sm">
       <summary className="cursor-pointer text-xs font-medium text-primary hover:underline">
-        Official description (the Legislature's short summary)
+        Official description (the Legislature&rsquo;s short summary)
       </summary>
       <p className="mt-1 leading-relaxed text-foreground/80">{text}</p>
     </details>
@@ -168,22 +169,18 @@ function SummarizeLatest({
 
   return (
     <div className="mt-2 flex flex-col gap-1">
-      <Button
-        variant="ghost"
-        size="xs"
+      <SummarizeButton
         onClick={summarize}
-        disabled={loading}
-        className="gap-1 self-start px-1.5 text-olive-dark hover:bg-transparent hover:text-olive-dark/80 focus-visible:bg-transparent"
-      >
-        {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-        {loading
-          ? `Reading the full text of ${version.label}…`
-          : refresh === 'cut-off'
+        loading={loading}
+        stages={summaryStages('version', version.label)}
+        label={
+          refresh === 'cut-off'
             ? 'Finish this summary'
             : refresh === 'outdated'
               ? 'Update summary (key terms & fuller headline)'
-              : `Summarize the full text of ${version.label} in plain language`}
-      </Button>
+              : `Summarize the full text of ${version.label} in plain language`
+        }
+      />
       <span className="px-1.5 text-xs text-muted-foreground">
         {refresh === 'cut-off'
           ? 'This summary was cut off. Regenerating replaces it for everyone.'

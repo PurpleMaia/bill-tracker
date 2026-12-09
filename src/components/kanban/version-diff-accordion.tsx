@@ -4,13 +4,14 @@ import { useMemo, useState } from 'react';
 import type { ChangeFragment, SectionDiff, VersionComparison } from '@/lib/versions/version-diff';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { SummaryCard } from './report-summary';
-import { AlertTriangle, Sparkles, Loader2 } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
 import { useAiPreference } from '@/hooks/use-ai-preference';
 import { AiSummaryCta } from '@/components/llm/ai-summary-cta';
 import { data } from '@/lib/data-client';
+import { SummarizeButton } from '@/components/llm/summarize-button';
+import { summaryStages } from '@/lib/ai/summary-stages';
 import { useToast } from '@/hooks/use-toast';
 
 // Hawaii prints bills with deletions struck through and insertions underlined.
@@ -135,16 +136,12 @@ export function VersionDiffAccordion({ comparison, billId, olderId, newerId }: V
         </p>
         {canSummarize && (
           <div className="mt-2 flex flex-col gap-1">
-            <Button
-              variant="ghost"
-              size="xs"
+            <SummarizeButton
               onClick={summarizeDiff}
-              disabled={aiState.status === 'loading'}
-              className="gap-1 self-start px-1.5 text-olive-dark hover:bg-transparent hover:text-olive-dark/80 focus-visible:bg-transparent"
-            >
-              {aiState.status === 'loading' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-              {aiState.status === 'loading' ? 'Summarizing…' : 'Summarize changes'}
-            </Button>
+              loading={aiState.status === 'loading'}
+              stages={summaryStages('diff')}
+              label="Summarize these changes"
+            />
           </div>
         )}
         {shownSummary && (

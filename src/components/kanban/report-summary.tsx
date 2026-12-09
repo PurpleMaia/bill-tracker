@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
 import { useAiPreference } from '@/hooks/use-ai-preference';
 import { AiSummaryCta } from '@/components/llm/ai-summary-cta';
 import { RichSummary } from '@/components/llm/rich-summary';
 import { data } from '@/lib/data-client';
+import { SummarizeButton } from '@/components/llm/summarize-button';
+import { summaryStages } from '@/lib/ai/summary-stages';
 import { useToast } from '@/hooks/use-toast';
-import { Sparkles, Loader2, Info } from 'lucide-react';
+import { Sparkles, Info } from 'lucide-react';
 
 interface SummarySectionProps {
   /** Which table the document lives in. */
@@ -99,16 +100,12 @@ export function SummarySection({
 
   return (
     <div className="flex flex-col gap-1">
-      <Button
-        variant="ghost"
-        size="xs"
+      <SummarizeButton
         onClick={summarize}
-        disabled={state.status === 'loading'}
-        className="gap-1 self-start px-1.5 text-olive-dark hover:bg-transparent hover:text-olive-dark/80 focus-visible:bg-transparent"
-      >
-        {state.status === 'loading' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-        {state.status === 'loading' ? 'Summarizing…' : 'Summarize'}
-      </Button>
+        loading={state.status === 'loading'}
+        stages={summaryStages(target)}
+        label={target === 'report' ? 'Summarize this committee report' : 'Summarize this version'}
+      />
     </div>
   );
 }

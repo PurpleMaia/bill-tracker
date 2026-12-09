@@ -136,10 +136,26 @@ export type CompletionReading =
   | { ok: true; text: string; truncated: boolean }
   | { ok: false; reason: 'bad_response' | 'thinking_only' | 'empty'; detail: Record<string, unknown> };
 
+/** Longest stretch of model output copied into a log line. */
+export const LOG_OUTPUT_MAX_CHARS = 2000;
+
+/**
+ * Model output trimmed for a log line: the start and the end, since a failure
+ * usually shows at the end (where it stopped) and the start shows what it
+ * was attempting. Bill text and model output are public-record content, not
+ * personal data, so they are safe to log.
+ */
+export function clipForLog(text: string | null | undefined, max = LOG_OUTPUT_MAX_CHARS): string {
+  const t = text ?? '';
+  if (t.length <= max) return t;
+  const half = Math.floor(max / 2);
+  return `${t.slice(0, half)}\n…[${t.length - max} chars omitted]…\n${t.slice(-half)}`;
+}
+
 /**
  * Reads the answer out of a chat-completion response, or says precisely why
- * there is none. `detail` is a log-safe description of the response's shape
- * (no model output), so "came back empty" in the logs is diagnosable.
+ * there is none. `detail` describes the response for the server log, including
+ * what the model wrote (clipped), so a failure can be diagnosed from the log.
  */
 export function readCompletion(response: unknown): CompletionReading {
   const choices = (response as { choices?: unknown } | null)?.choices;
@@ -151,7 +167,8 @@ export function readCompletion(response: unknown): CompletionReading {
         responseType: typeof response,
         keys: response && typeof response === 'object' ? Object.keys(response).slice(0, 10) : undefined,
         // A string body = the server answered with HTML or text, not JSON.
-        bodyStart: typeof response === 'string' ? response.slice(0, 120) : undefined,
+        // What actually came back: an HTML page, an error object, ...
+        body: clipForLog(typeof response === 'string' ? response : safeJson(response)),
       },
     };
   }
@@ -173,9 +190,19 @@ export function readCompletion(response: unknown): CompletionReading {
     contentChars: raw.length,
     reasoningChars: reasoning.length,
     hasMessage: !!choice.message,
+    content: clipForLog(raw),
+    reasoning: clipForLog(reasoning),
   };
   if (thoughtInContent || reasoning.trim().length > 0) {
     return { ok: false, reason: 'thinking_only', detail };
   }
   return { ok: false, reason: 'empty', detail };
+}
+
+function safeJson(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
 }

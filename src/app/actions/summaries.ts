@@ -26,7 +26,7 @@ import {
 } from '@/services/llm';
 import { compareVersionHtml } from '@/services/bill-diff';
 import { ApiError } from '@/lib/core/errors';
-import { AiServiceError } from '@/lib/ai/ai-errors';
+import { AiServiceError, clipForLog } from '@/lib/ai/ai-errors';
 import { canGenerateAiSummaries } from '@/lib/ai/ai-preference';
 import { parseVersionSummaryOutput } from '@/lib/bills/bill-headline';
 import { canRefreshVersionSummary, trimTruncatedSummary } from '@/lib/ai/summary-display';
@@ -92,6 +92,8 @@ export async function summarizeDocumentAction(input: {
   const rateLimitKey = `llm:summary:${input.target}:${input.id}`;
   let headline: string | null = null;
   let summary: string;
+  // What the model wrote, kept for the server log if it proves unusable.
+  let rawOutput: string | null = null;
   if (input.target === 'report') {
     const raw = await summarizeReportWithLLM({
       label: source.label,
@@ -103,6 +105,7 @@ export async function summarizeDocumentAction(input: {
       rateLimitKey,
     });
     summary = raw.trim();
+    if (!summary) rawOutput = raw;
   } else {
     const out = await summarizeDocumentWithLLM({
       label: source.label,
@@ -112,12 +115,24 @@ export async function summarizeDocumentAction(input: {
       rateLimitKey,
     });
     // A version's output starts with a "Headline:" line (prompt v2+).
+    rawOutput = out.text;
     const parsed = parseVersionSummaryOutput(out.text);
     headline = parsed.headline;
+    if (!headline) {
+      // Not fatal (the card falls back to the title), but worth seeing why.
+      console.warn('[LLM] version summary had no usable headline line', {
+        label: source.label,
+        output: clipForLog(out.text, 600),
+      });
+    }
     // Never cache a cut-off answer as if it were complete: drop an unfinished
     // trailing key term, and refuse a summary whose body was cut off.
     summary = trimTruncatedSummary(parsed.summary) ?? '';
     if (out.truncated && !summary) {
+      console.error('[LLM] version summary was cut off mid-body', {
+        label: source.label,
+        output: clipForLog(out.text),
+      });
       throw new ApiError(
         'SUMMARY_FAILED',
         502,
@@ -130,6 +145,11 @@ export async function summarizeDocumentAction(input: {
   // Model-server failures never reach here: the LLM service throws a specific
   // AiServiceError (unreachable, timed out, rate limited, ...) instead.
   if (!summary) {
+    console.error('[LLM] answer contained no summary', {
+      target: input.target,
+      label: source.label,
+      output: clipForLog(rawOutput),
+    });
     throw new ApiError('SUMMARY_FAILED', 502, "The AI's answer didn't contain a summary. Try again.");
   }
 

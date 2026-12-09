@@ -12,7 +12,7 @@ import {
   buildDiffUserTurn,
 } from '@/lib/ai/summary-prompts';
 import type { VersionComparison } from '@/lib/versions/version-diff';
-import { AiServiceError, classifyAiError, readCompletion } from '@/lib/ai/ai-errors';
+import { AiServiceError, classifyAiError, clipForLog, readCompletion } from '@/lib/ai/ai-errors';
 
 const client = new OpenAI({
     apiKey: process.env.OPENAI_API_KEY,
@@ -488,6 +488,8 @@ async function runSummary(
       upstreamStatus,
       promptChars: userTurn.length,
       error: error instanceof Error ? error.message : String(error),
+      // The provider's error body (e.g. vLLM's reason for a 400), if any.
+      body: clipForLog(JSON.stringify((error as { error?: unknown })?.error ?? null)),
     });
     throw new AiServiceError(reason, upstreamStatus);
   }

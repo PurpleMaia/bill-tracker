@@ -5,6 +5,7 @@ import {
   classifyAiError,
   describeSummaryHttpFailure,
   readCompletion,
+  clipForLog,
 } from '@/lib/ai/ai-errors';
 
 describe('classifyAiError', () => {
@@ -124,5 +125,33 @@ describe('readCompletion', () => {
       reason: 'empty',
       detail: { finishReason: 'stop', contentChars: 0 },
     });
+  });
+});
+
+describe('failure details carry the model output for the log', () => {
+  it('includes what the model wrote when it only thought', () => {
+    const r = readCompletion({ choices: [{ message: { content: '<think>stuck on section 3' }, finish_reason: 'length' }] });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.detail.content).toContain('stuck on section 3');
+  });
+
+  it('includes the body when it is not a completion', () => {
+    const r = readCompletion('<html>502 Bad Gateway</html>');
+    if (!r.ok) expect(r.detail.body).toContain('502 Bad Gateway');
+  });
+});
+
+describe('clipForLog', () => {
+  it('keeps short output whole', () => {
+    expect(clipForLog('short')).toBe('short');
+    expect(clipForLog(null)).toBe('');
+  });
+
+  it('keeps the start and end of long output', () => {
+    const text = `START${'x'.repeat(5000)}END`;
+    const clipped = clipForLog(text, 100);
+    expect(clipped.startsWith('START')).toBe(true);
+    expect(clipped.endsWith('END')).toBe(true);
+    expect(clipped).toContain('chars omitted');
   });
 });
