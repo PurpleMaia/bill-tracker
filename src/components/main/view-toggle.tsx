@@ -40,7 +40,9 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
       }}
       className="rounded-md"
     >
-      <TabsList className="h-10 gap-0 rounded-md border border-rule-strong bg-paper-raised p-0">
+      {/* Same pill-in-a-tray look as the Take Action and Community sub-navs.
+          The Tabs base is an underline style, so every part is set here. */}
+      <TabsList className="h-10 items-center gap-0 rounded-md border-0 bg-secondary p-1 shadow-sm">
         {views.map((v) => {
           const { label, Icon } = VIEW_META[v];
           return (
@@ -49,9 +51,13 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
               value={v}
               aria-label={compact ? `${label} view` : undefined}
               title={compact ? `${label} view` : undefined}
-              className="mb-0 border-b-0 px-3 font-medium text-muted-foreground data-[state=active]:bg-ulu data-[state=active]:font-medium data-[state=active]:text-paper-raised"
+              className={cn(
+                'mb-0 rounded-sm border-b-0 py-1.5 font-medium text-secondary-foreground transition-all hover:bg-white/50',
+                'data-[state=active]:bg-primary data-[state=active]:font-medium data-[state=active]:text-white data-[state=active]:shadow-sm',
+                compact ? 'px-2' : 'px-3',
+              )}
             >
-              <Icon className={cn('h-5 w-5', !compact && 'mr-2')} />
+              <Icon className={cn(compact ? 'h-5 w-5' : 'mr-2 h-4 w-4')} />
               {!compact && label}
             </TabsTrigger>
           );
