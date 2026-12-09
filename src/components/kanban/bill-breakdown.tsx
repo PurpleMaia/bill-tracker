@@ -17,6 +17,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/core/utils';
 import { sortVersions } from '@/lib/versions/bill-versions';
 import { buildReadingSteps, type ReadingStep } from '@/lib/bills/bill-reading-steps';
+import { pickLatestVersion } from '@/lib/bills/bill-headline';
 import { buildSpotlightSteps } from '@/lib/bills/bill-spotlight-steps';
 import { BillSpotlightTour } from './bill-spotlight-tour';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
@@ -34,6 +35,13 @@ function useReadingSteps(bill: BillDetails, currentStatus: string, deadlineName?
     return ordered[ordered.length - 1]?.label ?? null;
   }, [bill.versions]);
 
+  // The version "What this bill does" summarizes (pickLatestVersion skips
+  // drafts and floor amendments, like the section itself does).
+  const aiSummaryVersionLabel = useMemo(() => {
+    const latest = pickLatestVersion(bill.versions);
+    return latest?.aiSummary ? latest.label : null;
+  }, [bill.versions]);
+
   return useMemo(
     () =>
       buildReadingSteps({
@@ -42,12 +50,15 @@ function useReadingSteps(bill: BillDetails, currentStatus: string, deadlineName?
         introducer: bill.introducer ?? null,
         committeeAssignment: bill.committee_assignment ?? null,
         latestVersionLabel,
+        // Only when the section renders: it needs a description or a summary.
+        aiSummaryVersionLabel:
+          aiSummaryVersionLabel || bill.description?.trim() ? aiSummaryVersionLabel : undefined,
         currentStatus,
         deadlineName,
         dead: Boolean(bill.dead),
         committeeNames,
       }),
-    [bill, latestVersionLabel, currentStatus, deadlineName, committeeNames]
+    [bill, latestVersionLabel, aiSummaryVersionLabel, currentStatus, deadlineName, committeeNames]
   );
 }
 

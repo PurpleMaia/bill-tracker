@@ -27,6 +27,22 @@ describe('buildSpotlightSteps', () => {
     ]);
   });
 
+  it('explains "What this bill does" and its Summarize button right after the title', () => {
+    const ids = build({ aiSummaryVersionLabel: null }).map((s) => s.id);
+    expect(ids.slice(0, 3)).toEqual(['number', 'title', 'summary']);
+
+    const step = build({ aiSummaryVersionLabel: null }).find((s) => s.id === 'summary')!;
+    expect(step.target).toBe('summary');
+    expect(step.value).toBe('Official description');
+    expect(step.body).toContain('Summarize button');
+    expect(step.body).toContain('full text');
+  });
+
+  it('names the summarized version when an AI summary is showing', () => {
+    const step = build({ aiSummaryVersionLabel: 'HB100_HD1' }).find((s) => s.id === 'summary')!;
+    expect(step.value).toBe('AI summary of HB100_HD1');
+  });
+
   it('carries the bill’s real values through', () => {
     const steps = build();
     expect(steps.find((s) => s.id === 'number')?.value).toBe('HB100');

@@ -51,7 +51,8 @@ export function BillDescription({ billId, description, versions, onSummarized }:
 
   return (
     <section aria-labelledby="bill-description-heading">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
+      {/* Spotlight-tour target: the heading, AI chip and Summarize button. */}
+      <div data-bill-tour="summary" className="mb-2 flex flex-wrap items-center gap-2">
         <h3
           id="bill-description-heading"
           className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
@@ -66,6 +67,16 @@ export function BillDescription({ billId, description, versions, onSummarized }:
             <Sparkles className="h-3 w-3" aria-hidden="true" />
             AI summary · {latest.label}
           </span>
+        )}
+        {/* The section's action sits in its header row, right-aligned: the
+            usual place for a section-level action, and it costs no height. */}
+        {canGenerate && latest?.originalText && (!aiSummary || canRefreshVersionSummary(aiSummary, latest.summaryPromptVersion)) && (
+          <SummarizeLatest
+            billId={billId}
+            version={latest}
+            refresh={aiSummary ? (summaryLooksTruncated(aiSummary) ? 'cut-off' : 'outdated') : null}
+            onSummarized={onSummarized}
+          />
         )}
       </div>
 
@@ -83,15 +94,6 @@ export function BillDescription({ billId, description, versions, onSummarized }:
         </>
       ) : (
         official && <ClampedText text={official} />
-      )}
-
-      {canGenerate && latest?.originalText && (!aiSummary || canRefreshVersionSummary(aiSummary, latest.summaryPromptVersion)) && (
-        <SummarizeLatest
-          billId={billId}
-          version={latest}
-          refresh={aiSummary ? (summaryLooksTruncated(aiSummary) ? 'cut-off' : 'outdated') : null}
-          onSummarized={onSummarized}
-        />
       )}
 
       <AiSummaryCta hasSummary={!!aiSummary} className="mt-2" />
@@ -168,26 +170,26 @@ function SummarizeLatest({
   }
 
   return (
-    <div className="mt-2 flex flex-col gap-1">
-      <SummarizeButton
-        onClick={summarize}
-        loading={loading}
-        stages={summaryStages('version', version.label)}
-        label={
-          refresh === 'cut-off'
-            ? 'Finish this summary'
-            : refresh === 'outdated'
-              ? 'Update summary (key terms & fuller headline)'
-              : `Summarize the full text of ${version.label} in plain language`
-        }
-      />
-      <span className="px-1.5 text-xs text-muted-foreground">
-        {refresh === 'cut-off'
+    <SummarizeButton
+      size="compact"
+      className="ml-auto"
+      onClick={summarize}
+      loading={loading}
+      stages={summaryStages('version', version.label)}
+      label={
+        refresh === 'cut-off'
+          ? 'Finish Summary'
+          : refresh === 'outdated'
+            ? 'Update Summary'
+            : `Summarize`
+      }
+      info={
+        refresh === 'cut-off'
           ? 'This summary was cut off. Regenerating replaces it for everyone.'
           : refresh === 'outdated'
             ? 'This summary was made with an older format. Updating replaces it for everyone.'
-            : `Reads the current bill version, which is usually more specific than the official description. Updates the headline and description for everyone who views this bill.`}
-      </span>
-    </div>
+            : `The current description comes straight from the capitol website. Our AI reads the current bill version, which is usually more specific than the official description. When you summarize with AI here, it updates the headline and description for everyone who views this bill.`
+      }
+    />
   );
 }

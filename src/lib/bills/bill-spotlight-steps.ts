@@ -7,6 +7,7 @@ import type { ReadingStep } from '@/lib/bills/bill-reading-steps';
 export type SpotlightTarget =
   | 'number'
   | 'title'
+  | 'summary'
   | 'stage'
   | 'standing'
   | 'committees'
@@ -42,6 +43,11 @@ export function buildSpotlightSteps(reading: readonly ReadingStep[]): SpotlightS
   const title = byId.get('title');
   if (title) {
     steps.push({ id: 'title', target: 'title', label: title.label, value: title.value, body: title.explanation });
+  }
+
+  const summary = byId.get('summary');
+  if (summary) {
+    steps.push({ id: 'summary', target: 'summary', label: summary.label, value: summary.value, body: summary.explanation });
   }
 
   const stage = byId.get('stage');

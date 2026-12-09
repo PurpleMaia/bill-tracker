@@ -25,6 +25,7 @@ import {
 export type ReadingStepId =
   | 'number'
   | 'title'
+  | 'summary'
   | 'introducer'
   | 'committees'
   | 'version'
@@ -49,6 +50,11 @@ export interface ReadingInput {
   committeeAssignment: string | null;
   /** Label of the latest version, e.g. "HB139_HD1"; null when none are loaded. */
   latestVersionLabel: string | null;
+  /**
+   * Version label of the shared AI summary shown in "What this bill does", or
+   * null when it shows the official description. Undefined omits the step.
+   */
+  aiSummaryVersionLabel?: string | null;
   currentStatus: string;
   /** Name of the next deadline, e.g. "First Decking". */
   deadlineName?: string | null;
@@ -79,6 +85,21 @@ export function buildReadingSteps(input: ReadingInput): ReadingStep[] {
       label: 'Title',
       value: input.billTitle,
       explanation: GLOSSARY['relating-to'].short,
+    });
+  }
+
+  if (input.aiSummaryVersionLabel !== undefined) {
+    steps.push({
+      id: 'summary',
+      label: 'What this bill does',
+      value: input.aiSummaryVersionLabel
+        ? `AI summary of ${input.aiSummaryVersionLabel}`
+        : 'Official description',
+      explanation:
+        "The Legislature's official description is often vague. The Summarize button has AI read the " +
+        'full text of the current version and explain it in plain language, with key terms defined. ' +
+        'One summary is shared with everyone who views the bill. AI can make mistakes, so check the ' +
+        'official text before relying on it, and turn AI summaries on or off in Settings.',
     });
   }
 
