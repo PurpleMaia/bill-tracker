@@ -221,7 +221,7 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | `/` and `/find-bills` | Find Bills: search, filters, recommendations. `/` re-exports the same page |
 | `/tracker` | Your Tracker: the board, with spreadsheet and calendar views, plus the admin and supervisor dashboards |
 | `/take-action` | Take Action landing |
-| `/take-action/testimony`, `/drafts`, `/submitted` | Testimony lists |
+| `/take-action/testimony`, `/hearings`, `/drafts`, `/submitted`, `/team` | Testimony lists (`/team`: teammates' testimony for the active org) |
 | `/take-action/contact` | Contact Legislators and the outreach log |
 | `/community` | Browse public organizations |
 | `/community/following` | Organizations the user follows |
@@ -634,7 +634,8 @@ refreshBills, resetBills
 addBill, updateBill, removeBill            local updates after a mutation
 proposeStatusChange, undoProposal          a worker proposes a move
 acceptTempChange, rejectTempChange (+All)  an admin decides
-testimonyStatuses, refreshTestimonyStatuses
+testimonyStatuses, teamTestimony,          your testimony per bill; teammates' (who submitted / is drafting)
+refreshTestimonyStatuses
 ```
 
 **KanbanBoardContext** (`hooks/contexts/kanban-board-context.tsx`): UI state
@@ -727,6 +728,12 @@ Things worth knowing about a few of these:
   hearing round of a bill (each committee in each chamber, and conference), so
   `testimonies` is unique on user, bill, chamber, and committee.
   `lib/testimony-export/` is the only code that walks a Tiptap document.
+  Testimony written while an org is active is shared with that org: every
+  member can read it (Take Action → Testimony → Team, and `?t=` in the writer,
+  which opens read-only), and org admins can edit it and mark it submitted.
+  Only the author can delete it. The rule is `testimonyAccess` in
+  `lib/testimony/testimony-access.ts`; the queries take an org context
+  (`{ tenantId, orgRole }`) that callers get from `requireMembership`.
 - **Committee order matters.** In `bills.committee_assignment` the first
   committee listed hears the bill first. The current committee is the earliest
   one the bill has not cleared; it is cached in `bills.current_committee`.
@@ -941,7 +948,7 @@ Navigation has three levels, and each is defined in one place:
 |---|---|---|
 | Main tabs (header on desktop, bottom bar on mobile) | Find Bills, Your Tracker, Take Action, Community | `NAV_ITEMS` in `src/components/main/header-nav.tsx`. `bottom-tab-bar.tsx` reads the same list |
 | Section tabs | Take Action → Testimony, Contact Legislators | The section's subnav: `components/take-action/take-action-subnav.tsx`, `components/boards/active-boards-subnav.tsx` |
-| Filters inside a tab | Testimony → All, Drafts, Submitted | The view component, with one thin page per filter |
+| Filters inside a tab | Testimony → Hearings, To write, Drafts, Submitted, Team | The view component, with one thin page per filter |
 
 To add a tab:
 
