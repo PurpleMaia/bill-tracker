@@ -22,6 +22,8 @@ import { useBills } from '@/hooks/contexts/bills-context';
 import KanbanBoardSkeleton from './skeletons/skeleton-board';
 import { KanbanColumn } from './kanban-column';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { canApplyTags } from '@/lib/auth/permissions';
+import { getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
 
 
 interface KanbanBoardProps {
@@ -60,7 +62,35 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   const [draggingBillId, setDraggingBillId] = useState<string | null>(null);
   const { open: openBill } = useBillDialogParam();
   const boardBillIds = useMemo(() => new Set(bills.map((b) => b.id)), [bills]);
-  const onTrackCompanion: ((bill: Bill) => Promise<void>) | undefined = undefined;
+  const { refreshBills } = useBills();
+  // "Track SB 456" on a dead bill's companion chip. Own boards only. Tracking seeds
+  // the org's status from the companion's own public status (never the dead twin's);
+  // the dead bill's tags are copied when this user may tag.
+  const trackCompanion = useCallback(async (bill: Bill) => {
+    const companion = bill.companion;
+    if (!companion) return;
+    const tenantId = activeTenant?.tenantId;
+    try {
+      await dataClient.bills.trackBillById({ billId: companion.id, tenantId });
+      const copyIds = (bill.tags ?? []).map((t) => t.id);
+      if (tenantId && copyIds.length > 0 && canApplyTags(activeTenant?.orgRole)) {
+        // Merge, not replace: a teammate may already have tagged the companion
+        // (it can be on the org board but outside this user's "My bills" view).
+        const existing = await getBillTagsAction({ billId: companion.id, tenantId });
+        const tagIds = [...new Set([...existing.map((t) => t.id), ...copyIds])];
+        await updateBillTagsAction({ billId: companion.id, tagIds, tenantId });
+      }
+      await refreshBills();
+      toast({ title: `Now tracking ${companion.bill_number}` });
+    } catch (err) {
+      toast({
+        title: `Couldn't track ${companion.bill_number}`,
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'destructive',
+      });
+    }
+  }, [activeTenant?.tenantId, activeTenant?.orgRole, refreshBills, toast]);
+  const onTrackCompanion = boardMode === 'own' && user ? trackCompanion : undefined;
   const filteredBills = useMemo<Bill[] | null>(
     () => (searchQuery.trim() ? searchBillsLocal(bills, searchQuery) : null),
     [bills, searchQuery]
