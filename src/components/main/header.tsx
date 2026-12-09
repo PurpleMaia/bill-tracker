@@ -31,9 +31,9 @@ export function Header() {
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset, no optimization needed */}
           <img
-            src="/favicon.ico"
+            src="/logo.svg"
             alt=""
-            className="h-7 w-7 shrink-0 rounded-md"
+            className="h-9 w-9 shrink-0"
           />
           <span className="hidden truncate text-lg md:block md:text-xl">Hawaiʻi Bill Tracker</span>
           <span className="sr-only md:hidden">Hawaiʻi Bill Tracker</span>

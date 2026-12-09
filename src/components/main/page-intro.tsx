@@ -12,14 +12,28 @@ interface PageIntroProps {
   className?: string;
   /** Heading level for the title; pages with their own (sr-only) h1 pass 'h2'. */
   titleAs?: 'h1' | 'h2';
-  /** The section's colour: Take Action is Purple, Community Dark Blue (Find
-   *  Bills' SearchIntro is Salmon). Every tone takes white text. */
+  /** The section's colour, matching its page icon: Take Action is Dark Blue,
+   *  Community Purple (Find Bills' SearchIntro is Salmon). White text on all. */
   tone?: 'blue' | 'purple' | 'salmon';
-  /** The section's page icon (white), set left of the title. */
-  icon?: React.ReactNode;
+  /** Path to the section's page icon (an SVG in public/icons/pages), shown in
+   *  its own colours on a white tile left of the title. */
+  icon?: string;
 }
 
 const TONE_BG = { blue: 'bg-primary', purple: 'bg-uala', salmon: 'bg-alaea' } as const;
+
+/**
+ * The section's page icon in its original colours on a white tile, so it
+ * reads on the panel that shares its colour. Decorative: the title names the page.
+ */
+export function PageIcon({ src }: { src: string }) {
+  return (
+    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-paper-raised p-2.5 shadow-[0_1px_2px_hsl(var(--ink)/0.2)] sm:h-[88px] sm:w-[88px] sm:p-3">
+      {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG */}
+      <img src={src} alt="" className="h-full w-full object-contain" />
+    </span>
+  );
+}
 
 /**
  * The coloured title panel for Take Action and Community. It matches Find
@@ -47,7 +61,7 @@ export function PageIntro({
     >
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 items-start gap-4 sm:gap-5">
-          {icon && <div className="shrink-0 [&>*]:h-14 [&>*]:w-auto sm:[&>*]:h-[88px]">{icon}</div>}
+          {icon && <PageIcon src={icon} />}
           <div className="min-w-0">
             <p className="text-xs font-semibold text-primary-foreground">{kicker}</p>
             <Title className="mt-1.5 font-display text-[26px] font-bold leading-[30px] tracking-[-0.025em] sm:text-[30px] sm:leading-[34px]">

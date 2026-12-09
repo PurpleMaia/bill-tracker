@@ -238,7 +238,8 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
       {/* Page heading + summary */}
       <div className={cn('mb-6', RISE_IN)}>
         <PageIntro
-          tone="purple"
+          tone="blue"
+          icon="/icons/pages/take-action.svg"
           kicker="Take action · Testimony"
           title="Your testimonies"
           description="Write testimony for the bills you follow, then submit it on capitol.hawaii.gov before the hearing."
