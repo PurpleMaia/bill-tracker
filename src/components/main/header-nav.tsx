@@ -44,10 +44,10 @@ export function HeaderNav() {
             aria-current={active ? 'page' : undefined}
             className={cn(
               'whitespace-nowrap text-sm font-medium underline-offset-8 transition-colors duration-150',
-              'rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60',
+              'rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               active
-                ? 'text-white underline decoration-olive decoration-2'
-                : 'text-primary-foreground/80 hover:text-white'
+                ? 'font-semibold text-primary underline decoration-olive decoration-[3px]'
+                : 'text-ink-muted hover:text-primary'
             )}
           >
             {label}
