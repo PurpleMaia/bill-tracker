@@ -175,6 +175,8 @@ export default {
   			'rise-in': 'rise-in 320ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--stagger, 0) * 45ms) backwards',
   			// Three pulses, then done (the board clears the highlight after).
   			'focus-pulse': 'focus-pulse 1.6s cubic-bezier(0, 0, 0.2, 1) 3',
+  			// A slow, gentle fade for a freshly generated AI summary.
+  			'fade-in-slow': 'fade-in 900ms ease-out backwards',
   			// Same timing and stagger as rise-in, minus the movement.
   			'fade-in': 'fade-in 320ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--stagger, 0) * 45ms) backwards'
   		}

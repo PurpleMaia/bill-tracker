@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Info, Sparkles } from 'lucide-react';
 import { AiSummaryCta } from '@/components/llm/ai-summary-cta';
 import { RichSummary } from '@/components/llm/rich-summary';
+import { AnimatedHeight } from '@/components/ui/animated-height';
 import { canRefreshVersionSummary, summaryLooksTruncated } from '@/lib/ai/summary-display';
 import { useAiPreference } from '@/hooks/use-ai-preference';
 import { pickLatestVersion } from '@/lib/bills/bill-headline';
@@ -46,57 +47,68 @@ export function BillDescription({ billId, description, versions, onSummarized }:
   const latest = pickLatestVersion(versions);
   const aiSummary = canView ? latest?.aiSummary ?? null : null;
   const official = description?.trim() || null;
+  // The version this viewer just summarized: only that summary animates in,
+  // so a cached one doesn't replay the reveal every time the bill is opened.
+  const [justSummarized, setJustSummarized] = useState<string | null>(null);
 
   if (!aiSummary && !official) return null;
 
   return (
     <section aria-labelledby="bill-description-heading">
-      {/* Spotlight-tour target: the heading, AI chip and Summarize button. */}
-      <div data-bill-tour="summary" className="mb-2 flex flex-wrap items-center gap-2">
-        <h3
-          id="bill-description-heading"
-          className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-        >
-          What this bill does
-        </h3>
-        {aiSummary && latest && (
-          <span
-            className="inline-flex items-center gap-1 rounded-full bg-olive-soft/60 px-2 py-0.5 text-[11px] font-medium text-olive-dark"
-            title={`Written by AI from the full text of ${latest.label}, not the short official description. It can make mistakes — the official text is the authority.`}
+      {/* Animated so the briefing card grows smoothly when a summary arrives. */}
+      <AnimatedHeight>
+        {/* Spotlight-tour target: the heading, AI chip and Summarize button. */}
+        <div data-bill-tour="summary" className="mb-2 flex flex-wrap items-center gap-2">
+          <h3
+            id="bill-description-heading"
+            className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
           >
-            <Sparkles className="h-3 w-3" aria-hidden="true" />
-            AI summary · {latest.label}
-          </span>
-        )}
-        {/* The section's action sits in its header row, right-aligned: the
-            usual place for a section-level action, and it costs no height. */}
-        {canGenerate && latest?.originalText && (!aiSummary || canRefreshVersionSummary(aiSummary, latest.summaryPromptVersion)) && (
-          <SummarizeLatest
-            billId={billId}
-            version={latest}
-            refresh={aiSummary ? (summaryLooksTruncated(aiSummary) ? 'cut-off' : 'outdated') : null}
-            onSummarized={onSummarized}
-          />
-        )}
-      </div>
+            What this bill does
+          </h3>
+          {aiSummary && latest && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-olive-soft/60 px-2 py-0.5 text-[11px] font-medium text-olive-dark"
+              title={`Written by AI from the full text of ${latest.label}, not the short official description. It can make mistakes — the official text is the authority.`}
+            >
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              AI summary · {latest.label}
+            </span>
+          )}
+          {/* The section's action sits in its header row, right-aligned: the
+              usual place for a section-level action, and it costs no height. */}
+          {canGenerate && latest?.originalText && (!aiSummary || canRefreshVersionSummary(aiSummary, latest.summaryPromptVersion)) && (
+            <SummarizeLatest
+              billId={billId}
+              version={latest}
+              refresh={aiSummary ? (summaryLooksTruncated(aiSummary) ? 'cut-off' : 'outdated') : null}
+              onSummarized={(versionId, summary, headline) => {
+                setJustSummarized(versionId);
+                onSummarized?.(versionId, summary, headline);
+              }}
+            />
+          )}
+        </div>
 
-      {aiSummary ? (
-        <>
-          <RichSummary
-            text={aiSummary}
-            className="text-base leading-relaxed text-foreground/90 sm:text-[15px]"
-          />
-          <p className="mt-2 flex items-start gap-1 text-xs leading-snug text-muted-foreground">
-            <Info className="mt-px h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>AI-generated from the full text of {latest?.label ?? 'the latest version'}, and may be incomplete or wrong. Read the official text before relying on it or testifying.</span>
-          </p>
-          {official && <OfficialDescription text={official} />}
-        </>
-      ) : (
-        official && <ClampedText text={official} />
-      )}
+        {aiSummary ? (
+          <>
+            <RichSummary
+              key={aiSummary}
+              text={aiSummary}
+              animate={!!latest && latest.id === justSummarized}
+              className="text-base leading-relaxed text-foreground/90 sm:text-[15px]"
+            />
+            <p className="mt-2 flex items-start gap-1 text-xs leading-snug text-muted-foreground">
+              <Info className="mt-px h-3 w-3 shrink-0" aria-hidden="true" />
+              <span>AI-generated from the full text of {latest?.label ?? 'the latest version'}, and may be incomplete or wrong. Read the official text before relying on it or testifying.</span>
+            </p>
+            {official && <OfficialDescription text={official} />}
+          </>
+        ) : (
+          official && <ClampedText text={official} />
+        )}
 
-      <AiSummaryCta hasSummary={!!aiSummary} className="mt-2" />
+        <AiSummaryCta hasSummary={!!aiSummary} className="mt-2" />
+      </AnimatedHeight>
     </section>
   );
 }

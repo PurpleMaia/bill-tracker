@@ -146,7 +146,7 @@ export function VersionDiffAccordion({ comparison, billId, olderId, newerId }: V
         )}
         {shownSummary && (
           <div className="mt-2">
-            <SummaryCard summary={shownSummary} model={aiState.status === 'done' ? aiState.model : null} />
+            <SummaryCard summary={shownSummary} model={aiState.status === 'done' ? aiState.model : null} animate={aiState.status === 'done'} />
           </div>
         )}
         {!shownSummary && !canGenerate && summarizable && (
