@@ -94,7 +94,7 @@ function BrowseSkeleton() {
 
 // Orientation block: explains what Active Boards is and how following works, so
 // the page reads as purposeful even when only a handful of orgs are listed.
-function BrowseIntro({ orgCount, children }: { orgCount: number; children?: React.ReactNode }) {
+function BrowseIntro({ children }: { children?: React.ReactNode }) {
   const steps = [
     { icon: Star, title: 'Follow an org', text: 'Its board shows up under the Following tab.' },
     { icon: Eye, title: 'Open any board', text: 'Public boards open for anyone — no account needed. They’re read-only.' },
@@ -105,17 +105,8 @@ function BrowseIntro({ orgCount, children }: { orgCount: number; children?: Reac
       <PageIntro
         tone="purple"
         icon="/icons/pages/community.svg"
-        kicker={
-          orgCount > 0 ? (
-            <>
-              Community &middot; {orgCount} {orgCount === 1 ? 'org has' : 'orgs have'} shared a board
-            </>
-          ) : (
-            'Community'
-          )
-        }
         titleAs="h2"
-        title="Organizations tracking bills"
+        title="Community"
         description="See which bills other organizations are following, and pull the ones you care about onto your own board."
       >
         {children && <div className="mt-4">{children}</div>}
@@ -596,7 +587,7 @@ export function BrowseOrgsList() {
   if (orgs.length === 0) {
     return (
       <div className="mx-auto w-full max-w-6xl">
-        <BrowseIntro orgCount={0} />
+        <BrowseIntro />
         <MyOrgCard />
         <div
           className={cn('flex flex-col items-center gap-2 rounded-xl border border-dashed border-rule-strong/50 bg-card py-16 text-center text-muted-foreground', RISE_IN)}
@@ -614,7 +605,7 @@ export function BrowseOrgsList() {
 
   return (
     <div className="mx-auto w-full max-w-6xl">
-      <BrowseIntro orgCount={orgs.length}>
+      <BrowseIntro>
         <div className="relative w-full">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input

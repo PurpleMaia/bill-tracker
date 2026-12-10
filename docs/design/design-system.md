@@ -83,10 +83,10 @@ Page sections share three patterns:
 - **Title panel** — `PageIntro` (`src/components/main/page-intro.tsx`): a
   panel in the section's colour, matching its page icon (Find Bills Salmon,
   Take Action Dark Blue, Community Purple). The icon keeps its original
-  colours on a white tile (`PageIcon`), then a kicker, a Franklin headline and
-  one sentence. Text on the panel is full white (Salmon holds only 4.8:1).
+  colours on a white tile (`PageIcon`), then a Franklin headline and one
+  sentence, top-aligned with the icon (no kicker line above the title). Text on the panel is full white (Salmon holds only 4.8:1).
   Page icons are the brand SVGs in `public/icons/pages/`; the header logo is
-  `public/logo.svg`. Take
+  `public/brand/foodplus-olive.svg`. Take
   Action and Community use it; Find Bills' `SearchIntro` matches it with the
   search box inside. Summary counts sit in it as tinted pills.
 - **Bill band** — `BillBand` (`src/components/bills/bill-band.tsx`): the

@@ -62,8 +62,7 @@ export function ContactLegislatorsView() {
         <PageIntro
           tone="blue"
           icon="/icons/pages/take-action.svg"
-          kicker="Take action · Contact legislators"
-          title="Contact legislators"
+          title="Request a hearing"
           description="A call or email at the right moment moves a bill. Bills you track show up here when one can help."
         >
           {/* Summary badges, with the help button at the end of the row on

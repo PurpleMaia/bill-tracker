@@ -1,8 +1,6 @@
 import { cn } from '@/lib/core/utils';
 
 interface PageIntroProps {
-  /** Small line above the title ("Take action · Testimony"). */
-  kicker: React.ReactNode;
   title: React.ReactNode;
   description?: React.ReactNode;
   /** Buttons set right of the title (wrap under it on phones). */
@@ -37,11 +35,11 @@ export function PageIcon({ src }: { src: string }) {
 
 /**
  * The coloured title panel for Take Action and Community. It matches Find
- * Bills' SearchIntro, so each section opens the same way: kicker, Franklin
- * headline, one-sentence description, in that section's colour.
+ * Bills' SearchIntro, so each section opens the same way: a Franklin
+ * headline beside the page icon, one-sentence description, in that section's
+ * colour. The text block is top-aligned with the icon on every panel.
  */
 export function PageIntro({
-  kicker,
   title,
   description,
   actions,
@@ -60,11 +58,10 @@ export function PageIntro({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:flex-nowrap">
-        <div className="flex min-w-0 basis-full items-center gap-4 sm:flex-1 sm:basis-auto sm:gap-5">
+        <div className="flex min-w-0 basis-full items-start gap-4 sm:flex-1 sm:basis-auto sm:gap-5">
           {icon && <PageIcon src={icon} />}
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-primary-foreground">{kicker}</p>
-            <Title className="mt-1.5 font-display text-[26px] font-bold leading-[30px] tracking-[-0.025em] sm:text-[30px] sm:leading-[34px]">
+            <Title className="font-display text-[26px] font-bold leading-[30px] tracking-[-0.025em] sm:text-[30px] sm:leading-[34px]">
               {title}
             </Title>
             {description && (
