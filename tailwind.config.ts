@@ -102,7 +102,6 @@ export default {
   			},
   			olive: {
   				DEFAULT: 'hsl(var(--olive))',
-  				'700': 'hsl(var(--olive-700))',
   				dark: 'hsl(var(--olive-dark))',
   				soft: 'hsl(var(--olive-soft))'
   			},

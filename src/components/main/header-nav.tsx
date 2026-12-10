@@ -54,7 +54,7 @@ export function HeaderNav() {
               'whitespace-nowrap text-sm font-medium underline-offset-8 transition-colors duration-150',
               'rounded-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
               active
-                ? 'font-semibold underline decoration-coral decoration-[3px]'
+                ? 'font-semibold underline decoration-olive decoration-[3px]'
                 : 'hover:underline hover:decoration-white/60 hover:decoration-2'
             )}
           >
