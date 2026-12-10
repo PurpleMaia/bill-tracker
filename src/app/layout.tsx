@@ -45,9 +45,9 @@ export const metadata: Metadata = {
   description: 'Track Hawaiʻi\'s bills. Stay informed, stay engaged, and make your voice heard.',
   manifest: '/manifest.webmanifest',
   icons: {
-    // Browser tab favicon: the Opportunity mark on a white rounded tile
-    // (public/favicon.svg), matching the header logo, with src/app/favicon.ico
-    // as the fallback for browsers without SVG favicons.
+    // Browser tab favicon: the Food+ mark in Olive Green (public/favicon.svg,
+    // a copy of public/brand/foodplus-olive.svg), with src/app/favicon.ico as
+    // the fallback for browsers without SVG favicons.
     icon: [
       { url: '/favicon.ico', sizes: 'any' },
       { url: '/favicon.svg', type: 'image/svg+xml' },

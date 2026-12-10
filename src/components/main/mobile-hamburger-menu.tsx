@@ -66,9 +66,7 @@ export function MobileHamburgerMenu() {
                   'flex h-14 items-center gap-3 rounded-lg px-2 text-base transition-colors',
                   // Light highlight, not a dark fill: the brand icons have
                   // see-through gaps, and Take Action's teal would vanish on teal.
-                  active
-                    ? 'bg-secondary font-semibold text-primary shadow-[inset_4px_0_0_hsl(var(--primary))]'
-                    : 'hover:bg-muted'
+                  active ? 'bg-secondary font-semibold text-primary' : 'hover:bg-muted'
                 )}
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center">
