@@ -7,7 +7,7 @@ import { HeaderNav, isNavItemActive, NAV_ITEMS } from './header-nav';
 import { HeaderSubNav } from './header-subnav';
 import { MobileHamburgerMenu } from './mobile-hamburger-menu';
 
-/** The Food+ mark (Olive Green): reads on the teal bar without a tile. */
+/** The Food+ mark (Olive Green), shown outside the four sections. */
 const BASE_LOGO = '/brand/foodplus-olive.svg';
 
 export function Header() {
@@ -38,17 +38,12 @@ export function Header() {
           href="/"
           className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
-          {section ? (
-            // Section icons are drawn for a white ground (their gaps are
-            // see-through), so they sit on a white tile on the teal bar.
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-paper-raised p-0.5">
-              {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset, no optimization needed */}
-              <img src={section.image} alt="" className="h-full w-full" />
-            </span>
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element -- tiny static asset, no optimization needed
-            <img src={BASE_LOGO} alt="" className="h-10 w-10 shrink-0 p-0.5" />
-          )}
+          {/* Logos are drawn for a white ground (their gaps are see-through),
+              so the logo always sits on a white tile on the teal bar. */}
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-paper-raised p-0.5">
+            {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset, no optimization needed */}
+            <img src={section?.image ?? BASE_LOGO} alt="" className="h-full w-full" />
+          </span>
           <span className="hidden truncate font-display text-lg font-extrabold tracking-[-0.01em] md:block md:text-xl">Hawaiʻi Bill Tracker</span>
           <span className="sr-only md:hidden">Hawaiʻi Bill Tracker</span>
         </Link>
