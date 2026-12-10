@@ -1,15 +1,16 @@
 /**
- * Encryption at rest for draft testimony bodies (`testimonies.content_json`).
+ * Encryption at rest for testimony bodies (`testimonies.content_json`), drafts
+ * and submitted alike.
  *
- * A draft's Tiptap document is stored as an envelope object in the same jsonb
- * column, so no schema change is needed and plaintext rows (submitted
- * testimony, rows written before this existed) still read as-is:
+ * The Tiptap document is stored as an envelope object in the same jsonb
+ * column, so no schema change is needed and plaintext rows (written before
+ * this existed, or with no key configured) still read as-is:
  *
  *   { "__enc": "aes-256-gcm:v1", "iv": b64, "tag": b64, "ct": b64 }
  *
  * The testimony id is bound in as additional authenticated data, so a
  * ciphertext copied onto another row fails to decrypt instead of showing that
- * row's owner someone else's draft.
+ * row's owner someone else's testimony.
  *
  * Pure apart from reading the key from the environment (loadTestimonyKey).
  */
@@ -50,7 +51,7 @@ export function parseKey(base64: string): Buffer {
 
 /**
  * The key from TESTIMONY_ENCRYPTION_KEY, or null when it is unset outside
- * production (drafts are then stored in plaintext). Unset in production throws,
+ * production (testimony is then stored in plaintext). Unset in production throws,
  * so a misconfigured deploy fails loudly instead of quietly writing plaintext.
  */
 export function loadTestimonyKey(env: Record<string, string | undefined> = process.env): Buffer | null {

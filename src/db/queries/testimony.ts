@@ -38,8 +38,8 @@ function normalizePosition(value: string): TestimonyPosition {
   return (POSITIONS as string[]).includes(value) ? (value as TestimonyPosition) : 'comments';
 }
 
-// ---- Encryption at rest: a draft's body is stored encrypted, a submitted
-// testimony's in plaintext (see lib/testimony/testimony-crypto). ----
+// ---- Encryption at rest: every testimony body is stored encrypted, drafts
+// and submitted alike (see lib/testimony/testimony-crypto). ----
 
 let cachedKey: Buffer | null | undefined;
 function testimonyKey(): Buffer | null {
@@ -47,13 +47,13 @@ function testimonyKey(): Buffer | null {
   return cachedKey;
 }
 
-/** `content_json` to store for a draft: encrypted when a key is configured. */
-function sealDraftContent(content: unknown, testimonyId: string): string {
+/** `content_json` to store: encrypted when a key is configured. */
+function sealContent(content: unknown, testimonyId: string): string {
   const key = testimonyKey();
   return JSON.stringify(key ? encryptContent(content ?? {}, key, testimonyId) : (content ?? {}));
 }
 
-/** A row's plaintext body, decrypting a draft's. Throws if it cannot be decrypted. */
+/** A row's plaintext body, decrypting it if encrypted. Throws if it cannot be decrypted. */
 function openContent(row: { id: string; content_json: unknown }): unknown {
   return decryptContent(row.content_json, testimonyKey(), row.id);
 }
@@ -233,7 +233,7 @@ export async function createTestimonyForCurrentRound(
         author_name: source?.authorName ?? input.authorName ?? '',
         organization: source?.organization ?? '',
         position: source?.position ?? 'comments',
-        content_json: sealDraftContent(source?.contentJson ?? {}, id),
+        content_json: sealContent(source?.contentJson ?? {}, id),
         created_at: now,
         updated_at: now,
         // Explicit null so a new testimony is not marked submitted by the column's DEFAULT now().
@@ -261,14 +261,11 @@ export async function updateTestimony(
   input: TestimonyUpdateInput,
   org?: TestimonyOrgContext,
 ): Promise<TestimonyDraft> {
-  const content = input.contentJson ?? {};
   const fields = {
     author_name: input.authorName,
     organization: input.organization,
     position: normalizePosition(input.position),
-    // Decided in the same statement so an edit racing a submit can't leave a
-    // submitted row encrypted or a draft in plaintext.
-    content_json: sql<string>`CASE WHEN submitted_at IS NULL THEN ${sealDraftContent(content, testimonyId)}::jsonb ELSE ${JSON.stringify(content)}::jsonb END`,
+    content_json: sealContent(input.contentJson ?? {}, testimonyId),
     updated_at: new Date(),
   };
   const own = await db
@@ -295,8 +292,6 @@ export async function updateTestimony(
 /**
  * Marks a testimony as submitted: the caller's own, or — for an admin of
  * `org` — a teammate's testimony written for that org. Throws 404 otherwise.
- * The body is decrypted and stored in plaintext from here on: only drafts are
- * kept encrypted. The row is locked so a concurrent save can't be lost.
  */
 export async function markTestimonySubmittedById(
   userId: string,
@@ -304,25 +299,18 @@ export async function markTestimonySubmittedById(
   org?: TestimonyOrgContext,
 ): Promise<TestimonyDraft> {
   const now = new Date();
-  await db.transaction().execute(async (trx) => {
-    const row = await trx
-      .selectFrom('testimonies')
-      .select(['id', 'content_json'])
-      .where('id', '=', testimonyId)
-      .where((eb) =>
-        org?.orgRole === 'admin'
-          ? eb.or([eb('user_id', '=', userId), eb('tenant_id', '=', org.tenantId)])
-          : eb('user_id', '=', userId),
-      )
-      .forUpdate()
-      .executeTakeFirst();
-    if (!row) throw NOT_FOUND();
-    await trx
-      .updateTable('testimonies')
-      .set({ submitted_at: now, updated_at: now, content_json: JSON.stringify(openContent(row) ?? {}) })
-      .where('id', '=', row.id)
-      .execute();
-  });
+  const row = await db
+    .updateTable('testimonies')
+    .set({ submitted_at: now, updated_at: now })
+    .where('id', '=', testimonyId)
+    .where((eb) =>
+      org?.orgRole === 'admin'
+        ? eb.or([eb('user_id', '=', userId), eb('tenant_id', '=', org.tenantId)])
+        : eb('user_id', '=', userId),
+    )
+    .returning('id')
+    .executeTakeFirst();
+  if (!row) throw NOT_FOUND();
   return reload(userId, testimonyId, org);
 }
 

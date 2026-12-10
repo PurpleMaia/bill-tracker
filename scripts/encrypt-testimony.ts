@@ -1,14 +1,14 @@
 /**
- * Encrypts the bodies of existing draft testimonies (submitted_at IS NULL)
- * that are still stored in plaintext. New drafts are encrypted on save; this
- * covers rows written before that. Idempotent: already-encrypted rows are
- * skipped, and a row edited or submitted while this runs is left alone (the
- * app's own save encrypts it).
+ * Encrypts the bodies of existing testimonies, drafts and submitted alike,
+ * that are still stored in plaintext. New and edited testimony is encrypted
+ * on save; this covers rows written before that. Idempotent: already-encrypted
+ * rows are skipped, and a row edited while this runs is left alone (the app's
+ * own save encrypts it).
  *
  * Needs TESTIMONY_ENCRYPTION_KEY (the same key the app uses) and DATABASE_URL.
  *
  * Run:
- *   npx tsx scripts/encrypt-testimony-drafts.ts [--dry-run]
+ *   npx tsx scripts/encrypt-testimony.ts [--dry-run]
  */
 import { db } from '@/db/kysely/client';
 import { encryptContent, isEncryptedContent, parseKey } from '@/lib/testimony/testimony-crypto';
@@ -20,7 +20,7 @@ async function main() {
   const raw = process.env.TESTIMONY_ENCRYPTION_KEY;
   if (!raw) throw new Error('TESTIMONY_ENCRYPTION_KEY is not set');
   const key = parseKey(raw);
-  console.log(`Encrypting draft testimony${dryRun ? ' [DRY RUN]' : ''}\n`);
+  console.log(`Encrypting testimony${dryRun ? ' [DRY RUN]' : ''}\n`);
 
   let scanned = 0;
   let encrypted = 0;
@@ -31,7 +31,6 @@ async function main() {
     let q = db
       .selectFrom('testimonies')
       .select(['id', 'content_json', 'updated_at'])
-      .where('submitted_at', 'is', null)
       .orderBy('id')
       .limit(PAGE_SIZE);
     if (lastId) q = q.where('id', '>', lastId);
@@ -50,7 +49,6 @@ async function main() {
         .updateTable('testimonies')
         .set({ content_json: JSON.stringify(encryptContent(row.content_json, key, row.id)) })
         .where('id', '=', row.id)
-        .where('submitted_at', 'is', null)
         .where('updated_at', '=', row.updated_at)
         .executeTakeFirst();
       if (Number(result.numUpdatedRows) === 1) encrypted++;
@@ -58,7 +56,7 @@ async function main() {
     }
   }
 
-  console.log(`Scanned ${scanned} drafts.`);
+  console.log(`Scanned ${scanned} testimonies.`);
   console.log(`${dryRun ? 'Would encrypt' : 'Encrypted'} ${encrypted}.`);
   if (skippedChanged) console.log(`Skipped ${skippedChanged} changed while running (the app's save encrypts them).`);
 }

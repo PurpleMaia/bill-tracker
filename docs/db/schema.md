@@ -450,13 +450,13 @@ in each chamber, and conference), so the table is unique on
 (migration 000036). Rows from before that migration have both round columns
 NULL.
 
-**Drafts are encrypted at rest.** While `submitted_at` is NULL, `content_json`
+**Testimony is encrypted at rest**, drafts and submitted alike. `content_json`
 holds an AES-256-GCM envelope `{"__enc":"aes-256-gcm:v1","iv","tag","ct"}`
-(bound to the row's `id`) instead of the Tiptap document; submitting decrypts it
-back to plaintext. Key: `TESTIMONY_ENCRYPTION_KEY`. Code:
+(bound to the row's `id`) instead of the Tiptap document; rows written before
+encryption (or with no key configured locally) are plaintext and read as-is. Key: `TESTIMONY_ENCRYPTION_KEY`. Code:
 `src/lib/testimony/testimony-crypto.ts`, applied in `src/db/queries/testimony.ts`
 — always read the body through those queries, never `content_json` directly.
-Drafts from before encryption are converted by `scripts/encrypt-testimony-drafts.ts`.
+Rows from before encryption are converted by `scripts/encrypt-testimony.ts`.
 
 ### testimonies
 
@@ -471,7 +471,7 @@ Drafts from before encryption are converted by `scripts/encrypt-testimony-drafts
 | author_name   | text (Generated)         |                                           |
 | organization  | text (Generated)         |                                           |
 | position      | text (Generated)         | `support` / `oppose` / `comments`         |
-| content_json  | jsonb (Generated)        | Tiptap document; **encrypted while a draft** (see below) |
+| content_json  | jsonb (Generated)        | Tiptap document; **encrypted** (see below) |
 | submitted_at  | timestamp \| null (Gen.) | null while a draft                        |
 | created_at    | timestamp (Generated)    |                                           |
 | updated_at    | timestamp (Generated)    |                                           |
