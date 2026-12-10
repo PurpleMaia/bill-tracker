@@ -97,7 +97,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     // id kept as 'testimonies': it names the tutorial video file.
     id: 'testimonies',
     target: '/take-action',
-    subnav: 'Use the tabs at the top to switch between **Testimony** and **Contact Legislators**.',
+    subnav: 'Use the tabs at the top to switch between **Testimony** and **Request a Hearing**.',
     title: 'Take Action',
     body: 'Speak up on your bills. Write testimony and submit it yourself on the Capitol website, or contact the legislators who can act on a bill. Your testimony and the legislators you have contacted are tracked here.',
   },

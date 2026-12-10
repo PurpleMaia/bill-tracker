@@ -58,6 +58,9 @@ export function SearchIntro({
       <div className="flex items-start gap-4 sm:gap-5">
         <PageIcon src="/icons/pages/find-bills.svg" />
         <div className="min-w-0 flex-1">
+          <p className="mb-1.5 text-xs font-semibold text-primary-foreground">
+            Start here &middot; Every bill this session, in one place
+          </p>
           <h1 className="font-display text-[26px] font-bold leading-[30px] tracking-[-0.025em] sm:text-[30px] sm:leading-[34px]">
             Search Hawai&#699;i legislation
           </h1>

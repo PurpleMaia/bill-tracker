@@ -82,13 +82,13 @@ const TAKE_ACTION_TOUR: PageTour = {
     {
       target: 'testimony-pills',
       path: TESTIMONY_HREF,
-      title: 'Your testimonies',
+      title: 'Write testimony',
       body: 'Bills that need testimony and drafts in progress are listed below. Switch to just your **Drafts**, or to what you’ve **Submitted**.',
     },
     {
       target: 'contact-pills',
       path: CONTACT_HREF,
-      title: 'Contact Legislators',
+      title: 'Request a hearing',
       body: 'This tab lists bills where a call or email can help now. Switch to **Contacted** to see the legislators you’ve already reached.',
     },
   ],

@@ -62,6 +62,7 @@ export function ContactLegislatorsView() {
         <PageIntro
           tone="blue"
           icon="/icons/pages/take-action.svg"
+          kicker="Take action · Ask lawmakers to move a bill forward"
           title="Request a hearing"
           description="A call or email at the right moment moves a bill. Bills you track show up here when one can help."
         >

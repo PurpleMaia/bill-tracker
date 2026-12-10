@@ -36,7 +36,7 @@ export function TakeActionSubNav({
     },
     {
       href: CONTACT_HREF,
-      label: 'Contact Legislators',
+      label: 'Request a Hearing',
       icon: Landmark,
       count: ready ? toContact.length : null,
       countLabel: (n: number) => `${n} bill${n === 1 ? '' : 's'} to contact`,

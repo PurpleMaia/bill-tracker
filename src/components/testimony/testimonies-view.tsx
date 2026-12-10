@@ -240,8 +240,9 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
         <PageIntro
           tone="blue"
           icon="/icons/pages/take-action.svg"
+          kicker="Take action · Speak up before the committee votes"
           title="Write testimony"
-          description="Keep track of the testimony you prepare for the bills you follow. Draft it here, then submit it on capitol.hawaii.gov. We can't submit testimony for you."
+          description="Keep track of the testimony you prepare for the bills you follow. Draft it here, then submit it on capitol.hawaii.gov."
           // Desktop only: on phones the cards' own "Start testimony" buttons
           // are the way in, which keeps the title panel short.
           actions={user ? <span className="hidden lg:inline-flex"><NewTestimonyButton /></span> : undefined}

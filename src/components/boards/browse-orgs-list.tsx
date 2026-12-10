@@ -106,6 +106,7 @@ function BrowseIntro({ children }: { children?: React.ReactNode }) {
         tone="purple"
         icon="/icons/pages/community.svg"
         titleAs="h2"
+        kicker="Community · Who else is working on the bills you care about"
         title="Community"
         description="See which bills other organizations are following, and pull the ones you care about onto your own board."
       >
