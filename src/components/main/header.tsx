@@ -1,20 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { AuthHeader } from '../auth/auth-header';
-import { HeaderNav, isNavItemActive, NAV_ITEMS } from './header-nav';
+import { HeaderNav } from './header-nav';
 import { HeaderSubNav } from './header-subnav';
 import { MobileHamburgerMenu } from './mobile-hamburger-menu';
 
-/** The Food+ mark (Olive Green), shown outside the four sections. */
+/** The Food+ mark (Olive Green), the logo on every page. */
 const BASE_LOGO = '/brand/foodplus-olive.svg';
 
 export function Header() {
-  const pathname = usePathname();
-  // In a section (Find Bills, Your Tracker, Take Action, Community) the logo
-  // becomes that section's icon; everywhere else it's the Food+ mark.
-  const section = NAV_ITEMS.find(({ href }) => isNavItemActive(href, pathname));
 
   return (
     // Three-column grid; the side tracks size to their content and the sub-nav
@@ -38,11 +33,11 @@ export function Header() {
           href="/"
           className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
-          {/* Logos are drawn for a white ground (their gaps are see-through),
-              so the logo always sits on a white tile on the teal bar. */}
+          {/* The logo is drawn for a white ground (its gaps are see-through),
+              so it sits on a white tile on the teal bar. */}
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-paper-raised p-1">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset, no optimization needed */}
-            <img src={section?.image ?? BASE_LOGO} alt="" className="h-full w-full" />
+            <img src={BASE_LOGO} alt="" className="h-full w-full" />
           </span>
           <span className="hidden truncate font-display text-lg font-extrabold tracking-[-0.01em] md:block md:text-xl">Hawaiʻi Bill Tracker</span>
           <span className="sr-only md:hidden">Hawaiʻi Bill Tracker</span>

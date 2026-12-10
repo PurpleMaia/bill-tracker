@@ -243,20 +243,22 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
           kicker="Take action · Testimony"
           title="Your testimonies"
           description="Write testimony for the bills you follow, then submit it on capitol.hawaii.gov before the hearing."
-          actions={
-            <>
-              <MobileHelpSheet
-                title="How testimony works"
-                description="The steps to submit, the official how-to video, and this session's deadlines."
-              >
-                <TestimoniesSidebar />
-              </MobileHelpSheet>
-              {user && <NewTestimonyButton />}
-            </>
-          }
+          // Desktop only: on phones the cards' own "Start testimony" buttons
+          // are the way in, which keeps the title panel short.
+          actions={user ? <span className="hidden lg:inline-flex"><NewTestimonyButton /></span> : undefined}
         >
-          {items !== null && hasAnything && (
-            <p className="mt-4 flex flex-wrap gap-1.5 border-t border-primary-foreground/20 pt-3 text-xs font-semibold">
+          {/* Summary badges, with the help button at the end of the row on
+              phones (the help rail sits beside the list at lg+). With no
+              badges the row only exists below lg, for the help button. */}
+          <div
+            className={cn(
+              'mt-4 flex items-start gap-2 border-t border-primary-foreground/20 pt-3 text-xs font-semibold',
+              !(items !== null && hasAnything) && 'lg:hidden'
+            )}
+          >
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            {items !== null && hasAnything && (
+            <>
               {needed.length > 0 && (
                 <span className="rounded-full bg-alaea-100 px-2.5 py-1 text-alaea-800">
                   {needed.length} bill{needed.length === 1 ? ' needs' : 's need'} testimony
@@ -269,8 +271,18 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
                 {drafts.length} draft{drafts.length === 1 ? '' : 's'}
               </span>
               <span className="rounded-full bg-kalo-100 px-2.5 py-1 text-kalo">{submitted.length} submitted</span>
-            </p>
-          )}
+            </>
+            )}
+            </div>
+            <span className="shrink-0">
+              <MobileHelpSheet
+                title="How testimony works"
+                description="The steps to submit, the official how-to video, and this session's deadlines."
+              >
+                <TestimoniesSidebar />
+              </MobileHelpSheet>
+            </span>
+          </div>
         </PageIntro>
         {user && <TestimonyFilterTabs filter={filter} onSelect={selectFilter} className="mt-4" />}
       </div>
