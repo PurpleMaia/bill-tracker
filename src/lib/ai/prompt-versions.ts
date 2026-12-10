@@ -7,7 +7,9 @@
 // v2: output starts with a "Headline:" line (see parseVersionSummaryOutput).
 // v3: headline names the 1–3 most significant changes; **bold** key phrases;
 //     trailing "Key terms:" list (see lib/ai/summary-display.ts).
-export const SUMMARY_PROMPT_VERSION = 'v3';
+// v4: "Key terms:" renamed "Things to know:"; favors legal jargon over
+//     self-explanatory agency names; adds "Current law (HRS §…)" lines.
+export const SUMMARY_PROMPT_VERSION = 'v4';
 
 /**
  * Whether a stored bill-version summary came from an older prompt. Such a

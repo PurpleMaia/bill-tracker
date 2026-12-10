@@ -39,6 +39,17 @@ describe('parseSummaryDisplay', () => {
     ]);
   });
 
+  it('pulls the Things to know list out, including current-law lines', () => {
+    const r = parseSummaryDisplay(
+      'Body.\n\nThings to know:\n- Current law (HRS §321-11): The department may inspect food establishments.\n- Sunset: The law expires on a set date.',
+    );
+    expect(r.paragraphs).toHaveLength(1);
+    expect(r.terms).toEqual([
+      { term: 'Current law (HRS §321-11)', definition: 'The department may inspect food establishments.' },
+      { term: 'Sunset', definition: 'The law expires on a set date.' },
+    ]);
+  });
+
   it('accepts a bold "Key terms" heading and bullet styles', () => {
     const r = parseSummaryDisplay('Body.\n**Key terms:**\n* A: one.\n• B: two.');
     expect(r.terms.map((t) => t.term)).toEqual(['A', 'B']);
@@ -83,6 +94,12 @@ describe('trimTruncatedSummary', () => {
     const { trimTruncatedSummary } = await import('@/lib/ai/summary-display');
     expect(trimTruncatedSummary('Body.\n\nKey terms:\n- B: Not fini')).toBe('Body.');
     expect(trimTruncatedSummary('Body.\n\nKey te')).toBe('Body.');
+  });
+
+  it('handles the Things to know heading the same way', async () => {
+    const { trimTruncatedSummary } = await import('@/lib/ai/summary-display');
+    expect(trimTruncatedSummary('Body.\n\nThings to know:\n- A: Done.\n- B: Not fini')).toBe('Body.\n\nThings to know:\n- A: Done.');
+    expect(trimTruncatedSummary('Body.\n\nThings to')).toBe('Body.');
   });
 
   it('returns null when the summary body itself was cut off', async () => {

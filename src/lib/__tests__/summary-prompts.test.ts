@@ -423,19 +423,29 @@ describe('isVersionSummaryOutdated', () => {
   });
 });
 
-describe('document prompt v3 output', () => {
-  it('asks for a multi-change headline, bold key phrases, and key terms', () => {
+describe('document prompt output', () => {
+  it('asks for a multi-change headline, bold key phrases, and things to know', () => {
     expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/1–3 most significant\s+changes/);
     expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/\*\*like this\*\*/);
-    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Key terms:/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Things to know:/);
+    expect(DOCUMENT_SYSTEM_PROMPT).not.toMatch(/Key terms/);
   });
 });
 
-describe('document prompt key terms limits', () => {
-  it('caps key terms at 3 short sentences ending with a period', () => {
-    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/0–3 lines/);
-    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/at most 15 words, ending with a period/);
-    // Guards against a dropped comma silently joining two prompt lines.
-    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Include only names and concepts that appear/);
+describe('document prompt things-to-know rules', () => {
+  it('caps the list at 4 short sentences ending with a period', () => {
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/0–4 lines/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/at most 20 words ending with a period/);
+  });
+
+  it('prefers legal jargon and skips self-explanatory agency names', () => {
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/sunset/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/DO NOT explain a department, agency, office, board, or committee/);
+  });
+
+  it('grounds current-law lines in the text, never memory', () => {
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Current law \(HRS §<chapter>-<section>\)/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Never describe what a statute says from memory/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/never treat unbracketed wording of an amended/);
   });
 });

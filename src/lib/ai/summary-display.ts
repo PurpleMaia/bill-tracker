@@ -2,7 +2,8 @@ import { isVersionSummaryOutdated } from '@/lib/ai/prompt-versions';
 
 /**
  * Turns a stored AI summary into display parts. Pure, and deliberately tiny:
- * the only markup honored is **bold**, plus a trailing "Key terms:" list. No
+ * the only markup honored is **bold**, plus a trailing "Things to know:" list
+ * (called "Key terms:" before prompt v4 — both are accepted). No
  * HTML is ever produced from model output, so nothing it writes can inject
  * markup — components render the segments as plain text.
  */
@@ -24,8 +25,8 @@ export interface SummaryDisplay {
   terms: SummaryTerm[];
 }
 
-// A "Key terms:" heading on its own line, optionally bolded.
-const TERMS_HEADING = /^\s*\**\s*key terms\s*:?\s*\**\s*:?\s*$/im;
+// A "Things to know:" (or pre-v4 "Key terms:") heading on its own line, optionally bolded.
+const TERMS_HEADING = /^\s*\**\s*(?:things to know|key terms)\s*:?\s*\**\s*:?\s*$/im;
 const BULLET = /^\s*(?:[-*•]|\d+[.)])\s+/;
 
 function toSegments(paragraph: string): SummarySegment[] {
@@ -70,7 +71,7 @@ export function parseSummaryDisplay(text: string): SummaryDisplay {
   return { paragraphs, terms };
 }
 
-/** The summary as plain text (bold markers and key terms removed). */
+/** The summary as plain text (bold markers and "Things to know" removed). */
 export function summaryPlainText(text: string): string {
   return parseSummaryDisplay(text)
     .paragraphs.map((p) => p.map((s) => s.text).join(''))
@@ -99,7 +100,7 @@ export function summaryLooksTruncated(text: string): boolean {
 
 /**
  * Repairs a summary the model was cut off writing. An unfinished trailing key
- * term (or a half-written "Key terms" heading) is dropped; the rest is kept.
+ * term (or a half-written "Things to know" heading) is dropped; the rest is kept.
  * Returns null when the summary body itself was cut off — that is not worth
  * saving, and the caller should report a failure so it can be retried.
  */
@@ -118,14 +119,15 @@ export function trimTruncatedSummary(text: string): string | null {
       .filter(Boolean);
     termLines.pop(); // the unfinished one
     const complete = termLines.filter((l) => BULLET.test(l) && endsComplete(l));
-    return complete.length > 0 ? `${body}\n\nKey terms:\n${complete.join('\n')}` : body;
+    return complete.length > 0 ? `${body}\n\n${heading[0].trim()}\n${complete.join('\n')}` : body;
   }
 
-  // No full heading: the cut may have landed inside "Key terms:" itself.
+  // No full heading: the cut may have landed inside the heading itself.
   const paragraphs = trimmed.split(/\n\s*\n/);
   const tail = (paragraphs.pop() ?? '').replace(/\*/g, '').trim().toLowerCase();
   const rest = paragraphs.join('\n\n').trim();
-  if (tail && 'key terms:'.startsWith(tail) && rest && !summaryLooksTruncated(rest)) return rest;
+  const partialHeading = tail && ['things to know:', 'key terms:'].some((h) => h.startsWith(tail));
+  if (partialHeading && rest && !summaryLooksTruncated(rest)) return rest;
   return null;
 }
 

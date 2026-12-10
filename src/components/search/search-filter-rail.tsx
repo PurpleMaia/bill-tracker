@@ -192,22 +192,6 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
         )}
       </fieldset>
 
-      {/* Hidden for viewers who turned AI off: they never see summaries. */}
-      {aiCanView && (
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-sm font-medium">Plain-language summary</legend>
-          <label htmlFor="filter-ai-summarized" className="flex cursor-pointer items-start gap-2">
-            <Checkbox
-              id="filter-ai-summarized"
-              className="mt-0.5 shrink-0"
-              checked={filters.aiSummarized}
-              onCheckedChange={(checked) => onChange({ ...filters, aiSummarized: checked === true })}
-            />
-            <span className="text-sm leading-tight">Only bills with an AI summary</span>
-          </label>
-        </fieldset>
-      )}
-
       <fieldset className="space-y-2">
         <LegendWithReset
           label="Stage"
@@ -293,6 +277,22 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
           Bills referred to any of these committees.
         </p>
       </fieldset>
+
+      {/* Hidden for viewers who turned AI off: they never see summaries. */}
+      {aiCanView && (
+        <fieldset className="space-y-2" aria-label="Explored bills">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="filter-ai-summarized"
+              checked={filters.aiSummarized}
+              onCheckedChange={(checked) => onChange({ ...filters, aiSummarized: checked === true })}
+            />
+            <Label htmlFor="filter-ai-summarized" className="cursor-pointer text-sm font-normal">
+              Explored by the community
+            </Label>
+          </div>
+        </fieldset>
+      )}
     </div>
   );
 }
