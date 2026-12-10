@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Building2, CircleHelp, FileSpreadsheet, LogOut, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus } from 'lucide-react';
+import { BarChart3, Building2, CircleHelp, FileSpreadsheet, Loader2, LogOut, MailPlus, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus, X } from 'lucide-react';
 import { FEEDBACK_FORM_URL } from '@/lib/core/feedback';
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useState, useCallback } from 'react';
@@ -30,6 +30,7 @@ import { isProfileIncomplete } from '@/lib/auth/profile';
 import { isSysadmin } from '@/lib/auth/permissions';
 import type { User } from '@/types/user';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { usePendingInvites } from '@/hooks/use-pending-invites';
 
 export function UserMenu() {
   //gets user info and logout function from context
@@ -42,6 +43,9 @@ export function UserMenu() {
   const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
   const [orgTab, setOrgTab] = useState<OrganizationTab | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  // Org invites waiting for this account (from the email link, or not).
+  const { invites, busyToken, join, decline } = usePendingInvites();
+  const hasInvites = invites.length > 0;
 
   // Defer dialog opens so the dropdown fully closes first
   const openSettings = useCallback((tab: SettingsTab) => {
@@ -86,7 +90,13 @@ export function UserMenu() {
       <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
         <DropdownMenuTrigger asChild>
           <Button
-            aria-label={profileIncomplete ? 'Account menu — profile incomplete' : 'Account menu'}
+            aria-label={
+              hasInvites
+                ? `Account menu — ${invites.length} organization invite${invites.length === 1 ? '' : 's'}`
+                : profileIncomplete
+                  ? 'Account menu — profile incomplete'
+                  : 'Account menu'
+            }
             className="relative h-8 w-8 rounded-full bg-secondary text-primary transition-shadow hover:bg-secondary hover:ring-2 hover:ring-primary/30 focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Avatar className="h-8 w-8 border border-slate-300">
@@ -94,7 +104,13 @@ export function UserMenu() {
             </Avatar>
             {/* Accounts created before names were collected: nudge them to
                 fill in their profile via Edit Profile. */}
-            {profileIncomplete && (
+            {/* An org invite outranks the profile nudge: it's the one that needs an answer. */}
+            {hasInvites ? (
+              <span
+                aria-hidden
+                className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-white"
+              />
+            ) : profileIncomplete && (
               <span
                 aria-hidden
                 className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-yellow-400 ring-2 ring-white"
@@ -118,6 +134,52 @@ export function UserMenu() {
             </div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+
+          {/* Org invites waiting for an answer — Join reloads into that org's board. */}
+          {hasInvites && (
+            <>
+              <DropdownMenuLabel className="text-xs text-muted-foreground">
+                Invitations
+              </DropdownMenuLabel>
+              {invites.map((invite) => {
+                const busy = busyToken === invite.token;
+                return (
+                  <div key={invite.token}>
+                    <DropdownMenuItem
+                      disabled={busyToken !== null}
+                      onSelect={(e) => {
+                        e.preventDefault();
+                        void join(invite);
+                      }}
+                      className="cursor-pointer items-start"
+                    >
+                      {busy ? (
+                        <Loader2 className="mr-2 mt-0.5 h-4 w-4 animate-spin" />
+                      ) : (
+                        <MailPlus className="mr-2 mt-0.5 h-4 w-4 text-primary" />
+                      )}
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate font-medium">Join {invite.orgName}</span>
+                        <span className="truncate text-xs text-muted-foreground">Invited by {invite.invitedBy}</span>
+                      </span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={busyToken !== null}
+                      onSelect={(e) => {
+                        e.preventDefault();
+                        void decline(invite);
+                      }}
+                      className="cursor-pointer pl-8 text-xs text-muted-foreground"
+                    >
+                      <X className="mr-1.5 h-3 w-3" />
+                      Decline
+                    </DropdownMenuItem>
+                  </div>
+                );
+              })}
+              <DropdownMenuSeparator />
+            </>
+          )}
 
           {/* Org switcher — only when there is something to switch between */}
           {memberships.length > 1 && (

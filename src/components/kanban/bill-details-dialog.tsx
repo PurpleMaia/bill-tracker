@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTrack } from '@/hooks/use-track';
 import { sectionForPath } from '@/lib/analytics/paths';
-import { billActionHref } from '@/lib/bills/bill-dialog-url';
+import { billActionHref, withBillParam } from '@/lib/bills/bill-dialog-url';
 import type { Bill, BillStatus, BillDetails, StatusUpdate } from '@/types/legislation';
 import {
   Dialog,
@@ -20,6 +20,9 @@ import { FADE_IN } from '@/lib/core/motion';
 import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
+import { CompanionNote, spacedBillNumber } from './companion-chip';
+import { hasLiveCompanion } from '@/lib/bills/companions';
+import { stageLabel } from '@/lib/bills/stage-labels';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMemo, useState } from 'react';
 import RefreshStatusesButton from '../scraper/scrape-updates-button';
@@ -58,6 +61,7 @@ import type { BillStatus as DBBillStatus } from '@/db/types';
 import type { BoardMode } from '@/lib/bills/board-display';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 export interface BillDetailsDialogProps {
   billID: string | null;
@@ -161,6 +165,10 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   // extends Bill) so a search result still renders instead of returning null.
   const contextBill = useMemo(() => bills.find(b => b.id === shownId), [bills, shownId]);
   const bill = contextBill ?? billDetails;
+  const openCompanion = () => {
+    const id = bill?.companion?.id;
+    if (id) router.push(withBillParam(window.location.search, id));
+  };
 
   useEffect(() => {
     if (isOpen && billID) {
@@ -435,7 +443,9 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   {bill.bill_number}
                 </DialogTitle>
                 <SessionYearChip year={bill.year} />
-                {bill.dead && (
+                {/* Dead but its companion lives on: no "Failed" badge; the briefing's
+                    yellow box explains the companion instead. */}
+                {bill.dead && !hasLiveCompanion(bill) && (
                   <Badge variant="destructive" className="text-xs h-5 text-white">Failed</Badge>
                 )}
                 {/* Badge is a DIRECT flex child, with the term trigger inside it —
@@ -467,7 +477,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
             {/* Source link — in line with the title, desktop only */}
             {billDetails?.bill_url && (
               <a
-                href={billDetails.bill_url}
+                href={toPublicCapitolUrl(billDetails.bill_url)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hidden sm:inline-flex align-middle pt-4 text-sm shrink-0 items-center gap-1.5 text-primary hover:text-primary/80 hover:underline whitespace-nowrap"
@@ -668,6 +678,26 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     today={today}
                     dead={bill.dead}
                     deadExplanation={deadExplanation}
+                    companionInfo={
+                      hasLiveCompanion(bill) && bill.companion
+                        ? {
+                            heading: 'Its companion is still active',
+                            body: (
+                              <div className="space-y-2">
+                                <p className="text-xs text-foreground/90">
+                                  {bill.bill_number} stopped, but its companion{' '}
+                                  <span className="font-semibold">{spacedBillNumber(bill.companion.bill_number)}</span>{' '}
+                                  {bill.companion.enacted
+                                    ? 'became law'
+                                    : <>is still moving{bill.companion.status ? <> (now: {stageLabel(bill.companion.status)})</> : null}</>}
+                                  . Follow it to keep up with this proposal.
+                                </p>
+                                <CompanionNote companion={bill.companion} onOpenCompanion={openCompanion} />
+                              </div>
+                            ),
+                          }
+                        : null
+                    }
                     compact={isPreview}
                     description={<BillDescription key={bill.id} text={billDetails?.description || bill.description} />}
                     onNextStep={(action) => {
@@ -676,6 +706,16 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       else if (action === 'contact') goTo('contact');
                     }}
                   />
+
+                  {/* Both twins failed: still name the companion. */}
+                  {bill.dead && bill.companion?.dead && (
+                    <div className="space-y-2">
+                      <p className="text-sm leading-relaxed">
+                        Its companion, <span className="font-semibold">{spacedBillNumber(bill.companion.bill_number)}</span>, also stopped.
+                      </p>
+                      <CompanionNote companion={bill.companion} onOpenCompanion={openCompanion} />
+                    </div>
+                  )}
 
                   {/* Bill details */}
                   <div className="space-y-4">

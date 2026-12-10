@@ -24,7 +24,10 @@ import { Sparkles, X, Check, Users, PenLine, UserPlus, Hourglass, AlarmClock, Hi
 import { useRouter } from 'next/navigation';
 import { useContacts } from '@/hooks/use-contacts';
 import { CONTACT_STAGE_ACTIONS, coversCurrentStage, getContactStage } from '@/lib/legislators/contact-stage';
-import { billActionHref, stripBillParam } from '@/lib/bills/bill-dialog-url';
+import { contactedByNames, teamTestimonyChip } from '@/lib/bills/team-activity';
+import { billActionHref, stripBillParam, withBillParam } from '@/lib/bills/bill-dialog-url';
+import { hasLiveCompanion } from '@/lib/bills/companions';
+import { CompanionChip } from './companion-chip';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { isPastSessionYear } from '@/lib/bills/session-years';
 import { Button } from '@/components/ui/button';
@@ -115,10 +118,16 @@ interface KanbanCardProps extends React.HTMLAttributes<HTMLDivElement> {
   orgTestimonyState?: 'submitted' | undefined;
   isTracked?: boolean;
   onTrackForSelf?: (bill: Bill) => void | Promise<void>;
+  /** Own boards only: track this dead bill's live companion. */
+  onTrackCompanion?: (bill: Bill) => Promise<void>;
+  /** The companion is already on this board (hides the Track button). */
+  companionOnBoard?: boolean;
+  /** Embed: the companion chip links out (to this URL) instead of opening in-app. */
+  companionHref?: (billId: string) => string;
 }
 
 const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
-    ({ bill, isDragging, onCardClick, onUnadopt, showUnadoptButton = false, isHighlighted = false, boardMode = 'own', orgTestimonyState, isTracked = false, onTrackForSelf, className, style, ...props }, ref) => {
+    ({ bill, isDragging, onCardClick, onUnadopt, showUnadoptButton = false, isHighlighted = false, boardMode = 'own', orgTestimonyState, isTracked = false, onTrackForSelf, onTrackCompanion, companionOnBoard = false, companionHref, className, style, ...props }, ref) => {
 
     // `props` carries @hello-pangea/dnd's dragHandleProps (onClick/onKeyDown/…)
     // when the card is wrapped in a <Draggable>. We pull the two handlers we also
@@ -143,13 +152,19 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const [isProcessing, setIsProcessing] = useState(false);
     const [isTracking, setIsTracking] = useState(false);
     const [showTrackDialog, setShowTrackDialog] = useState(false);
-    const { acceptLLMChange, rejectLLMChange, testimonyStatuses, showArchived } = useBills();
+    const { acceptLLMChange, rejectLLMChange, testimonyStatuses, teamTestimony, showArchived } = useBills();
     const { user, activeTenant } = useAuth();
     const committeeNames = useCommitteeNames();
     const router = useRouter();
     const contacts = useContacts();
     const [navigatingTo, setNavigatingTo] = useState<'testimony' | 'contact' | null>(null);
     const vis = cardVisibility(boardMode, { signedIn: !!user });
+    // A dead bill whose companion is still alive reads as "moving", not "Failed".
+    const movingOn = hasLiveCompanion(bill);
+    const showAsFailed = bill.dead && !movingOn;
+    const openCompanion = () => {
+      if (bill.companion) router.push(withBillParam(window.location.search, bill.companion.id));
+    };
 
     const canSeeTracking = activeTenant?.orgRole === 'admin';
     const trackedBy = bill.tracked_by ?? [];
@@ -325,6 +340,21 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const contactCovered =
       !!contactStage && coversCurrentStage(billContacts, contactStage, bill.latest_update?.date);
     const contactCta = !!contactStage && contacts.items !== null && !contactCovered;
+    // Who logged the contacts that cover this stage (same rule as the chip).
+    const contactedBy =
+      contactCovered && contactStage
+        ? contactedByNames(
+            billContacts.filter((c) => coversCurrentStage([c], contactStage, bill.latest_update?.date)),
+          )
+        : '';
+    // Teammates' testimony (your own board, in an org): who submitted or is drafting.
+    const teamChip = vis.showTestimonyAlert ? teamTestimonyChip(teamTestimony[bill.id]) : null;
+    const testifiedTitle =
+      boardMode === 'active-boards'
+        ? 'Someone in this organization submitted testimony for this bill'
+        : teamChip?.kind === 'submitted'
+          ? `You submitted testimony for this bill. Teammates: ${teamChip.tooltip}`
+          : 'You submitted testimony for this bill';
     const goTo = (e: React.MouseEvent, action: 'testimony' | 'contact') => {
       e.stopPropagation();
       if (navigatingTo) return;
@@ -345,7 +375,9 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 // Red wash as a gradient layer over the opaque card white — a
                 // translucent bg-destructive/5 would replace bg-card and blend
                 // with the olive column behind, reading yellow.
-                bill.dead && "[background-image:linear-gradient(hsl(var(--destructive)/0.05),hsl(var(--destructive)/0.05))] border-destructive/20",
+                showAsFailed && "[background-image:linear-gradient(hsl(var(--destructive)/0.05),hsl(var(--destructive)/0.05))] border-destructive/20",
+                // Dead, but its companion lives on: a yellow wash instead of the red one.
+                movingOn && "[background-image:linear-gradient(hsl(var(--ochre-soft)),hsl(var(--ochre-soft)))] border-ochre/40",
                 // Keyboard-only focus ring: :focus-visible stays false for mouse
                 // clicks, so selecting a card with the mouse draws no border.
                 "outline-none focus-visible:ring-2 has-[:focus-visible]:ring-2 ring-ring ring-offset-2",
@@ -428,7 +460,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
             >
                 {/* Bill number + year + X remove button */}
                 <div className="flex items-center gap-1.5">
-                  <div className={cn("flex items-center gap-1.5 min-w-0", bill.dead && deadDim)}>
+                  <div className={cn("flex items-center gap-1.5 min-w-0", showAsFailed && deadDim)}>
                     {/* Docket head: the bill number as the record writes it, in a
                         soft ʻulu pill so it reads as a label, not a headline. */}
                     <span className="docket rounded-full bg-ulu-100 px-2 py-[3px] text-ulu">
@@ -442,7 +474,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                   </div>
                   {/* Failed cards: always visible (phones have no hover) and
                       outside the grayed content so it isn't dimmed. */}
-                  {bill.dead && (canRemoveFromBoard || canUntrack) && (
+                  {showAsFailed && (canRemoveFromBoard || canUntrack) && (
                     <div className="ml-auto flex items-center shrink-0">
                       {canRemoveFromBoard && (
                         <RemoveFromBoardDialog bill={bill} trigger={failedCornerX(`Remove ${bill.bill_number} from the board`, 'Remove from board')} />
@@ -453,7 +485,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                   {/* Hover-revealed on desktop, but also shown while a button inside has
                       keyboard focus (so focus never lands on an invisible control) and
                       always on touch screens, which have no hover. */}
-                  {!bill.dead && (canAssign || canUntrack || canRemoveFromBoard) && (
+                  {!showAsFailed && (canAssign || canUntrack || canRemoveFromBoard) && (
                     <div className="ml-auto flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
                       {canUntrack && (
                         <Button
@@ -505,7 +537,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                   )}
                 </div>
 
-                <div className={bill.dead ? cn("flex flex-col", deadDim) : "contents"}>
+                <div className={showAsFailed ? cn("flex flex-col", deadDim) : "contents"}>
                 {/* Headline — curated nickname or cleaned-up official title */}
                 {headline && (
                   <p className="mt-2.5 line-clamp-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em]" title={headline}>
@@ -550,7 +582,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 {/* Tags sit below the reading content: the docket head and
                     title lead the card. On another org's board the bill carries
                     that org's tags, shown to everyone but editable by no one. */}
-                <div className={cn("mt-2 min-w-0", bill.dead && deadDim)}>
+                <div className={cn("mt-2 min-w-0", showAsFailed && deadDim)}>
                   <CardTagSelector billId={bill.id} billTags={bill.tags} readOnly={boardMode === 'active-boards'} />
                 </div>
 
@@ -559,7 +591,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     progress chips when there's testimony state.
                     Bottom-right: deadline countdown, superseded by Failed. */}
                 <div className="flex items-center flex-wrap gap-1.5 mt-2.5">
-                  <div className={bill.dead ? cn("flex items-center flex-wrap gap-1.5 min-w-0", deadDim) : "contents"}>
+                  <div className={showAsFailed ? cn("flex items-center flex-wrap gap-1.5 min-w-0", deadDim) : "contents"}>
                     {/* Committee is the bill's identity, so it always shows;
                         progress stamps sit beside it. Hover/focus tooltip only —
                         a tap falls through to the card. */}
@@ -571,7 +603,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       </ChipTooltip>
                     )}
                     {testimonyState === 'submitted' && (
-                      <ChipTooltip content="You submitted testimony for this bill">
+                      <ChipTooltip content={testifiedTitle}>
                         <span className={cn(STAMP, "border-transparent bg-kalo-100 text-kalo")}>
                           <Check className="h-2.5 w-2.5" />
                           Testified
@@ -583,6 +615,21 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                         <span className={cn(STAMP, "border-transparent bg-ulu-100 text-ulu")}>
                           <PenLine className="h-2.5 w-2.5" />
                           Draft
+                        </span>
+                      </ChipTooltip>
+                    )}
+                    {teamChip && testimonyState !== 'submitted' && (
+                      <ChipTooltip content={teamChip.tooltip}>
+                        <span
+                          className={cn(
+                            STAMP,
+                            teamChip.kind === 'submitted'
+                              ? 'border-primary/30 bg-primary/10 text-primary'
+                              : 'border-border bg-secondary text-secondary-foreground',
+                          )}
+                        >
+                          <Users className="h-2.5 w-2.5" />
+                          {teamChip.label}
                         </span>
                       </ChipTooltip>
                     )}
@@ -608,7 +655,9 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       </ChipTooltip>
                     )}
                     {contactCovered && contactStage && (
-                      <ChipTooltip content={`Your team logged a contact for this stage (${CONTACT_STAGE_ACTIONS[contactStage].toLowerCase()})`}>
+                      <ChipTooltip
+                        content={`${contactedBy ? `Contacted by ${contactedBy}` : 'Your team logged a contact'} for this stage (${CONTACT_STAGE_ACTIONS[contactStage].toLowerCase()})`}
+                      >
                         <span className={cn(STAMP, "border-transparent bg-kalo-100 text-kalo")}>
                           <Check className="h-2.5 w-2.5" />
                           Contacted
@@ -631,8 +680,19 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       bill dies. Waiting-stage bills get the committee-chair
                       framing in the tooltip; later stages a neutral one. */}
                   <div className="flex items-center gap-2 ml-auto">
-                    {bill.dead ? (
+                    {movingOn ? (
+                      <CompanionChip
+                        bill={bill}
+                        linkOutHref={companionHref && bill.companion ? companionHref(bill.companion.id) : undefined}
+                        onOpenCompanion={openCompanion}
+                        onShowWhy={() => onCardClick(bill)}
+                        onTrack={onTrackCompanion && !companionOnBoard ? () => onTrackCompanion(bill) : undefined}
+                      />
+                    ) : showAsFailed ? (
                       <FailedWhyPill
+                        companion={bill.companion}
+                        onOpenCompanion={openCompanion}
+                        companionHref={companionHref && bill.companion ? companionHref(bill.companion.id) : undefined}
                         billNumber={bill.bill_number}
                         year={bill.year}
                         billStatus={bill.current_bill_status}
@@ -688,7 +748,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 </div>
             </div>
 
-            <div className={bill.dead ? cn("flex flex-col", deadDim) : "contents"}>
+            <div className={showAsFailed ? cn("flex flex-col", deadDim) : "contents"}>
             {/* Call-to-action strip: what this bill needs from you now. */}
             {(testimonyCta || contactCta) && (
               <div className={cn('grid gap-1.5 px-3 pb-3 pt-2 border-t border-border', testimonyCta && contactCta ? 'grid-cols-2' : 'grid-cols-1')}>
@@ -852,6 +912,11 @@ const arePropsEqual = (prevProps: KanbanCardProps, nextProps: KanbanCardProps): 
   // would never appear.
   if (prevProps.isTracked !== nextProps.isTracked) return false;
   if (prevProps.onTrackForSelf !== nextProps.onTrackForSelf) return false;
+  // Companion chip inputs: the board's bill set changes when the companion is
+  // tracked, flipping companionOnBoard (hides the Track button).
+  if (prevProps.companionOnBoard !== nextProps.companionOnBoard) return false;
+  if (prevProps.onTrackCompanion !== nextProps.onTrackCompanion) return false;
+  if (prevProps.companionHref !== nextProps.companionHref) return false;
 
   const prev = prevProps.bill;
   const next = nextProps.bill;
@@ -863,6 +928,12 @@ const arePropsEqual = (prevProps: KanbanCardProps, nextProps: KanbanCardProps): 
   if (prev.description !== next.description) return false;
   if (prev.current_bill_status !== next.current_bill_status) return false;
   if (prev.dead !== next.dead) return false;
+  if (
+    prev.companion?.id !== next.companion?.id ||
+    prev.companion?.status !== next.companion?.status ||
+    prev.companion?.dead !== next.companion?.dead ||
+    prev.companion?.enacted !== next.companion?.enacted
+  ) return false;
   if (prev.committee_assignment !== next.committee_assignment) return false;
   if (prev.llm_suggested !== next.llm_suggested) return false;
   if (prev.llm_processing !== next.llm_processing) return false;

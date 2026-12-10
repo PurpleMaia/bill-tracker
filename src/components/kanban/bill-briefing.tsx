@@ -21,6 +21,7 @@ import type { DeadBillExplanation } from '@/lib/bills/dead-bill-explanation';
 import { getColumnPhaseBg } from '@/lib/bills/kanban-columns';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 import { groupConfereesByRole, type ParsedConferee } from '@/lib/testimony/conferees';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 const STEP_ICON = { testimony: PenLine, diff: GitCompare, reports: ScrollText, contact: Phone } as const;
 
@@ -37,6 +38,7 @@ export function BillBriefing({
   onNextStep,
   compact = false,
   description,
+  companionInfo,
 }: {
   bill: BillDetails;
   today: string;
@@ -52,6 +54,11 @@ export function BillBriefing({
   compact?: boolean;
   /** "What this bill does" — the lead of the card. */
   description?: ReactNode;
+  /**
+   * A dead bill whose companion lives on: shown in a yellow box in place of the
+   * "Bill failed" reason (the proposal didn't fail, it moved to the other chamber).
+   */
+  companionInfo?: { heading: string; body: ReactNode } | null;
 }) {
   const facts = useMemo(() => deriveBriefingFacts(bill, today), [bill, today]);
   const committeeNames = useCommitteeNames();
@@ -84,7 +91,8 @@ export function BillBriefing({
           data-bill-tour="standing"
           className={cn(
             'rounded-md border p-2.5',
-            dead && 'border-red-300 bg-red-50',
+            dead && !companionInfo && 'border-red-300 bg-red-50',
+            dead && companionInfo && 'border-ochre/40 bg-ochre-soft',
             enacted && cn('border-green-700/30', getColumnPhaseBg(bill.current_bill_status)),
           )}
         >
@@ -94,13 +102,15 @@ export function BillBriefing({
             <h4
               className={cn(
                 'mb-1 text-xs font-semibold uppercase tracking-wide',
-                dead ? 'text-red-700' : 'text-green-800',
+                companionInfo ? 'text-ochre' : dead ? 'text-red-700' : 'text-green-800',
               )}
             >
-              {dead ? (deadExplanation?.heading === 'Where did this bill end up?' ? 'Where it ended' : 'Bill failed') : 'Signed into law'}
+              {companionInfo ? companionInfo.heading : dead ? (deadExplanation?.heading === 'Where did this bill end up?' ? 'Where it ended' : 'Bill failed') : 'Signed into law'}
             </h4>
           )}
-          {dead ? (
+          {companionInfo ? (
+            companionInfo.body
+          ) : dead ? (
             <div className="space-y-1.5">
               <p className="text-xs text-red-600">
                 {deadExplanation?.summary ?? 'This bill is no longer moving.'}
@@ -251,7 +261,7 @@ export function BillBriefing({
                   {facts.latestVersionHtml ? (
                     /* The label is a link here, so the link keeps the tap and a
                        sibling ⓘ carries the definition — never a button in an <a>. */
-                    <a href={facts.latestVersionHtml} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{facts.latestVersionLabel}<NewTabHint /></a>
+                    <a href={toPublicCapitolUrl(facts.latestVersionHtml)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{facts.latestVersionLabel}<NewTabHint /></a>
                   ) : (
                     facts.latestVersionLabel
                   )}
@@ -276,7 +286,7 @@ export function BillBriefing({
               {facts.latestReport ? (
                 <>
                   {facts.latestReport.href ? (
-                    <a href={facts.latestReport.href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                    <a href={toPublicCapitolUrl(facts.latestReport.href)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                       {facts.latestReport.code}
                       <NewTabHint />
                     </a>

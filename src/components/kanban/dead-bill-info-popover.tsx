@@ -12,6 +12,9 @@ import type { StatusUpdate } from '@/lib/bills/dead-bill';
 import { cn, todayHawaii } from '@/lib/core/utils';
 import { deadlinesForYear, SESSION_DEADLINES } from '@/lib/testimony/session-deadlines';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { CompanionNote, spacedBillNumber } from './companion-chip';
+import type { BillCompanion } from '@/types/legislation';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 interface DeadBillInfoPopoverProps {
   billNumber: string;
@@ -25,6 +28,12 @@ interface DeadBillInfoPopoverProps {
   billUrl: string;
   /** Optional "Remove from board" action rendered in the body, under the revival note. */
   removeSlot?: React.ReactNode;
+  /** The bill's companion when it failed too (a live one gets the yellow pill instead). */
+  companion?: BillCompanion | null;
+  /** In-app: open the companion's details. */
+  onOpenCompanion?: () => void;
+  /** Embed: link out to the companion instead. */
+  companionHref?: string;
   children: React.ReactNode;
 }
 
@@ -37,6 +46,9 @@ export function DeadBillInfoPopover({
   statusUpdates,
   billUrl,
   removeSlot,
+  companion,
+  onOpenCompanion,
+  companionHref,
   children,
 }: DeadBillInfoPopoverProps) {
   // Full status updates for detailed analysis; fall back to the latest update only.
@@ -101,6 +113,16 @@ export function DeadBillInfoPopover({
             </p>
           )}
 
+          {/* Both twins failed: name the companion so it isn't a dead end. */}
+          {companion?.dead && (
+            <>
+              <p className="text-sm text-foreground leading-relaxed">
+                Its companion, <span className="font-semibold">{spacedBillNumber(companion.bill_number)}</span>, also stopped.
+              </p>
+              <CompanionNote companion={companion} onOpenCompanion={onOpenCompanion} linkOutHref={companionHref} />
+            </>
+          )}
+
           {/* Remove from board action */}
           {removeSlot && <div className="pt-1">{removeSlot}</div>}
         </div>
@@ -110,7 +132,7 @@ export function DeadBillInfoPopover({
           <span className="text-xs text-muted-foreground">Source: capitol.hawaii.gov</span>
           {billUrl ? (
             <a
-              href={billUrl}
+              href={toPublicCapitolUrl(billUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 hover:underline"

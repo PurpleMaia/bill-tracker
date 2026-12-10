@@ -21,6 +21,8 @@ import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { parseCommitteeCodes } from '@/lib/testimony/committees';
 import { filterBills } from '@/lib/bills/bill-filters';
 import { getNextDeadline } from '@/lib/bills/dead-bill';
+import { hasLiveCompanion } from '@/lib/bills/companions';
+import { CompanionChip } from './companion-chip';
 import type { SessionDeadlines, DeadlineEntry } from '@/lib/bills/dead-bill';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
@@ -220,7 +222,11 @@ export function KanbanSpreadsheet() {
                 // Row tint precedence: failed (red) > deadline soon (yellow) > tag color.
                 // A failed or urgent bill gets a full-row status tint that overrides
                 // its tag tint, so the state reads at a glance across the whole row.
-                const tintColor = bill.dead
+                // A dead bill whose companion is still moving isn't shown as failed.
+                const movingOn = hasLiveCompanion(bill);
+                const tintColor = movingOn
+                  ? '#8A6228' // ochre — failed, but its companion lives on
+                  : bill.dead
                   ? '#ef4444' // red-500 — failed
                   : isUrgent
                     ? '#eab308' // yellow-500 — deadline soon
@@ -302,7 +308,7 @@ export function KanbanSpreadsheet() {
                       >
                         <div className="flex items-center gap-2">
                           {bill.bill_number}
-                          {bill.dead && (
+                          {bill.dead && !movingOn && (
                             <Badge variant="destructive" className="text-xs h-5 px-2 text-white rounded-full shrink-0">
                               Failed
                             </Badge>
@@ -319,6 +325,15 @@ export function KanbanSpreadsheet() {
                         >
                           {formatBillStatusName(bill.current_bill_status)}
                         </Term>
+                        {movingOn && (
+                          <div className="mt-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                            <CompanionChip
+                              bill={bill}
+                              onOpenCompanion={() => bill.companion && openBillDetails(bill.companion.id)}
+                              onShowWhy={() => openBillDetails(bill.id)}
+                            />
+                          </div>
+                        )}
                       </TableCell>
 
                       {/* Next Deadline — placed right after Current Status */}

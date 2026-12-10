@@ -71,3 +71,11 @@ export interface PublicOrg {
 export interface MyOrg extends PublicOrg {
   publicBoard: boolean;
 }
+
+/** An org invite waiting for the signed-in user (shown in the account menu). */
+export interface PendingInvite {
+  token: string;
+  tenantId: string;
+  orgName: string;
+  invitedBy: string;
+}

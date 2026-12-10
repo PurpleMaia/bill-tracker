@@ -61,6 +61,7 @@ export interface Bills {
   bill_title: string | null;
   bill_url: string;
   committee_assignment: string | null;
+  companions: Json | null;
   created_at: Generated<Timestamp | null>;
   current_committee: string[] | null;
   current_status_string: string;

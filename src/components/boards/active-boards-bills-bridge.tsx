@@ -69,6 +69,7 @@ export function BoardBillsBridge({
 
     // Testimony progress (current user)
     testimonyStatuses: {},
+    teamTestimony: {},
     refreshTestimonyStatuses: asyncNoop,
   };
 

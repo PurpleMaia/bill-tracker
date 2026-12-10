@@ -17,7 +17,8 @@ interface TestimonyExportStepProps {
   form: TestimonyHeaderValue;
   contentJson: unknown;
   onBack: () => void;
-  onNext: () => void;
+  /** Omitted for a read-only teammate testimony: there is no submit step to go to. */
+  onNext?: () => void;
 }
 
 export function TestimonyExportStep({ bill, form, contentJson, onBack, onNext }: TestimonyExportStepProps) {
@@ -107,10 +108,12 @@ export function TestimonyExportStep({ bill, form, contentJson, onBack, onNext }:
           <ArrowLeft className="mr-1.5 h-4 w-4" />
           Back: Write
         </Button>
-        <Button onClick={onNext}>
-          Next: How to submit
-          <ArrowRight className="ml-1.5 h-4 w-4" />
-        </Button>
+        {onNext && (
+          <Button onClick={onNext}>
+            Next: How to submit
+            <ArrowRight className="ml-1.5 h-4 w-4" />
+          </Button>
+        )}
       </div>
     </div>
   );
