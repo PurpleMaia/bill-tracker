@@ -32,10 +32,10 @@ import type {
   TeamTestimonyStatus,
 } from '@/types/testimony';
 
-const POSITIONS: TestimonyPosition[] = ['support', 'oppose', 'comments'];
+const POSITIONS: TestimonyPosition[] = ['support', 'oppose', 'support_with_amendments'];
 
 function normalizePosition(value: string): TestimonyPosition {
-  return (POSITIONS as string[]).includes(value) ? (value as TestimonyPosition) : 'comments';
+  return (POSITIONS as string[]).includes(value) ? (value as TestimonyPosition) : 'support';
 }
 
 // ---- Encryption at rest: every testimony body is stored encrypted, drafts
@@ -232,7 +232,7 @@ export async function createTestimonyForCurrentRound(
         committee: round.committee,
         author_name: source?.authorName ?? input.authorName ?? '',
         organization: source?.organization ?? '',
-        position: source?.position ?? 'comments',
+        position: source?.position ?? 'support',
         content_json: sealContent(source?.contentJson ?? {}, id),
         created_at: now,
         updated_at: now,

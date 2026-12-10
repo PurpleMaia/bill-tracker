@@ -32,6 +32,9 @@ describe('testimonyWalkthrough', () => {
     expect(step?.body).toContain('HB123');
     expect(step?.body).toMatch(/version/);
   });
+  it('points to the Food+ Policy help links just before the replay button', () => {
+    expect(w.steps.at(-2)?.target).toBe('resources');
+  });
   it('has unique step titles', () => {
     const titles = w.steps.map((s) => s.title);
     expect(new Set(titles).size).toBe(titles.length);
@@ -47,6 +50,7 @@ describe('contactWalkthrough', () => {
     expect(new Set(w.steps.map((s) => s.title)).size).toBe(w.steps.length);
     expect(new Set(w.steps.map((s) => s.target)).size).toBe(w.steps.length);
     expect(w.steps.map((s) => s.target)).toEqual(expect.arrayContaining(['goal', 'reference', 'email', 'call', 'help']));
+    expect(w.steps.at(-2)?.target).toBe('resources');
   });
 
   it('hearing: asks for a hearing or a meeting, naming the committee', () => {

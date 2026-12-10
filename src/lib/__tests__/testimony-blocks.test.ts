@@ -214,7 +214,7 @@ describe('positionLabel', () => {
   it('labels each position', () => {
     expect(positionLabel('support')).toBe('Testimony in SUPPORT of');
     expect(positionLabel('oppose')).toBe('Testimony in OPPOSITION to');
-    expect(positionLabel('comments')).toBe('Comments on');
+    expect(positionLabel('support_with_amendments')).toBe('Testimony in SUPPORT WITH AMENDMENTS of');
   });
 });
 
@@ -245,13 +245,13 @@ describe('composeHeaderLines', () => {
         billNumber: 'SB55',
         billTitle: 'Relating to Agriculture',
         committee: null,
-        position: 'comments',
+        position: 'support_with_amendments',
         authorName: 'Jane Doe',
         organization: '',
         dateStr: 'July 2, 2026',
       }),
     ).toEqual([
-      'Comments on SB55',
+      'Testimony in SUPPORT WITH AMENDMENTS of SB55',
       'Relating to Agriculture',
       'Submitted by: Jane Doe',
       'July 2, 2026',

@@ -1196,7 +1196,7 @@ function StateMedallion({
 const POSITION_STYLES: Record<TestimonyPosition, { label: string; className: string }> = {
   support: { label: 'Support', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
   oppose: { label: 'Oppose', className: 'border-red-200 bg-red-50 text-red-700' },
-  comments: { label: 'Comments', className: 'border-slate-200 bg-slate-50 text-slate-600' },
+  support_with_amendments: { label: 'Support w/ amendments', className: 'border-amber-200 bg-amber-50 text-amber-700' },
 };
 
 function PositionBadge({ position }: { position: TestimonyPosition }) {
