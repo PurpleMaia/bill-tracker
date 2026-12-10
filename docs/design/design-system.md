@@ -40,7 +40,7 @@ Food+ palette.
 | `rule` / `rule-strong` | #e5e0d8 / #8f897e | Hairlines / control borders (≥3:1) |
 | `ink` / `ink-muted` | #2b3634 / #5e666e | Text / secondary text (≥4.5:1 on every ground and tint) |
 | `ulu`, `ulu-600`, `ulu-100`, `sky` | Dark Blue #285d6c, #2f6d7e, Light Blue tint #e0eaef, Light Blue #c0d6df | Structure, links, selection, focus; first-chamber tint |
-| Nav header | Dark Blue (`primary`) with white text and a Green (`olive`) rule; the current page is underlined in Green. The logo is the current section's icon on a white tile (Your Tracker uses the Opportunity mark), and the Olive Green Food+ mark (`public/brand/foodplus-olive.svg`) on every other page, also on a white tile | The icons are drawn for a white ground (their gaps are transparent, so the teal would show through them); one tile everywhere keeps the logo steady between pages. The favicon is the Food+ mark without a tile |
+| Nav header | Dark Blue (`primary`) with white text and a Green (`olive`) rule; the current page is underlined in Green. The logo is the Olive Green Food+ mark (`public/brand/foodplus-olive.svg`) on a white tile, on every page | The icons are drawn for a white ground (their gaps are transparent, so the teal would show through them); one tile everywhere keeps the logo steady between pages. The favicon is the Food+ mark without a tile |
 | `alaea`, `alaea-700` | Salmon deepened to #c24b31 (white text 4.8:1; pure #ed6b4d is only 3.1:1), #a63a22 | The `act` button fill and its hover |
 | `alaea-100`, `alaea-800` | warm amber #fae0b4 (warmer than crossover's yellow), ochre #7a561f (5.2:1) | Time-sensitive / governor tint; urgency text |
 | `kalo`, `kalo-100` | #1e4620, #d6e8d4 | Passed / enacted; signed-into-law tint |
