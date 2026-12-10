@@ -63,11 +63,20 @@ export function loadTestimonyKey(env: Record<string, string | undefined> = proce
   return null;
 }
 
+/**
+ * The authenticated data binding a body to its row: the id in Postgres's
+ * canonical lowercase form, so an id spelled in uppercase by a caller (which
+ * Postgres still matches) seals the same way the stored row's id opens it.
+ */
+function aad(testimonyId: string): Buffer {
+  return Buffer.from(testimonyId.toLowerCase(), 'utf8');
+}
+
 /** Encrypts a testimony body, bound to its testimony id. */
 export function encryptContent(content: unknown, key: Buffer, testimonyId: string): EncryptedContent {
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv(ALGORITHM, key, iv);
-  cipher.setAAD(Buffer.from(testimonyId, 'utf8'));
+  cipher.setAAD(aad(testimonyId));
   const ct = Buffer.concat([cipher.update(JSON.stringify(content ?? {}), 'utf8'), cipher.final()]);
   return {
     __enc: ENVELOPE_VERSION,
@@ -86,7 +95,7 @@ export function decryptContent(stored: unknown, key: Buffer | null, testimonyId:
   if (!isEncryptedContent(stored)) return stored;
   if (!key) throw new Error('Testimony is encrypted but TESTIMONY_ENCRYPTION_KEY is not set');
   const decipher = createDecipheriv(ALGORITHM, key, Buffer.from(stored.iv, 'base64'));
-  decipher.setAAD(Buffer.from(testimonyId, 'utf8'));
+  decipher.setAAD(aad(testimonyId));
   decipher.setAuthTag(Buffer.from(stored.tag, 'base64'));
   const plain = Buffer.concat([decipher.update(Buffer.from(stored.ct, 'base64')), decipher.final()]);
   return JSON.parse(plain.toString('utf8'));

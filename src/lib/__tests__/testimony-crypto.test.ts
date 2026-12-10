@@ -20,6 +20,11 @@ describe('testimony-crypto', () => {
     expect(decryptContent(env, key, ID)).toEqual(doc);
   });
 
+  it('binds to the id regardless of case, as Postgres matches UUIDs', () => {
+    const upper = 'ABCDEF01-2345-6789-ABCD-EF0123456789';
+    expect(decryptContent(encryptContent(doc, key, upper), key, upper.toLowerCase())).toEqual(doc);
+  });
+
   it('uses a fresh IV each time', () => {
     expect(encryptContent(doc, key, ID).iv).not.toBe(encryptContent(doc, key, ID).iv);
   });
