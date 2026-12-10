@@ -40,7 +40,7 @@ export function Header() {
         >
           {/* Logos are drawn for a white ground (their gaps are see-through),
               so the logo always sits on a white tile on the teal bar. */}
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-paper-raised p-0.5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-paper-raised p-1">
             {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset, no optimization needed */}
             <img src={section?.image ?? BASE_LOGO} alt="" className="h-full w-full" />
           </span>
