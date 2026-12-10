@@ -1,4 +1,5 @@
 import type { Bill } from '@/types/legislation';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 export type ExportFormat = 'csv' | 'xlsx';
 
@@ -17,6 +18,12 @@ export const EXPORT_COLUMNS: { header: string; field: keyof Bill }[] = [
   { header: 'Bill URL', field: 'bill_url' },
   { header: 'Archived', field: 'archived' },
 ];
+
+/** A bill's value for an export column; Capitol links point at the public www. site. */
+function fieldValue(bill: Bill, field: keyof Bill): unknown {
+  const value = bill[field];
+  return field === 'bill_url' && typeof value === 'string' ? toPublicCapitolUrl(value) : value;
+}
 
 /**
  * Normalize a bill field to a primitive cell value. Null/undefined become an
@@ -53,7 +60,7 @@ export function escapeCsvField(value: unknown): string {
 export function billsToCsv(bills: Bill[]): string {
   const headerRow = EXPORT_COLUMNS.map((c) => escapeCsvField(c.header)).join(',');
   const dataRows = bills.map((bill) =>
-    EXPORT_COLUMNS.map((c) => escapeCsvField(bill[c.field])).join(',')
+    EXPORT_COLUMNS.map((c) => escapeCsvField(fieldValue(bill, c.field))).join(',')
   );
   return [headerRow, ...dataRows].join('\r\n');
 }
@@ -66,7 +73,7 @@ export function billsToCsv(bills: Bill[]): string {
 export function billsToRows(bills: Bill[]): (string | number | boolean)[][] {
   const header = EXPORT_COLUMNS.map((c) => c.header);
   const rows = bills.map((bill) =>
-    EXPORT_COLUMNS.map((c) => cellValue(bill[c.field]))
+    EXPORT_COLUMNS.map((c) => cellValue(fieldValue(bill, c.field)))
   );
   return [header, ...rows];
 }

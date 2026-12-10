@@ -23,12 +23,15 @@ export function ReadOnlyOrgBoard({
   banner,
   trackable,
   onCardClick,
+  companionHref,
 }: {
   board: PublicBoard;
   banner: ReactNode;
   trackable: boolean;
   /** Overrides opening the bill details dialog (the embed opens a new tab). */
   onCardClick?: (bill: Bill) => void;
+  /** Embed: companion chips link out to this URL (no in-app dialog there). */
+  companionHref?: (billId: string) => string;
 }) {
   const { user } = useAuth();
   // Filters reset when arriving from another board: tag ids are per-org.
@@ -76,6 +79,7 @@ export function ReadOnlyOrgBoard({
           trackedBillIds={trackedBillIds}
           onTrackForSelf={trackable ? handleTrackForSelf : undefined}
           onCardClick={onCardClick}
+          companionHref={companionHref}
         />
       </div>
     </BoardBillsBridge>

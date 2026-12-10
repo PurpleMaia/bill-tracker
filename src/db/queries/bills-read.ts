@@ -15,6 +15,7 @@ import { db } from '@/db/kysely/client';
 import { StatusUpdates } from '@/db/types';
 import { Selectable, sql } from 'kysely';
 import { getBatchBillTags } from '@/db/queries/tags';
+import { getCompanions } from '@/db/queries/companions';
 import { mapBillDataToBillClient, convertDataToBillShape, mapVersionRow, mapReportRow, toBillSearchResult } from '@/db/queries/bill-mappers';
 
 // ==============================================
@@ -214,7 +215,7 @@ export async function getUserTrackedBills(userId: string, showArchived: boolean 
 
     const billIds = bills.map(bill => bill.id);
     console.log(`[BILLS FETCH (USER)] Fetching status updates & tags for ${billIds.length} bills...`);
-    const { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses } = await getAdditionalBillData(billIds, includeTrackedBy, tenantId);
+    const { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses, companions } = await getAdditionalBillData(billIds, includeTrackedBy, tenantId);
 
     const billObjects = await mapBillDataToBillClient({
       bills,
@@ -224,6 +225,7 @@ export async function getUserTrackedBills(userId: string, showArchived: boolean 
         trackedBy,
         trackedCount,
         orgBillStatuses,
+        companions,
       }
     });
 
@@ -266,7 +268,10 @@ export async function getAdditionalBillData(billIds: string[], includeTrackedBy:
     }
   }
 
-  return { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses };
+  // Live companions of dead bills (public data, so not gated on includeTrackedBy).
+  const companions = await getCompanions(billIds, tenantId);
+
+  return { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses, companions };
 }
 
 /**
@@ -338,16 +343,18 @@ export async function getBillDetails(billId: string): Promise<BillDetails> {
       throw new Error('Bill not found');
     }
 
-    const [updates, { versions, reports }] = await Promise.all([
+    const [updates, { versions, reports }, companions] = await Promise.all([
       getStatusUpdatesForBill(billId),
       getBillVersionsAndReports(billId),
+      // So a dead bill opened outside a board (e.g. Find Bills) still shows its live companion.
+      getCompanions([billId]),
     ]);
     console.log(`[BILL DETAILS] Found ${updates.length} status updates, ${versions.length} versions, ${reports.length} reports for bill ${billId.slice(0, 6)}`);
 
     // Use the generic converter with includeExtendedFields flag
     const billDetails = await convertDataToBillShape(
       bill,
-      { updates, versions, reports },
+      { updates, versions, reports, companions },
       true  // includeExtendedFields = true to get BillDetails
     );
 
@@ -840,11 +847,17 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
   const page = hasMore ? rows.slice(0, limit) : rows;
 
   // Latest status update per bill, for the card's activity line (one batched query).
-  const updateByBillId = await getLatestStatusUpdates(page.map((r: any) => r.id));
+  const pageIds = page.map((r: any) => r.id);
+  const [updateByBillId, companions] = await Promise.all([
+    getLatestStatusUpdates(pageIds),
+    // Dead bills' companions (one batched lookup), for the yellow "companion lives on" card.
+    getCompanions(pageIds),
+  ]);
 
-  const items: BillSearchResult[] = page.map((r: any) =>
-    toBillSearchResult(r, updateByBillId.get(r.id), Boolean(r.is_tracked)),
-  );
+  const items: BillSearchResult[] = page.map((r: any) => ({
+    ...toBillSearchResult(r, updateByBillId.get(r.id), Boolean(r.is_tracked)),
+    companion: companions[r.id] ?? null,
+  }));
 
   const last: any = page[page.length - 1];
   const nextCursor =

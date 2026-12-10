@@ -18,7 +18,7 @@ import {
   buildOverrideCallScript,
   personalizeScript,
 } from '@/lib/legislators/contact-script';
-import { parseConferees, isConferenceStatus } from '@/lib/testimony/conferees';
+import { parseConferees, isConferenceStatus, sortConfereesByRole } from '@/lib/testimony/conferees';
 import {
   buildGovernorBaseScript,
   buildGovernorCallScript,
@@ -49,6 +49,7 @@ import { BillReferencePanel } from '@/components/bills/bill-reference-panel';
 import { BillInfoFab } from '@/components/bills/bill-info-fab';
 import { FlowWalkthrough } from '@/components/tour/flow-walkthrough';
 import { CONTACT_WALKTHROUGH_KEY, REQUESTS_MATTER, contactWalkthrough, type ContactStage } from '@/lib/tour/flow-walkthroughs';
+import { contactRoundFor } from '@/lib/legislators/contact-stage';
 import { isEnacted } from '@/lib/bills/dead-bill';
 import { cn } from '@/lib/core/utils';
 import { RISE_IN, riseDelay } from '@/lib/core/motion';
@@ -374,6 +375,7 @@ export default function ContactLegislatorPage() {
               billId={bill.id}
               billNumber={bill.bill_number}
               stage={contactStage}
+              round={contactStage === 'hearing' ? contactRoundFor(bill) : null}
               suggestedRecipients={uniqueRecipients}
               defaultMethod={governorStage && governorStage !== 'vetoed' ? 'form' : 'email'}
             />
@@ -867,11 +869,14 @@ interface ConfereeChamberGroup {
   members: Conferee[];
 }
 
-/** Split conferees into House / Senate groups, preserving order, dropping empties. */
+/**
+ * Split conferees into House / Senate groups, dropping empties. Within a chamber,
+ * Chair → Co-Chair → Vice-Chair → Conferee (appointment order within a role).
+ */
 function groupByChamber(conferees: Conferee[]): ConfereeChamberGroup[] {
   const groups: ConfereeChamberGroup[] = [];
   for (const chamber of ['House', 'Senate'] as const) {
-    const members = conferees.filter((c) => c.chamber === chamber);
+    const members = sortConfereesByRole(conferees.filter((c) => c.chamber === chamber));
     if (members.length > 0) groups.push({ chamber, members });
   }
   return groups;
@@ -1049,7 +1054,7 @@ function ConfereeCard({
   body: string;
 }) {
   const [copied, setCopied] = useState(false);
-  const roleLabel = roleLabelOverride ?? (conferee.isChair ? 'Conference Co-Chair' : 'Conferee');
+  const roleLabel = roleLabelOverride ?? (conferee.role === 'Conferee' ? 'Conferee' : `Conference ${conferee.role}`);
 
   const personalized = useMemo(
     () => personalizeScript(body, { legislatorName: conferee.legislatorName }),

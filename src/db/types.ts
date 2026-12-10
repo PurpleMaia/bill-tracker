@@ -61,6 +61,7 @@ export interface Bills {
   bill_title: string | null;
   bill_url: string;
   committee_assignment: string | null;
+  companions: Json | null;
   created_at: Generated<Timestamp | null>;
   current_committee: string[] | null;
   current_status_string: string;
@@ -147,6 +148,8 @@ export interface InviteTokens {
 
 export interface LegislatorContacts {
   bill_id: string;
+  chamber: string | null;
+  committee: string | null;
   contacted_at: Generated<Timestamp>;
   id: Generated<string>;
   method: Generated<string>;

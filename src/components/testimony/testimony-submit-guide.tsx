@@ -10,6 +10,7 @@ import { toast } from '@/hooks/use-toast';
 import { ArrowLeft, Check, CheckCircle2, ExternalLink, FileText, Loader2, SquareKanban, TriangleAlert } from 'lucide-react';
 import { TESTIMONY_HREF } from '@/lib/take-action/routes';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 interface TestimonySubmitGuideProps {
   bill: BillDetails;
@@ -17,6 +18,10 @@ interface TestimonySubmitGuideProps {
   testimonyId: string | null;
   /** Whether the user already marked this testimony as submitted. */
   submitted: boolean;
+  /** The active org, so an org admin can mark a teammate's testimony submitted. */
+  tenantId?: string | null;
+  /** Whose testimony this is when it isn't the caller's ("Kai's"); null for their own. */
+  ownerLabel?: string | null;
   onMarkSubmitted: () => void;
   onBack: () => void;
   /** Where the final "done" button returns to — '/' (board) unless the user came from /testimonies. */
@@ -50,6 +55,8 @@ export function TestimonySubmitGuide({
   bill,
   testimonyId,
   submitted,
+  tenantId = null,
+  ownerLabel = null,
   onMarkSubmitted,
   onBack,
   doneHref = '/',
@@ -62,10 +69,13 @@ export function TestimonySubmitGuide({
     if (!testimonyId) return;
     setMarking(true);
     try {
-      await data.testimony.markSubmittedById(testimonyId);
+      await data.testimony.markSubmittedById(testimonyId, tenantId);
       invalidateTestimonies();
       onMarkSubmitted();
-      toast({ title: 'Testimony submitted', description: `Marked your ${bill.bill_number} testimony as submitted.` });
+      toast({
+        title: 'Testimony submitted',
+        description: `Marked ${ownerLabel ?? 'your'} ${bill.bill_number} testimony as submitted.`,
+      });
     } catch {
       toast({ title: 'Error', description: 'Could not mark the testimony as submitted.', variant: 'destructive' });
     } finally {
@@ -110,7 +120,7 @@ export function TestimonySubmitGuide({
         <div className="mt-5 flex flex-wrap gap-2">
           {bill.bill_url && (
             <Button asChild variant="outline" size="sm">
-              <a href={bill.bill_url} target="_blank" rel="noopener noreferrer">
+              <a href={toPublicCapitolUrl(bill.bill_url)} target="_blank" rel="noopener noreferrer">
                 <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
                 Open {bill.bill_number} on capitol.hawaii.gov
                 <NewTabHint />

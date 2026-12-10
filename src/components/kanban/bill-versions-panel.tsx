@@ -12,12 +12,13 @@ import { cn } from '@/lib/core/utils';
 import { Term } from '@/components/ui/term';
 import { resolveVersionTerm } from '@/lib/glossary/resolvers';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 function LinkButtons({ link, type }: { link: string | null; type: 'version' | 'report' }) {
   if (!link) return null;
   return (
     <Button asChild variant="outline" size="xs" className="shrink-0">
-      <a href={link} target="_blank" rel="noopener noreferrer">
+      <a href={toPublicCapitolUrl(link)} target="_blank" rel="noopener noreferrer">
         <ExternalLink className="h-3 w-3" /> View {type[0].toUpperCase() + type.slice(1)}
         <NewTabHint />
       </a>

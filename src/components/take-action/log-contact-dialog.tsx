@@ -30,8 +30,10 @@ import {
   CONTACT_STAGE_ACTIONS,
   MAX_CONTACT_RECIPIENTS,
   type ContactMethod,
+  type ContactRound,
   type ContactStage,
 } from '@/lib/legislators/contact-stage';
+import { roundLabel } from '@/lib/testimony/testimony-round';
 
 interface LogContactDialogProps {
   open: boolean;
@@ -39,6 +41,8 @@ interface LogContactDialogProps {
   billId: string;
   billNumber: string;
   stage: ContactStage;
+  /** The committee a hearing request goes to; saved with the contact so the next committee asks again. */
+  round?: ContactRound | null;
   /** Recipients the page already knows (chairs, conferees, the Governor's office). */
   suggestedRecipients?: string[];
   /** Pre-selected method, e.g. 'form' for the Governor. */
@@ -57,6 +61,7 @@ export function LogContactDialog({
   billId,
   billNumber,
   stage,
+  round = null,
   suggestedRecipients = [],
   defaultMethod = 'email',
   onLogged,
@@ -98,7 +103,7 @@ export function LogContactDialog({
     if (recipients.length === 0) return;
     setSaving(true);
     try {
-      await log({ billId, stage, recipients, method, note: note.trim() || null });
+      await log({ billId, stage, round, recipients, method, note: note.trim() || null });
       toast({
         title: 'Contact saved',
         description: `Marked ${recipients.length === 1 ? recipients[0] : `${recipients.length} people`} as contacted about ${billNumber}.`,
@@ -122,7 +127,8 @@ export function LogContactDialog({
         <DialogHeader>
           <DialogTitle>Mark as contacted — {billNumber}</DialogTitle>
           <DialogDescription>
-            {CONTACT_STAGE_ACTIONS[stage]}. Record who you reached out to so you
+            {CONTACT_STAGE_ACTIONS[stage]}
+            {stage === 'hearing' && round && <> ({roundLabel(round)})</>}. Record who you reached out to so you
             {' '}and your team can keep track. Nothing is sent from here.
           </DialogDescription>
         </DialogHeader>

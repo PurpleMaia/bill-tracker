@@ -2,6 +2,7 @@
 
 'use client';
 
+import { syncCompanionStatus } from '@/lib/bills/companions';
 import React, { useRef } from 'react';
 import Link from 'next/link';
 import type { Bill, TempBill } from '@/types/legislation';
@@ -65,6 +66,10 @@ export interface KanbanColumnProps extends React.HTMLAttributes<HTMLDivElement> 
   orgTestimonyBillIds?: Set<string>;
   trackedBillIds?: Set<string>;
   onTrackForSelf?: (bill: Bill) => void;
+  /** Every board bill's current status, by id (is a companion on this board, and its live stage). */
+  boardStatusById?: Map<string, string>;
+  onTrackCompanion?: (bill: Bill) => Promise<void>;
+  companionHref?: (billId: string) => string;
   /** Card to ring briefly — set when "View on board" lands on it. */
   highlightedBillId?: string | null;
 }
@@ -101,6 +106,9 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
       orgTestimonyBillIds,
       trackedBillIds,
       onTrackForSelf,
+      boardStatusById,
+      onTrackCompanion,
+      companionHref,
       highlightedBillId,
       ...props
     },
@@ -196,7 +204,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
                   ref={(el) => {
                     if (el) billCardRefsToUse.current.set(bill.id, el);
                   }}
-                  bill={bill}
+                  bill={boardStatusById ? syncCompanionStatus(bill, boardStatusById) : bill}
                   isDragging={false}
                   onCardClick={onCardClick}
                   onUnadopt={onUnadopt}
@@ -205,6 +213,9 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
                   orgTestimonyState={orgTestimonyBillIds?.has(bill.id) ? 'submitted' : undefined}
                   isTracked={trackedBillIds?.has(bill.id) ?? false}
                   onTrackForSelf={onTrackForSelf}
+                  onTrackCompanion={onTrackCompanion}
+                  companionOnBoard={!!bill.companion && (boardStatusById?.has(bill.companion.id) ?? false)}
+                  companionHref={companionHref}
                   isHighlighted={bill.id === highlightedBillId}
                 />
               ) : (
@@ -217,7 +228,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
                       }}
                       {...provided.draggableProps}
                       {...provided.dragHandleProps}
-                      bill={bill}
+                      bill={boardStatusById ? syncCompanionStatus(bill, boardStatusById) : bill}
                       isDragging={snapshot.isDragging}
                       onCardClick={onCardClick}
                       onUnadopt={onUnadopt}
@@ -226,6 +237,9 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
                       orgTestimonyState={orgTestimonyBillIds?.has(bill.id) ? 'submitted' : undefined}
                       isTracked={trackedBillIds?.has(bill.id) ?? false}
                       onTrackForSelf={onTrackForSelf}
+                      onTrackCompanion={onTrackCompanion}
+                      companionOnBoard={!!bill.companion && (boardStatusById?.has(bill.companion.id) ?? false)}
+                      companionHref={companionHref}
                       isHighlighted={bill.id === highlightedBillId}
                       style={{
                         ...provided.draggableProps.style,
