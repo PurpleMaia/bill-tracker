@@ -64,13 +64,14 @@ export function MobileHamburgerMenu() {
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex h-14 items-center gap-3 rounded-lg px-2 text-base transition-colors',
-                  active ? 'bg-primary font-semibold text-primary-foreground' : 'hover:bg-muted'
+                  // Light highlight, not a dark fill: the brand icons have
+                  // see-through gaps, and Take Action's teal would vanish on teal.
+                  active
+                    ? 'bg-secondary font-semibold text-primary shadow-[inset_4px_0_0_hsl(var(--primary))]'
+                    : 'hover:bg-muted'
                 )}
               >
-                {/* Brand icons are drawn for a white ground, so each sits on a
-                    white tile; the tile also keeps rows aligned on the active
-                    (dark) row. */}
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-paper-raised p-0.5 ring-1 ring-border">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset */}
                   <img src={image} alt="" className="h-full w-full" />
                 </span>
