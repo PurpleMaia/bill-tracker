@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { db } from '@/db/kysely/client';
 import { tiptapExcerpt } from '@/lib/testimony/tiptap-text';
@@ -6,6 +7,7 @@ import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { ApiError } from '@/lib/core/errors';
 import { fullNameOrUsername } from '@/lib/auth/profile';
 import { testimonyAccess, type TestimonyOrgContext } from '@/lib/testimony/testimony-access';
+import { decryptContent, encryptContent, loadTestimonyKey } from '@/lib/testimony/testimony-crypto';
 import {
   coversRound,
   currentTestimonyRound,
@@ -34,6 +36,26 @@ const POSITIONS: TestimonyPosition[] = ['support', 'oppose', 'comments'];
 
 function normalizePosition(value: string): TestimonyPosition {
   return (POSITIONS as string[]).includes(value) ? (value as TestimonyPosition) : 'comments';
+}
+
+// ---- Encryption at rest: every testimony body is stored encrypted, drafts
+// and submitted alike (see lib/testimony/testimony-crypto). ----
+
+let cachedKey: Buffer | null | undefined;
+function testimonyKey(): Buffer | null {
+  if (cachedKey === undefined) cachedKey = loadTestimonyKey();
+  return cachedKey;
+}
+
+/** `content_json` to store: encrypted when a key is configured. */
+function sealContent(content: unknown, testimonyId: string): string {
+  const key = testimonyKey();
+  return JSON.stringify(key ? encryptContent(content ?? {}, key, testimonyId) : (content ?? {}));
+}
+
+/** A row's plaintext body, decrypting it if encrypted. Throws if it cannot be decrypted. */
+function openContent(row: { id: string; content_json: unknown }): unknown {
+  return decryptContent(row.content_json, testimonyKey(), row.id);
 }
 
 const DRAFT_COLUMNS = [
@@ -104,7 +126,7 @@ function toDraft(row: DraftRow, viewerId: string, org?: TestimonyOrgContext): Te
     authorName: row.author_name,
     organization: row.organization,
     position: normalizePosition(row.position),
-    contentJson: row.content_json,
+    contentJson: openContent(row),
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
     submittedAt: row.submitted_at ? new Date(row.submitted_at).toISOString() : null,
     writtenBy,
@@ -196,10 +218,13 @@ export async function createTestimonyForCurrentRound(
 
   const source = input.copyFromId ? await getTestimonyById(userId, input.copyFromId) : null;
   const now = new Date();
+  // Id chosen here so the encrypted body can be bound to it.
+  const id = randomUUID();
   try {
     const row = await db
       .insertInto('testimonies')
       .values({
+        id,
         user_id: userId,
         bill_id: input.billId,
         tenant_id: input.tenantId ?? null,
@@ -208,7 +233,7 @@ export async function createTestimonyForCurrentRound(
         author_name: source?.authorName ?? input.authorName ?? '',
         organization: source?.organization ?? '',
         position: source?.position ?? 'comments',
-        content_json: JSON.stringify(source?.contentJson ?? {}),
+        content_json: sealContent(source?.contentJson ?? {}, id),
         created_at: now,
         updated_at: now,
         // Explicit null so a new testimony is not marked submitted by the column's DEFAULT now().
@@ -240,7 +265,7 @@ export async function updateTestimony(
     author_name: input.authorName,
     organization: input.organization,
     position: normalizePosition(input.position),
-    content_json: JSON.stringify(input.contentJson ?? {}),
+    content_json: sealContent(input.contentJson ?? {}, testimonyId),
     updated_at: new Date(),
   };
   const own = await db
@@ -509,6 +534,16 @@ export async function listTestimonyProspects(userId: string): Promise<TestimonyP
     }));
 }
 
+/** A list card's excerpt. A body that won't decrypt shows blank rather than failing the whole list. */
+function listExcerpt(row: { id: string; content_json: unknown }): string {
+  try {
+    return tiptapExcerpt(openContent(row));
+  } catch (error) {
+    console.error('Testimony body could not be decrypted', row.id, error);
+    return '';
+  }
+}
+
 /** Testimonies with bill context: the caller's own, or their teammates' for an org. */
 async function listTestimonyItems(
   userId: string,
@@ -593,7 +628,7 @@ async function listTestimonyItems(
       position: normalizePosition(row.position),
       authorName: row.author_name,
       organization: row.organization,
-      excerpt: tiptapExcerpt(row.content_json),
+      excerpt: listExcerpt(row),
       updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
       submittedAt: row.submitted_at ? new Date(row.submitted_at).toISOString() : null,
       latestStatusText: latestByBillId[row.bill_id] ?? null,

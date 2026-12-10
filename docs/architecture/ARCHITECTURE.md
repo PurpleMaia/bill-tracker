@@ -778,6 +778,9 @@ Things worth knowing about a few of these:
   Only the author can delete it. The rule is `testimonyAccess` in
   `lib/testimony/testimony-access.ts`; the queries take an org context
   (`{ tenantId, orgRole }`) that callers get from `requireMembership`.
+  The body is encrypted at rest, drafts and submitted alike (AES-256-GCM, key
+  `TESTIMONY_ENCRYPTION_KEY`, `lib/testimony/testimony-crypto.ts`);
+  `db/queries/testimony.ts` seals and opens it, so read `content_json` only through those queries.
 - **Committee order matters.** In `bills.committee_assignment` the first
   committee listed hears the bill first. The current committee is the earliest
   one the bill has not cleared; it is cached in `bills.current_committee`.
