@@ -18,6 +18,13 @@ export interface BillComment {
   mine: boolean;
 }
 
+/** A bill's comments plus whether the caller may add one. */
+export interface BillCommentsPage {
+  comments: BillComment[];
+  /** Only users who track the bill may comment (or keep notes) on it. */
+  canComment: boolean;
+}
+
 export interface ListCommentsParams {
   billId: string;
   /** With a tenantId: that org's comments. Without: the caller's personal notes. */

@@ -4,7 +4,7 @@ import { fullNameOrUsername } from '@/lib/auth/profile';
 import { isUuid } from '@/lib/bills/search-params';
 import { normalizeCommentBody } from '@/lib/comments/bill-comments';
 import type { OrgRole } from '@/db/types';
-import type { AddCommentInput, BillComment } from '@/types/comments';
+import type { AddCommentInput, BillComment, BillCommentsPage } from '@/types/comments';
 
 // The bill dialog's Comments tab. Like every db/queries module these functions
 // do no auth: callers (guarded actions/routes) pass the session's userId, and a
@@ -54,17 +54,39 @@ function toComment(row: Row, userId: string): BillComment {
 }
 
 /**
- * Comments on one bill, oldest first (a conversation reads top-down). With a
- * tenantId, every comment posted in that org; without, the user's personal notes.
+ * Whether the user tracks the bill, which commenting requires. In an org, a
+ * tracking row scoped to it counts, and so does a NULL-tenant row (most rows
+ * predate tenant scoping, so a strict match would wrongly lock members out).
+ * Without an org, any tracking row counts — the same rule as Find Bills.
  */
-export async function listComments(userId: string, billId: string, tenantId?: string): Promise<BillComment[]> {
+export async function userTracksBill(userId: string, billId: string, tenantId?: string): Promise<boolean> {
+  const row = await db
+    .selectFrom('user_bills')
+    .select('id')
+    .where('user_id', '=', userId)
+    .where('bill_id', '=', billId)
+    .$if(!!tenantId, (qb) => qb.where((eb) => eb.or([eb('tenant_id', '=', tenantId!), eb('tenant_id', 'is', null)])))
+    .executeTakeFirst();
+  return !!row;
+}
+
+/**
+ * Comments on one bill, oldest first (a conversation reads top-down). With a
+ * tenantId, every comment posted in that org; without, the user's personal
+ * notes. Anyone allowed to call this may read; `canComment` says whether they
+ * may also post (they must track the bill).
+ */
+export async function listComments(userId: string, billId: string, tenantId?: string): Promise<BillCommentsPage> {
   if (!isUuid(billId)) throw new ApiError('NOT_FOUND', 404, 'Bill not found');
   let query = baseQuery().where('c.bill_id', '=', billId);
   query = tenantId
     ? query.where('c.tenant_id', '=', tenantId)
     : query.where('c.tenant_id', 'is', null).where('c.user_id', '=', userId);
-  const rows = await query.orderBy('c.created_at', 'asc').execute();
-  return rows.map((row) => toComment(row, userId));
+  const [rows, canComment] = await Promise.all([
+    query.orderBy('c.created_at', 'asc').execute(),
+    userTracksBill(userId, billId, tenantId),
+  ]);
+  return { comments: rows.map((row) => toComment(row, userId)), canComment };
 }
 
 /** Posts a comment (or personal note, without a tenantId); returns it. */
@@ -80,6 +102,9 @@ export async function addComment(userId: string, input: AddCommentInput): Promis
   if (typeof input.billId !== 'string' || !isUuid(input.billId)) throw new ApiError('NOT_FOUND', 404, 'Bill not found');
   const bill = await db.selectFrom('bills').select('id').where('id', '=', input.billId).executeTakeFirst();
   if (!bill) throw new ApiError('NOT_FOUND', 404, 'Bill not found');
+  if (!(await userTracksBill(userId, input.billId, input.tenantId))) {
+    throw new ApiError('FORBIDDEN', 403, 'Track this bill to comment on it');
+  }
 
   const { id } = await db
     .insertInto('bill_comments')

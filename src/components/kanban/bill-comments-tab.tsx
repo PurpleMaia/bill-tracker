@@ -145,7 +145,7 @@ export function BillCommentsTab({ state }: { state: BillCommentsState }) {
   const { user, activeTenant } = useAuth();
   const isMobile = useIsMobile();
   const inOrg = !!activeTenant?.tenantId;
-  const { comments, loading, error: loadError, add, remove } = state;
+  const { comments, canComment, loading, error: loadError, add, remove } = state;
 
   const [draft, setDraft] = useState('');
   const [posting, setPosting] = useState(false);
@@ -302,7 +302,18 @@ export function BillCommentsTab({ state }: { state: BillCommentsState }) {
         </div>
       </ScrollArea>
 
-      {/* Composer, pinned below the thread. */}
+      {/* Composer, pinned below the thread. Only for users who track the bill;
+          others can read the thread but are pointed at tracking instead. */}
+      {!loading && !canComment ? (
+        <div className="flex shrink-0 items-center gap-2 border-t bg-muted/30 px-4 sm:px-6 py-3 text-sm text-muted-foreground">
+          <Lock className="h-4 w-4 shrink-0" />
+          <span>
+            {inOrg
+              ? 'Track this bill to comment with your team.'
+              : 'Track this bill to keep notes on it.'}
+          </span>
+        </div>
+      ) : (
       <form
         className="shrink-0 border-t bg-background px-4 sm:px-6 py-3 space-y-2"
         onSubmit={(e) => { e.preventDefault(); post(); }}
@@ -330,6 +341,7 @@ export function BillCommentsTab({ state }: { state: BillCommentsState }) {
           </Button>
         </div>
       </form>
+      )}
 
       {/* Desktop delete confirmation (mobile confirms by swipe + tap). */}
       <AlertDialog open={!!pendingDelete} onOpenChange={(open) => { if (!open && !deletingId) setPendingDelete(null); }}>

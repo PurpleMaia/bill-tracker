@@ -405,7 +405,7 @@ export function BillBriefing({
 
           {compact && !dead && (
             <p className="text-xs text-muted-foreground">
-              Track this bill to get email updates when it moves and put its hearings on your calendar.
+              Track this bill to comment on it, get email updates when it moves, and put its hearings on your calendar.
             </p>
           )}
 

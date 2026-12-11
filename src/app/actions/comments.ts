@@ -4,10 +4,10 @@ import { after } from 'next/server';
 import { requireMembership, requireSession } from '@/lib/auth/auth-guards';
 import { notifyCommentPosted } from '@/services/comment-notifications';
 import { addComment, deleteComment, listComments } from '@/db/queries/bill-comments';
-import type { AddCommentInput, BillComment, DeleteCommentParams, ListCommentsParams } from '@/types/comments';
+import type { AddCommentInput, BillComment, BillCommentsPage, DeleteCommentParams, ListCommentsParams } from '@/types/comments';
 
 /** Server-action arm for data.comments.list. The org's comments with a tenantId, else the caller's notes. */
-export async function listCommentsAction({ billId, tenantId }: ListCommentsParams): Promise<BillComment[]> {
+export async function listCommentsAction({ billId, tenantId }: ListCommentsParams): Promise<BillCommentsPage> {
   const { user } = tenantId
     ? await requireMembership.fromAction(tenantId)
     : await requireSession.fromAction();

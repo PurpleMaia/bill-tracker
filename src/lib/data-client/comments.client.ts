@@ -1,10 +1,10 @@
 import { defineClient } from './define-client';
 import { addCommentAction, deleteCommentAction, listCommentsAction } from '@/app/actions/comments';
-import type { AddCommentInput, BillComment, DeleteCommentParams, ListCommentsParams } from '@/types/comments';
+import type { AddCommentInput, BillComment, BillCommentsPage, DeleteCommentParams, ListCommentsParams } from '@/types/comments';
 
 // ---- fetch arm (hits /api/bills/[id]/comments and /api/comments/[commentId]) ----
 
-async function listCommentsFetch({ billId, tenantId }: ListCommentsParams): Promise<BillComment[]> {
+async function listCommentsFetch({ billId, tenantId }: ListCommentsParams): Promise<BillCommentsPage> {
   const query = tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : '';
   const res = await fetch(`/api/bills/${encodeURIComponent(billId)}/comments${query}`);
   if (!res.ok) {

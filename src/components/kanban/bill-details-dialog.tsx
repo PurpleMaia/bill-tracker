@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { cn, parseLocalDate, todayHawaii } from '@/lib/core/utils';
+import { cn, formatBillHeadline, parseLocalDate, todayHawaii } from '@/lib/core/utils';
 import { FADE_IN } from '@/lib/core/motion';
 import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, MessageSquare, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -96,6 +96,14 @@ export interface BillDetailsDialogProps {
   initialTab?: LinkableBillTab;
 }
 
+/**
+ * Testimony and Contact buttons: the amber of the status track's current step
+ * (stage-track.tsx), so the two ways to act on a bill stand out from the
+ * dialog's other controls. White on amber-700 is ~5:1 (WCAG AA). Applied over
+ * the outline variant, keeping its size and focus ring.
+ */
+const CTA_CLASS = 'border-amber-700 bg-amber-700 text-white hover:bg-amber-800 hover:border-amber-800 hover:text-white';
+
 interface DialogTab {
   id: 'overview' | 'versions' | 'comments' | 'updates';
   label: string;
@@ -164,7 +172,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   const [activeTab, setActiveTab] = useState<DialogTab['id']>('overview');
   // Loaded here, not in the Comments tab: inactive tabs unmount, and the tab
   // pill shows the count before the tab is opened.
-  const billComments = useBillComments(shownId);
+  const billComments = useBillComments(shownId, isTracked);
 
   // The board keeps only tracked/food-related bills in context, but this dialog
   // is also opened from /search over the FULL corpus, where the clicked bill is
@@ -441,7 +449,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   // Mobile has no bottom action bar: Testimony and Contact live in the
   // briefing's What to do list (see BillBriefing `actionButtons`). Signed out,
   // they become login links to the flow they name. A closed action is left out.
-  const actionBtnClass = 'h-8 flex-none px-3';
+  const actionBtnClass = cn('h-8 flex-none px-3', CTA_CLASS);
   const mobileActionButtons = isMobile
     ? {
         testimony: !user ? (
@@ -449,7 +457,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
             <LoginLink next={`/bills/${bill.id}/testimony`}>Log in</LoginLink>
           </Button>
         ) : draftEligibility.allowed ? (
-          <Button size="sm" className={actionBtnClass} disabled={navigatingTo !== null} onClick={() => goTo('testimony')}>
+          <Button size="sm" variant="outline" className={actionBtnClass} disabled={navigatingTo !== null} onClick={() => goTo('testimony')}>
             {navigatingTo === 'testimony'
               ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
               : <PenLine className="mr-1.5 h-3.5 w-3.5" />}
@@ -540,16 +548,12 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               </div>
               {/* w-fit so the spotlight tour's highlight hugs the title text
                   instead of the full header width; max-w-full keeps a long
-                  title wrapping/clamping as before. On mobile the badges follow
-                  the title, wrapping beneath it when the line is full. */}
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <DialogDescription data-bill-tour="title" className="w-fit max-w-full text-sm text-muted-foreground line-clamp-2 sm:line-clamp-1">
-                  {bill.bill_title}
-                </DialogDescription>
-                {isMobile && billBadges}
-                {/* ml-auto anchors it right on whichever line it wraps to. */}
-                {isMobile && <span className="ml-auto inline-flex">{breakdownButton}</span>}
-              </div>
+                  title wrapping/clamping as before. */}
+              <DialogDescription data-bill-tour="title" className="w-fit max-w-full text-sm text-muted-foreground line-clamp-2 sm:line-clamp-1">
+                {/* Just the subject: "RELATING TO GOVERNMENT." reads "Government".
+                    Official title only — not the nickname, which may differ. */}
+                {formatBillHeadline({ bill_title: bill.bill_title }) ?? bill.bill_title}
+              </DialogDescription>
             </div>
             {/* Mobile: Track (from Find Bills) and the source link as an icon
                 button, in line with the bill number. mr-9 keeps clear of the
@@ -586,6 +590,15 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               </a>
             )}
           </div>
+
+          {/* Mobile: the badges get their own row under the title, full header
+              width, with How to read anchored to the right edge (ml-auto). */}
+          {isMobile && (
+            <div className="mt-2 flex items-center gap-2">
+              {billBadges}
+              <span className="ml-auto inline-flex">{breakdownButton}</span>
+            </div>
+          )}
 
           {/* Tab row — sub-nav styling (light-gray pill, dark-teal active),
               matching the main header's sub-nav; source link on the right */}
@@ -650,14 +663,14 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                    CTAs lead to authenticated flows, so they become login prompts
                    rather than dead buttons, landing on the flow they named. */
                 <>
-                  <Button asChild size="sm" variant="outline">
+                  <Button asChild size="sm" variant="outline" className={CTA_CLASS}>
                     <LoginLink next={`/bills/${bill.id}/testimony`}>
                       <PenLine className="mr-1.5 h-3.5 w-3.5" />
                       Login to write a testimony
                     </LoginLink>
                   </Button>
                   {!contactDisabled && (
-                    <Button asChild size="sm" variant="outline">
+                    <Button asChild size="sm" variant="outline" className={CTA_CLASS}>
                       <LoginLink next={`/bills/${bill.id}/contact`}>
                         <Landmark className="mr-1.5 h-3.5 w-3.5" />
                         Login to contact a legislator
@@ -678,7 +691,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                         <Button
                           size="sm"
                           variant="outline"
-                          className="relative"
+                          className={cn('relative', CTA_CLASS)}
                           disabled={navigatingTo !== null}
                           onClick={() => goTo('testimony')}
                         >
@@ -709,7 +722,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span className="inline-block shrink-0 cursor-not-allowed">
-                        <Button size="sm" variant="outline" disabled className="pointer-events-none">
+                        <Button size="sm" variant="outline" disabled className={cn("pointer-events-none", CTA_CLASS)}>
                           <PenLine className="mr-1.5 h-3.5 w-3.5" />
                           Write Testimony
                         </Button>
@@ -726,7 +739,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span className="inline-block shrink-0 cursor-not-allowed">
-                        <Button size="sm" variant="outline" disabled className="pointer-events-none">
+                        <Button size="sm" variant="outline" disabled className={cn("pointer-events-none", CTA_CLASS)}>
                           <Landmark className="mr-1.5 h-3.5 w-3.5" />
                           {contactLabel}
                         </Button>
@@ -741,6 +754,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 <Button
                   size="sm"
                   variant="outline"
+                  className={CTA_CLASS}
                   disabled={navigatingTo !== null}
                   onClick={() => goTo('contact')}
                 >
