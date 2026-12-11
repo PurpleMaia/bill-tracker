@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn, parseLocalDate, todayHawaii } from '@/lib/core/utils';
 import { FADE_IN } from '@/lib/core/motion';
-import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, PenLine, X } from 'lucide-react';
+import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, MessageSquare, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { CompanionNote, spacedBillNumber } from './companion-chip';
@@ -48,6 +48,7 @@ import { BillDescription } from './bill-description';
 import { BillBriefing } from './bill-briefing';
 import { explainDeadBill } from '@/lib/bills/dead-bill-explanation';
 import { VersionsReportsTab } from './versions-reports-tab';
+import { BillCommentsTab } from './bill-comments-tab';
 import { Term } from '@/components/ui/term';
 import { resolveDeadlineTerm, resolveCommitteeTerm } from '@/lib/glossary/resolvers';
 import { parseCommitteeCodes } from '@/lib/testimony/committees';
@@ -93,7 +94,7 @@ export interface BillDetailsDialogProps {
 }
 
 interface DialogTab {
-  id: 'overview' | 'versions' | 'updates';
+  id: 'overview' | 'versions' | 'comments' | 'updates';
   label: string;
   /** Used below the `sm` breakpoint, where three full labels don't fit. */
   shortLabel?: string;
@@ -113,6 +114,7 @@ interface DialogTab {
 const TABS: readonly DialogTab[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'versions', label: 'Versions & Reports', shortLabel: 'Versions', icon: Files },
+  { id: 'comments', label: 'Comments', icon: MessageSquare },
   { id: 'updates', label: 'Status Updates', shortLabel: 'Updates', icon: Clock, mobileOnly: true },
 ];
 
@@ -157,7 +159,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   // 'updates' is a MOBILE-ONLY tab. On desktop Status Updates is a side-by-side
   // panel, so promoting it to a tab there would hide it behind a click; on mobile
   // the panels stack and it was stranded below a long Overview scroll.
-  const [activeTab, setActiveTab] = useState<'overview' | 'versions' | 'updates'>('overview');
+  const [activeTab, setActiveTab] = useState<DialogTab['id']>('overview');
 
   // The board keeps only tracked/food-related bills in context, but this dialog
   // is also opened from /search over the FULL corpus, where the clicked bill is
@@ -492,9 +494,9 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
           {/* Tab row — sub-nav styling (light-gray pill, dark-teal active),
               matching the main header's sub-nav; source link on the right */}
           <div className="mt-3 flex items-center justify-between gap-3">
-            {/* Three short labels fit at 375px with roughly 45px to spare, but the
-                margin is thin enough to depend on font rendering — so the row
-                scrolls horizontally rather than clipping the last tab.
+            {/* Four short labels (Overview, Versions, Comments, Updates) are about
+                as wide as a 375px screen, so the row scrolls horizontally rather
+                than clipping the last tab.
                 min-w-0 lets it actually shrink inside the flex parent. */}
             <nav
               aria-label="Bill views"
@@ -517,7 +519,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     )}
                   >
                     <Icon className="h-4 w-4 sm:mr-2" />
-                    {/* Three tabs don't fit at 375px with full labels, so mobile
+                    {/* The tabs don't fit at 375px with full labels, so mobile
                         gets the short form. The icon carries the rest. The update
                         COUNT deliberately lives only in the panel heading next to
                         Refresh, not here — showing it in both puts the same number
@@ -899,6 +901,9 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     <TabsContent value="versions" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
                       <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} />
                     </TabsContent>
+                    <TabsContent value="comments" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
+                      <BillCommentsTab billId={shownId ?? ""} />
+                    </TabsContent>
                     <TabsContent value="updates" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
                       {activityPanel}
                     </TabsContent>
@@ -996,6 +1001,9 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 </TabsContent>
                 <TabsContent value="versions" className={cn('flex-1 min-h-0 mt-0 data-[state=inactive]:hidden', FADE_IN)}>
                   <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} />
+                </TabsContent>
+                <TabsContent value="comments" className={cn('flex-1 min-h-0 mt-0 data-[state=inactive]:hidden', FADE_IN)}>
+                  <BillCommentsTab billId={shownId ?? ""} />
                 </TabsContent>
               </Tabs>
             );

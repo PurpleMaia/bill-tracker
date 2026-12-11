@@ -46,6 +46,15 @@ export interface AuthKey {
   user_id: string | null;
 }
 
+export interface BillComments {
+  bill_id: string;
+  body: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  tenant_id: string | null;
+  user_id: string;
+}
+
 export interface BillIntroducers {
   bill_id: string;
   legislator_id: string;
@@ -356,6 +365,7 @@ export interface UserPreferences {
 export interface DB {
   archived_current_committee_backup: ArchivedCurrentCommitteeBackup;
   auth_key: AuthKey;
+  bill_comments: BillComments;
   bill_introducers: BillIntroducers;
   bill_tags: BillTags;
   bill_versions: BillVersions;

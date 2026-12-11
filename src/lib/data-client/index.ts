@@ -19,6 +19,7 @@ import { legislatorsClient } from './legislators.client';
 import { committeesClient } from './committees.client';
 import { calendarClient } from './calendar.client';
 import { contactsClient } from './contacts.client';
+import { commentsClient } from './comments.client';
 import { recommendationsClient } from './recommendations.client';
 import { analyticsClient } from './analytics.client';
 
@@ -36,6 +37,7 @@ export const data = {
   committees: committeesClient,
   calendar: calendarClient,
   contacts: contactsClient,
+  comments: commentsClient,
   recommendations: recommendationsClient,
   analytics: analyticsClient,
 };
