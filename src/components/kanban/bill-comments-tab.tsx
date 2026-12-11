@@ -77,7 +77,10 @@ function SwipeToDelete({
 
   return (
     <div className="relative overflow-hidden rounded-md">
-      {/* The action sits behind the row and shows as the row slides left. */}
+      {/* The action sits behind the row and shows as the row slides left. It is
+          only rendered while the row is moved: left in place at rest, its edge
+          bleeds past the row's anti-aliased corners as a thin red line. */}
+      {offset < 0 && (
       <div className="absolute inset-y-0 right-0 flex" style={{ width: SWIPE_ACTION_WIDTH }}>
         <button
           type="button"
@@ -91,6 +94,7 @@ function SwipeToDelete({
           {label}
         </button>
       </div>
+      )}
       <div
         className={cn('relative bg-background touch-pan-y', dragX === null && 'transition-transform duration-200')}
         style={{ transform: `translateX(${offset}px)` }}

@@ -99,13 +99,9 @@ export interface BillDetailsDialogProps {
 interface DialogTab {
   id: 'overview' | 'versions' | 'comments' | 'updates';
   label: string;
-  /** Used below the `sm` breakpoint, where three full labels don't fit. */
-  shortLabel?: string;
   icon: React.ElementType;
   /** Hidden on desktop — see the note on the `updates` tab below. */
   mobileOnly?: boolean;
-  /** Below `sm`, show only the icon (plus count) — saves room in the 375px row. */
-  iconOnlyOnMobile?: boolean;
 }
 
 /**
@@ -118,10 +114,10 @@ interface DialogTab {
  */
 const TABS: readonly DialogTab[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'versions', label: 'Versions & Reports', shortLabel: 'Versions', icon: Files },
-  { id: 'updates', label: 'Status Updates', shortLabel: 'Updates', icon: Clock, mobileOnly: true },
-  // Last, so on mobile it sits after Updates; icon-only there to fit the row.
-  { id: 'comments', label: 'Comments', icon: MessageSquare, iconOnlyOnMobile: true },
+  { id: 'versions', label: 'Versions & Reports', icon: Files },
+  { id: 'updates', label: 'Status Updates', icon: Clock, mobileOnly: true },
+  // Last, so on mobile it sits after Updates.
+  { id: 'comments', label: 'Comments', icon: MessageSquare },
 ];
 
 export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', returnTo, trackSlot, isTracked = false, allowBoardRemoval = false, initialTab }: BillDetailsDialogProps) {
@@ -515,15 +511,16 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
           {/* Tab row — sub-nav styling (light-gray pill, dark-teal active),
               matching the main header's sub-nav; source link on the right */}
           <div className="mt-3 flex items-center justify-between gap-3">
-            {/* Four short labels (Overview, Versions, Comments, Updates) are about
-                as wide as a 375px screen, so the row scrolls horizontally rather
-                than clipping the last tab.
-                min-w-0 lets it actually shrink inside the flex parent. */}
+            {/* Mobile: icon-only tabs share the full width equally, so each is a
+                comfortable tap target (~80px at 375px). Desktop: labelled tabs
+                sized to content; the row scrolls horizontally rather than
+                clipping the last tab if it ever runs out of room. min-w-0 lets
+                it actually shrink inside the flex parent. */}
             <nav
               aria-label="Bill views"
-              className="inline-flex h-10 min-w-0 max-w-full items-center overflow-x-auto rounded-md bg-secondary p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex h-11 w-full min-w-0 max-w-full items-stretch gap-1 overflow-x-auto rounded-md bg-secondary p-1 shadow-sm sm:inline-flex sm:h-10 sm:w-auto sm:gap-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              {TABS.filter((t) => !t.mobileOnly || isMobile).map(({ id, label, shortLabel, icon: Icon, iconOnlyOnMobile }) => {
+              {TABS.filter((t) => !t.mobileOnly || isMobile).map(({ id, label, icon: Icon }) => {
                 const active = activeTab === id;
                 const count = tabCounts[id];
                 return (
@@ -532,20 +529,19 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     type="button"
                     onClick={() => setActiveTab(id)}
                     aria-current={active ? 'page' : undefined}
-                    aria-label={iconOnlyOnMobile && isMobile ? `${label}${count ? ` (${count})` : ''}` : undefined}
+                    aria-label={isMobile ? `${label}${count ? ` (${count})` : ''}` : undefined}
+                    title={isMobile ? label : undefined}
                     className={cn(
-                      'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-sm px-2.5 sm:px-3 py-1.5 text-sm font-medium transition-all',
+                      'inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-sm px-3 text-sm font-medium transition-all sm:flex-none sm:shrink-0 sm:py-1.5',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background',
                       active
                         ? 'bg-primary text-white shadow-sm'
                         : 'text-secondary-foreground hover:bg-white/50',
                     )}
                   >
-                    <Icon className="h-4 w-4 sm:mr-2" />
-                    {/* The tabs don't fit at 375px with full labels, so mobile
-                        gets the short form (or just the icon). The icon carries
-                        the rest. */}
-                    {!iconOnlyOnMobile && <span className="ml-1.5 sm:ml-0 sm:hidden">{shortLabel ?? label}</span>}
+                    <Icon className="h-5 w-5 sm:mr-2 sm:h-4 sm:w-4" />
+                    {/* Mobile is icon-only (plus count): four labelled tabs
+                        don't fit at 375px. The aria-label names each tab. */}
                     <span className="hidden sm:inline">{label}</span>
                     {/* Count pill. On mobile the Updates panel heading hides its
                         own count, so the number shows once per screen. */}
