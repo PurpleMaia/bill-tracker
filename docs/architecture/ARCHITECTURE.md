@@ -751,7 +751,7 @@ calls to the query file.
 | Board | `components/kanban/` | `lib/bills/kanban-columns.ts`, `board-display.ts`, `*-stages.ts` | `bills-read.ts`, `bills-write.ts` |
 | Bill dialog and briefing | `components/kanban/bill-details-dialog.tsx`, `bill-briefing.tsx` | `lib/bills/bill-briefing-facts.ts`, `bill-standing.ts`, `lib/glossary/` | `bills-read.ts` |
 | Bill comments / notes (dialog Comments tab) | `components/kanban/bill-comments-tab.tsx` | `lib/comments/bill-comments.ts` | `bill-comments.ts` |
-| Notifications (avatar menu, comment emails) | `components/auth/user-menu.tsx`, `hooks/use-notifications.tsx`, `services/comment-notifications.ts` | `lib/notifications/notification-text.ts`, `lib/bills/bill-dialog-url.ts` (`billTab`) | `notifications.ts` |
+| Notifications (avatar menu, comment emails) | `components/auth/user-menu.tsx`, `hooks/use-notifications.tsx`, `services/comment-notifications.ts` | `lib/notifications/notification-text.ts`, `lib/bills/bill-dialog-url.ts` (`billTab`, `billOrg`) | `notifications.ts` |
 | Versions and reports | `components/kanban/versions-reports-tab.tsx`, `version-compare.tsx` | `lib/versions/`, `services/bill-diff.ts`, `services/bill-html.ts` | `bills-read.ts` |
 | AI summaries | `report-summary.tsx`, `version-diff-accordion.tsx` | `lib/ai/summary-prompts.ts`, `services/llm.ts` | `summaries.ts` |
 | Testimony | `components/testimony/`, `app/bills/[id]/testimony/` | `lib/testimony/`, `lib/testimony-export/` | `testimony.ts` |

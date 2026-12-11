@@ -68,6 +68,10 @@ describe('billTab param', () => {
     expect(withBillParam('?view=kanban&bill=1&billTab=comments', null)).toBe('?view=kanban');
   });
 
+  it('drops billOrg along with the bill too', () => {
+    expect(withBillParam('?bill=1&billTab=comments&billOrg=t1', null)).toBe('');
+  });
+
   it('is kept while a bill stays open', () => {
     expect(withBillParam('?bill=1&billTab=comments', '2')).toBe('?bill=2&billTab=comments');
   });

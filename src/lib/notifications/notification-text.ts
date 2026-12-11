@@ -19,9 +19,14 @@ export function commentNotificationTitle(actorName: string | null, billNumber: s
   return `${actorName || 'A teammate'} commented on ${billNumber || 'a bill'}`;
 }
 
-/** Link that opens the bill's Comments tab on the org board. */
-export function commentNotificationPath(billId: string): string {
-  return `/tracker?bill=${encodeURIComponent(billId)}&billTab=comments`;
+/**
+ * Link that opens the bill's Comments tab on the org board. With the org the
+ * comment was posted in, the link switches to that org first (`billOrg`, see
+ * UrlBillDetailsDialog), so the thread shown is the one the notification is about.
+ */
+export function commentNotificationPath(billId: string, tenantId?: string | null): string {
+  const org = tenantId ? `&billOrg=${encodeURIComponent(tenantId)}` : '';
+  return `/tracker?bill=${encodeURIComponent(billId)}&billTab=comments${org}`;
 }
 
 /** Compact relative time for the menu: "just now", "5m", "3h", "2d", then a date. */

@@ -41,6 +41,10 @@ describe('commentNotificationPath', () => {
   it('opens the comments tab on the tracker', () => {
     expect(commentNotificationPath('abc')).toBe('/tracker?bill=abc&billTab=comments');
   });
+
+  it('carries the org the comment was posted in', () => {
+    expect(commentNotificationPath('abc', 't1')).toBe('/tracker?bill=abc&billTab=comments&billOrg=t1');
+  });
 });
 
 describe('timeAgo', () => {

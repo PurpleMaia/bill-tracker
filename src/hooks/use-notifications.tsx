@@ -15,7 +15,7 @@ const POLL_MS = 60_000;
  * when the window regains focus, and once a minute while the tab is visible.
  */
 export function useNotifications() {
-  const { user, activeTenant, memberships, setActiveTenant } = useAuth();
+  const { user } = useAuth();
   const userId = user?.id ?? null;
   const router = useRouter();
   const [items, setItems] = useState<AppNotification[]>([]);
@@ -74,17 +74,14 @@ export function useNotifications() {
   }, [refresh]);
 
   /**
-   * Opens what a notification points at: the bill's Comments tab, in the org
-   * the comment was posted in (switching orgs first if needed, so the thread
-   * shown is that org's).
+   * Opens what a notification points at: the bill's Comments tab. The link
+   * carries the comment's org, and UrlBillDetailsDialog switches to it, so the
+   * thread shown is that org's (same path as the email link).
    */
   const openNotification = useCallback((n: AppNotification) => {
     markRead([n.id]);
-    if (n.tenantId && n.tenantId !== activeTenant?.tenantId && memberships.some((m) => m.tenantId === n.tenantId)) {
-      setActiveTenant(n.tenantId);
-    }
-    router.push(commentNotificationPath(n.billId));
-  }, [markRead, activeTenant?.tenantId, memberships, setActiveTenant, router]);
+    router.push(commentNotificationPath(n.billId, n.tenantId));
+  }, [markRead, router]);
 
   return { items, unreadCount, markAllRead, openNotification };
 }

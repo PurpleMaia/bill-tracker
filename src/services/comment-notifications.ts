@@ -20,7 +20,7 @@ export async function notifyCommentPosted(opts: {
     const fanout = await createCommentNotifications(opts);
     if (!fanout || fanout.emailRecipients.length === 0) return;
     const appUrl = getAppUrl();
-    const url = `${appUrl}${commentNotificationPath(opts.billId)}`;
+    const url = `${appUrl}${commentNotificationPath(opts.billId, opts.tenantId)}`;
     const settingsUrl = `${appUrl}/tracker`;
     const excerpt = commentExcerpt(opts.body, 500);
     await Promise.allSettled(

@@ -1,3 +1,4 @@
+import { sql } from 'kysely';
 import { db } from '@/db/kysely/client';
 import { fullNameOrUsername } from '@/lib/auth/profile';
 import { isUuid } from '@/lib/bills/search-params';
@@ -87,7 +88,11 @@ export async function createCommentNotifications(opts: {
   };
 }
 
-/** The user's most recent notifications, newest first, plus their unread count. */
+/**
+ * The user's notifications, unread first (newest first within each group), plus
+ * their unread count. Unread lead so none is stranded past the page limit: the
+ * menu lists only unread, and reading the top ones brings the next ones in.
+ */
 export async function listNotifications(userId: string): Promise<NotificationsPage> {
   const [rows, unread] = await Promise.all([
     db
@@ -111,6 +116,7 @@ export async function listNotifications(userId: string): Promise<NotificationsPa
         'a.username',
         'c.body',
       ])
+      .orderBy(sql`n.read_at is null`, 'desc')
       .orderBy('n.created_at', 'desc')
       .limit(PAGE_SIZE)
       .execute(),
