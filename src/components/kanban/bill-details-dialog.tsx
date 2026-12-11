@@ -49,6 +49,7 @@ import { BillBriefing } from './bill-briefing';
 import { explainDeadBill } from '@/lib/bills/dead-bill-explanation';
 import { VersionsReportsTab } from './versions-reports-tab';
 import { BillCommentsTab } from './bill-comments-tab';
+import { useBillComments } from '@/hooks/use-bill-comments';
 import { Term } from '@/components/ui/term';
 import { resolveDeadlineTerm, resolveCommitteeTerm } from '@/lib/glossary/resolvers';
 import { parseCommitteeCodes } from '@/lib/testimony/committees';
@@ -103,6 +104,8 @@ interface DialogTab {
   icon: React.ElementType;
   /** Hidden on desktop — see the note on the `updates` tab below. */
   mobileOnly?: boolean;
+  /** Below `sm`, show only the icon (plus count) — saves room in the 375px row. */
+  iconOnlyOnMobile?: boolean;
 }
 
 /**
@@ -116,8 +119,9 @@ interface DialogTab {
 const TABS: readonly DialogTab[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'versions', label: 'Versions & Reports', shortLabel: 'Versions', icon: Files },
-  { id: 'comments', label: 'Comments', icon: MessageSquare },
   { id: 'updates', label: 'Status Updates', shortLabel: 'Updates', icon: Clock, mobileOnly: true },
+  // Last, so on mobile it sits after Updates; icon-only there to fit the row.
+  { id: 'comments', label: 'Comments', icon: MessageSquare, iconOnlyOnMobile: true },
 ];
 
 export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', returnTo, trackSlot, isTracked = false, allowBoardRemoval = false, initialTab }: BillDetailsDialogProps) {
@@ -162,6 +166,9 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   // panel, so promoting it to a tab there would hide it behind a click; on mobile
   // the panels stack and it was stranded below a long Overview scroll.
   const [activeTab, setActiveTab] = useState<DialogTab['id']>('overview');
+  // Loaded here, not in the Comments tab: inactive tabs unmount, and the tab
+  // pill shows the count before the tab is opened.
+  const billComments = useBillComments(shownId);
 
   // The board keeps only tracked/food-related bills in context, but this dialog
   // is also opened from /search over the FULL corpus, where the clicked bill is
@@ -434,6 +441,13 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     if (bill) updateBill(bill.id, { description, latest_update: updates[0] ?? null });
   };
 
+  // Counts on the tab pills; 0 or unknown shows no pill.
+  const tabCounts: Partial<Record<DialogTab['id'], number>> = {
+    versions: billDetails?.versions?.length,
+    updates: billDetails?.updates?.length,
+    comments: user ? billComments.comments.length : undefined,
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-[100vw] sm:max-w-7xl h-[100dvh] sm:h-[95vh] flex flex-col p-0 gap-0 rounded-none sm:rounded-lg [&>button]:p-2 [&>button]:rounded-md sm:[&>button]:p-0 sm:[&>button]:rounded-sm">
@@ -509,14 +523,16 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               aria-label="Bill views"
               className="inline-flex h-10 min-w-0 max-w-full items-center overflow-x-auto rounded-md bg-secondary p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              {TABS.filter((t) => !t.mobileOnly || isMobile).map(({ id, label, shortLabel, icon: Icon }) => {
+              {TABS.filter((t) => !t.mobileOnly || isMobile).map(({ id, label, shortLabel, icon: Icon, iconOnlyOnMobile }) => {
                 const active = activeTab === id;
+                const count = tabCounts[id];
                 return (
                   <button
                     key={id}
                     type="button"
                     onClick={() => setActiveTab(id)}
                     aria-current={active ? 'page' : undefined}
+                    aria-label={iconOnlyOnMobile && isMobile ? `${label}${count ? ` (${count})` : ''}` : undefined}
                     className={cn(
                       'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-sm px-2.5 sm:px-3 py-1.5 text-sm font-medium transition-all',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background',
@@ -527,12 +543,22 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   >
                     <Icon className="h-4 w-4 sm:mr-2" />
                     {/* The tabs don't fit at 375px with full labels, so mobile
-                        gets the short form. The icon carries the rest. The update
-                        COUNT deliberately lives only in the panel heading next to
-                        Refresh, not here — showing it in both puts the same number
-                        twice on one screen. */}
-                    <span className="ml-1.5 sm:ml-0 sm:hidden">{shortLabel ?? label}</span>
+                        gets the short form (or just the icon). The icon carries
+                        the rest. */}
+                    {!iconOnlyOnMobile && <span className="ml-1.5 sm:ml-0 sm:hidden">{shortLabel ?? label}</span>}
                     <span className="hidden sm:inline">{label}</span>
+                    {/* Count pill. On mobile the Updates panel heading hides its
+                        own count, so the number shows once per screen. */}
+                    {count ? (
+                      <span
+                        className={cn(
+                          'ml-1.5 min-w-[1.25rem] rounded-full px-1.5 text-center text-[11px] font-semibold leading-5 tabular-nums',
+                          active ? 'bg-white/20 text-white' : 'bg-foreground/10 text-secondary-foreground',
+                        )}
+                      >
+                        {count}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}
@@ -836,8 +862,9 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               <div className="px-4 sm:px-5 pt-4 sm:pt-5 pb-3 border-b shrink-0 flex items-center justify-between">
                 <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Status Updates
+                  {/* Mobile shows this count on the Updates tab pill instead. */}
                   {billDetails?.updates && (
-                    <span className="ml-1.5 text-muted-foreground">({billDetails.updates.length})</span>
+                    <span className="ml-1.5 hidden text-muted-foreground sm:inline">({billDetails.updates.length})</span>
                   )}
                 </h3>
                 {user && (
@@ -909,7 +936,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} />
                     </TabsContent>
                     <TabsContent value="comments" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
-                      <BillCommentsTab billId={shownId ?? ""} />
+                      <BillCommentsTab state={billComments} />
                     </TabsContent>
                     <TabsContent value="updates" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
                       {activityPanel}
@@ -1010,7 +1037,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} />
                 </TabsContent>
                 <TabsContent value="comments" className={cn('flex-1 min-h-0 mt-0 data-[state=inactive]:hidden', FADE_IN)}>
-                  <BillCommentsTab billId={shownId ?? ""} />
+                  <BillCommentsTab state={billComments} />
                 </TabsContent>
               </Tabs>
             );

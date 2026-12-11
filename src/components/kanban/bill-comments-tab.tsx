@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Lock, MessageSquare, Trash2, Users } from 'lucide-react';
 import { useAuth } from '@/hooks/contexts/auth-context';
-import { data } from '@/lib/data-client';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from '@/hooks/use-toast';
+import type { BillCommentsState } from '@/hooks/use-bill-comments';
 import { cn } from '@/lib/core/utils';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 import { MAX_COMMENT_LENGTH, canDeleteComment, commentRoleLabel } from '@/lib/comments/bill-comments';
@@ -27,6 +28,12 @@ import {
 
 /** Show the character counter once a comment is this close to the limit. */
 const COUNTER_THRESHOLD = MAX_COMMENT_LENGTH - 500;
+/** Width of the Delete action a swipe reveals on mobile. */
+const SWIPE_ACTION_WIDTH = 88;
+/** A release past this much leftward drag snaps the row open. */
+const SWIPE_OPEN_THRESHOLD = SWIPE_ACTION_WIDTH / 2;
+/** Movement before a touch commits to horizontal (swipe) or vertical (scroll). */
+const AXIS_LOCK_PX = 8;
 
 function formatTimestamp(iso: string): string {
   return new Date(iso).toLocaleString('en-US', {
@@ -45,37 +52,104 @@ function initials(name: string): string {
 }
 
 /**
+ * Mobile swipe-to-delete row: drag left to reveal a Delete button, tap it to
+ * delete. The swipe plus tap is the confirmation, so no dialog follows. A
+ * vertical drag is left to the scroller; only a clearly horizontal one swipes.
+ */
+function SwipeToDelete({
+  open,
+  onOpenChange,
+  onDelete,
+  deleting,
+  label,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onDelete: () => void;
+  deleting: boolean;
+  label: string;
+  children: React.ReactNode;
+}) {
+  const start = useRef<{ x: number; y: number; base: number; axis: 'x' | 'y' | null } | null>(null);
+  const [dragX, setDragX] = useState<number | null>(null);
+  const offset = dragX ?? (open ? -SWIPE_ACTION_WIDTH : 0);
+
+  return (
+    <div className="relative overflow-hidden rounded-md">
+      {/* The action sits behind the row and shows as the row slides left. */}
+      <div className="absolute inset-y-0 right-0 flex" style={{ width: SWIPE_ACTION_WIDTH }}>
+        <button
+          type="button"
+          onClick={onDelete}
+          disabled={deleting || !open}
+          tabIndex={open ? 0 : -1}
+          aria-hidden={!open}
+          className="flex w-full flex-col items-center justify-center gap-1 bg-destructive text-xs font-medium text-destructive-foreground"
+        >
+          {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+          {label}
+        </button>
+      </div>
+      <div
+        className={cn('relative bg-background touch-pan-y', dragX === null && 'transition-transform duration-200')}
+        style={{ transform: `translateX(${offset}px)` }}
+        onTouchStart={(e) => {
+          const t = e.touches[0];
+          start.current = { x: t.clientX, y: t.clientY, base: open ? -SWIPE_ACTION_WIDTH : 0, axis: null };
+        }}
+        onTouchMove={(e) => {
+          const s = start.current;
+          if (!s) return;
+          const t = e.touches[0];
+          const dx = t.clientX - s.x;
+          const dy = t.clientY - s.y;
+          if (s.axis === null) {
+            if (Math.abs(dx) < AXIS_LOCK_PX && Math.abs(dy) < AXIS_LOCK_PX) return;
+            s.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+          }
+          if (s.axis !== 'x') return;
+          setDragX(Math.min(0, Math.max(-SWIPE_ACTION_WIDTH * 1.25, s.base + dx)));
+        }}
+        onTouchEnd={() => {
+          const s = start.current;
+          start.current = null;
+          if (s?.axis === 'x' && dragX !== null) onOpenChange(dragX < -SWIPE_OPEN_THRESHOLD);
+          // A tap on an open row closes it rather than doing nothing.
+          else if (s?.axis === null && open) onOpenChange(false);
+          setDragX(null);
+        }}
+        onTouchCancel={() => {
+          start.current = null;
+          setDragX(null);
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
  * The bill dialog's Comments tab. In an org it is a shared thread: every member
  * sees every comment, each tagged with its author and their org role and
- * timestamped. Without an org it holds the user's own private notes.
+ * timestamped. Without an org it holds the user's own private notes. The
+ * comments themselves are loaded by the dialog (`useBillComments`), which also
+ * shows their count on the tab.
  */
-export function BillCommentsTab({ billId }: { billId: string }) {
+export function BillCommentsTab({ state }: { state: BillCommentsState }) {
   const { user, activeTenant } = useAuth();
-  const tenantId = activeTenant?.tenantId;
-  const inOrg = !!tenantId;
+  const isMobile = useIsMobile();
+  const inOrg = !!activeTenant?.tenantId;
+  const { comments, loading, error: loadError, add, remove } = state;
 
-  const [comments, setComments] = useState<BillComment[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [posting, setPosting] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<BillComment | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  // Mobile: the one row swiped open, if any.
+  const [swipedId, setSwipedId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!user || !billId) return;
-    let cancelled = false;
-    setLoading(true);
-    setLoadError(null);
-    setComments([]);
-    data.comments
-      .list({ billId, tenantId })
-      .then((rows) => { if (!cancelled) setComments(rows); })
-      .catch((e: Error) => { if (!cancelled) setLoadError(e.message || 'Failed to load comments'); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [user, billId, tenantId]);
 
   // Keep the newest comment in view after posting.
   useEffect(() => {
@@ -97,13 +171,13 @@ export function BillCommentsTab({ billId }: { billId: string }) {
   const trimmedLength = draft.trim().length;
   const tooLong = draft.length > MAX_COMMENT_LENGTH;
   const canPost = trimmedLength > 0 && !tooLong && !posting;
+  const noun = inOrg ? 'comment' : 'note';
 
   const post = async () => {
     if (!canPost) return;
     setPosting(true);
     try {
-      const comment = await data.comments.add({ billId, body: draft, tenantId });
-      setComments((prev) => [...prev, comment]);
+      await add(draft);
       setDraft('');
     } catch (e) {
       toast({ title: inOrg ? 'Could not post comment' : 'Could not save note', description: (e as Error).message, variant: 'destructive' });
@@ -112,21 +186,59 @@ export function BillCommentsTab({ billId }: { billId: string }) {
     }
   };
 
-  const confirmDelete = async () => {
-    if (!pendingDelete) return;
-    setDeleting(true);
+  const deleteComment = async (comment: BillComment) => {
+    setDeletingId(comment.id);
     try {
-      await data.comments.remove({ commentId: pendingDelete.id, tenantId });
-      setComments((prev) => prev.filter((c) => c.id !== pendingDelete.id));
+      await remove(comment.id);
       setPendingDelete(null);
+      setSwipedId(null);
     } catch (e) {
       toast({ title: 'Could not delete', description: (e as Error).message, variant: 'destructive' });
     } finally {
-      setDeleting(false);
+      setDeletingId(null);
     }
   };
 
-  const noun = inOrg ? 'comment' : 'note';
+  const renderComment = (c: BillComment, deletable: boolean) => (
+    <article className="group flex gap-3 py-2">
+      {inOrg && (
+        <div
+          aria-hidden
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
+        >
+          {initials(c.author)}
+        </div>
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {inOrg && <span className="text-sm font-medium">{c.author}</span>}
+          {inOrg && (
+            <Badge variant={c.authorRole === 'admin' ? 'default' : 'secondary'} className="px-1.5 py-0 text-[11px] font-medium">
+              {commentRoleLabel(c.authorRole)}
+            </Badge>
+          )}
+          {inOrg && c.mine && <span className="text-xs text-muted-foreground">(you)</span>}
+          <time dateTime={c.createdAt} className="text-xs text-muted-foreground tabular-nums">
+            {formatTimestamp(c.createdAt)}
+          </time>
+          {/* Desktop only: on mobile, deleting is a swipe (see SwipeToDelete). */}
+          {deletable && !isMobile && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="ml-auto h-7 w-7 text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
+              onClick={() => setPendingDelete(c)}
+              aria-label={`Delete ${noun}`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+        <p className="mt-1 whitespace-pre-wrap break-words text-sm">{c.body}</p>
+      </div>
+    </article>
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -146,7 +258,7 @@ export function BillCommentsTab({ billId }: { billId: string }) {
       </div>
 
       <ScrollArea className="flex-1 min-h-0">
-        <div className="space-y-4 px-4 sm:px-6 py-4">
+        <div className="space-y-2 px-4 sm:px-6 py-3">
           {loading ? (
             <div className="flex items-center justify-center py-10 text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -165,45 +277,21 @@ export function BillCommentsTab({ billId }: { billId: string }) {
           ) : (
             comments.map((c) => {
               const deletable = canDeleteComment({ mine: c.mine, inOrg, viewerRole: activeTenant?.orgRole });
-              return (
-                <article key={c.id} className="group flex gap-3">
-                  {inOrg && (
-                    <div
-                      aria-hidden
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
-                    >
-                      {initials(c.author)}
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      {inOrg && <span className="text-sm font-medium">{c.author}</span>}
-                      {inOrg && (
-                        <Badge variant={c.authorRole === 'admin' ? 'default' : 'secondary'} className="px-1.5 py-0 text-[11px] font-medium">
-                          {commentRoleLabel(c.authorRole)}
-                        </Badge>
-                      )}
-                      {inOrg && c.mine && <span className="text-xs text-muted-foreground">(you)</span>}
-                      <time dateTime={c.createdAt} className="text-xs text-muted-foreground tabular-nums">
-                        {formatTimestamp(c.createdAt)}
-                      </time>
-                      {deletable && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="ml-auto h-7 w-7 text-muted-foreground hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-                          onClick={() => setPendingDelete(c)}
-                          aria-label={`Delete ${noun}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-sm">{c.body}</p>
-                  </div>
-                </article>
-              );
+              if (isMobile && deletable) {
+                return (
+                  <SwipeToDelete
+                    key={c.id}
+                    open={swipedId === c.id}
+                    onOpenChange={(open) => setSwipedId(open ? c.id : null)}
+                    onDelete={() => void deleteComment(c)}
+                    deleting={deletingId === c.id}
+                    label="Delete"
+                  >
+                    {renderComment(c, deletable)}
+                  </SwipeToDelete>
+                );
+              }
+              return <div key={c.id}>{renderComment(c, deletable)}</div>;
             })
           )}
           <div ref={bottomRef} />
@@ -230,7 +318,7 @@ export function BillCommentsTab({ billId }: { billId: string }) {
         />
         <div className="flex items-center justify-between gap-2">
           <span className={cn('text-xs tabular-nums', tooLong ? 'text-destructive' : 'text-muted-foreground')}>
-            {draft.length >= COUNTER_THRESHOLD ? `${draft.length} / ${MAX_COMMENT_LENGTH}` : <span className="hidden sm:inline">Enter to send · Shift + Enter for a new line</span>}
+            {draft.length >= COUNTER_THRESHOLD && `${draft.length} / ${MAX_COMMENT_LENGTH}`}
           </span>
           <Button type="submit" size="sm" disabled={!canPost}>
             {posting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -239,7 +327,8 @@ export function BillCommentsTab({ billId }: { billId: string }) {
         </div>
       </form>
 
-      <AlertDialog open={!!pendingDelete} onOpenChange={(open) => { if (!open && !deleting) setPendingDelete(null); }}>
+      {/* Desktop delete confirmation (mobile confirms by swipe + tap). */}
+      <AlertDialog open={!!pendingDelete} onOpenChange={(open) => { if (!open && !deletingId) setPendingDelete(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this {noun}?</AlertDialogTitle>
@@ -252,13 +341,13 @@ export function BillCommentsTab({ billId }: { billId: string }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={!!deletingId}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={(e) => { e.preventDefault(); confirmDelete(); }}
-              disabled={deleting}
+              onClick={(e) => { e.preventDefault(); if (pendingDelete) void deleteComment(pendingDelete); }}
+              disabled={!!deletingId}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {deletingId && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
