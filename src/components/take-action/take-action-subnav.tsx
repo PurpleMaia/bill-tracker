@@ -9,7 +9,7 @@ import { useTestimonyOpportunities } from '@/hooks/use-testimony-opportunities';
 import { CONTACT_HREF, TESTIMONY_HREF } from '@/lib/take-action/routes';
 
 /**
- * Header tabs for Take Action — Testimony and Contact Legislators — styled
+ * Header tabs for Take Action — Testimony and Request a Hearing — styled
  * like the board's ViewToggle. Testimony carries one badge: bills with a
  * hearing still open to the public and no testimony started. `compact`
  * renders icon-only tabs (count kept, accessible labels) for the mobile header.
@@ -38,7 +38,7 @@ export function TakeActionSubNav({
       count: ready ? needsTestimony : null,
       countLabel: (n: number) => `${n} hearing${n === 1 ? '' : 's'} open with no testimony yet`,
     },
-    { href: CONTACT_HREF, label: 'Contact Legislators', icon: Landmark, count: null, countLabel: (n: number) => `${n}` },
+    { href: CONTACT_HREF, label: 'Request a Hearing', icon: Landmark, count: null, countLabel: (n: number) => `${n}` },
   ];
 
   return (

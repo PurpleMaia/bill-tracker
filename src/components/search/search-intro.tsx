@@ -54,9 +54,13 @@ export function SearchIntro({
        is full white: Salmon only holds 4.8:1, so no translucent white here.
        The white search box and suggestion pills stand out on it. */
     <div className="rounded-xl bg-alaea p-5 text-primary-foreground shadow-[0_1px_3px_hsl(var(--ink)/0.12)] sm:p-6">
-      <div className="flex items-center gap-4 sm:gap-5">
+      {/* Top-aligned with the icon, like the other sections' PageIntro. */}
+      <div className="flex items-start gap-4 sm:gap-5">
         <PageIcon src="/icons/pages/find-bills.svg" />
         <div className="min-w-0 flex-1">
+          <p className="mb-1.5 text-xs font-semibold text-primary-foreground">
+            Start here &middot; Every bill this session, in one place
+          </p>
           <h1 className="font-display text-[26px] font-bold leading-[30px] tracking-[-0.025em] sm:text-[30px] sm:leading-[34px]">
             Search Hawai&#699;i legislation
           </h1>

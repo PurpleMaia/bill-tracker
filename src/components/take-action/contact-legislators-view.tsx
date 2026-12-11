@@ -63,28 +63,37 @@ export function ContactLegislatorsView() {
         <PageIntro
           tone="blue"
           icon="/icons/pages/take-action.svg"
-          kicker="Take action · Contact legislators"
-          title="Contact legislators"
+          kicker="Take action · Ask lawmakers to move a bill forward"
+          title="Request a hearing"
           description="A call or email at the right moment moves a bill. Bills you track show up here when one can help."
-          actions={
-            <MobileHelpSheet
-              title="Requests matter"
-              description="How contacting legislators works here."
-            >
-              <ContactSidebar />
-            </MobileHelpSheet>
-          }
         >
-          {ready && (
-            <p className="mt-4 flex flex-wrap gap-1.5 border-t border-primary-foreground/20 pt-3 text-xs font-semibold">
+          {/* Summary badges, with the help button at the end of the row on
+              phones (the help rail sits beside the list at lg+). Before the
+              data loads the row only exists below lg, for the help button. */}
+          <div
+            className={cn(
+              'mt-4 flex items-start gap-2 border-t border-primary-foreground/20 pt-3 text-xs font-semibold',
+              !ready && 'lg:hidden'
+            )}
+          >
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            {ready && (
+            <>
               {toContact.length > 0 && (
                 <span className="rounded-full bg-alaea-100 px-2.5 py-1 text-alaea-800">
                   {toContact.length} bill{toContact.length === 1 ? '' : 's'} to contact
                 </span>
               )}
               <span className="rounded-full bg-kalo-100 px-2.5 py-1 text-kalo">{contacted.length} contacted</span>
-            </p>
-          )}
+            </>
+            )}
+            </div>
+            <span className="shrink-0">
+              <MobileHelpSheet title="Requests matter" description="How contacting legislators works here.">
+                <ContactSidebar />
+              </MobileHelpSheet>
+            </span>
+          </div>
         </PageIntro>
         {ready && hasAnything && (
           <nav aria-label="Filter contacts" data-page-tour="contact-pills" className="mt-4 flex flex-wrap gap-1.5">

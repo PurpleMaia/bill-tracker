@@ -40,7 +40,7 @@ Food+ palette.
 | `rule` / `rule-strong` | #e5e0d8 / #8f897e | Hairlines / control borders (≥3:1) |
 | `ink` / `ink-muted` | #2b3634 / #5e666e | Text / secondary text (≥4.5:1 on every ground and tint) |
 | `ulu`, `ulu-600`, `ulu-100`, `sky` | Dark Blue #285d6c, #2f6d7e, Light Blue tint #e0eaef, Light Blue #c0d6df | Structure, links, selection, focus; first-chamber tint |
-| Nav header | Dark Blue (`primary`) with white text and a Green (`olive`) rule; the current page is underlined in Green. The logo is the current section's icon on a white tile (Your Tracker uses the Opportunity mark), and the Olive Green Food+ mark (`public/brand/foodplus-olive.svg`) on every other page, also on a white tile | The icons are drawn for a white ground (their gaps are transparent, so the teal would show through them); one tile everywhere keeps the logo steady between pages. The favicon is the Food+ mark without a tile |
+| Nav header | Dark Blue (`primary`) with white text and a Green (`olive`) rule; the current page is underlined in Green. The logo is the Olive Green Food+ mark (`public/brand/foodplus-olive.svg`) on a white tile, on every page | The icons are drawn for a white ground (their gaps are transparent, so the teal would show through them); one tile everywhere keeps the logo steady between pages. The favicon is the Food+ mark without a tile |
 | `alaea`, `alaea-700` | Salmon deepened to #c24b31 (white text 4.8:1; pure #ed6b4d is only 3.1:1), #a63a22 | The `act` button fill and its hover |
 | `alaea-100`, `alaea-800` | warm amber #fae0b4 (warmer than crossover's yellow), ochre #7a561f (5.2:1) | Time-sensitive / governor tint; urgency text |
 | `kalo`, `kalo-100` | #1e4620, #d6e8d4 | Passed / enacted; signed-into-law tint |
@@ -83,10 +83,12 @@ Page sections share three patterns:
 - **Title panel** — `PageIntro` (`src/components/main/page-intro.tsx`): a
   panel in the section's colour, matching its page icon (Find Bills Salmon,
   Take Action Dark Blue, Community Purple). The icon keeps its original
-  colours on a white tile (`PageIcon`), then a kicker, a Franklin headline and
-  one sentence. Text on the panel is full white (Salmon holds only 4.8:1).
+  colours on a white tile (`PageIcon`), then a kicker, a Franklin headline
+  and one sentence, top-aligned with the icon. The kicker says what the page
+  is for in the bigger picture ("Take action · Speak up before the committee
+  votes"), not just repeat its name. Text on the panel is full white (Salmon holds only 4.8:1).
   Page icons are the brand SVGs in `public/icons/pages/`; the header logo is
-  `public/logo.svg`. Take
+  `public/brand/foodplus-olive.svg`. Take
   Action and Community use it; Find Bills' `SearchIntro` matches it with the
   search box inside. Summary counts sit in it as tinted pills.
 - **Bill band** — `BillBand` (`src/components/bills/bill-band.tsx`): the
