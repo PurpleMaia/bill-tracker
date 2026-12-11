@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { cn, parseLocalDate, todayHawaii } from '@/lib/core/utils';
+import { cn, formatBillHeadline, formatBillStatusName, parseLocalDate, todayHawaii } from '@/lib/core/utils';
 import { FADE_IN } from '@/lib/core/motion';
 import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -31,7 +31,8 @@ import { useAuth } from '@/hooks/contexts/auth-context';
 import { useTrackedBills } from '@/hooks/use-tracked-bills';
 import { RemoveFromBoardDialog } from './remove-from-board-dialog';
 import { LoginLink } from '@/components/auth/login-link';
-import { COLUMN_TITLES, KANBAN_COLUMNS } from '@/lib/bills/kanban-columns';
+import { COLUMN_TITLES, KANBAN_COLUMNS, getColumnPhaseBg } from '@/lib/bills/kanban-columns';
+import { getStatusChipClasses } from '@/components/search/status-chip-classes';
 import {
   Select,
   SelectContent,
@@ -427,33 +428,52 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-[100vw] sm:max-w-7xl h-[100dvh] sm:h-[95vh] flex flex-col p-0 gap-0 rounded-none sm:rounded-lg [&>button]:p-2 [&>button]:rounded-md sm:[&>button]:p-0 sm:[&>button]:rounded-sm">
+      <DialogContent className="max-w-[100vw] sm:max-w-7xl h-[100dvh] sm:h-[95vh] flex flex-col overflow-hidden p-0 md:p-0 gap-0 rounded-none sm:rounded-lg [&>button]:p-2 [&>button]:rounded-md sm:[&>button]:p-0 sm:[&>button]:rounded-sm">
         {/* Header — compact, with progress.
             text-left overrides DialogHeader's `text-center sm:text-left` default,
             which centered the "RELATING TO ..." title on mobile while the bill
             number beside it read as left-aligned (it sits in a flex row). */}
-        <DialogHeader className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-4 border-b shrink-0 text-left">
+        {/* Tinted like the bill's cards and board column (the phase tint; red
+            when it failed), with the number, year and status as white pills. */}
+        <DialogHeader
+          className={cn(
+            'px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-4 border-b border-ink/10 shrink-0 text-left',
+            bill.dead && !hasLiveCompanion(bill) ? 'bg-lehua-100' : getColumnPhaseBg(currentStatus ?? ''),
+          )}
+        >
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1 min-w-0">
               {/* leading-none on the title so its line box matches the h-5
                   badges beside it — text-lg's default line-height made them sit
                   visually low against it. */}
-              <div className="flex items-center gap-2 mb-1 flex-wrap">
-                <DialogTitle data-bill-tour="number" className="text-lg font-semibold leading-none tracking-tight">
+              <div className="flex items-center gap-1.5 mb-2 flex-wrap">
+                <DialogTitle data-bill-tour="number" className="docket rounded-full bg-card px-2.5 py-1 text-sm leading-none text-primary">
                   {bill.bill_number}
                 </DialogTitle>
                 <SessionYearChip year={bill.year} />
                 {/* Dead but its companion lives on: no "Failed" badge; the briefing's
                     yellow box explains the companion instead. */}
-                {bill.dead && !hasLiveCompanion(bill) && (
-                  <Badge variant="destructive" className="text-xs h-5 text-white">Failed</Badge>
+                {bill.dead && !hasLiveCompanion(bill) ? (
+                  <span className="inline-flex h-5 items-center rounded-full bg-card px-2 text-xs font-semibold text-lehua">Failed</span>
+                ) : (
+                  currentStatus && (
+                    <span
+                      className={cn(
+                        'inline-flex h-5 items-center rounded-full border px-2 text-xs font-semibold',
+                        getStatusChipClasses(currentStatus),
+                        'border-transparent bg-card',
+                      )}
+                    >
+                      {formatBillStatusName(currentStatus)}
+                    </span>
+                  )
                 )}
                 {/* Badge is a DIRECT flex child, with the term trigger inside it —
                     wrapping the badge in the trigger introduced an inline,
                     baseline-aligned button that broke items-center. */}
                 {fiscal && (
                   // Green, not the secondary gray the past-session year badge uses.
-                  <Badge className="h-5 text-xs border-transparent bg-[#d6e8d4] text-[#1e4620] hover:bg-[#d6e8d4]/80">
+                  <Badge className="h-5 text-xs border-transparent bg-kalo-100 text-kalo hover:bg-kalo-100/80">
                     <Term slug="fiscal" variant="chip" billId={bill.id} className="leading-none">
                       Fiscal
                     </Term>
@@ -470,7 +490,14 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               {/* w-fit so the spotlight tour's highlight hugs the title text
                   instead of the full header width; max-w-full keeps a long
                   title wrapping/clamping as before. */}
-              <DialogDescription data-bill-tour="title" className="w-fit max-w-full text-sm text-muted-foreground line-clamp-2 sm:line-clamp-1">
+              {/* Headline as on the cards: the curated nickname or cleaned-up
+                  title, in Purple Franklin; the official title sits under it. */}
+              {formatBillHeadline(bill) && (
+                <p className="font-display text-xl font-bold leading-tight tracking-[-0.015em] text-uala line-clamp-2 sm:text-2xl sm:line-clamp-1">
+                  {formatBillHeadline(bill)}
+                </p>
+              )}
+              <DialogDescription data-bill-tour="title" className="mt-0.5 w-fit max-w-full text-xs font-semibold uppercase tracking-wide text-ink-muted line-clamp-2 sm:line-clamp-1">
                 {bill.bill_title}
               </DialogDescription>
             </div>
