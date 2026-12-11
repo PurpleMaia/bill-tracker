@@ -41,7 +41,7 @@ import { data } from '@/lib/data-client';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { TagSelector } from '../tags/tag-selector';
-import { BillDescription } from './bill-description';
+import { BillReading } from './bill-reading';
 import { BillNicknameControl } from '@/components/bills/bill-nickname-control';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatTopicLabel, getCardHeadline, pickLatestVersion } from '@/lib/bills/bill-headline';
@@ -99,22 +99,20 @@ interface DialogTab {
   /** Used below the `sm` breakpoint, where three full labels don't fit. */
   shortLabel?: string;
   icon: React.ElementType;
-  /** Hidden on desktop — see the note on the `updates` tab below. */
-  mobileOnly?: boolean;
 }
 
 /**
- * Dialog tabs. `mobileOnly` tabs are filtered out on desktop: Status Updates is
- * a side-by-side panel there, so it needs no tab of its own.
+ * Dialog tabs, the same at every width. Overview's two columns are reading
+ * (left) and status and actions (right), so the status history has its own tab
+ * rather than a third column.
  *
  * Typed as DialogTab[] rather than `as const` so the optional keys are visible
- * on every element — `as const` narrows each entry to its own literal type, and
- * reading `.mobileOnly` off the resulting union does not compile.
+ * on every element.
  */
 const TABS: readonly DialogTab[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'versions', label: 'Versions & Reports', shortLabel: 'Versions', icon: Files },
-  { id: 'updates', label: 'Status Updates', shortLabel: 'Updates', icon: Clock, mobileOnly: true },
+  { id: 'updates', label: 'Status Updates', shortLabel: 'Updates', icon: Clock },
 ];
 
 export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', returnTo, trackSlot, isTracked = false, allowBoardRemoval = false }: BillDetailsDialogProps) {
@@ -157,9 +155,6 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   const [billDetails, setBillDetails] = useState<BillDetails | null>(null);
   const [loadingDetails, setLoadingDetails] = useState<boolean>(false);
   const [detailsError, setDetailsError] = useState<string | null>(null);
-  // 'updates' is a MOBILE-ONLY tab. On desktop Status Updates is a side-by-side
-  // panel, so promoting it to a tab there would hide it behind a click; on mobile
-  // the panels stack and it was stranded below a long Overview scroll.
   const [activeTab, setActiveTab] = useState<'overview' | 'versions' | 'updates'>('overview');
 
   // The board keeps only tracked/food-related bills in context, but this dialog
@@ -209,13 +204,6 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     }, 300);
     return () => clearTimeout(timer);
   }, [isOpen]);
-
-  // 'updates' only exists on mobile. Crossing to desktop while it is selected
-  // would leave every TabsContent inactive and the body blank, so fall back to
-  // Overview — where Status Updates is visible as the right-hand panel anyway.
-  useEffect(() => {
-    if (!isMobile && activeTab === 'updates') setActiveTab('overview');
-  }, [isMobile, activeTab]);
 
   // Nothing to render yet: no context bill and details haven't arrived. While
   // the fetch is in flight show a minimal loading shell (a search result not in
@@ -559,7 +547,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               aria-label="Bill views"
               className="inline-flex h-10 min-w-0 max-w-full items-center overflow-x-auto rounded-md bg-secondary p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              {TABS.filter((t) => !t.mobileOnly || isMobile).map(({ id, label, shortLabel, icon: Icon }) => {
+              {TABS.map(({ id, label, shortLabel, icon: Icon }) => {
                 const active = activeTab === id;
                 return (
                   <button
@@ -723,30 +711,29 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
           </div>
         ) : (
           (() => {
-            const leftPanel = (
-            <div className={cn("flex flex-col min-h-0", isMobile ? "h-full" : "w-[55%] border-r")}>
-              <ScrollArea className="flex-1">
-                <div className="p-4 sm:p-5 space-y-4 sm:space-y-5">
+            // Overview, left: what the bill says — every section from the AI
+            // summary of the latest version (BillReading).
+            const readingContent = (
+              <BillReading
+                key={bill.id}
+                billId={bill.id}
+                description={billDetails?.description || bill.description}
+                versions={billForPanels.versions}
+                onSummarized={handleVersionSummarized}
+              />
+            );
 
-                  {/* AI-optional briefing — derived facts render with no AI call.
-                      What the bill does leads the card, so it's the first thing
-                      read; where it's at, what happened and what to do follow.
-                      Keyed so Read more resets per bill. */}
+            // Overview, right: status and actions, all derived from the bill's
+            // records (no AI) — where it's at, committees, latest version and
+            // what to do (BillBriefing), then the bill's details.
+            const statusContent = (
+              <div className="space-y-4 sm:space-y-5">
                   <BillBriefing
                     bill={billForPanels}
                     today={today}
                     dead={bill.dead}
                     deadExplanation={deadExplanation}
                     compact={isPreview}
-                    description={
-                      <BillDescription
-                        key={bill.id}
-                        billId={bill.id}
-                        description={billDetails?.description || bill.description}
-                        versions={billForPanels.versions}
-                        onSummarized={handleVersionSummarized}
-                      />
-                    }
                     onNextStep={(action) => {
                       if (action === 'diff' || action === 'reports') setActiveTab('versions');
                       else if (action === 'testimony') goTo('testimony');
@@ -825,38 +812,58 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       )}
                     </div>
                   )}
+              </div>
+            );
+
+            const overviewPanel = isMobile ? (
+              // Phones: one scroll, reading first, then status.
+              <ScrollArea className="flex-1">
+                <div className="p-4 space-y-4">
+                  {readingContent}
+                  {statusContent}
                 </div>
               </ScrollArea>
-
-              {/* Status change — pinned to bottom of left panel; org ADMINS only
-                  (org statuses are tenant-scoped; workers and public users don't set them) */}
-              {/* TEMPORARILY DISABLED: bill status change hidden
-              {canChangeStatus && (
-                <div className="border-t p-4 shrink-0 bg-muted/30">
-                  <div className="flex items-center gap-2 mb-2">
-                    <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Change Status</h3>
-                  </div>
-                  <div className="flex gap-2">
-                    <Select value={selectedStatus} onValueChange={setSelectedStatus} disabled={!canEditBill}>
-                      <SelectTrigger className="flex-1 h-9 text-sm" aria-label="Change status">
-                        <SelectValue placeholder={!canEditBill ? "Only in 'My Bills'" : "Select status"} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {KANBAN_COLUMNS.map((col) => (
-                          <SelectItem key={col.id} value={col.id} className="cursor-pointer text-sm">
-                            {col.title}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Button onClick={handleSave} disabled={!selectedStatus || !canEditBill} size="sm" className="px-6 h-9">
-                      Save
-                    </Button>
-                  </div>
+            ) : (
+              <div className="flex h-full min-h-0">
+                <div className="flex w-[55%] min-h-0 flex-col border-r">
+                  <ScrollArea className="flex-1">
+                    <div className="p-5">{readingContent}</div>
+                  </ScrollArea>
                 </div>
-              )}
-              */}
-            </div>
+                <div className="flex w-[45%] min-h-0 flex-col bg-muted/20">
+                  <ScrollArea className="flex-1">
+                    <div className="p-5">{statusContent}</div>
+                  </ScrollArea>
+                  {/* Status change — pinned to the bottom of the status column; org ADMINS only
+                      (org statuses are tenant-scoped; workers and public users don't set them) */}
+                  {/* TEMPORARILY DISABLED: bill status change hidden
+                  {canChangeStatus && (
+                    <div className="border-t p-4 shrink-0 bg-muted/30">
+                      <div className="flex items-center gap-2 mb-2">
+                        <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Change Status</h3>
+                      </div>
+                      <div className="flex gap-2">
+                        <Select value={selectedStatus} onValueChange={setSelectedStatus} disabled={!canEditBill}>
+                          <SelectTrigger className="flex-1 h-9 text-sm" aria-label="Change status">
+                            <SelectValue placeholder={!canEditBill ? "Only in 'My Bills'" : "Select status"} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {KANBAN_COLUMNS.map((col) => (
+                              <SelectItem key={col.id} value={col.id} className="cursor-pointer text-sm">
+                                {col.title}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Button onClick={handleSave} disabled={!selectedStatus || !canEditBill} size="sm" className="px-6 h-9">
+                          Save
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  */}
+                </div>
+              </div>
             );
 
             const activityPanel = (
@@ -924,14 +931,10 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 <>
                   <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="flex-1 flex flex-col min-h-0">
                     {/* Tab switcher lives in the dialog header */}
-                    {/* Status Updates is its own tab on mobile, so Overview no
-                        longer stacks it below a long scroll. leftPanel is h-full
-                        with its own ScrollArea and a pinned Change Status footer,
-                        so this holds it to the available height (flex + min-h-0)
-                        rather than letting it grow inside an outer overflow-auto —
-                        which would nest two scrollers and unpin the footer. */}
+                    {/* flex + min-h-0 holds the panel to the available height so
+                        its own ScrollArea scrolls, rather than nesting scrollers. */}
                     <TabsContent value="overview" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
-                      {leftPanel}
+                      {overviewPanel}
                     </TabsContent>
                     <TabsContent value="versions" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
                       <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} onVersionSummarized={handleVersionSummarized} />
@@ -1024,15 +1027,15 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="flex-1 flex flex-col min-h-0">
                 {/* Tab switcher lives in the dialog header */}
                 <TabsContent value="overview" className={cn('flex-1 min-h-0 mt-0 data-[state=inactive]:hidden', FADE_IN)}>
-                  <div className="flex h-full min-h-0">
-                    {leftPanel}
-                    <div className="flex flex-col bg-muted/20 min-h-0 w-[45%]">
-                      {activityPanel}
-                    </div>
-                  </div>
+                  {overviewPanel}
                 </TabsContent>
                 <TabsContent value="versions" className={cn('flex-1 min-h-0 mt-0 data-[state=inactive]:hidden', FADE_IN)}>
                   <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} onVersionSummarized={handleVersionSummarized} />
+                </TabsContent>
+                <TabsContent value="updates" className={cn('flex-1 min-h-0 mt-0 data-[state=inactive]:hidden', FADE_IN)}>
+                  <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col">
+                    {activityPanel}
+                  </div>
                 </TabsContent>
               </Tabs>
             );

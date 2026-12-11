@@ -9,7 +9,16 @@
 //     trailing "Key terms:" list (see lib/ai/summary-display.ts).
 // v4: "Key terms:" renamed "Things to know:"; favors legal jargon over
 //     self-explanatory agency names; adds "Current law (HRS §…)" lines.
-export const SUMMARY_PROMPT_VERSION = 'v4';
+// v5: checklist (deadlines, power shifts, exemptions, immunity, repeals,
+//     effective date/triggers); "previously… now…" from bracketed deletions;
+//     official description passed in for checking only; reads the bill's
+//     HTML so added wording arrives marked <ins>, deleted <del>.
+// v6: labelled sections for the dialog's reading column — "What this bill
+//     does:", "What changed from current law:" (Previously…; now… bullets),
+//     optional "Description check:", glossary-only "Things to know:".
+// v7: "Who this affects:" list — one cited line per directly affected group,
+//     no judging words, no unattributed predictions.
+export const SUMMARY_PROMPT_VERSION = 'v7';
 
 /**
  * Whether a stored bill-version summary came from an older prompt. Such a

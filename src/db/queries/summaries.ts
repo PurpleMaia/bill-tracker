@@ -23,6 +23,8 @@ export interface SummarySource {
   billId: string;
   label: string;
   originalText: string | null;
+  /** Link to the source document, whose HTML keeps the amendment marks. */
+  htmlLink: string | null;
   aiSummary: string | null;
   /** Which prompt produced aiSummary (null when never summarized or unrecorded). */
   promptVersion: string | null;
@@ -30,6 +32,8 @@ export interface SummarySource {
   aiHeadline: string | null;
   /** bills.committee_assignment — the same field the status classifier uses. */
   committees: string | null;
+  /** bills.description — the official measure description, for checking only. */
+  officialDescription: string | null;
   /** committee_reports.report_code (e.g. "HSCR65"); always null for versions. */
   reportCode: string | null;
 }
@@ -58,9 +62,11 @@ export async function getSummarySource(
       `${TABLE[target]}.bill_id as billId`,
       `${TABLE[target]}.label as label`,
       `${TABLE[target]}.original_text as originalText`,
+      `${TABLE[target]}.html_link as htmlLink`,
       `${TABLE[target]}.ai_summary as aiSummary`,
       `${TABLE[target]}.summary_prompt_version as promptVersion`,
       'bills.committee_assignment as committees',
+      'bills.description as officialDescription',
     ])
     .where(`${TABLE[target]}.id`, '=', id)
     .where(`${TABLE[target]}.bill_id`, '=', billId)

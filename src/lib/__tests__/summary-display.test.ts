@@ -62,8 +62,63 @@ describe('parseSummaryDisplay', () => {
   it('handles summaries from older prompts with no markup', () => {
     expect(parseSummaryDisplay('Plain summary.')).toEqual({
       paragraphs: [[{ text: 'Plain summary.', bold: false }]],
+      affects: [],
+      changes: [],
+      descriptionCheck: null,
       terms: [],
     });
+  });
+
+  it('splits a sectioned (v6) summary into its parts', () => {
+    const text = [
+      '**What this bill does:**',
+      'The authority would be renamed and get **$350 million**.',
+      '',
+      'What changed from current law:',
+      '- Previously the **stadium authority**; now the Halawa redevelopment authority.',
+      '- Previously repairs and operations;',
+      '  now demolition only.',
+      '',
+      'Description check: The official description also says it takes effect in 3000, but the text does not.',
+      '',
+      'Things to know:',
+      '- Lapse: Unspent money returns to the fund it came from.',
+    ].join('\n');
+    const r = parseSummaryDisplay(text);
+    expect(r.paragraphs).toHaveLength(1);
+    expect(r.paragraphs[0][1]).toEqual({ text: '$350 million', bold: true });
+    expect(r.changes).toHaveLength(2);
+    expect(r.changes[0][1]).toEqual({ text: 'stadium authority', bold: true });
+    expect(r.changes[1].map((s) => s.text).join('')).toBe('Previously repairs and operations; now demolition only.');
+    expect(r.descriptionCheck).toMatch(/^The official description also says/);
+    expect(r.terms).toEqual([{ term: 'Lapse', definition: 'Unspent money returns to the fund it came from.' }]);
+  });
+
+  it('parses Who this affects, keeping only lines that cite a bill section', () => {
+    const text = [
+      'What this bill does:',
+      'Body.',
+      '',
+      'Who this affects:',
+      '- **Restaurants**: Must post calorie counts on menus (§2).',
+      '- Department of Health: May fine a restaurant up to $500 (§§3-4).',
+      '- Consumers: Will likely eat healthier.',
+      '- Farmers markets',
+    ].join('\n');
+    expect(parseSummaryDisplay(text).affects).toEqual([
+      { group: 'Restaurants', effect: 'Must post calorie counts on menus (§2).' },
+      { group: 'Department of Health', effect: 'May fine a restaurant up to $500 (§§3-4).' },
+    ]);
+  });
+
+  it('treats a "None" description check as absent', () => {
+    expect(parseSummaryDisplay('Body.\n\nDescription check: None.').descriptionCheck).toBeNull();
+  });
+
+  it('does not mistake an ordinary sentence with a colon for a heading', () => {
+    const r = parseSummaryDisplay('Takes effect: July 1, 2026.');
+    expect(r.paragraphs).toHaveLength(1);
+    expect(r.changes).toEqual([]);
   });
 });
 
@@ -106,6 +161,28 @@ describe('trimTruncatedSummary', () => {
     const { trimTruncatedSummary } = await import('@/lib/ai/summary-display');
     expect(trimTruncatedSummary('The working group would')).toBeNull();
     expect(trimTruncatedSummary('First paragraph.\n\nSecond paragraph stops')).toBeNull();
+  });
+
+  it('drops an unfinished change bullet or description check in a v6 summary', async () => {
+    const { trimTruncatedSummary } = await import('@/lib/ai/summary-display');
+    expect(trimTruncatedSummary('What this bill does:\nBody.\n\nWhat changed from current law:\n- Previously A; now B.\n- Previously C; no'))
+      .toBe('What this bill does:\nBody.\n\nWhat changed from current law:\n- Previously A; now B.');
+    expect(trimTruncatedSummary('What this bill does:\nBody.\n\nWhat changed from current law:\n- Previously C; no'))
+      .toBe('What this bill does:\nBody.');
+    expect(trimTruncatedSummary('What this bill does:\nBody.\n\nDescription check: The official description also'))
+      .toBe('What this bill does:\nBody.');
+    expect(trimTruncatedSummary('What this bill does:\nBody.\n\nWhat changed fr')).toBe('What this bill does:\nBody.');
+  });
+
+  it('drops an unfinished Who this affects line', async () => {
+    const { trimTruncatedSummary } = await import('@/lib/ai/summary-display');
+    expect(trimTruncatedSummary('What this bill does:\nBody.\n\nWho this affects:\n- A: Must file (§2).\n- B: May no'))
+      .toBe('What this bill does:\nBody.\n\nWho this affects:\n- A: Must file (§2).');
+  });
+
+  it('returns null when only a heading survives', async () => {
+    const { trimTruncatedSummary } = await import('@/lib/ai/summary-display');
+    expect(trimTruncatedSummary('What this bill does:\nThe authority would')).toBeNull();
   });
 
   it('leaves a complete summary unchanged', async () => {

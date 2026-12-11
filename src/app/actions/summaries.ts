@@ -25,6 +25,7 @@ import {
   getSummaryModelName,
 } from '@/services/llm';
 import { compareVersionHtml } from '@/services/bill-diff';
+import { fetchMarkedBillText } from '@/services/bill-html';
 import { ApiError } from '@/lib/core/errors';
 import { AiServiceError, clipForLog } from '@/lib/ai/ai-errors';
 import { canGenerateAiSummaries } from '@/lib/ai/ai-preference';
@@ -81,7 +82,13 @@ export async function summarizeDocumentAction(input: {
     return { summary: source.aiSummary, model, headline: source.aiHeadline };
   }
 
-  if (!source.originalText || source.originalText.trim().length === 0) {
+  // A bill version is read from its HTML when possible: only the HTML keeps the
+  // underlines that mark wording the bill ADDS to existing law. Reports have no
+  // such marks and stay on the stored text. Any HTML failure falls back.
+  const markedText =
+    input.target === 'version' ? await fetchMarkedBillText(source.htmlLink) : null;
+  const text = markedText ?? source.originalText;
+  if (!text || text.trim().length === 0) {
     throw new ApiError('NO_TEXT', 422, 'This document has no stored text to summarize.');
   }
 
@@ -101,7 +108,7 @@ export async function summarizeDocumentAction(input: {
       // A report label embeds the version it belongs to, e.g.
       // HB139_HD1_HSCR65 -> HB139_HD1.
       versionLabel: parseVersionLabelFromReport(source.label),
-      text: source.originalText,
+      text,
       rateLimitKey,
     });
     summary = raw.trim();
@@ -111,7 +118,9 @@ export async function summarizeDocumentAction(input: {
       label: source.label,
       kind: 'bill version',
       committees: source.committees,
-      text: source.originalText,
+      officialDescription: source.officialDescription,
+      text,
+      textIsMarked: markedText !== null,
       rateLimitKey,
     });
     // A version's output starts with a "Headline:" line (prompt v2+).

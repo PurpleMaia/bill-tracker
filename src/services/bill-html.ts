@@ -15,7 +15,8 @@
 // resident heap that is never released. Immutability justifies caching; it does
 // not justify keeping every document forever.
 
-import type { DiffError } from '@/lib/versions/version-diff';
+import { stripBoilerplate, type DiffError } from '@/lib/versions/version-diff';
+import { billHtmlToMarkedText } from '@/lib/versions/bill-html-text';
 
 export class BillHtmlError extends Error {
   constructor(
@@ -101,4 +102,28 @@ export async function fetchBillHtml(url: string): Promise<string> {
 
   cacheSet(url, html);
   return html;
+}
+
+/**
+ * A bill version's text with its amendment marks kept (<ins>/<del>), for the AI
+ * summary. The scraper's original_text loses the underlines that mark new
+ * wording, so the model could not tell what a bill adds to existing law.
+ *
+ * Returns null on any failure (no link, fetch error, empty document) so the
+ * caller falls back to original_text: a summary from plain text beats none.
+ */
+export async function fetchMarkedBillText(url: string | null): Promise<string | null> {
+  if (!url) return null;
+  try {
+    // The trailing Report Title / Description block is page furniture, and the
+    // official description is passed to the model separately.
+    const text = stripBoilerplate(billHtmlToMarkedText(await fetchBillHtml(url)));
+    return text.length > 0 ? text : null;
+  } catch (error) {
+    console.warn('[bill-html] marked text unavailable; using original_text', {
+      url,
+      reason: error instanceof BillHtmlError ? error.code : 'convert-failed',
+    });
+    return null;
+  }
 }

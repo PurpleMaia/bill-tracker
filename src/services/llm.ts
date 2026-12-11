@@ -420,7 +420,7 @@ const SUMMARY_RATE_LIMIT = { limit: 5, windowMs: 60_000 };
  */
 const SUMMARY_TIMEOUT_MS = 90_000;
 
-/** Summaries run 25-180 words; this is generous headroom, not a target. */
+/** Summaries run 25-220 words; this is generous headroom, not a target. */
 const SUMMARY_MAX_TOKENS = 700;
 /**
  * Bill-version summaries (prompt v3) also carry a headline and a key-terms
@@ -467,7 +467,7 @@ async function runSummary(
           { role: 'user', content: `${userTurn}\n /no_think` },
         ],
         temperature: 0.0,
-        // Summaries are 25-180 words. Without a ceiling a confused model can
+        // Summaries are 25-220 words. Without a ceiling a confused model can
         // run for minutes and get killed by the gateway (observed: HTTP 524,
         // no body) instead of returning something usable.
         //
@@ -535,13 +535,17 @@ export async function summarizeDocumentWithLLM(input: {
   label: string;
   kind: 'bill version' | 'committee report';
   committees: string | null;
+  officialDescription?: string | null;
   text: string;
+  textIsMarked?: boolean;
   rateLimitKey: string;
 }): Promise<SummaryOutput> {
   const userTurn = buildDocumentUserTurn({
     label: input.label,
     kind: input.kind,
     committees: input.committees,
+    officialDescription: input.officialDescription,
+    textIsMarked: input.textIsMarked,
     text: input.text,
   });
   return runSummary(DOCUMENT_SYSTEM_PROMPT, userTurn, input.rateLimitKey, VERSION_SUMMARY_MAX_TOKENS);

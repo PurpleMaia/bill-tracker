@@ -67,6 +67,14 @@ describe('system prompts', () => {
   });
 
   // The UI renders the disclaimer, so the model must not emit its own.
+  it('the version prompt carries the hidden-change checklist', () => {
+    for (const item of [/Deadlines/, /bypassed/, /environmental review/, /Immunity or liability/, /repealed/, /triggers/]) {
+      expect(DOCUMENT_SYSTEM_PROMPT).toMatch(item);
+    }
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Previously <what the law said>; now <what it/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Do not use testimony/);
+  });
+
   it('both prompts tell the model not to add its own disclaimer', () => {
     expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Do not add\s+a disclaimer/);
     expect(DIFF_SYSTEM_PROMPT).toMatch(/Do not add\s+a disclaimer/);
@@ -85,6 +93,30 @@ describe('buildDocumentUserTurn', () => {
     expect(turn).toContain('Produced by: House, first committee draft');
     expect(turn).toContain('Committees (in order): AGR, ECD, FIN');
     expect(turn).toContain('SECTION 1. The legislature finds...');
+  });
+
+  it('passes the official description before the text, marked as check-only', () => {
+    const turn = buildDocumentUserTurn({
+      label: 'HB1494_HD1', kind: 'bill version', committees: null,
+      officialDescription: 'Exempts the stadium from chapter 343.',
+      text: 'SECTION 1. The legislature finds...',
+    });
+    expect(turn).toContain('Official description (for checking only');
+    expect(turn.indexOf('Exempts the stadium')).toBeLessThan(turn.indexOf('Text:'));
+  });
+
+  it('tells the model whether the text carries amendment marks', () => {
+    const base = { label: 'HB1494_HD1', kind: 'bill version' as const, committees: null, text: 't' };
+    expect(buildDocumentUserTurn({ ...base, textIsMarked: true })).toContain('Amendment marks: MARKED');
+    expect(buildDocumentUserTurn(base)).toContain('Amendment marks: NOT MARKED');
+  });
+
+  it('omits the description block when there is none', () => {
+    const turn = buildDocumentUserTurn({
+      label: 'HB1494_HD1', kind: 'bill version', committees: null,
+      officialDescription: '  ', text: 'text',
+    });
+    expect(turn).not.toContain('Official description');
   });
 
   it('omits the position line for an unrecognized label instead of guessing', () => {
@@ -223,7 +255,7 @@ describe('REPORT_SYSTEM_PROMPT', () => {
     expect(REPORT_SYSTEM_PROMPT).toMatch(/25–70 words/);
     expect(REPORT_SYSTEM_PROMPT).toMatch(/Going long is a failure/);
     // The bill-version prompt stays long-form; only reports are capped.
-    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/100–180 words/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/50–120 words of prose/);
   });
 
   it('bans restating the bill and the committee findings', () => {
@@ -435,7 +467,7 @@ describe('document prompt output', () => {
 describe('document prompt things-to-know rules', () => {
   it('caps the list at 4 short sentences ending with a period', () => {
     expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/0–4 lines/);
-    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/at most 20 words ending with a period/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/at most 20 words\s+ending with a period/);
   });
 
   it('prefers legal jargon and skips self-explanatory agency names', () => {
@@ -443,9 +475,25 @@ describe('document prompt things-to-know rules', () => {
     expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/DO NOT explain a department, agency, office, board, or committee/);
   });
 
-  it('grounds current-law lines in the text, never memory', () => {
-    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Current law \(HRS §<chapter>-<section>\)/);
+  it('grounds current law in the text, never memory', () => {
     expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Never describe what a statute says from memory/);
-    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/never treat unbracketed wording of an amended/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Never copy the <ins>\/<del> tags/);
+  });
+
+  it('holds Who this affects to the guardrails', () => {
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/Every line must end with the section it comes from/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/No words that judge the effect as good or bad/);
+    for (const word of ['weakens', 'protects', 'streamlines']) {
+      expect(DOCUMENT_SYSTEM_PROMPT).toContain(`"${word}"`);
+    }
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/No predictions/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/attributes the prediction to a named source/);
+    expect(DOCUMENT_SYSTEM_PROMPT).toMatch(/no clear, direct effect on a group, leave the group out/);
+  });
+
+  it('asks for the labelled sections the reading column renders', () => {
+    for (const label of ['What this bill does:', 'Who this affects:', 'What changed from current law:', 'Description check:', 'Things to know:']) {
+      expect(DOCUMENT_SYSTEM_PROMPT).toContain(`"${label}`);
+    }
   });
 });

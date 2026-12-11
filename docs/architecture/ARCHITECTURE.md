@@ -723,7 +723,7 @@ calls to the query file.
 | Board | `components/kanban/` | `lib/bills/kanban-columns.ts`, `board-display.ts`, `*-stages.ts` | `bills-read.ts`, `bills-write.ts` |
 | Bill dialog and briefing | `components/kanban/bill-details-dialog.tsx`, `bill-briefing.tsx` | `lib/bills/bill-briefing-facts.ts`, `bill-standing.ts`, `lib/glossary/` | `bills-read.ts` |
 | Versions and reports | `components/kanban/versions-reports-tab.tsx`, `version-compare.tsx` | `lib/versions/`, `services/bill-diff.ts`, `services/bill-html.ts` | `bills-read.ts` |
-| AI summaries | `report-summary.tsx`, `version-diff-accordion.tsx` | `lib/ai/summary-prompts.ts`, `services/llm.ts` | `summaries.ts` |
+| AI summaries (a bill version is read from its HTML with `<ins>`/`<del>` marks via `fetchMarkedBillText`, falling back to `original_text`) | `report-summary.tsx`, `version-diff-accordion.tsx` | `lib/ai/summary-prompts.ts`, `lib/versions/bill-html-text.ts`, `services/llm.ts`, `services/bill-html.ts` | `summaries.ts` |
 | Testimony | `components/testimony/`, `app/bills/[id]/testimony/` | `lib/testimony/`, `lib/testimony-export/` | `testimony.ts` |
 | Contact legislators | `components/take-action/`, `app/bills/[id]/contact/` | `lib/legislators/` | `legislators.ts`, `committee-chairs.ts`, `conferees.ts`, `legislator-contacts.ts` |
 | Calendar | `components/calendar/` | `lib/calendar/bill-milestones.ts`, `lib/testimony/hearing-schedule.ts` | `calendar.ts` |
