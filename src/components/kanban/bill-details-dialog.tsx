@@ -284,17 +284,31 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   // Mirrors protected-kanban-board's shouldShowUnadoptButton for non-admins.
   const canUntrack = onOwnBoard && !canRemoveFromBoard && viewMode === 'my-bills';
   const removeActionClass = 'border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive';
-  const renderRemoveAction = (mobile: boolean) => {
-    const cls = cn(removeActionClass, mobile && 'h-11 w-full');
-    const size = mobile ? 'default' : 'sm';
+  const handleUntrack = async () => {
+    setIsUntracking(true);
+    try {
+      if (await untrackBill(bill.id)) onClose();
+    } finally {
+      setIsUntracking(false);
+    }
+  };
+  /**
+   * Remove from board / Untrack. Desktop: an outlined button beside the CTAs.
+   * Mobile: a quiet text button at the end of the briefing's What to do.
+   */
+  const renderRemoveAction = (mobile = false) => {
+    const variant = mobile ? 'ghost' : 'outline';
+    const cls = mobile
+      ? 'h-8 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive'
+      : removeActionClass;
     if (canRemoveFromBoard) {
       return (
         <RemoveFromBoardDialog
           bill={bill}
           onRemoved={onClose}
           trigger={
-            <Button size={size} variant="outline" className={cls}>
-              <X className={cn('mr-1.5 shrink-0', mobile ? 'h-4 w-4' : 'h-3.5 w-3.5')} />
+            <Button size="sm" variant={variant} className={cls}>
+              <X className="mr-1.5 h-3.5 w-3.5 shrink-0" />
               Remove from board
             </Button>
           }
@@ -303,21 +317,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     }
     if (canUntrack) {
       return (
-        <Button
-          size={size}
-          variant="outline"
-          className={cls}
-          disabled={isUntracking}
-          onClick={async () => {
-            setIsUntracking(true);
-            try {
-              if (await untrackBill(bill.id)) onClose();
-            } finally {
-              setIsUntracking(false);
-            }
-          }}
-        >
-          <X className={cn('mr-1.5 shrink-0', mobile ? 'h-4 w-4' : 'h-3.5 w-3.5')} />
+        <Button size="sm" variant={variant} className={cls} disabled={isUntracking} onClick={handleUntrack}>
+          <X className="mr-1.5 h-3.5 w-3.5 shrink-0" />
           Untrack
         </Button>
       );
@@ -437,6 +438,74 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     if (bill) updateBill(bill.id, { description, latest_update: updates[0] ?? null });
   };
 
+  // Mobile has no bottom action bar: Testimony and Contact live in the
+  // briefing's What to do list (see BillBriefing `actionButtons`). Signed out,
+  // they become login links to the flow they name. A closed action is left out.
+  const actionBtnClass = 'h-8 flex-none px-3';
+  const mobileActionButtons = isMobile
+    ? {
+        testimony: !user ? (
+          <Button asChild size="sm" variant="outline" className={actionBtnClass}>
+            <LoginLink next={`/bills/${bill.id}/testimony`}>Log in</LoginLink>
+          </Button>
+        ) : draftEligibility.allowed ? (
+          <Button size="sm" className={actionBtnClass} disabled={navigatingTo !== null} onClick={() => goTo('testimony')}>
+            {navigatingTo === 'testimony'
+              ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              : <PenLine className="mr-1.5 h-3.5 w-3.5" />}
+            Testimony
+          </Button>
+        ) : undefined,
+        contact: contactDisabled ? undefined : !user ? (
+          <Button asChild size="sm" variant="outline" className={actionBtnClass}>
+            <LoginLink next={`/bills/${bill.id}/contact`}>Log in</LoginLink>
+          </Button>
+        ) : (
+          <Button size="sm" variant="outline" className={actionBtnClass} disabled={navigatingTo !== null} onClick={() => goTo('contact')}>
+            {navigatingTo === 'contact'
+              ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              : <Landmark className="mr-1.5 h-3.5 w-3.5" />}
+            Contact
+          </Button>
+        ),
+      }
+    : undefined;
+
+  // Source link for the mobile header's icon button (desktop shows it inline).
+  const capitolUrl = billDetails?.bill_url ? toPublicCapitolUrl(billDetails.bill_url) : null;
+
+  const breakdownButton = (
+    <BillBreakdownButton
+      bill={billForPanels}
+      currentStatus={currentStatus}
+      deadlineName={nextDeadline?.name ?? null}
+    />
+  );
+
+  // Session year, Failed and Fiscal. Beside the bill number on desktop; after
+  // the title line on mobile. A fragment, so each badge stays a direct flex child.
+  const billBadges = (
+    <>
+      <SessionYearChip year={bill.year} />
+      {/* Dead but its companion lives on: no "Failed" badge; the briefing's
+          yellow box explains the companion instead. */}
+      {bill.dead && !hasLiveCompanion(bill) && (
+        <Badge variant="destructive" className="text-xs h-5 text-white">Failed</Badge>
+      )}
+      {/* Badge is a DIRECT flex child, with the term trigger inside it —
+          wrapping the badge in the trigger introduced an inline,
+          baseline-aligned button that broke items-center. */}
+      {fiscal && (
+        // Green, not the secondary gray the past-session year badge uses.
+        <Badge className="h-5 text-xs border-transparent bg-[#d6e8d4] text-[#1e4620] hover:bg-[#d6e8d4]/80">
+          <Term slug="fiscal" variant="chip" billId={bill.id} className="leading-none">
+            Fiscal
+          </Term>
+        </Badge>
+      )}
+    </>
+  );
+
   // Counts on the tab pills; 0 or unknown shows no pill.
   const tabCounts: Partial<Record<DialogTab['id'], number>> = {
     versions: billDetails?.versions?.length,
@@ -446,7 +515,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-[100vw] sm:max-w-7xl h-[100dvh] sm:h-[95vh] flex flex-col p-0 gap-0 rounded-none sm:rounded-lg [&>button]:p-2 [&>button]:rounded-md sm:[&>button]:p-0 sm:[&>button]:rounded-sm">
+      <DialogContent className="max-w-[100vw] sm:max-w-7xl h-[100dvh] sm:h-[95vh] flex flex-col p-0 pb-[env(safe-area-inset-bottom)] sm:pb-0 gap-0 rounded-none sm:rounded-lg [&>button]:p-2 [&>button]:rounded-md sm:[&>button]:p-0 sm:[&>button]:rounded-sm">
         {/* Header — compact, with progress.
             text-left overrides DialogHeader's `text-center sm:text-left` default,
             which centered the "RELATING TO ..." title on mobile while the bill
@@ -461,38 +530,48 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 <DialogTitle data-bill-tour="number" className="text-lg font-semibold leading-none tracking-tight">
                   {bill.bill_number}
                 </DialogTitle>
-                <SessionYearChip year={bill.year} />
-                {/* Dead but its companion lives on: no "Failed" badge; the briefing's
-                    yellow box explains the companion instead. */}
-                {bill.dead && !hasLiveCompanion(bill) && (
-                  <Badge variant="destructive" className="text-xs h-5 text-white">Failed</Badge>
-                )}
-                {/* Badge is a DIRECT flex child, with the term trigger inside it —
-                    wrapping the badge in the trigger introduced an inline,
-                    baseline-aligned button that broke items-center. */}
-                {fiscal && (
-                  // Green, not the secondary gray the past-session year badge uses.
-                  <Badge className="h-5 text-xs border-transparent bg-[#d6e8d4] text-[#1e4620] hover:bg-[#d6e8d4]/80">
-                    <Term slug="fiscal" variant="chip" billId={bill.id} className="leading-none">
-                      Fiscal
-                    </Term>
-                  </Badge>
-                )}
+                {/* Desktop: badges beside the number. Mobile moves them to the
+                    title line below, leaving this row to the number alone. */}
+                {!isMobile && billBadges}
                 {/* One entry point for all conceptual explanation, so the
-                    surrounding labels can stay unmarked and legible. */}
-                <BillBreakdownButton
-                  bill={billForPanels}
-                  currentStatus={currentStatus}
-                  deadlineName={nextDeadline?.name ?? null}
-                />
+                    surrounding labels can stay unmarked and legible. Mobile
+                    shows it on the title line instead, right-anchored. */}
+                {!isMobile && breakdownButton}
               </div>
               {/* w-fit so the spotlight tour's highlight hugs the title text
                   instead of the full header width; max-w-full keeps a long
-                  title wrapping/clamping as before. */}
-              <DialogDescription data-bill-tour="title" className="w-fit max-w-full text-sm text-muted-foreground line-clamp-2 sm:line-clamp-1">
-                {bill.bill_title}
-              </DialogDescription>
+                  title wrapping/clamping as before. On mobile the badges follow
+                  the title, wrapping beneath it when the line is full. */}
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <DialogDescription data-bill-tour="title" className="w-fit max-w-full text-sm text-muted-foreground line-clamp-2 sm:line-clamp-1">
+                  {bill.bill_title}
+                </DialogDescription>
+                {isMobile && billBadges}
+                {/* ml-auto anchors it right on whichever line it wraps to. */}
+                {isMobile && <span className="ml-auto inline-flex">{breakdownButton}</span>}
+              </div>
             </div>
+            {/* Mobile: Track (from Find Bills) and the source link as an icon
+                button, in line with the bill number. mr-9 keeps clear of the
+                dialog's absolute close button. Desktop shows the link in full. */}
+            {(trackSlot || capitolUrl) && (
+              <div className="mr-9 flex shrink-0 items-center gap-1 sm:hidden">
+                {trackSlot}
+                {capitolUrl && (
+                  <Button asChild variant="ghost" size="icon" className="h-8 w-8 text-primary">
+                    <a
+                      href={capitolUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="View on Hawaii State Legislature (opens in a new tab)"
+                      title="View on Hawaii State Legislature"
+                    >
+                      <ExternalLink className="h-5 w-5" />
+                    </a>
+                  </Button>
+                )}
+              </div>
+            )}
             {/* Source link — in line with the title, desktop only */}
             {billDetails?.bill_url && (
               <a
@@ -565,7 +644,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 wrapper alongside whichever Write Testimony variant renders. */}
             <div data-bill-tour="actions" className="hidden sm:flex shrink-0 items-center gap-2">
               {trackSlot}
-              {renderRemoveAction(false)}
+              {renderRemoveAction()}
               {!user ? (
                 /* Logged-out (the dialog is reachable from public search): both
                    CTAs lead to authenticated flows, so they become login prompts
@@ -736,6 +815,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       else if (action === 'testimony') goTo('testimony');
                       else if (action === 'contact') goTo('contact');
                     }}
+                    actionButtons={mobileActionButtons}
+                    footerAction={isMobile ? renderRemoveAction(true) : undefined}
                   />
 
                   {/* Both twins failed: still name the companion. */}
@@ -938,82 +1019,6 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       {activityPanel}
                     </TabsContent>
                   </Tabs>
-
-                  {/* Sticky action bar — the testimony CTA in thumb reach. Closed
-                      testimony/contact just shows as a disabled button; the
-                      reason text was dropped to save vertical space. */}
-                  <div data-bill-tour="actions" className="shrink-0 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-1.5">
-                    {/* Two CTAs share a half-width row; Track Bill sits full
-                        width beneath them. The labels are shortened here because
-                        at half of a 375px screen the full verbiage wraps. */}
-                    {!user ? (
-                      /* Logged-out: both flows require an account, so the CTAs
-                         become login prompts instead of buttons that dead-end. */
-                      <div className={cn('grid gap-1.5', contactDisabled ? 'grid-cols-1' : 'grid-cols-2')}>
-                        <Button asChild variant="outline" className="h-11 w-full px-2">
-                          <LoginLink next={`/bills/${bill.id}/testimony`}>
-                            <PenLine className="mr-1.5 h-4 w-4 shrink-0" />
-                            <span className="truncate">Login to testify</span>
-                          </LoginLink>
-                        </Button>
-                        {!contactDisabled && (
-                          <Button asChild variant="outline" className="h-11 w-full px-2">
-                            <LoginLink next={`/bills/${bill.id}/contact`}>
-                              <Landmark className="mr-1.5 h-4 w-4 shrink-0" />
-                              <span className="truncate">Login to contact</span>
-                            </LoginLink>
-                          </Button>
-                        )}
-                      </div>
-                    ) : (
-                      <>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <Button
-                            variant="outline"
-                            className="h-11 w-full px-2"
-                            disabled={!draftEligibility.allowed || navigatingTo !== null}
-                            onClick={() => goTo('testimony')}
-                          >
-                            {navigatingTo === 'testimony' ? <Loader2 className="mr-1.5 h-4 w-4 shrink-0 animate-spin" /> : <PenLine className="mr-1.5 h-4 w-4 shrink-0" />}
-                            <span className="truncate">Testimony</span>
-                          </Button>
-                          <Button
-                            variant="outline"
-                            className="h-11 w-full px-2"
-                            disabled={contactDisabled || navigatingTo !== null}
-                            onClick={() => goTo('contact')}
-                          >
-                            {navigatingTo === 'contact' ? <Loader2 className="mr-1.5 h-4 w-4 shrink-0 animate-spin" /> : <Landmark className="mr-1.5 h-4 w-4 shrink-0" />}
-                            <span className="truncate">Contact</span>
-                          </Button>
-                        </div>
-                        {testimonyEligibility.allowed && testimonyUrgent && testimonyCountdown && (
-                          <p className="text-center text-xs font-medium text-red-600">
-                            Testimony {testimonyCountdown}
-                          </p>
-                        )}
-                      </>
-                    )}
-
-                    {/* The desktop CTA row is hidden below sm:, so the remove /
-                        untrack action is repeated here, full width. */}
-                    {renderRemoveAction(true)}
-                    {/* Likewise the track control: full width, below the pair —
-                        its label is forced back on because the search page's
-                        button is icon-only at this breakpoint. */}
-                    {trackSlot && (
-                      <div className="[&_button]:h-11 [&_button]:w-full [&_button>span]:inline [&_a]:h-11 [&_a]:w-full [&_a>span]:inline">
-                        {trackSlot}
-                      </div>
-                    )}
-                    {/* Why track — the answer at the moment of deciding. The
-                        update emails are sent by the scraper service, not this app. */}
-                    {isPreview && (
-                      <p className="text-center text-xs text-muted-foreground">
-                        Get email updates when it moves, plus its hearings on your calendar.
-                      </p>
-                    )}
-                  </div>
                 </>
               );
             }
