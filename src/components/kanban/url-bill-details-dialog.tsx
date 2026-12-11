@@ -2,9 +2,10 @@
 
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
+import { BILL_TAB_PARAM, parseBillTab } from '@/lib/bills/bill-dialog-url';
 import { BillDetailsDialog, type BillDetailsDialogProps } from './bill-details-dialog';
 
-type UrlBillDetailsDialogProps = Omit<BillDetailsDialogProps, 'billID' | 'isOpen' | 'onClose' | 'returnTo'>;
+type UrlBillDetailsDialogProps = Omit<BillDetailsDialogProps, 'billID' | 'isOpen' | 'onClose' | 'returnTo' | 'initialTab'>;
 
 /**
  * BillDetailsDialog driven by the `?bill=<id>` URL param (see useBillDialogParam).
@@ -14,7 +15,10 @@ type UrlBillDetailsDialogProps = Omit<BillDetailsDialogProps, 'billID' | 'isOpen
 export function UrlBillDetailsDialog(props: UrlBillDetailsDialogProps) {
   const { billId, close } = useBillDialogParam();
   const pathname = usePathname();
-  const search = useSearchParams().toString();
+  const searchParams = useSearchParams();
+  const search = searchParams.toString();
+  // `?billTab=comments` (notification links) opens straight onto that tab.
+  const initialTab = parseBillTab(searchParams.get(BILL_TAB_PARAM));
 
   return (
     <BillDetailsDialog
@@ -23,6 +27,7 @@ export function UrlBillDetailsDialog(props: UrlBillDetailsDialogProps) {
       isOpen={billId !== null}
       onClose={close}
       returnTo={pathname + (search ? `?${search}` : '')}
+      initialTab={initialTab ?? undefined}
     />
   );
 }

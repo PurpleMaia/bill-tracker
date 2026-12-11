@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { requireMembership, requireSession } from '@/lib/auth/auth-guards';
 import { addComment, listComments } from '@/db/queries/bill-comments';
+import { notifyCommentPosted } from '@/services/comment-notifications';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -33,6 +34,10 @@ export async function POST(request: NextRequest, { params }: Params) {
       ? await requireMembership.fromRequest(request, tenantId)
       : await requireSession.fromRequest(request);
     const comment = await addComment(user.id, { billId: id, body: body?.body ?? '', tenantId });
+    // Org comments notify teammates tracking the bill; personal notes notify no one.
+    if (tenantId) {
+      after(() => notifyCommentPosted({ commentId: comment.id, billId: comment.billId, tenantId, authorId: user.id, body: comment.body }));
+    }
     return NextResponse.json(comment, { status: 201 });
   } catch (error: any) {
     if (error?.statusCode) {

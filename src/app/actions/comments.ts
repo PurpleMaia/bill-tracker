@@ -1,6 +1,8 @@
 'use server';
 
+import { after } from 'next/server';
 import { requireMembership, requireSession } from '@/lib/auth/auth-guards';
+import { notifyCommentPosted } from '@/services/comment-notifications';
 import { addComment, deleteComment, listComments } from '@/db/queries/bill-comments';
 import type { AddCommentInput, BillComment, DeleteCommentParams, ListCommentsParams } from '@/types/comments';
 
@@ -17,7 +19,13 @@ export async function addCommentAction(input: AddCommentInput): Promise<BillComm
   const { user } = input?.tenantId
     ? await requireMembership.fromAction(input.tenantId)
     : await requireSession.fromAction();
-  return addComment(user.id, input);
+  const comment = await addComment(user.id, input);
+  // Org comments notify teammates tracking the bill; personal notes notify no one.
+  const tenantId = input.tenantId;
+  if (tenantId) {
+    after(() => notifyCommentPosted({ commentId: comment.id, billId: comment.billId, tenantId, authorId: user.id, body: comment.body }));
+  }
+  return comment;
 }
 
 /** Server-action arm for data.comments.remove. Authors remove their own; org admins any in their org. */

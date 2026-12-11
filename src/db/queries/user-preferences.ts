@@ -13,6 +13,7 @@ export async function getUserPreferences(userId: string): Promise<UserPreference
     .select([
       'ai_opt_in',
       'kanban_detailed_view',
+      'email_comment_notifications',
       'interest_topics',
       'interest_keywords',
       'onboarded_at',
@@ -40,6 +41,7 @@ export async function updateUserPreferences(
   const writable: {
     ai_opt_in?: boolean;
     kanban_detailed_view?: boolean;
+    email_comment_notifications?: boolean;
     interest_topics?: string[];
     interest_keywords?: string[];
     onboarded_at?: Date;
@@ -47,6 +49,9 @@ export async function updateUserPreferences(
   if (typeof patch.ai_opt_in === 'boolean') writable.ai_opt_in = patch.ai_opt_in;
   if (typeof patch.kanban_detailed_view === 'boolean') {
     writable.kanban_detailed_view = patch.kanban_detailed_view;
+  }
+  if (typeof patch.email_comment_notifications === 'boolean') {
+    writable.email_comment_notifications = patch.email_comment_notifications;
   }
   // Only a real array counts: a null/other value in a raw PATCH body must not
   // be normalized to [] and wipe the stored interests.

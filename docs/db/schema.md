@@ -32,7 +32,7 @@ gen_random_uuid()`, `DEFAULT now()`), so inserts may omit them.
 - [Bill versions & reports](#bill-versions--reports): `bill_versions`, `committee_reports`
 - [Legislators & committees](#legislators--committees): `legislators`, `committees`, `committee_chairs`, `bill_introducers`, `legislator_contacts`
 - [Testimony](#testimony): `testimonies`
-- [Comments](#comments): `bill_comments`
+- [Comments & notifications](#comments--notifications): `bill_comments`, `notifications`
 - [Operational](#operational): `usage_events`, `scraping_stats`, `archived_current_committee_backup`, `schema_migrations`
 - [Foreign keys summary](#foreign-keys-summary)
 - [Enumerated types](#enumerated-types)
@@ -251,6 +251,7 @@ Per-user app settings (one row per user; `user_id` is the PK).
 | user_id              | uuid PK FK           | → `user.id` (CASCADE)                  |
 | ai_opt_in            | boolean (Generated)  | opt in to AI features                  |
 | kanban_detailed_view | boolean (Generated)  | detailed vs. simplified board columns  |
+| email_comment_notifications | boolean (Generated) | default true; email copies of comment notifications (000046) |
 | interest_topics      | text[] (Generated)   | topics picked for recommended bills    |
 | interest_keywords    | text[] (Generated)   | free-text interests for recommendations |
 | onboarded_at         | timestamptz \| null   | NULL means "show the interest picker"  |
@@ -480,7 +481,7 @@ Rows from before encryption are converted by `scripts/encrypt-testimony.ts`.
 ---
 
 
-## Comments
+## Comments & notifications
 
 ### bill_comments
 The bill dialog's Comments tab (000045). With `tenant_id` set it is an org
@@ -497,6 +498,28 @@ delete their own; an org admin may delete any comment in their org.
 | tenant_id  | uuid \| null FK       | → `tenants.id` (CASCADE); NULL = personal note           |
 | body       | text                  | 1–4000 chars (CHECK)                                     |
 | created_at | timestamptz (Generated) | default `now()`                                        |
+
+---
+
+### notifications
+In-app notifications, listed in the avatar (account) menu; one row per
+recipient (000046). The only `type` today is `bill_comment`: when an org
+comment is posted, every OTHER member of that org who tracks the bill (a
+`user_bills` row scoped to the org, or with NULL `tenant_id`) gets a row, plus
+an email unless `user_preferences.email_comment_notifications` is false.
+Written after the response by `services/comment-notifications.ts`.
+
+| Column        | Type                    | Notes                                         |
+| ------------- | ----------------------- | --------------------------------------------- |
+| id            | uuid PK (Generated)     |                                               |
+| user_id       | uuid FK                 | recipient → `user.id` (CASCADE)               |
+| type          | text                    | `bill_comment` (CHECK)                        |
+| tenant_id     | uuid \| null FK         | → `tenants.id` (CASCADE)                      |
+| bill_id       | uuid FK                 | → `bills.id` (CASCADE)                        |
+| comment_id    | uuid \| null FK         | → `bill_comments.id` (CASCADE)                |
+| actor_user_id | uuid \| null FK         | who caused it → `user.id` (SET NULL)          |
+| created_at    | timestamptz (Generated) |                                               |
+| read_at       | timestamptz \| null     | NULL = unread                                 |
 
 ---
 

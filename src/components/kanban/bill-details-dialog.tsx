@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTrack } from '@/hooks/use-track';
 import { sectionForPath } from '@/lib/analytics/paths';
-import { billActionHref, withBillParam } from '@/lib/bills/bill-dialog-url';
+import { billActionHref, withBillParam, type LinkableBillTab } from '@/lib/bills/bill-dialog-url';
 import type { Bill, BillStatus, BillDetails, StatusUpdate } from '@/types/legislation';
 import {
   Dialog,
@@ -91,6 +91,8 @@ export interface BillDetailsDialogProps {
    * omits when the opened bill isn't in its loaded results.
    */
   allowBoardRemoval?: boolean;
+  /** Tab to show when the dialog opens (e.g. `comments` from a notification link). */
+  initialTab?: LinkableBillTab;
 }
 
 interface DialogTab {
@@ -118,7 +120,7 @@ const TABS: readonly DialogTab[] = [
   { id: 'updates', label: 'Status Updates', shortLabel: 'Updates', icon: Clock, mobileOnly: true },
 ];
 
-export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', returnTo, trackSlot, isTracked = false, allowBoardRemoval = false }: BillDetailsDialogProps) {
+export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', returnTo, trackSlot, isTracked = false, allowBoardRemoval = false, initialTab }: BillDetailsDialogProps) {
   // Opened from Find Bills and not tracked yet: pitch tracking (see isTracked).
   const isPreview = !!trackSlot && !isTracked;
   const { bills, setBills, setTempBills, proposeStatusChange, updateBill, viewMode } = useBills();
@@ -212,6 +214,11 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     }, 300);
     return () => clearTimeout(timer);
   }, [isOpen]);
+
+  // A link asked for a specific tab: switch to it when that bill opens.
+  useEffect(() => {
+    if (isOpen && initialTab) setActiveTab(initialTab);
+  }, [isOpen, billID, initialTab]);
 
   // 'updates' only exists on mobile. Crossing to desktop while it is selected
   // would leave every TabsContent inactive and the body blank, so fall back to
