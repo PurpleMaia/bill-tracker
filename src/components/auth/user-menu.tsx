@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Building2, CircleHelp, FileSpreadsheet, Loader2, LogOut, MailPlus, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus, X } from 'lucide-react';
+import { BarChart3, Bell, Building2, CircleHelp, FileSpreadsheet, Loader2, LogOut, MailPlus, MessageSquare, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus, X } from 'lucide-react';
 import { FEEDBACK_FORM_URL } from '@/lib/core/feedback';
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useState, useCallback } from 'react';
@@ -31,6 +31,11 @@ import { isSysadmin } from '@/lib/auth/permissions';
 import type { User } from '@/types/user';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 import { usePendingInvites } from '@/hooks/use-pending-invites';
+import { useNotifications } from '@/hooks/use-notifications';
+import { commentNotificationTitle, timeAgo } from '@/lib/notifications/notification-text';
+
+/** Unread notifications listed in the menu; the rest are covered by Mark all read. */
+const MENU_NOTIFICATION_LIMIT = 5;
 
 export function UserMenu() {
   //gets user info and logout function from context
@@ -46,6 +51,11 @@ export function UserMenu() {
   // Org invites waiting for this account (from the email link, or not).
   const { invites, busyToken, join, decline } = usePendingInvites();
   const hasInvites = invites.length > 0;
+  // Teammates' comments on bills this user tracks.
+  const { items: notifications, unreadCount, markAllRead, openNotification } = useNotifications();
+  const unreadNotifications = notifications.filter((n) => !n.read).slice(0, MENU_NOTIFICATION_LIMIT);
+  const hasUnread = unreadCount > 0;
+  const unreadLabel = `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`;
 
   // Defer dialog opens so the dropdown fully closes first
   const openSettings = useCallback((tab: SettingsTab) => {
@@ -93,7 +103,9 @@ export function UserMenu() {
             aria-label={
               hasInvites
                 ? `Account menu — ${invites.length} organization invite${invites.length === 1 ? '' : 's'}`
-                : profileIncomplete
+                : hasUnread
+                  ? `Account menu — ${unreadLabel}`
+                  : profileIncomplete
                   ? 'Account menu — profile incomplete'
                   : 'Account menu'
             }
@@ -104,8 +116,8 @@ export function UserMenu() {
             </Avatar>
             {/* Accounts created before names were collected: nudge them to
                 fill in their profile via Edit Profile. */}
-            {/* An org invite outranks the profile nudge: it's the one that needs an answer. */}
-            {hasInvites ? (
+            {/* An org invite or unread notification outranks the profile nudge. */}
+            {hasInvites || hasUnread ? (
               <span
                 aria-hidden
                 className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-white"
@@ -118,7 +130,7 @@ export function UserMenu() {
             )}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-56" align="end" forceMount>
+        <DropdownMenuContent className={hasUnread ? 'w-72' : 'w-56'} align="end" forceMount>
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-2">
               <p className="text-sm font-bold leading-none">{fullName || user?.username || ''}</p>
@@ -177,6 +189,55 @@ export function UserMenu() {
                   </div>
                 );
               })}
+              <DropdownMenuSeparator />
+            </>
+          )}
+
+          {/* Unread notifications — clicking one opens the bill's Comments tab. */}
+          {hasUnread && (
+            <>
+              <div className="flex items-center justify-between px-2 py-1.5">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                  <Bell className="h-3.5 w-3.5" />
+                  Notifications
+                  <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold leading-4 text-primary-foreground tabular-nums">
+                    {unreadCount}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={markAllRead}
+                  className="text-xs text-primary hover:underline focus-visible:outline-none focus-visible:underline"
+                >
+                  Mark all read
+                </button>
+              </div>
+              {unreadNotifications.map((n) => (
+                <DropdownMenuItem
+                  key={n.id}
+                  onSelect={() => openNotification(n)}
+                  className="cursor-pointer items-start"
+                >
+                  <MessageSquare className="mr-2 mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex items-baseline gap-2">
+                      <span className="truncate font-medium">{commentNotificationTitle(n.actorName, n.billNumber)}</span>
+                      <span className="ml-auto shrink-0 text-[11px] text-muted-foreground tabular-nums">{timeAgo(n.createdAt)}</span>
+                    </span>
+                    {n.excerpt && (
+                      <span className="line-clamp-2 text-xs text-muted-foreground">{n.excerpt}</span>
+                    )}
+                    {memberships.length > 1 && n.orgName && (
+                      <span className="truncate text-[11px] text-muted-foreground">{n.orgName}</span>
+                    )}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+              {unreadCount > unreadNotifications.length && (
+                <p className="px-2 pb-1.5 text-xs text-muted-foreground">
+                  +{unreadCount - unreadNotifications.length} more
+                </p>
+              )}
               <DropdownMenuSeparator />
             </>
           )}

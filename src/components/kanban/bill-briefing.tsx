@@ -25,6 +25,15 @@ import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 const STEP_ICON = { testimony: PenLine, diff: GitCompare, reports: ScrollText, contact: Phone } as const;
 
+/** Steps that leave the dialog for a flow, and so can take a dialog-supplied button. */
+type ActionStep = 'testimony' | 'contact';
+const isActionStep = (a: keyof typeof STEP_ICON): a is ActionStep => a === 'testimony' || a === 'contact';
+/** Text for an action row added only because the dialog supplied its button. */
+const EXTRA_STEP_TEXT: Record<ActionStep, string> = {
+  testimony: 'Start drafting your testimony.',
+  contact: 'Contact legislators about this bill.',
+};
+
 /** Label for one of the card's question-shaped sections. */
 function SectionLabel({ children }: { children: ReactNode }) {
   return <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{children}</h3>;
@@ -39,6 +48,8 @@ export function BillBriefing({
   compact = false,
   description,
   companionInfo,
+  actionButtons,
+  footerAction,
 }: {
   bill: BillDetails;
   today: string;
@@ -59,6 +70,15 @@ export function BillBriefing({
    * "Bill failed" reason (the proposal didn't fail, it moved to the other chamber).
    */
   companionInfo?: { heading: string; body: ReactNode } | null;
+  /**
+   * Mobile only. The dialog has no bottom action bar on phones, so What to do
+   * is where Testimony and Contact live: each button given here replaces that
+   * step's Go button, and when the facts didn't suggest the step (e.g. drafting
+   * before a hearing is posted) a row is added so the action stays reachable.
+   */
+  actionButtons?: Partial<Record<ActionStep, ReactNode>>;
+  /** Mobile only: Remove from board / Untrack, set apart at the end of What to do. */
+  footerAction?: ReactNode;
 }) {
   const facts = useMemo(() => deriveBriefingFacts(bill, today), [bill, today]);
   const committeeNames = useCommitteeNames();
@@ -70,7 +90,12 @@ export function BillBriefing({
     [bill, dead, facts.atConference],
   );
   const showTestimony = !dead;
-  const showSteps = facts.nextSteps.length > 0;
+  // Action rows the facts didn't suggest but the dialog supplied a button for.
+  const extraSteps = (Object.keys(EXTRA_STEP_TEXT) as ActionStep[])
+    .filter((action) => actionButtons?.[action] && !facts.nextSteps.some((s) => s.action === action))
+    .map((action) => ({ text: EXTRA_STEP_TEXT[action], action, links: undefined }));
+  const steps = [...facts.nextSteps, ...extraSteps];
+  const showSteps = steps.length > 0;
 
   return (
     // One card answering, in reading order: what the bill does, where it is,
@@ -323,13 +348,16 @@ export function BillBriefing({
       )}
       </div>
 
-      {(showTestimony || showSteps) && (
-        <div className="space-y-3">
+      {(showTestimony || showSteps || !!footerAction) && (
+        // On mobile (actionButtons given) this is where the actions live, so the
+        // spotlight tour's "Take action" step points here.
+        <div className="space-y-3" data-bill-tour={actionButtons ? 'actions' : undefined}>
           <SectionLabel>What to do</SectionLabel>
           {showSteps && (
             <div className="!mt-0 space-y-1.5">
-              {facts.nextSteps.map((step, i) => {
+              {steps.map((step, i) => {
                 const Icon = STEP_ICON[step.action];
+                const actionButton = isActionStep(step.action) ? actionButtons?.[step.action] : undefined;
                 return (
                   <div key={i} className="flex items-start gap-2">
                     <Icon className="mt-0.5 h-3.5 w-3.5 flex-none text-primary" />
@@ -346,9 +374,11 @@ export function BillBriefing({
                       ))}
                       {step.links && step.links.length > 0 && '.'}
                     </span>
-                    <Button variant="ghost" size="xs" className="flex-none px-2 text-primary" onClick={() => onNextStep(step.action)}>
-                      Go
-                    </Button>
+                    {actionButton ?? (
+                      <Button variant="ghost" size="xs" className="flex-none px-2 text-primary" onClick={() => onNextStep(step.action)}>
+                        Go
+                      </Button>
+                    )}
                   </div>
                 );
               })}
@@ -374,10 +404,14 @@ export function BillBriefing({
           )}
 
           {compact && !dead && (
-            // Desktop only: on phones the same pitch sits under the Track button.
-            <p className="hidden text-xs text-muted-foreground sm:block">
-              Track this bill to get email updates when it moves and put its hearings on your calendar.
+            <p className="text-xs text-muted-foreground">
+              Track this bill to comment on it, get email updates when it moves, and put its hearings on your calendar.
             </p>
+          )}
+
+          {footerAction && (
+            // Set apart from the steps: it changes your board, not the bill.
+            <div className="!mt-3 border-t border-dashed pt-2">{footerAction}</div>
           )}
         </div>
       )}

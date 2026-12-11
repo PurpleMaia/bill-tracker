@@ -6,6 +6,7 @@ describe('applyPreferenceDefaults', () => {
     expect(applyPreferenceDefaults(null)).toEqual({
       ai_opt_in: false,
       kanban_detailed_view: false,
+      email_comment_notifications: true,
       interest_topics: [],
       interest_keywords: [],
       onboarded_at: null,
@@ -20,6 +21,7 @@ describe('applyPreferenceDefaults', () => {
     expect(applyPreferenceDefaults({ ai_opt_in: true })).toEqual({
       ai_opt_in: true,
       kanban_detailed_view: false,
+      email_comment_notifications: true,
       interest_topics: [],
       interest_keywords: [],
       onboarded_at: null,
@@ -30,6 +32,7 @@ describe('applyPreferenceDefaults', () => {
     const full = {
       ai_opt_in: true,
       kanban_detailed_view: true,
+      email_comment_notifications: false,
       interest_topics: ['dairy'],
       interest_keywords: ['milk'],
       onboarded_at: '2026-01-01T00:00:00.000Z',

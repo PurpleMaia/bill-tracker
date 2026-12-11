@@ -163,6 +163,25 @@ export function PreferencesPanel() {
         </Accordion>
       </section>
 
+      {/* Comment emails — the in-app notification in the account menu always shows. */}
+      <section className="flex flex-col gap-2 border-t pt-4">
+        <div className="flex items-center justify-between">
+          <Label htmlFor="email-comment-notifications" className="text-sm font-medium">
+            Email me about new comments
+          </Label>
+          <Switch
+            id="email-comment-notifications"
+            disabled={loading}
+            checked={preferences?.email_comment_notifications ?? true}
+            onCheckedChange={(checked) => handleToggle({ email_comment_notifications: checked })}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          When a teammate comments on a bill you track in your organization. You&apos;ll
+          still see it in your account menu either way.
+        </p>
+      </section>
+
       {/* Interests */}
       <section className="flex flex-col gap-3 border-t pt-4">
         <Label className="text-sm font-medium">Interests</Label>
