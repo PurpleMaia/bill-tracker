@@ -15,7 +15,8 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { cn, formatBillHeadline, parseLocalDate, todayHawaii } from '@/lib/core/utils';
+import { cn, formatBillHeadline, formatBillStatusName, parseLocalDate, todayHawaii } from '@/lib/core/utils';
+import { getStatusChipClasses } from '@/components/search/status-chip-classes';
 import { FADE_IN } from '@/lib/core/motion';
 import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, MessageSquare, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -490,14 +491,28 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     />
   );
 
-  // Session year, Failed and Fiscal. Beside the bill number on desktop; after
-  // the title line on mobile. A fragment, so each badge stays a direct flex child.
+  // Current status, session year, Failed and Fiscal. Beside the bill number on
+  // desktop; on their own row under the title on mobile. A fragment, so each
+  // badge stays a direct flex child.
+  const showFailed = bill.dead && !hasLiveCompanion(bill);
   const billBadges = (
     <>
+      {/* Current status, colored by phase like the Find Bills cards (and the
+          board column it sits in). A failed bill shows Failed instead. */}
+      {!showFailed && currentStatus && (
+        <span
+          className={cn(
+            'inline-flex h-5 shrink-0 items-center rounded-full border px-2 text-xs font-medium',
+            getStatusChipClasses(currentStatus),
+          )}
+        >
+          {formatBillStatusName(currentStatus)}
+        </span>
+      )}
       <SessionYearChip year={bill.year} />
       {/* Dead but its companion lives on: no "Failed" badge; the briefing's
           yellow box explains the companion instead. */}
-      {bill.dead && !hasLiveCompanion(bill) && (
+      {showFailed && (
         <Badge variant="destructive" className="text-xs h-5 text-white">Failed</Badge>
       )}
       {/* Badge is a DIRECT flex child, with the term trigger inside it —
@@ -594,7 +609,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
           {/* Mobile: the badges get their own row under the title, full header
               width, with How to read anchored to the right edge (ml-auto). */}
           {isMobile && (
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
               {billBadges}
               <span className="ml-auto inline-flex">{breakdownButton}</span>
             </div>
