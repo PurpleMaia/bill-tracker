@@ -3,10 +3,11 @@
 // called directly from a client, so they need no server-action boundary — and
 // keeping them plain lets the module export the AdditionalBillData type.
 
-import type { Bill, BillTracker, Tag, BillDetails, StatusUpdate, BillVersion, CommitteeReport, BillSearchResult } from '@/types/legislation';
+import type { Bill, BillTracker, Tag, BillDetails, StatusUpdate, BillVersion, CommitteeReport, BillSearchResult, BillCompanion } from '@/types/legislation';
 import { Bills, StatusUpdates, BillVersions, CommitteeReports } from '@/db/types';
 import { Selectable } from 'kysely';
 import { hasFinalVeto } from '@/lib/legislators/governor-contact';
+import { resolveContactCommitteeStep } from '@/lib/testimony/committees';
 
 // ==============================================
 // BILL HELPER DATA MAPPING FUNCTIONS
@@ -19,6 +20,7 @@ export interface AdditionalBillData {
   trackedCount?: Record<string, number>;
   updates?: StatusUpdate[]; // For getBillDetails - direct updates array
   orgBillStatuses?: Record<string, string>; // org-scoped bill statuses keyed by bill_id
+  companions?: Record<string, BillCompanion>; // live companion of a dead bill, keyed by the dead bill's id
   versions?: BillVersion[]; // For getBillDetails - direct versions array
   reports?: CommitteeReport[]; // For getBillDetails - direct reports array
 }
@@ -67,7 +69,7 @@ interface BillData {
  */
 export async function mapBillDataToBillClient(billData: BillData): Promise<Map<string, Bill>> {
   const { bills, additionalData } = billData;
-  const { statusUpdates, tags, trackedBy, trackedCount } = additionalData;
+  const { statusUpdates, tags, trackedBy, trackedCount, companions } = additionalData;
 
   const billObjects = new Map<string, Bill>();
 
@@ -80,6 +82,7 @@ export async function mapBillDataToBillClient(billData: BillData): Promise<Map<s
         tags,
         trackedBy,
         trackedCount,
+        companions,
       });
       billObjects.set(row.id, bill);
     }
@@ -146,6 +149,9 @@ export async function convertDataToBillShape(
     trackedCount = additionalData.trackedCount?.[bill.id] ?? 0;
   }
 
+  const currentBillStatus =
+    additionalData?.orgBillStatuses?.[bill.id] ?? (typeof bill.bill_status === 'string' ? bill.bill_status : '');
+
   // Base Bill object
   const baseBill: Bill = {
     // attributes from the database
@@ -154,13 +160,20 @@ export async function convertDataToBillShape(
     bill_number: bill.bill_number ?? '',
     bill_title: bill.bill_title ?? '',
     nickname: bill.nickname ?? null,
-    current_bill_status: additionalData?.orgBillStatuses?.[bill.id] ?? (typeof bill.bill_status === 'string' ? bill.bill_status : ''),
+    current_bill_status: currentBillStatus,
     current_status_string: bill.current_status_string ?? '',
     description: bill.description ?? '',
     archived: bill.archived ?? false,
     dead: bill.dead ?? false,
     committee_assignment: bill.committee_assignment ?? null,
     current_committee: bill.current_committee ?? null,
+    committee_step: resolveContactCommitteeStep({
+      current_committee: bill.current_committee ?? null,
+      committee_assignment: bill.committee_assignment ?? null,
+      updates,
+      current_bill_status: currentBillStatus,
+      dead: bill.dead ?? false,
+    }),
     introducer: bill.introducer ?? '',
     year: bill.year ?? null,
 
@@ -170,6 +183,7 @@ export async function convertDataToBillShape(
     tags: billTags,
     tracked_by: trackedBy,
     tracked_count: trackedCount,
+    companion: additionalData?.companions?.[bill.id] ?? null,
 
     llm_suggested: undefined,
     llm_processing: undefined,

@@ -6,6 +6,7 @@ import type { Membership, ActiveTenant } from '@/types/tenant';
 import { data as dataClient } from '@/lib/data-client';
 import type { PreferencesPatch, UserPreferences } from '@/types/preferences';
 import { UNRESOLVED_AUTH, type InitialAuth } from '@/lib/auth/initial-auth-types';
+import { ACTIVE_TENANT_KEY } from '@/lib/tenants/join-org';
 
 interface AuthContextType {
   user: User | null;
@@ -34,7 +35,6 @@ type ProfileName = { firstName: string; lastName: string };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const ACTIVE_TENANT_KEY = 'activeTenantId';
 
 export function AuthProvider({
   children,

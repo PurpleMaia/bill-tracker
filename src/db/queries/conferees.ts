@@ -1,5 +1,5 @@
 import { db } from '@/db/kysely/client';
-import type { ParsedConferee } from '@/lib/testimony/conferees';
+import type { ConfereeRole, ParsedConferee } from '@/lib/testimony/conferees';
 
 /**
  * A conferee resolved (or attempted) against the legislators table. Mirrors
@@ -11,6 +11,7 @@ export interface Conferee {
   surname: string;
   chamber: 'House' | 'Senate';
   isChair: boolean;
+  role: ConfereeRole;
   /** Full "First Last" from the matched legislator, or the raw surname if unmatched. */
   legislatorName: string;
   email: string | null;
@@ -80,6 +81,7 @@ export async function getConferees(conferees: ParsedConferee[]): Promise<Confere
       surname: c.surname,
       chamber: c.chamber,
       isChair: c.isChair,
+      role: c.role,
       legislatorName: hit?.name ?? c.surname,
       email: hit?.email ?? null,
       phone: hit?.phone ?? null,

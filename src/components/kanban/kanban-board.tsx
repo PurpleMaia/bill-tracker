@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { hasLiveCompanion } from '@/lib/bills/companions';
 import type { Bill, BillStatus, TempBill } from '@/types/legislation';
 import { KANBAN_COLUMNS, COLUMN_TITLES, SIMPLIFIED_COLUMNS, STATUS_TO_SIMPLIFIED } from '@/lib/bills/kanban-columns';
 import { ScrollBar } from '@/components/ui/scroll-area';
@@ -15,12 +16,15 @@ import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-p
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
 import { useToast } from '@/hooks/use-toast';
+import { useQueryClient } from '@tanstack/react-query';
 import { UrlBillDetailsDialog } from './url-bill-details-dialog';
 import { Button } from '@/components/ui/button';
 import { useBills } from '@/hooks/contexts/bills-context';
 import KanbanBoardSkeleton from './skeletons/skeleton-board';
 import { KanbanColumn } from './kanban-column';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { canApplyTags } from '@/lib/auth/permissions';
+import { getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
 
 
 interface KanbanBoardProps {
@@ -31,11 +35,13 @@ interface KanbanBoardProps {
   orgTestimonyBillIds?: Set<string>;
   trackedBillIds?: Set<string>;
   onTrackForSelf?: (bill: Bill) => void;
+  /** Embed: companion chips link out to this URL instead of opening in-app. */
+  companionHref?: (billId: string) => string;
   /** Replaces opening the bill details dialog, e.g. the embed opens the bill in a new tab. */
   onCardClick?: (bill: Bill) => void;
 }
 
-export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, boardMode = 'own', orgTestimonyBillIds, trackedBillIds, onTrackForSelf, onCardClick }: KanbanBoardProps) {
+export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, boardMode = 'own', orgTestimonyBillIds, trackedBillIds, onTrackForSelf, companionHref, onCardClick }: KanbanBoardProps) {
   const { searchQuery, setSearchQuery, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, columnView, registerPhaseScroll } = useKanbanBoard();
   const { toast } = useToast();
   const { user, activeTenant } = useAuth();
@@ -56,6 +62,42 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   const [, setError] = useState<string | null>(null);
   const [draggingBillId, setDraggingBillId] = useState<string | null>(null);
   const { open: openBill } = useBillDialogParam();
+  // Each board bill's current status: tells a chip whether its companion is on this
+  // board, and keeps the chip's stage in step when that companion's card is moved.
+  const boardStatusById = useMemo(() => new Map(bills.map((b) => [b.id, b.current_bill_status])), [bills]);
+  const { refreshBills } = useBills();
+  const queryClient = useQueryClient();
+  // "Track SB 456" on a dead bill's companion chip. Own boards only. Tracking seeds
+  // the org's status from the companion's own public status (never the dead twin's);
+  // the dead bill's tags are copied when this user may tag.
+  const trackCompanion = useCallback(async (bill: Bill) => {
+    const companion = bill.companion;
+    if (!companion) return;
+    const tenantId = activeTenant?.tenantId;
+    try {
+      await dataClient.bills.trackBillById({ billId: companion.id, tenantId });
+      const copyIds = (bill.tags ?? []).map((t) => t.id);
+      if (tenantId && copyIds.length > 0 && canApplyTags(activeTenant?.orgRole)) {
+        // Merge, not replace: a teammate may already have tagged the companion
+        // (it can be on the org board but outside this user's "My bills" view).
+        const existing = await getBillTagsAction({ billId: companion.id, tenantId });
+        const tagIds = [...new Set([...existing.map((t) => t.id), ...copyIds])];
+        await updateBillTagsAction({ billId: companion.id, tagIds, tenantId });
+      }
+      await refreshBills();
+      // Same as TrackButton: Find Bills / recommendations cache tracked state.
+      queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
+      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+      toast({ title: `Now tracking ${companion.bill_number}` });
+    } catch (err) {
+      toast({
+        title: `Couldn't track ${companion.bill_number}`,
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'destructive',
+      });
+    }
+  }, [activeTenant?.tenantId, activeTenant?.orgRole, refreshBills, toast, queryClient]);
+  const onTrackCompanion = boardMode === 'own' && user ? trackCompanion : undefined;
   const filteredBills = useMemo<Bill[] | null>(
     () => (searchQuery.trim() ? searchBillsLocal(bills, searchQuery) : null),
     [bills, searchQuery]
@@ -345,8 +387,11 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     // within each group, most recent status update first.
     Object.keys(grouped).forEach((status) => {
       grouped[status].sort((a, b) => {
-        // Primary: alive (dead === false) above dead.
-        if (a.dead !== b.dead) return Number(a.dead) - Number(b.dead);
+        // Primary: alive above dead. A dead bill whose companion is still
+        // moving counts as alive (its card doesn't read as failed).
+        const aFailed = a.dead && !hasLiveCompanion(a);
+        const bFailed = b.dead && !hasLiveCompanion(b);
+        if (aFailed !== bFailed) return Number(aFailed) - Number(bFailed);
 
         const getLatestUpdateDate = (bill: Bill): number => {
           if (bill.latest_update && bill.latest_update.date) {
@@ -631,6 +676,9 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                       orgTestimonyBillIds={orgTestimonyBillIds}
                       trackedBillIds={trackedBillIds}
                       onTrackForSelf={onTrackForSelf}
+                      boardStatusById={boardStatusById}
+                      onTrackCompanion={onTrackCompanion}
+                      companionHref={companionHref}
                       highlightedBillId={highlightedBillId}
                     />
                   </div>
@@ -696,6 +744,9 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                             orgTestimonyBillIds={orgTestimonyBillIds}
                             trackedBillIds={trackedBillIds}
                             onTrackForSelf={onTrackForSelf}
+                            boardStatusById={boardStatusById}
+                            onTrackCompanion={onTrackCompanion}
+                            companionHref={companionHref}
                             highlightedBillId={highlightedBillId}
                           >
                             {provided.placeholder}

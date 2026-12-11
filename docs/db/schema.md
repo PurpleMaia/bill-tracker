@@ -168,6 +168,7 @@ organizations relate to bills through `user_bills` / `org_bills`.
 | introducer               | text \| null              |                                                          |
 | committee_assignment     | text \| null              | ordered committee list; **first = met first** (referral order) |
 | current_committee        | text[] \| null            | acronyms of the committee(s) the bill is waiting in now. NULL outside live session years or when unresolved. GIN-indexed |
+| companions               | jsonb \| null             | companion measures from the Capitol, written by bill-scraper: `[{"bill_number":"SB456","year":2025}]` (year from the companion's own link). NULL = not scraped, `[]` = none. Read by `db/queries/companions.ts` (`000043`) |
 | current_status_string    | text                      | raw status text from the scraper                         |
 | bill_status              | enum `BillStatus` \| null (Gen.) | **derived public status** (see `deriveBillStatus`) |
 | ai_status                | enum `BillStatus` \| null | status classified from official records (the floor for derivation). **NULL for most rows**, so seed org statuses from `bill_status` |
@@ -420,6 +421,10 @@ Primary key `(bill_id, legislator_id)`. Backfilled by
 The outreach log behind the Contact Legislators tab: one row per legislator (or
 the Governor's office) a user reached out to about a bill. `tenant_id` records
 the org the user acted for, so teammates see each other's outreach.
+A `hearing` contact records the committee it asked (`chamber` + `committee`,
+like a testimony round), so a bill that moves to its next committee asks again;
+older rows and other stages leave both NULL and fall back to "contacted on or
+after the bill's latest status date".
 
 | Column        | Type                     | Notes                                                          |
 | ------------- | ------------------------ | -------------------------------------------------------------- |
@@ -431,6 +436,8 @@ the org the user acted for, so teammates see each other's outreach.
 | recipient     | text                     | who was contacted                                              |
 | method        | text (Generated)         | `email` (default) / `call` / `form` / `meeting` / `other`      |
 | note          | text \| null             |                                                                |
+| chamber       | text \| null             | `hearing` contacts only: `house` / `senate` hearing the bill (000042) |
+| committee     | text \| null             | `hearing` contacts only: the committee step asked about, joint referrals joined with `/` (`AGR/WAL`) |
 | contacted_at  | timestamptz (Generated)  |                                                                |
 
 ---
@@ -442,6 +449,14 @@ in each chamber, and conference), so the table is unique on
 `(user_id, bill_id, coalesce(chamber,''), coalesce(committee,''))`
 (migration 000036). Rows from before that migration have both round columns
 NULL.
+
+**Testimony is encrypted at rest**, drafts and submitted alike. `content_json`
+holds an AES-256-GCM envelope `{"__enc":"aes-256-gcm:v1","iv","tag","ct"}`
+(bound to the row's `id`) instead of the Tiptap document; rows written before
+encryption (or with no key configured locally) are plaintext and read as-is. Key: `TESTIMONY_ENCRYPTION_KEY`. Code:
+`src/lib/testimony/testimony-crypto.ts`, applied in `src/db/queries/testimony.ts`
+— always read the body through those queries, never `content_json` directly.
+Rows from before encryption are converted by `scripts/encrypt-testimony.ts`.
 
 ### testimonies
 
@@ -456,7 +471,7 @@ NULL.
 | author_name   | text (Generated)         |                                           |
 | organization  | text (Generated)         |                                           |
 | position      | text (Generated)         | `support` / `oppose` / `comments`         |
-| content_json  | jsonb (Generated)        | Tiptap document                           |
+| content_json  | jsonb (Generated)        | Tiptap document; **encrypted** (see below) |
 | submitted_at  | timestamp \| null (Gen.) | null while a draft                        |
 | created_at    | timestamp (Generated)    |                                           |
 | updated_at    | timestamp (Generated)    |                                           |

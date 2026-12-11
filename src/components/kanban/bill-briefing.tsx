@@ -4,8 +4,7 @@ import { useMemo, type ReactNode } from 'react';
 import type { BillDetails } from '@/types/legislation';
 import { deriveBriefingFacts } from '@/lib/bills/bill-briefing-facts';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { StageTrack } from '@/components/kanban/stage-track';
 import { PenLine, GitCompare, ScrollText, Phone, Clock, AlertTriangle, Landmark, Users, FileText } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
 import { Term } from '@/components/ui/term';
@@ -21,6 +20,8 @@ import { REVIVAL_NOTE } from '@/lib/bills/dead-bill-explanation';
 import type { DeadBillExplanation } from '@/lib/bills/dead-bill-explanation';
 import { getColumnPhaseBg } from '@/lib/bills/kanban-columns';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { groupConfereesByRole, type ParsedConferee } from '@/lib/testimony/conferees';
+import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 const STEP_ICON = { testimony: PenLine, diff: GitCompare, reports: ScrollText, contact: Phone } as const;
 
@@ -34,20 +35,15 @@ export function BillBriefing({
   today,
   dead,
   deadExplanation,
-  progressValue,
-  progressStages,
-  currentStageName,
   onNextStep,
   compact = false,
   description,
+  companionInfo,
 }: {
   bill: BillDetails;
   today: string;
   dead: boolean;
   deadExplanation: DeadBillExplanation | null;
-  progressValue: number;
-  progressStages: string[];
-  currentStageName: string;
   onNextStep: (a: 'testimony' | 'diff' | 'reports' | 'contact') => void;
   /**
    * Preview for a bill the user hasn't tracked yet (opened from Find Bills):
@@ -58,6 +54,11 @@ export function BillBriefing({
   compact?: boolean;
   /** "What this bill does" — the lead of the card. */
   description?: ReactNode;
+  /**
+   * A dead bill whose companion lives on: shown in a yellow box in place of the
+   * "Bill failed" reason (the proposal didn't fail, it moved to the other chamber).
+   */
+  companionInfo?: { heading: string; body: ReactNode } | null;
 }) {
   const facts = useMemo(() => deriveBriefingFacts(bill, today), [bill, today]);
   const committeeNames = useCommitteeNames();
@@ -80,20 +81,9 @@ export function BillBriefing({
 
       <div className="space-y-3">
       <SectionLabel>Where it&apos;s at</SectionLabel>
-      {/* Progress through the legislative pipeline */}
+      {/* Where the bill sits on the legislative path, section by section. */}
       <div data-bill-tour="stage" className="!mt-0">
-        <TooltipProvider delayDuration={100}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Progress value={progressValue} className="w-full h-1.5" />
-            </TooltipTrigger>
-            <TooltipContent><p>{currentStageName} ({Math.round(progressValue)}%)</p></TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-        <div className="hidden sm:flex justify-between text-xs text-muted-foreground mt-1">
-          {progressStages.map((s) => <span key={s}>{s}</span>)}
-        </div>
-        <div className="sm:hidden text-xs text-muted-foreground mt-1">{currentStageName}</div>
+        <StageTrack status={bill.current_bill_status} dead={dead} />
       </div>
 
       {(dead || enacted) && (
@@ -101,7 +91,8 @@ export function BillBriefing({
           data-bill-tour="standing"
           className={cn(
             'rounded-md border p-2.5',
-            dead && 'border-red-300 bg-red-50',
+            dead && !companionInfo && 'border-red-300 bg-red-50',
+            dead && companionInfo && 'border-ochre/40 bg-ochre-soft',
             enacted && cn('border-green-700/30', getColumnPhaseBg(bill.current_bill_status)),
           )}
         >
@@ -111,13 +102,15 @@ export function BillBriefing({
             <h4
               className={cn(
                 'mb-1 text-xs font-semibold uppercase tracking-wide',
-                dead ? 'text-red-700' : 'text-green-800',
+                companionInfo ? 'text-ochre' : dead ? 'text-red-700' : 'text-green-800',
               )}
             >
-              {dead ? (deadExplanation?.heading === 'Where did this bill end up?' ? 'Where it ended' : 'Bill failed') : 'Signed into law'}
+              {companionInfo ? companionInfo.heading : dead ? (deadExplanation?.heading === 'Where did this bill end up?' ? 'Where it ended' : 'Bill failed') : 'Signed into law'}
             </h4>
           )}
-          {dead ? (
+          {companionInfo ? (
+            companionInfo.body
+          ) : dead ? (
             <div className="space-y-1.5">
               <p className="text-xs text-red-600">
                 {deadExplanation?.summary ?? 'This bill is no longer moving.'}
@@ -150,7 +143,9 @@ export function BillBriefing({
       <div className="space-y-2">
         <div
           className={cn(
-            'flex min-w-0 items-start gap-2.5 rounded-md border p-2.5',
+            // flex-wrap: the conference roster drops to its own full-width row
+            // under the icon, so its table runs edge to edge in the tile.
+            'flex min-w-0 flex-wrap items-start gap-x-2.5 gap-y-2 rounded-md border p-2.5',
             committee.highlight && 'border-primary bg-primary text-primary-foreground',
           )}
         >
@@ -164,30 +159,28 @@ export function BillBriefing({
               ? <Users className="h-3.5 w-3.5" aria-hidden="true" />
               : <Landmark className="h-3.5 w-3.5" aria-hidden="true" />}
           </span>
-          <div className="min-w-0">
-            <h4
-              className={cn(
-                'text-xs font-semibold uppercase tracking-wide',
-                committee.highlight ? 'text-primary-foreground/80' : 'text-muted-foreground',
+          {/* At conference the roster table sits on its own row below, so the
+              heading line centers on the icon; referral pills stay top-aligned. */}
+          <div className={cn('min-w-0 flex-1', committee.kind === 'conference' && 'self-center')}>
+            <div className="flex items-center justify-between gap-2">
+              <h4
+                className={cn(
+                  'text-xs font-semibold uppercase tracking-wide',
+                  committee.highlight ? 'text-primary-foreground/80' : 'text-muted-foreground',
+                )}
+              >
+                {committeeHeading(committee)}
+              </h4>
+              {committee.kind === 'conference' && facts.conferees.length > 0 && (
+                <ChamberKey onFilled={committee.highlight} />
               )}
-            >
-              {committeeHeading(committee)}
-            </h4>
+            </div>
             {committee.kind === 'conference' ? (
-              <p className="mt-0.5 text-[13px]">
-                {/* At conference the people to reach are the conference chairs
-                    (every conferee if none is flagged chair yet), not the
-                    standing-committee chairs — parsed from status updates. */}
-                {conferenceLeads(facts.conferees).length > 0
-                  ? conferenceLeads(facts.conferees).map((c, i) => (
-                      <span key={`${c.chamber}-${c.surname}`}>
-                        {i > 0 && ', '}
-                        <span className="font-semibold">{c.surname}</span>
-                        <span className={committee.highlight ? 'text-primary-foreground/70' : 'text-muted-foreground'}> ({c.chamber})</span>
-                      </span>
-                    ))
-                  : <span className={committee.highlight ? 'text-primary-foreground/80' : 'text-muted-foreground'}>Conferees not yet appointed</span>}
-              </p>
+              facts.conferees.length === 0 && (
+                <p className={cn('mt-0.5 text-[13px]', committee.highlight ? 'text-primary-foreground/80' : 'text-muted-foreground')}>
+                  Conferees not yet appointed
+                </p>
+              )
             ) : committee.referrals.length === 0 ? (
               <p className="mt-0.5 text-xs text-muted-foreground">Not referred to a committee yet</p>
             ) : (
@@ -248,6 +241,11 @@ export function BillBriefing({
               </>
             )}
           </div>
+          {committee.kind === 'conference' && facts.conferees.length > 0 && (
+            <div className="w-full">
+              <RosterRows conferees={facts.conferees} onFilled={committee.highlight} />
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -263,7 +261,7 @@ export function BillBriefing({
                   {facts.latestVersionHtml ? (
                     /* The label is a link here, so the link keeps the tap and a
                        sibling ⓘ carries the definition — never a button in an <a>. */
-                    <a href={facts.latestVersionHtml} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{facts.latestVersionLabel}<NewTabHint /></a>
+                    <a href={toPublicCapitolUrl(facts.latestVersionHtml)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{facts.latestVersionLabel}<NewTabHint /></a>
                   ) : (
                     facts.latestVersionLabel
                   )}
@@ -288,7 +286,7 @@ export function BillBriefing({
               {facts.latestReport ? (
                 <>
                   {facts.latestReport.href ? (
-                    <a href={facts.latestReport.href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                    <a href={toPublicCapitolUrl(facts.latestReport.href)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
                       {facts.latestReport.code}
                       <NewTabHint />
                     </a>
@@ -387,15 +385,114 @@ export function BillBriefing({
   );
 }
 
-/** Heading for the committee tile. */
-function committeeHeading(panel: CommitteePanel): string {
-  return panel.kind === 'conference' ? 'Conference chairs' : 'Committees';
+/**
+ * Chamber colors for conferee chips. A conference committee always mixes both
+ * chambers, so chamber is encoded by color (keyed by {@link ChamberKey}) and
+ * spelled out for screen readers. Leaders (Chair / Co-Chair / Vice-Chair) are
+ * filled; plain conferees are outlined in the same hue.
+ */
+const CHAMBER_CHIP = {
+  House: {
+    swatch: 'border-sky-300 bg-sky-100',
+    leader: 'border-sky-200 bg-sky-100 text-sky-900',
+    conferee: 'border-sky-300 text-foreground/80',
+    confereeOnFilled: 'border-sky-200/70 bg-white/10 text-primary-foreground',
+  },
+  Senate: {
+    swatch: 'border-amber-300 bg-amber-100',
+    leader: 'border-amber-200 bg-amber-100 text-amber-900',
+    conferee: 'border-amber-300 text-foreground/80',
+    confereeOnFilled: 'border-amber-200/70 bg-white/10 text-primary-foreground',
+  },
+} as const;
+
+const CHAMBER_TITLE = { House: 'Representative', Senate: 'Senator' } as const;
+
+/** "● House ● Senate" legend for the conferee chip colors. */
+function ChamberKey({ onFilled, className }: { onFilled: boolean; className?: string }) {
+  return (
+    <ul
+      aria-label="Chamber color key"
+      className={cn(
+        'flex flex-none items-center gap-2.5 text-[11px]',
+        onFilled ? 'text-primary-foreground/80' : 'text-muted-foreground',
+        className,
+      )}
+    >
+      {(['House', 'Senate'] as const).map((chamber) => (
+        <li key={chamber} className="flex items-center gap-1">
+          <span aria-hidden="true" className={cn('h-2.5 w-2.5 rounded-full border', CHAMBER_CHIP[chamber].swatch)} />
+          {chamber}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
-/** Conference chairs when any are flagged, else every appointed conferee. */
-function conferenceLeads<T extends { isChair: boolean }>(conferees: T[]): T[] {
-  const chairs = conferees.filter((c) => c.isChair);
-  return chairs.length > 0 ? chairs : conferees;
+/** One conferee as a chamber-colored chip: filled for leaders, outlined for conferees. */
+function ConfereeChip({ conferee, onFilled }: { conferee: ParsedConferee; onFilled: boolean }) {
+  const colors = CHAMBER_CHIP[conferee.chamber];
+  const leader = conferee.role !== 'Conferee';
+  return (
+    <span
+      title={`${CHAMBER_TITLE[conferee.chamber]} ${conferee.surname}`}
+      className={cn(
+        'inline-block rounded-full border px-2 py-0.5 text-[12px] leading-tight',
+        leader ? cn('font-semibold', colors.leader) : onFilled ? colors.confereeOnFilled : colors.conferee,
+      )}
+    >
+      <span className="sr-only">{CHAMBER_TITLE[conferee.chamber]} </span>
+      {conferee.surname}
+    </span>
+  );
+}
+
+/** Small uppercase role label ("Chair", "Co-Chairs", "Conferees"). */
+function roleLabelClass(onFilled: boolean): string {
+  return cn('text-[11px] font-medium uppercase tracking-wide', onFilled ? 'text-primary-foreground/70' : 'text-muted-foreground');
+}
+
+/**
+ * The role rows as a lined table: Chair, then Co-Chairs, then Vice-Chairs,
+ * then Conferees. A shaded label column, ruled rows, and an outer border.
+ */
+function RosterRows({ conferees, onFilled }: { conferees: ParsedConferee[]; onFilled: boolean }) {
+  return (
+    <dl
+      className={cn(
+        'overflow-hidden rounded-md border divide-y',
+        onFilled ? 'border-white/25 divide-white/25' : 'border-border divide-border',
+      )}
+    >
+      {groupConfereesByRole(conferees).map((group) => (
+        <div key={group.role} className="grid grid-cols-[5.75rem_1fr]">
+          <dt
+            className={cn(
+              'flex items-center border-r px-2.5 py-1.5',
+              onFilled ? 'border-white/25 bg-white/5' : 'border-border bg-muted/40',
+              roleLabelClass(onFilled),
+            )}
+          >
+            {group.label}
+          </dt>
+          <dd className="min-w-0 px-2.5 py-1.5">
+            <ul className="flex flex-wrap gap-1">
+              {group.members.map((c) => (
+                <li key={`${c.chamber}-${c.surname}`}>
+                  <ConfereeChip conferee={c} onFilled={onFilled} />
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Heading for the committee tile. */
+function committeeHeading(panel: CommitteePanel): string {
+  return panel.kind === 'conference' ? 'Conference Committee' : 'Committees';
 }
 
 type CommitteePanel =
@@ -413,7 +510,7 @@ type CommitteePanel =
 
 /**
  * What the "Where it's at" committee tile shows — always something, so the
- * tile row keeps its shape. At conference: the conference chairs. Otherwise
+ * tile row keeps its shape. At conference: the conference committee. Otherwise
  * every referral, with the one the bill sits in (a live bill) or stalled in (a
  * failed one) marked active. Past its committees, none is active.
  */

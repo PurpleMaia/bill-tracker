@@ -67,6 +67,8 @@ export function EmbedBoardView({ slug }: { slug: string }) {
     [slug],
   );
 
+  const companionHref = useCallback((billId: string) => publicBillUrl(slug, billId), [slug]);
+
   if (status === 'loading') {
     return (
       <div className="min-h-0 w-full flex-1 overflow-hidden p-2">
@@ -97,6 +99,7 @@ export function EmbedBoardView({ slug }: { slug: string }) {
       banner={<EmbedStrip org={board.org} />}
       trackable={false}
       onCardClick={openBill}
+      companionHref={companionHref}
     />
   );
 }

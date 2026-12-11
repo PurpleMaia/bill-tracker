@@ -221,7 +221,7 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | `/` and `/find-bills` | Find Bills: search, filters, recommendations. `/` re-exports the same page |
 | `/tracker` | Your Tracker: the board, with spreadsheet and calendar views, plus the admin and supervisor dashboards |
 | `/take-action` | Take Action landing |
-| `/take-action/testimony`, `/drafts`, `/submitted` | Testimony lists |
+| `/take-action/testimony`, `/hearings`, `/drafts`, `/submitted` | Testimony lists (Drafts and Submitted include teammates' testimony for the active org) |
 | `/take-action/contact` | Contact Legislators and the outreach log |
 | `/community` | Browse public organizations |
 | `/community/following` | Organizations the user follows |
@@ -233,6 +233,7 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | `/learn` | "How a bill becomes law" walkthrough |
 | `/analytics` | Usage dashboard. Sysadmin only; everyone else gets a 404 |
 | `/login`, `/register`, `/verify-email`, `/reset-password` | Auth pages |
+| `/invite/[token]` | Accepts an org invite for someone who already has an account |
 
 Older URLs (`/discover`, `/your-bills`, `/boards`, `/testimonies`, `/org/:slug`)
 redirect to the current ones. The redirects and the framing headers are in
@@ -460,6 +461,25 @@ lists what each kind of user can see and do.
 3. Registration claims the token atomically
    (`UPDATE … WHERE status = 'pending' RETURNING …`), checks that the email
    matches, then creates the user and the membership.
+4. If the invited email already has an account, `/api/invites/validate` says
+   so (`accountExists`) and the register page forwards to `/invite/TOKEN`
+   instead (its "Log in" link also returns there). That page sends a
+   signed-out user to log in and back, then accepts the invite for the
+   signed-in user (`data.auth.acceptInvite`, `acceptInviteForUser` in
+   `db/queries/tenants.ts`). Re-opening an invite they already used lands them
+   in the org too. Google sign-in from the register page still redeems the
+   invite in the OAuth callback.
+5. Independently of the link, a signed-in user with a **verified** email and
+   an open invite to it sees it in the account menu (unverified accounts
+   don't: registration signs in before verification, so finding invites by
+   address needs proof of the mailbox) (a dot on the avatar, Join / Decline) and
+   once per session as a toast (`hooks/use-pending-invites.tsx`,
+   `data.auth.pendingInvites` / `declineInvite`). Declining sets the invite's
+   status to `declined`.
+6. Every join finishes with `openJoinedOrg` (`lib/tenants/join-org.ts`): it
+   saves the org as the active one and reloads into `/tracker`, where the
+   board opens on All Bills. A full reload, so no state from before the join
+   survives. Invite emails match case-insensitively.
 
 ## Multi-tenancy
 
@@ -595,6 +615,28 @@ to `scripts/backups/` first; archived rows only):
 
 The line parsing is in `src/lib/bills/status-lines.ts`.
 
+### Companion bills
+
+A measure is often introduced in both chambers as a companion pair (HB123 / SB456).
+Usually one advances and the other misses a deadline, so `bills.dead` (which is per
+bill number) is set on the stalled twin even while the measure keeps moving.
+
+`bill-scraper` saves each bill's Capitol companions into `bills.companions`
+(`[{bill_number, year}]`; backfill with `npm run backfill:companions` there).
+`getCompanions()` in `src/db/queries/companions.ts`, called from
+`getAdditionalBillData` and `getBillDetails`, gives each dead bill its companion: a
+live one if any, else a dead one. Pairing is symmetric (either bill may list the
+other), because a stalled bill may never be re-scraped. The pure pairing is in
+`src/lib/bills/companions.ts`. The result rides on the client `Bill` as `companion`.
+
+- **Companion alive (or became law):** the card gets a yellow wash and `CompanionChip`,
+  a yellow "Moving as SB 456 | Info ›" pill, instead of the red Failed pill. Its popover
+  explains what a companion bill is, links to it, and on own boards offers "Track SB 456".
+- **Both twins dead:** the card stays Failed, and the Failed popover names the companion
+  and links to it.
+
+This is display only: `dead`, `bill_status` and `org_bills` are untouched.
+
 ### The in-app classifier
 
 `classifyStatusWithLLM` in `src/services/llm.ts` classifies a bill from its ten
@@ -634,7 +676,8 @@ refreshBills, resetBills
 addBill, updateBill, removeBill            local updates after a mutation
 proposeStatusChange, undoProposal          a worker proposes a move
 acceptTempChange, rejectTempChange (+All)  an admin decides
-testimonyStatuses, refreshTestimonyStatuses
+testimonyStatuses, teamTestimony,          your testimony per bill; teammates' (who submitted / is drafting)
+refreshTestimonyStatuses
 ```
 
 **KanbanBoardContext** (`hooks/contexts/kanban-board-context.tsx`): UI state
@@ -714,6 +757,7 @@ calls to the query file.
 | Calendar | `components/calendar/` | `lib/calendar/bill-milestones.ts`, `lib/testimony/hearing-schedule.ts` | `calendar.ts` |
 | Community boards and embed | `components/boards/` | `lib/boards/` | `org-board.ts`, `tenants.ts` |
 | Tags | `components/tags/` | | `tags.ts` |
+| Companion bills | `components/kanban/companion-chip.tsx` | `lib/bills/companions.ts` | `companions.ts` |
 | Proposals | `hooks/bills/use-human-proposals.ts`, `components/kanban/temp-card.tsx` | `lib/auth/permissions.ts` | `proposals.ts` |
 | Org admin and assignment | `components/admin/`, `components/supervisor/` | `lib/auth/permissions.ts` | `admin.ts`, `bill-assignment.ts`, `access.ts` |
 | Navigation (tabs, header, mobile bar) | `components/main/`, section subnavs | `lib/take-action/routes.ts`, `lib/boards/board-routes.ts` | |
@@ -727,6 +771,16 @@ Things worth knowing about a few of these:
   hearing round of a bill (each committee in each chamber, and conference), so
   `testimonies` is unique on user, bill, chamber, and committee.
   `lib/testimony-export/` is the only code that walks a Tiptap document.
+  Testimony written while an org is active is shared with that org: every
+  member can read it (it shows in Take Action → Drafts and Submitted with a
+  "Kai is drafting" / "Submitted by Kai" pill, and `?t=` in the writer opens
+  it read-only), and org admins can edit it and mark it submitted.
+  Only the author can delete it. The rule is `testimonyAccess` in
+  `lib/testimony/testimony-access.ts`; the queries take an org context
+  (`{ tenantId, orgRole }`) that callers get from `requireMembership`.
+  The body is encrypted at rest, drafts and submitted alike (AES-256-GCM, key
+  `TESTIMONY_ENCRYPTION_KEY`, `lib/testimony/testimony-crypto.ts`);
+  `db/queries/testimony.ts` seals and opens it, so read `content_json` only through those queries.
 - **Committee order matters.** In `bills.committee_assignment` the first
   committee listed hears the bill first. The current committee is the earliest
   one the bill has not cleared; it is cached in `bills.current_committee`.
@@ -941,7 +995,7 @@ Navigation has three levels, and each is defined in one place:
 |---|---|---|
 | Main tabs (header on desktop, bottom bar on mobile) | Find Bills, Your Tracker, Take Action, Community | `NAV_ITEMS` in `src/components/main/header-nav.tsx`. `bottom-tab-bar.tsx` reads the same list |
 | Section tabs | Take Action → Testimony, Contact Legislators | The section's subnav: `components/take-action/take-action-subnav.tsx`, `components/boards/active-boards-subnav.tsx` |
-| Filters inside a tab | Testimony → All, Drafts, Submitted | The view component, with one thin page per filter |
+| Filters inside a tab | Testimony → Hearings, To write, Drafts, Submitted | The view component, with one thin page per filter |
 
 To add a tab:
 
@@ -990,7 +1044,8 @@ automatically:
   indexes.
 - `src/lib/bills/dead-bill.ts`: `isPreCrossover` is a deny-list, so an unlisted
   late-stage status counts as pre-crossover. Also the minimum-status checks.
-- `src/lib/bills/progress-stages.ts`, `detailed-stages.ts`, `bill-standing.ts`.
+- `src/lib/bills/progress-stages.ts`, `stage-track.ts` (the dialog's sectioned
+  stage bar), `detailed-stages.ts`, `bill-standing.ts`.
 - `src/lib/testimony/testimony-round.ts`, `conferees.ts`.
 - `src/components/search/status-chip-classes.ts`,
   `src/components/kanban/kanban-column.tsx`, `kanban-board.tsx`.
@@ -1013,14 +1068,15 @@ Session years are hard-coded. For a new year, change all of:
 - Archive the year that ended with a data migration, like `000040_archive_2026_bills`
   (and `000041` for its `current_committee`): the Legislature stops serving it.
 - A new `src/data/session-deadlines-<year>.json`, generated from the
-  Legislature's calendar PDF by `scripts/parse-session-calendar.ts`, and the
-  import in `src/lib/testimony/session-deadlines.ts`.
+  Legislature's calendar PDF by `scripts/parse-session-calendar.ts`, and its
+  import in the `CALENDARS` list in `src/lib/testimony/session-deadlines.ts`. UI
+  code reads a bill's calendar with `deadlinesForYear(bill.year)` (so a 2025 bill
+  is explained against 2025 dates); the newest year listed is the current session.
 - The deadlines import in `scripts/check-bill-dead.ts` and `scripts/evaluate/evaluate-dead-bill.ts`.
-- The hard-coded `session2026` link in
-  `src/components/kanban/dead-bill-info-popover.tsx`.
 
-Two traps. The app applies one deadlines calendar to bills of every year. And
-**2027 is already in use**: `LIVE_SESSION_YEARS` is `[2027, 2026]` because 2027
+Two traps. A bill whose year has no calendar file (today, the 2027 simulation
+bills) falls back to the newest calendar, so add the file before that year's
+bills need real dates. And **2027 is already in use**: `LIVE_SESSION_YEARS` is `[2027, 2026]` because 2027
 holds the user-testing simulation session
 (`docs/superpowers/specs/2026-08-26-sim-2027-user-testing-design.md`). Real 2027
 bills would collide with those rows, so the simulation data has to be dealt

@@ -100,6 +100,9 @@ export function PendingInvitesSection() {
     if (invite.status === 'revoked') {
       return <Badge className="bg-red-100 text-red-800">Revoked</Badge>;
     }
+    if (invite.status === 'declined') {
+      return <Badge className="bg-gray-100 text-gray-800">Declined</Badge>;
+    }
     if (new Date(invite.expires_at) < new Date()) {
       return <Badge className="bg-red-100 text-red-800">Expired</Badge>;
     }

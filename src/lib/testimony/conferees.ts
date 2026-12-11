@@ -20,12 +20,29 @@ import { parseLocalDate } from '@/lib/core/utils';
  */
 type ConfereeStatusLine = StatusLine & { date?: string | null };
 
+/**
+ * A conferee's role on the conference committee, as the status line names it.
+ * The label FOLLOWS the names it applies to ("Inouye Chair; Rhoads Co-Chair;
+ * Kanuha"); a name with no label is a plain conferee.
+ */
+export type ConfereeRole = 'Chair' | 'Co-Chair' | 'Vice-Chair' | 'Conferee';
+
 export interface ParsedConferee {
   /** Surname as printed, e.g. "Sayama", "Reyes Oda", "Lee, M.". */
   surname: string;
   chamber: 'House' | 'Senate';
-  /** True when this member was marked (Co-)Chair of the conference committee. */
+  /** True when this member was marked Chair / Co-Chair / Vice-Chair. */
   isChair: boolean;
+  /** The exact role the status line gave this member. */
+  role: ConfereeRole;
+}
+
+/** Normalize a role marker ("Co-Chairs", "Chair", "Vice Chair") to a {@link ConfereeRole}. */
+function roleFromMarker(marker: string): ConfereeRole {
+  if (/^co/i.test(marker)) return 'Co-Chair';
+  if (/vice/i.test(marker)) return 'Vice-Chair';
+  if (/chair/i.test(marker)) return 'Chair';
+  return 'Conferee';
 }
 
 /**
@@ -141,10 +158,10 @@ function parseAddition(sentence: string, chamber: 'House' | 'Senate'): ParsedCon
   let body = sentence.trim();
 
   // Peel off the trailing "added as Conferee(s)/Co-Chair(s)" clause and read the role.
-  let isChair = false;
+  let role: ConfereeRole = 'Conferee';
   const clause = body.match(ADDED_CLAUSE_RE);
+  if (clause && ROLE_RE.test(clause[1].trim())) role = roleFromMarker(clause[1].trim());
   if (clause) {
-    isChair = ROLE_RE.test(clause[1].trim());
     body = body.slice(0, clause.index).trim();
   }
   body = body.replace(TITLE_RE, ' ').replace(/\.\s*$/, '').trim();
@@ -153,13 +170,13 @@ function parseAddition(sentence: string, chamber: 'House' | 'Senate'): ParsedCon
     .split(/\s*,\s*|\s+and\s+/i)
     .map((name) => name.trim())
     .filter((name) => name.length > 0)
-    .map((surname) => ({ surname, chamber, isChair }));
+    .map((surname) => ({ surname, chamber, isChair: role !== 'Conferee', role }));
 }
 
 /**
  * Parse one chamber's roster ("Sayama, Lee, M. Co-Chairs; Reyes Oda") into
  * conferees. Semicolons separate groups; a trailing role marker in a group
- * marks everyone in it as a chair; within a group, commas separate surnames,
+ * ("Chair", "Co-Chairs", "Vice-Chair") gives everyone in it that role; within a group, commas separate surnames,
  * except a lone initial ("M.") attaches to the preceding surname.
  */
 function parseRoster(roster: string, chamber: 'House' | 'Senate'): ParsedConferee[] {
@@ -177,16 +194,16 @@ function parseRoster(roster: string, chamber: 'House' | 'Senate'): ParsedConfere
     if (tokens.length === 0) continue;
 
     // A role marker may be the whole last token ("Chair") or trail the last
-    // name ("Bbb Co-Chairs"). Detect and strip it; if present the group is chairs.
-    let groupIsChair = false;
+    // name ("Bbb Co-Chairs"). Detect and strip it; it applies to the whole group.
+    let groupRole: ConfereeRole = 'Conferee';
     const last = tokens[tokens.length - 1];
     if (ROLE_RE.test(last)) {
-      groupIsChair = true;
+      groupRole = roleFromMarker(last);
       tokens.pop();
     } else {
       const words = last.split(/\s+/);
       if (words.length > 1 && ROLE_RE.test(words[words.length - 1])) {
-        groupIsChair = true;
+        groupRole = roleFromMarker(words[words.length - 1]);
         tokens[tokens.length - 1] = words.slice(0, -1).join(' ');
       }
     }
@@ -198,12 +215,53 @@ function parseRoster(roster: string, chamber: 'House' | 'Senate'): ParsedConfere
         out[out.length - 1].surname += `, ${token}`;
         continue;
       }
-      out.push({ surname: token, chamber, isChair: false });
+      out.push({ surname: token, chamber, isChair: false, role: 'Conferee' });
     }
-    if (groupIsChair) {
-      for (let i = start; i < out.length; i++) out[i].isChair = true;
+    if (groupRole !== 'Conferee') {
+      for (let i = start; i < out.length; i++) {
+        out[i].isChair = true;
+        out[i].role = groupRole;
+      }
     }
   }
 
   return out;
+}
+
+/** Display order for conferee roles: who leads the committee comes first. */
+const ROLE_RANK: Record<ConfereeRole, number> = {
+  Chair: 0,
+  'Co-Chair': 1,
+  'Vice-Chair': 2,
+  Conferee: 3,
+};
+
+/**
+ * Sort conferees Chair → Co-Chair → Vice-Chair → Conferee. Stable, so within a
+ * role the input order (House before Senate, appointment order) is kept. Pure.
+ */
+export function sortConfereesByRole<T extends { role: ConfereeRole }>(conferees: T[]): T[] {
+  return [...conferees].sort((a, b) => ROLE_RANK[a.role] - ROLE_RANK[b.role]);
+}
+
+export interface ConfereeRoleGroup<T> {
+  role: ConfereeRole;
+  /** Row label, pluralized to the group's size ("Chair", "Co-Chairs", "Conferees"). */
+  label: string;
+  members: T[];
+}
+
+/**
+ * Group conferees into role rows in {@link sortConfereesByRole} order, dropping
+ * empty roles. Pure.
+ */
+export function groupConfereesByRole<T extends { role: ConfereeRole }>(conferees: T[]): ConfereeRoleGroup<T>[] {
+  const groups: ConfereeRoleGroup<T>[] = [];
+  for (const c of sortConfereesByRole(conferees)) {
+    const last = groups[groups.length - 1];
+    if (last && last.role === c.role) last.members.push(c);
+    else groups.push({ role: c.role, label: c.role, members: [c] });
+  }
+  for (const g of groups) if (g.members.length > 1) g.label = `${g.role}s`;
+  return groups;
 }

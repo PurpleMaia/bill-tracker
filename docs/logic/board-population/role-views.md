@@ -28,6 +28,8 @@ organization is `activeTenant` in `AuthContext`.
 | Track a bill | | ✓ (for themselves) | ✓ | ✓ | Server: `requireSession`, plus `requireMembership` when in an org |
 | Follow a public organization | | ✓ | ✓ | ✓ | Server: `requireSession` |
 | Write testimony, log legislator contacts | | ✓ | ✓ | ✓ | Server: `requireSession`, plus `requireMembership` when in an org |
+| See teammates' testimony and contacts (who is drafting or submitted in Take Action → Drafts and Submitted, who contacted, bill-card chips) | | | ✓ | ✓ | Server: `requireMembership`; only rows stamped with that org's `tenant_id` (`db/queries/testimony.ts`, `legislator-contacts.ts`) |
+| Edit a teammate's testimony or mark it submitted | | | | ✓ | Server: `testimonyAccess` (`lib/testimony/testimony-access.ts`) in `updateTestimony` / `markTestimonySubmittedById`. Deleting stays author-only. Testimony written with no org active stays private to its author |
 | Turn on AI summaries | | ✓ | ✓ | ✓ | Server: `requireAiOptIn()` reads the saved preference |
 | See the organization's bills ("All Bills") and tags | | | ✓ | ✓ | Server: `requireMembership` |
 | See an org's tags on its public board | ✓ | ✓ | ✓ | ✓ | Tags ride on the public board's bills (`getOrgBoardContents`). On another org's board, tags are display-only: no tag picker for the viewer's own org |

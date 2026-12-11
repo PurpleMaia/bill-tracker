@@ -317,7 +317,7 @@ export async function sendInviteEmail(email: string, orgName: string, inviteToke
         preheader: `Join ${orgName} on ${BRAND_NAME}.`,
         body: `
           ${p(`You've been invited to join <strong>${escapeHtml(orgName)}</strong> on ${BRAND_NAME}.`)}
-          ${p('Create your account to see the bills they’re tracking and work alongside them.')}
+          ${p('Create your account, or log in if you already have one, to see the bills they’re tracking and work alongside them.')}
           ${button(inviteUrl, `Join ${orgName}`)}
           ${fallbackLink(inviteUrl)}
           ${footnote(

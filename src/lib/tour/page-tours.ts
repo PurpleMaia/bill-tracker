@@ -83,7 +83,7 @@ const TAKE_ACTION_TOUR: PageTour = {
       target: 'testimony-pills',
       path: TESTIMONY_HREF,
       title: 'Write testimony',
-      body: 'Bills that need testimony and drafts in progress are listed below. Switch to just your **Drafts**, or to what you’ve **Submitted**.',
+      body: '**Hearings** shows upcoming hearings and the time left to testify. **To write** lists every bill on your board you can draft for — pick one to start. Switch to your **Drafts**, or to what you’ve **Submitted**.',
     },
     {
       target: 'contact-pills',

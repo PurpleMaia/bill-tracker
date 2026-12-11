@@ -2,6 +2,8 @@ import { isEnacted } from '@/lib/bills/dead-bill';
 import { getGovernorStage } from '@/lib/legislators/governor-contact';
 import { isConferenceStatus } from '@/lib/testimony/conferees';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
+import { currentTestimonyRound } from '@/lib/testimony/testimony-round';
+import type { StatusLine } from '@/lib/testimony/committees';
 
 /**
  * What a contact asks for, by where the bill is:
@@ -121,29 +123,89 @@ export function hawaiiDay(instant: string | Date): string {
   return new Date(instant).toLocaleDateString('en-CA', { timeZone: HAWAII_TIME_ZONE });
 }
 
+/**
+ * The committee a `hearing` contact asks: the chamber hearing the bill and its
+ * committee step (joint referrals joined with '/', "AGR/WAL") — a testimony
+ * round without conference.
+ */
+export interface ContactRound {
+  chamber: 'house' | 'senate' | null;
+  committee: string;
+}
+
+/** The bill fields `contactRoundFor` reads (a `Bill` or `BillDetails` fits). */
+export interface ContactRoundBill {
+  bill_number: string;
+  current_bill_status: string | null;
+  current_committee?: string[] | null;
+  /** Server-resolved committee step (a `Bill` from the list carries it, with no history). */
+  committee_step?: string[] | null;
+  committee_assignment?: string | null;
+  updates?: StatusLine[] | null;
+  dead: boolean;
+}
+
+/**
+ * The committee a hearing request for this bill goes to right now, or null
+ * when the bill isn't waiting on a committee (or the step can't be worked out).
+ * The same round testimony uses, so the two features agree on "new committee".
+ */
+export function contactRoundFor(bill: ContactRoundBill): ContactRound | null {
+  const round = currentTestimonyRound({
+    billNumber: bill.bill_number,
+    billStatus: bill.current_bill_status || null,
+    // Prefer the server-resolved step: a list `Bill` has no history, so the
+    // live inference below would fall back to the first referral.
+    currentCommittee: bill.committee_step?.length ? bill.committee_step : (bill.current_committee ?? null),
+    committeeAssignment: bill.committee_assignment ?? null,
+    updates: bill.updates,
+    dead: bill.dead,
+  });
+  if (!round.committee || round.chamber === 'conference') return null;
+  return { chamber: round.chamber, committee: round.committee };
+}
+
+/** Same committee (case-insensitive); chambers must agree when both are known. */
+function sameCommittee(contact: { chamber?: string | null; committee: string }, round: ContactRound): boolean {
+  if (contact.committee.toUpperCase() !== round.committee.toUpperCase()) return false;
+  return !contact.chamber || !round.chamber || contact.chamber === round.chamber;
+}
+
 /** The fields of a logged contact this module needs. */
 export interface ContactRecord {
   billId: string;
   stage: ContactStage;
   contactedAt: string;
+  /** Set on `hearing` contacts logged with their committee; null/absent otherwise. */
+  chamber?: string | null;
+  committee?: string | null;
 }
 
 /**
- * True when one of `contacts` already answers the bill's current ask: same
- * stage, made on or after the day the bill last moved. A bill that moves on
- * (say from its first committee to its second) asks again, even though the
- * stage is still `hearing`. Without a readable status date, any same-stage
- * contact counts.
+ * True when one of `contacts` already answers the bill's current ask.
+ *
+ * A `hearing` contact that recorded its committee covers the bill exactly while
+ * the bill waits on that same committee: moving to the next committee asks
+ * again, and unrelated status lines in between don't. Every other contact
+ * (other stages, or rows logged before committees were recorded, or when the
+ * current committee is unknown) covers it when it has the same stage and was
+ * made on or after the day the bill last moved; without a readable status
+ * date, any same-stage contact counts.
  */
 export function coversCurrentStage(
   contacts: readonly ContactRecord[],
   stage: ContactStage,
   latestUpdateDate: string | null | undefined,
+  round?: ContactRound | null,
 ): boolean {
   const since = parseStatusDate(latestUpdateDate);
-  return contacts.some(
-    (contact) => contact.stage === stage && (since === null || hawaiiDay(contact.contactedAt) >= since),
-  );
+  return contacts.some((contact) => {
+    if (contact.stage !== stage) return false;
+    if (stage === 'hearing' && round && contact.committee) {
+      return sameCommittee({ chamber: contact.chamber, committee: contact.committee }, round);
+    }
+    return since === null || hawaiiDay(contact.contactedAt) >= since;
+  });
 }
 
 /** The minimal bill shape the opportunity list reads (a `Bill` fits). */
@@ -152,6 +214,9 @@ export interface ContactableBill {
   bill_number: string;
   current_bill_status: string;
   dead: boolean;
+  committee_assignment?: string | null;
+  current_committee?: string[] | null;
+  committee_step?: string[] | null;
   archived: boolean;
   latest_update: { statustext: string; date: string } | null;
   final_veto?: boolean;
@@ -165,6 +230,8 @@ export interface ContactOpportunity<B extends ContactableBill, C extends Contact
   contacts: C[];
   /** A contact already answers the current ask. */
   covered: boolean;
+  /** The committee a hearing request goes to now (`hearing` stage only). */
+  round: ContactRound | null;
 }
 
 /**
@@ -208,11 +275,12 @@ export function buildContactOpportunities<B extends ContactableBill, C extends C
     });
     const billContacts = byBill.get(bill.id) ?? [];
     if (!stage) {
-      if (billContacts.length > 0) earlier.push({ bill, stage: null, contacts: billContacts, covered: false });
+      if (billContacts.length > 0) earlier.push({ bill, stage: null, contacts: billContacts, covered: false, round: null });
       continue;
     }
-    const covered = coversCurrentStage(billContacts, stage, bill.latest_update?.date);
-    (covered ? contacted : toContact).push({ bill, stage, contacts: billContacts, covered });
+    const round = stage === 'hearing' ? contactRoundFor(bill) : null;
+    const covered = coversCurrentStage(billContacts, stage, bill.latest_update?.date, round);
+    (covered ? contacted : toContact).push({ bill, stage, contacts: billContacts, covered, round });
   }
 
   const newestFirst = (a: ContactOpportunity<B, C>, b: ContactOpportunity<B, C>) =>
