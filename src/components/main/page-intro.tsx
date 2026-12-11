@@ -65,7 +65,8 @@ export function PageIntro({
         <div className="flex min-w-0 basis-full items-start gap-4 sm:flex-1 sm:basis-auto sm:gap-5">
           {icon && <PageIcon src={icon} />}
           <div className="min-w-0">
-            {kicker && <p className="mb-1.5 text-xs font-semibold text-primary-foreground">{kicker}</p>}
+            {/* Kicker: md+ only. On phones it wrapped to two lines and pushed the title down. */}
+            {kicker && <p className="mb-1.5 hidden text-xs font-semibold text-primary-foreground md:block">{kicker}</p>}
             <Title className="font-display text-[26px] font-bold leading-[30px] tracking-[-0.025em] sm:text-[30px] sm:leading-[34px]">
               {title}
             </Title>

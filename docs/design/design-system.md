@@ -86,7 +86,7 @@ Page sections share three patterns:
   colours on a white tile (`PageIcon`), then a kicker, a Franklin headline
   and one sentence, top-aligned with the icon. The kicker says what the page
   is for in the bigger picture ("Take action · Speak up before the committee
-  votes"), not just repeat its name. Text on the panel is full white (Salmon holds only 4.8:1).
+  votes"), not just repeat its name. It shows from `md` (768px) up; phones hide it. Text on the panel is full white (Salmon holds only 4.8:1).
   Page icons are the brand SVGs in `public/icons/pages/`; the header logo is
   `public/brand/foodplus-olive.svg`. Take
   Action and Community use it; Find Bills' `SearchIntro` matches it with the
