@@ -2,12 +2,12 @@ import type { TestimonyChamber } from '@/lib/testimony/testimony-round';
 
 /**
  * A testimony position. Mirrors the `testimonies.position` CHECK constraint
- * (`support | oppose | comments`). Defined here — not imported from generated
+ * (`support | oppose | support_with_amendments`). Defined here — not imported from generated
  * `@/db/types` — because in some environments the column is a text+CHECK
  * column rather than a Postgres enum, so kysely-codegen types it as plain
  * `string` and emits no enum. This is the app's canonical source for the type.
  */
-export type TestimonyPosition = 'support' | 'oppose' | 'comments';
+export type TestimonyPosition = 'support' | 'oppose' | 'support_with_amendments';
 
 /** Which hearing round a testimony is for (null on testimonies written before rounds existed). */
 export interface TestimonyRoundFields {

@@ -39,6 +39,7 @@ import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { LoginLink } from '@/components/auth/login-link';
 import { LogContactDialog } from '@/components/take-action/log-contact-dialog';
+import { AdvocacyHelpLinks } from '@/components/take-action/advocacy-help-links';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -643,26 +644,28 @@ function Compose({
       {/* Phones show only the blurb (no heading, description, or card frame) to keep the send buttons in view. */}
       <div className="lg:rounded-lg lg:border lg:bg-card lg:p-4" data-flow-tour="goal">
         <div className="mb-1 hidden items-center gap-1.5 lg:flex">
-          <Gavel className="h-3.5 w-3.5 text-muted-foreground" />
-          <h2 className="text-sm font-semibold">Ask for a hearing</h2>
+          <Gavel className="h-4 w-4 text-primary" />
+          <h2 className="text-lg font-semibold">Ask for a hearing</h2>
         </div>
-        <p className="hidden text-xs text-muted-foreground lg:block">
+        <p className="hidden text-base lg:block">
           The goal is to get legislators to act. This bill is waiting on a committee to schedule a hearing, so ask
-          that committee&apos;s chair and vice-chair to put it on the agenda, or to meet with you about it.
+          that committee&apos;s chair and vice-chair to put it on the agenda.
         </p>
-        <div className="flex items-center gap-2 rounded-md border border-primary/30 bg-primary/10 px-3 py-2 lg:mt-2">
-          <Megaphone className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-          <p className="text-sm font-semibold">{REQUESTS_MATTER}</p>
+        <div className="flex items-start gap-3 rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 lg:mt-3">
+          <Megaphone className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+          <p className="text-base font-semibold">{REQUESTS_MATTER}</p>
         </div>
         {isJointReferral && (
           <div className="mt-2 flex items-start gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-2">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-            <p className="text-xs leading-relaxed text-muted-foreground">
+            <p className="text-sm leading-relaxed">
               {JOINT_REFERRAL_NOTE} Contact the chair and vice-chair of both committees.
             </p>
           </div>
         )}
       </div>
+
+      <AdvocacyHelpLinks />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-8">
         {/* Left — the editable scripts, one tab at a time so the send buttons stay on screen */}
@@ -930,12 +933,12 @@ function ComposeConference({
     <div className="space-y-4">
       <div className="rounded-lg border bg-card p-4" data-flow-tour="goal">
         <div className="mb-1 flex items-center gap-1.5">
-          <Gavel className="h-3.5 w-3.5 text-muted-foreground" />
-          <h2 className="text-sm font-semibold">{copy.title}</h2>
+          <Gavel className="h-4 w-4 text-primary" />
+          <h2 className="text-lg font-semibold">{copy.title}</h2>
         </div>
-        <p className="text-xs text-muted-foreground">{copy.intro}</p>
+        <p className="text-base">{copy.intro}</p>
         {variant === 'override' && (
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="mt-2 text-sm text-muted-foreground">
             Find your own legislators in the{' '}
             <a
               href="https://www.capitol.hawaii.gov/members/legislators.aspx"
@@ -950,6 +953,8 @@ function ComposeConference({
           </p>
         )}
       </div>
+
+      <AdvocacyHelpLinks />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-8">
         {/* Left — the editable scripts, one tab at a time so the send buttons stay on screen */}
@@ -1212,15 +1217,17 @@ function ComposeGovernor({
     <div className="space-y-4">
       <div className="rounded-lg border bg-card p-4" data-flow-tour="goal">
         <div className="mb-1 flex items-center gap-1.5">
-          <Landmark className="h-3.5 w-3.5 text-muted-foreground" />
-          <h2 className="text-sm font-semibold">{intentToVeto ? 'Ask the Governor to reconsider' : 'Ask the Governor to sign'}</h2>
+          <Landmark className="h-4 w-4 text-primary" />
+          <h2 className="text-lg font-semibold">{intentToVeto ? 'Ask the Governor to reconsider' : 'Ask the Governor to sign'}</h2>
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-base">
           {intentToVeto
             ? 'The Governor has placed this bill on the intent-to-veto list. Legislators have finished their work on it, so the Governor is the one to contact now.'
             : 'This bill passed the Legislature and is with the Governor, who decides whether to sign or veto it. Legislators have finished their work on it, so the Governor is the one to contact now.'}
         </p>
       </div>
+
+      <AdvocacyHelpLinks />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-8">
         {/* Left — the editable scripts, one tab at a time so the send buttons stay on screen */}

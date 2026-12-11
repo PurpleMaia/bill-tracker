@@ -6,15 +6,37 @@
 
 export const BILL_PARAM = 'bill';
 export const RETURN_TO_PARAM = 'returnTo';
+/** Optional tab to open the dialog on (e.g. `comments` from a notification link). */
+export const BILL_TAB_PARAM = 'billTab';
+
+/**
+ * Optional org (tenant id) the linked bill should be shown in, e.g. the org a
+ * comment notification came from. Honored only for an org the user belongs to.
+ */
+export const BILL_ORG_PARAM = 'billOrg';
+
+/** Tabs a link may open the dialog on. */
+export const LINKABLE_BILL_TABS = ['overview', 'versions', 'comments'] as const;
+export type LinkableBillTab = (typeof LINKABLE_BILL_TABS)[number];
+
+/** The `billTab` value if it names a linkable tab, else null. */
+export function parseBillTab(value: string | null | undefined): LinkableBillTab | null {
+  return (LINKABLE_BILL_TABS as readonly string[]).includes(value ?? '') ? (value as LinkableBillTab) : null;
+}
 
 /**
  * Set (or, with `billId` null, remove) the `bill` param on a query string,
  * keeping every other param. Returns `?…`, or `''` when nothing remains.
+ * Removing the bill also drops `billTab`, which only means something while a
+ * dialog is open — left behind, it would open the next bill on that tab.
  */
 export function withBillParam(search: string, billId: string | null): string {
   const params = new URLSearchParams(search);
-  if (billId === null) params.delete(BILL_PARAM);
-  else params.set(BILL_PARAM, billId);
+  if (billId === null) {
+    params.delete(BILL_PARAM);
+    params.delete(BILL_TAB_PARAM);
+    params.delete(BILL_ORG_PARAM);
+  } else params.set(BILL_PARAM, billId);
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }

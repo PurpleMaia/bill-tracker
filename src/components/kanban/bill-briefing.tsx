@@ -5,7 +5,7 @@ import type { BillDetails } from '@/types/legislation';
 import { deriveBriefingFacts } from '@/lib/bills/bill-briefing-facts';
 import { Button } from '@/components/ui/button';
 import { StageTrack } from '@/components/kanban/stage-track';
-import { PenLine, GitCompare, ScrollText, Phone, Clock, AlertTriangle, Landmark, Users, FileText } from 'lucide-react';
+import { PenLine, GitCompare, ScrollText, Phone, Clock, AlertTriangle, Landmark, Users, FileText, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
 import { Term } from '@/components/ui/term';
 import { resolveVersionTerm, resolveCommitteeTerm } from '@/lib/glossary/resolvers';
@@ -24,6 +24,22 @@ import { groupConfereesByRole, type ParsedConferee } from '@/lib/testimony/confe
 import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 
 const STEP_ICON = { testimony: PenLine, diff: GitCompare, reports: ScrollText, contact: Phone } as const;
+/** The verb on each step's button, so the action reads without the sentence. */
+const STEP_VERB: Record<keyof typeof STEP_ICON, string> = {
+  testimony: 'Start',
+  diff: 'Compare',
+  reports: 'Read',
+  contact: 'Contact',
+};
+
+/** Steps that leave the dialog for a flow, and so can take a dialog-supplied button. */
+type ActionStep = 'testimony' | 'contact';
+const isActionStep = (a: keyof typeof STEP_ICON): a is ActionStep => a === 'testimony' || a === 'contact';
+/** Text for an action row added only because the dialog supplied its button. */
+const EXTRA_STEP_TEXT: Record<ActionStep, string> = {
+  testimony: 'Start drafting your testimony.',
+  contact: 'Contact legislators about this bill.',
+};
 
 /** Label for one of the card's question-shaped sections. */
 function SectionLabel({ children }: { children: ReactNode }) {
@@ -39,6 +55,8 @@ export function BillBriefing({
   compact = false,
   description,
   companionInfo,
+  actionButtons,
+  footerAction,
 }: {
   bill: BillDetails;
   today: string;
@@ -59,6 +77,15 @@ export function BillBriefing({
    * "Bill failed" reason (the proposal didn't fail, it moved to the other chamber).
    */
   companionInfo?: { heading: string; body: ReactNode } | null;
+  /**
+   * Mobile only. The dialog has no bottom action bar on phones, so What to do
+   * is where Testimony and Contact live: each button given here replaces that
+   * step's Go button, and when the facts didn't suggest the step (e.g. drafting
+   * before a hearing is posted) a row is added so the action stays reachable.
+   */
+  actionButtons?: Partial<Record<ActionStep, ReactNode>>;
+  /** Mobile only: Remove from board / Untrack, set apart at the end of What to do. */
+  footerAction?: ReactNode;
 }) {
   const facts = useMemo(() => deriveBriefingFacts(bill, today), [bill, today]);
   const committeeNames = useCommitteeNames();
@@ -70,7 +97,12 @@ export function BillBriefing({
     [bill, dead, facts.atConference],
   );
   const showTestimony = !dead;
-  const showSteps = facts.nextSteps.length > 0;
+  // Action rows the facts didn't suggest but the dialog supplied a button for.
+  const extraSteps = (Object.keys(EXTRA_STEP_TEXT) as ActionStep[])
+    .filter((action) => actionButtons?.[action] && !facts.nextSteps.some((s) => s.action === action))
+    .map((action) => ({ text: EXTRA_STEP_TEXT[action], action, links: undefined }));
+  const steps = [...facts.nextSteps, ...extraSteps];
+  const showSteps = steps.length > 0;
 
   return (
     // One card answering, in reading order: what the bill does, where it is,
@@ -91,9 +123,9 @@ export function BillBriefing({
           data-bill-tour="standing"
           className={cn(
             'rounded-md border p-2.5',
-            dead && !companionInfo && 'border-red-300 bg-red-50',
+            dead && !companionInfo && 'border-lehua/30 bg-lehua-100',
             dead && companionInfo && 'border-ochre/40 bg-ochre-soft',
-            enacted && cn('border-green-700/30', getColumnPhaseBg(bill.current_bill_status)),
+            enacted && cn('border-kalo/30', getColumnPhaseBg(bill.current_bill_status)),
           )}
         >
           {/* The two terminal states get a box and a heading because the label
@@ -102,7 +134,7 @@ export function BillBriefing({
             <h4
               className={cn(
                 'mb-1 text-xs font-semibold uppercase tracking-wide',
-                companionInfo ? 'text-ochre' : dead ? 'text-red-700' : 'text-green-800',
+                companionInfo ? 'text-ochre' : dead ? 'text-lehua' : 'text-kalo',
               )}
             >
               {companionInfo ? companionInfo.heading : dead ? (deadExplanation?.heading === 'Where did this bill end up?' ? 'Where it ended' : 'Bill failed') : 'Signed into law'}
@@ -112,11 +144,11 @@ export function BillBriefing({
             companionInfo.body
           ) : dead ? (
             <div className="space-y-1.5">
-              <p className="text-xs text-red-600">
+              <p className="text-xs text-lehua">
                 {deadExplanation?.summary ?? 'This bill is no longer moving.'}
               </p>
               {deadExplanation?.missedDeadline && (
-                <p className="text-xs text-red-600">
+                <p className="text-xs text-lehua">
                   Missed deadline: <span className="font-semibold">{deadExplanation.missedDeadline.name}</span> · {deadExplanation.missedDeadline.date}
                 </p>
               )}
@@ -132,7 +164,7 @@ export function BillBriefing({
               )}
             </div>
           ) : (
-            <p className="text-xs text-green-900">{facts.standing}</p>
+            <p className="text-xs text-kalo">{facts.standing}</p>
           )}
         </div>
       )}
@@ -205,7 +237,7 @@ export function BillBriefing({
                             : !active
                               ? 'border-border bg-muted/50 text-muted-foreground'
                               : committee.state === 'died'
-                                ? 'border-red-300 bg-red-50 font-semibold text-red-700'
+                                ? 'border-lehua/30 bg-lehua-100 font-semibold text-lehua'
                                 : 'border-primary bg-primary font-semibold text-primary-foreground',
                         )}
                       >
@@ -223,7 +255,7 @@ export function BillBriefing({
                       committee.highlight
                         ? 'text-primary-foreground'
                         : committee.state === 'died'
-                          ? 'text-red-700'
+                          ? 'text-lehua'
                           : 'text-foreground/90',
                     )}
                   >
@@ -323,22 +355,45 @@ export function BillBriefing({
       )}
       </div>
 
-      {(showTestimony || showSteps) && (
-        <div className="space-y-3">
+      {(showTestimony || showSteps || !!footerAction) && (
+        // On mobile (actionButtons given) this is where the actions live, so the
+        // spotlight tour's "Take action" step points here.
+        <div className="space-y-3" data-bill-tour={actionButtons ? 'actions' : undefined}>
           <SectionLabel>What to do</SectionLabel>
+          {/* A numbered path: each step is a row on a thin connecting line,
+              ending in a button that names its action. The first step is the
+              one to do now, so it gets the filled civic-action button; the
+              rest are quieter but still read as buttons. */}
           {showSteps && (
-            <div className="!mt-0 space-y-1.5">
-              {facts.nextSteps.map((step, i) => {
+            <ol className="!mt-0 relative space-y-2">
+              <span aria-hidden className="absolute bottom-5 left-[15px] top-5 w-px bg-border" />
+              {steps.map((step, i) => {
                 const Icon = STEP_ICON[step.action];
+                const actionButton = isActionStep(step.action) ? actionButtons?.[step.action] : undefined;
+                const first = i === 0;
                 return (
-                  <div key={i} className="flex items-start gap-2">
-                    <Icon className="mt-0.5 h-3.5 w-3.5 flex-none text-primary" />
-                    <span className="flex-1 text-[12.5px]">
+                  <li
+                    key={i}
+                    className={cn(
+                      'relative flex items-center gap-3 rounded-lg border bg-card py-2 pl-2 pr-2 transition-colors',
+                      first ? 'border-alaea/40 shadow-[0_1px_2px_hsl(var(--ink)/0.08)]' : 'border-border hover:border-alaea/30',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'relative z-[1] flex h-7 w-7 flex-none items-center justify-center rounded-full',
+                        first ? 'bg-alaea text-paper-raised' : 'bg-alaea-100 text-alaea-800',
+                      )}
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="sr-only">Step {i + 1}</span>
+                    </span>
+                    <span className={cn('flex-1 text-[13px] leading-snug', first && 'font-semibold text-foreground')}>
                       {step.text}
                       {step.links?.map((link, j) => (
                         <span key={link.href}>
                           {j > 0 ? ' or ' : ' '}
-                          <a href={link.href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                          <a href={link.href} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-2 hover:underline">
                             {link.label}
                             <NewTabHint />
                           </a>
@@ -346,38 +401,68 @@ export function BillBriefing({
                       ))}
                       {step.links && step.links.length > 0 && '.'}
                     </span>
-                    <Button variant="ghost" size="xs" className="flex-none px-2 text-primary" onClick={() => onNextStep(step.action)}>
-                      Go
-                    </Button>
-                  </div>
+                    {actionButton ? (
+                      // The dialog's button arrives filled; only the first step
+                      // keeps that, so the next move stays the one that stands out.
+                      <span
+                        className={cn(
+                          'flex-none',
+                          !first && '[&>*:hover]:border-alaea [&>*:hover]:bg-alaea-100 [&>*:hover]:text-alaea-800 [&>*]:border-alaea/40 [&>*]:bg-card [&>*]:text-alaea-700',
+                        )}
+                      >
+                        {actionButton}
+                      </span>
+                    ) : (
+                      <Button
+                        size="xs"
+                        variant={first ? 'act' : 'outline'}
+                        className={cn(
+                          'group/go flex-none gap-1 px-2.5',
+                          !first && 'border-alaea/40 font-semibold text-alaea-700 hover:border-alaea hover:bg-alaea-100 hover:text-alaea-800',
+                        )}
+                        onClick={() => onNextStep(step.action)}
+                      >
+                        {STEP_VERB[step.action]}
+                        <ArrowRight className="h-3 w-3 transition-transform group-hover/go:translate-x-0.5" aria-hidden="true" />
+                      </Button>
+                    )}
+                  </li>
                 );
               })}
-            </div>
+            </ol>
           )}
 
-          {/* Last in the list, borderless: open or closed, it is one more line
-              about what you can do. A failed bill's standing tile carries the
-              explanation instead. */}
+          {/* The testimony window, as a tinted note under the path: red when
+              the deadline is close, light blue when open, grey when closed. A
+              failed bill's standing tile carries the explanation instead. */}
           {showTestimony && (
             <div
               className={cn(
-                'flex items-start gap-2 text-[12.5px]',
-                showSteps ? '!mt-1.5' : '!mt-0',
-                facts.testimony.urgent ? 'font-medium text-red-700' : !facts.testimony.open && 'text-muted-foreground',
+                'flex items-start gap-2 rounded-lg px-3 py-2 text-[12.5px]',
+                showSteps ? '!mt-2.5' : '!mt-0',
+                facts.testimony.urgent
+                  ? 'bg-lehua-100 font-medium text-lehua'
+                  : facts.testimony.open
+                    ? 'bg-ulu-100 text-primary'
+                    : 'bg-paper-sunk text-muted-foreground',
               )}
             >
               {facts.testimony.urgent
                 ? <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-none" />
-                : <Clock className={cn('mt-0.5 h-3.5 w-3.5 flex-none', facts.testimony.open && 'text-primary')} />}
+                : <Clock className="mt-0.5 h-3.5 w-3.5 flex-none" />}
               <span>{facts.testimony.message}</span>
             </div>
           )}
 
           {compact && !dead && (
-            // Desktop only: on phones the same pitch sits under the Track button.
-            <p className="hidden text-xs text-muted-foreground sm:block">
-              Track this bill to get email updates when it moves and put its hearings on your calendar.
+            <p className="text-xs text-muted-foreground">
+              Track this bill to comment on it, get email updates when it moves, and put its hearings on your calendar.
             </p>
+          )}
+
+          {footerAction && (
+            // Set apart from the steps: it changes your board, not the bill.
+            <div className="!mt-3 border-t border-dashed pt-2">{footerAction}</div>
           )}
         </div>
       )}

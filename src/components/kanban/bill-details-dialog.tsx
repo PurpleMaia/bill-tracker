@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTrack } from '@/hooks/use-track';
 import { sectionForPath } from '@/lib/analytics/paths';
-import { billActionHref, withBillParam } from '@/lib/bills/bill-dialog-url';
+import { billActionHref, withBillParam, type LinkableBillTab } from '@/lib/bills/bill-dialog-url';
 import type { Bill, BillStatus, BillDetails, StatusUpdate } from '@/types/legislation';
 import {
   Dialog,
@@ -16,8 +16,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn, formatBillHeadline, formatBillStatusName, parseLocalDate, todayHawaii } from '@/lib/core/utils';
+import { getStatusChipClasses } from '@/components/search/status-chip-classes';
 import { FADE_IN } from '@/lib/core/motion';
-import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, PenLine, X } from 'lucide-react';
+import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, MessageSquare, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { CompanionNote, spacedBillNumber } from './companion-chip';
@@ -32,7 +33,6 @@ import { useTrackedBills } from '@/hooks/use-tracked-bills';
 import { RemoveFromBoardDialog } from './remove-from-board-dialog';
 import { LoginLink } from '@/components/auth/login-link';
 import { COLUMN_TITLES, KANBAN_COLUMNS, getColumnPhaseBg } from '@/lib/bills/kanban-columns';
-import { getStatusChipClasses } from '@/components/search/status-chip-classes';
 import {
   Select,
   SelectContent,
@@ -49,6 +49,8 @@ import { BillDescription } from './bill-description';
 import { BillBriefing } from './bill-briefing';
 import { explainDeadBill } from '@/lib/bills/dead-bill-explanation';
 import { VersionsReportsTab } from './versions-reports-tab';
+import { BillCommentsTab } from './bill-comments-tab';
+import { useBillComments } from '@/hooks/use-bill-comments';
 import { Term } from '@/components/ui/term';
 import { resolveDeadlineTerm, resolveCommitteeTerm } from '@/lib/glossary/resolvers';
 import { parseCommitteeCodes } from '@/lib/testimony/committees';
@@ -91,13 +93,17 @@ export interface BillDetailsDialogProps {
    * omits when the opened bill isn't in its loaded results.
    */
   allowBoardRemoval?: boolean;
+  /** Tab to show when the dialog opens (e.g. `comments` from a notification link). */
+  initialTab?: LinkableBillTab;
 }
 
+// The civic-action colour (Salmon, the `act` button variant) for the dialog's
+// testimony and contact calls to action.
+const CTA_CLASS = 'border-alaea bg-alaea font-bold text-paper-raised hover:bg-alaea-700 hover:border-alaea-700 hover:text-paper-raised';
+
 interface DialogTab {
-  id: 'overview' | 'versions' | 'updates';
+  id: 'overview' | 'versions' | 'comments' | 'updates';
   label: string;
-  /** Used below the `sm` breakpoint, where three full labels don't fit. */
-  shortLabel?: string;
   icon: React.ElementType;
   /** Hidden on desktop — see the note on the `updates` tab below. */
   mobileOnly?: boolean;
@@ -113,11 +119,13 @@ interface DialogTab {
  */
 const TABS: readonly DialogTab[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'versions', label: 'Versions & Reports', shortLabel: 'Versions', icon: Files },
-  { id: 'updates', label: 'Status Updates', shortLabel: 'Updates', icon: Clock, mobileOnly: true },
+  { id: 'versions', label: 'Versions & Reports', icon: Files },
+  { id: 'updates', label: 'Status Updates', icon: Clock, mobileOnly: true },
+  // Last, so on mobile it sits after Updates.
+  { id: 'comments', label: 'Comments', icon: MessageSquare },
 ];
 
-export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', returnTo, trackSlot, isTracked = false, allowBoardRemoval = false }: BillDetailsDialogProps) {
+export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', returnTo, trackSlot, isTracked = false, allowBoardRemoval = false, initialTab }: BillDetailsDialogProps) {
   // Opened from Find Bills and not tracked yet: pitch tracking (see isTracked).
   const isPreview = !!trackSlot && !isTracked;
   const { bills, setBills, setTempBills, proposeStatusChange, updateBill, viewMode } = useBills();
@@ -158,7 +166,10 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   // 'updates' is a MOBILE-ONLY tab. On desktop Status Updates is a side-by-side
   // panel, so promoting it to a tab there would hide it behind a click; on mobile
   // the panels stack and it was stranded below a long Overview scroll.
-  const [activeTab, setActiveTab] = useState<'overview' | 'versions' | 'updates'>('overview');
+  const [activeTab, setActiveTab] = useState<DialogTab['id']>('overview');
+  // Loaded here, not in the Comments tab: inactive tabs unmount, and the tab
+  // pill shows the count before the tab is opened.
+  const billComments = useBillComments(shownId, isTracked);
 
   // The board keeps only tracked/food-related bills in context, but this dialog
   // is also opened from /search over the FULL corpus, where the clicked bill is
@@ -211,6 +222,11 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     }, 300);
     return () => clearTimeout(timer);
   }, [isOpen]);
+
+  // A link asked for a specific tab: switch to it when that bill opens.
+  useEffect(() => {
+    if (isOpen && initialTab) setActiveTab(initialTab);
+  }, [isOpen, billID, initialTab]);
 
   // 'updates' only exists on mobile. Crossing to desktop while it is selected
   // would leave every TabsContent inactive and the body blank, so fall back to
@@ -273,17 +289,31 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
   // Mirrors protected-kanban-board's shouldShowUnadoptButton for non-admins.
   const canUntrack = onOwnBoard && !canRemoveFromBoard && viewMode === 'my-bills';
   const removeActionClass = 'border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive';
-  const renderRemoveAction = (mobile: boolean) => {
-    const cls = cn(removeActionClass, mobile && 'h-11 w-full');
-    const size = mobile ? 'default' : 'sm';
+  const handleUntrack = async () => {
+    setIsUntracking(true);
+    try {
+      if (await untrackBill(bill.id)) onClose();
+    } finally {
+      setIsUntracking(false);
+    }
+  };
+  /**
+   * Remove from board / Untrack. Desktop: an outlined button beside the CTAs.
+   * Mobile: a quiet text button at the end of the briefing's What to do.
+   */
+  const renderRemoveAction = (mobile = false) => {
+    const variant = mobile ? 'ghost' : 'outline';
+    const cls = mobile
+      ? 'h-8 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive'
+      : removeActionClass;
     if (canRemoveFromBoard) {
       return (
         <RemoveFromBoardDialog
           bill={bill}
           onRemoved={onClose}
           trigger={
-            <Button size={size} variant="outline" className={cls}>
-              <X className={cn('mr-1.5 shrink-0', mobile ? 'h-4 w-4' : 'h-3.5 w-3.5')} />
+            <Button size="sm" variant={variant} className={cls}>
+              <X className="mr-1.5 h-3.5 w-3.5 shrink-0" />
               Remove from board
             </Button>
           }
@@ -292,21 +322,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     }
     if (canUntrack) {
       return (
-        <Button
-          size={size}
-          variant="outline"
-          className={cls}
-          disabled={isUntracking}
-          onClick={async () => {
-            setIsUntracking(true);
-            try {
-              if (await untrackBill(bill.id)) onClose();
-            } finally {
-              setIsUntracking(false);
-            }
-          }}
-        >
-          <X className={cn('mr-1.5 shrink-0', mobile ? 'h-4 w-4' : 'h-3.5 w-3.5')} />
+        <Button size="sm" variant={variant} className={cls} disabled={isUntracking} onClick={handleUntrack}>
+          <X className="mr-1.5 h-3.5 w-3.5 shrink-0" />
           Untrack
         </Button>
       );
@@ -426,9 +443,100 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     if (bill) updateBill(bill.id, { description, latest_update: updates[0] ?? null });
   };
 
+  // Mobile has no bottom action bar: Testimony and Contact live in the
+  // briefing's What to do list (see BillBriefing `actionButtons`). Signed out,
+  // they become login links to the flow they name. A closed action is left out.
+  const actionBtnClass = cn('h-8 flex-none px-3', CTA_CLASS);
+  const mobileActionButtons = isMobile
+    ? {
+        testimony: !user ? (
+          <Button asChild size="sm" variant="outline" className={actionBtnClass}>
+            <LoginLink next={`/bills/${bill.id}/testimony`}>Log in</LoginLink>
+          </Button>
+        ) : draftEligibility.allowed ? (
+          <Button size="sm" variant="outline" className={actionBtnClass} disabled={navigatingTo !== null} onClick={() => goTo('testimony')}>
+            {navigatingTo === 'testimony'
+              ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              : <PenLine className="mr-1.5 h-3.5 w-3.5" />}
+            Testimony
+          </Button>
+        ) : undefined,
+        contact: contactDisabled ? undefined : !user ? (
+          <Button asChild size="sm" variant="outline" className={actionBtnClass}>
+            <LoginLink next={`/bills/${bill.id}/contact`}>Log in</LoginLink>
+          </Button>
+        ) : (
+          <Button size="sm" variant="outline" className={actionBtnClass} disabled={navigatingTo !== null} onClick={() => goTo('contact')}>
+            {navigatingTo === 'contact'
+              ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              : <Landmark className="mr-1.5 h-3.5 w-3.5" />}
+            Contact
+          </Button>
+        ),
+      }
+    : undefined;
+
+  // Source link for the mobile header's icon button (desktop shows it inline).
+  const capitolUrl = billDetails?.bill_url ? toPublicCapitolUrl(billDetails.bill_url) : null;
+
+  const breakdownButton = (
+    <BillBreakdownButton
+      bill={billForPanels}
+      currentStatus={currentStatus}
+      deadlineName={nextDeadline?.name ?? null}
+    />
+  );
+
+  // Current status, session year, Failed and Fiscal. Beside the bill number on
+  // desktop; on their own row under the title on mobile. A fragment, so each
+  // badge stays a direct flex child.
+  const showFailed = bill.dead && !hasLiveCompanion(bill);
+  const billBadges = (
+    <>
+      {/* Current status, colored by phase like the Find Bills cards (and the
+          board column it sits in). A failed bill shows Failed instead. */}
+      {!showFailed && currentStatus && (
+        <span
+          className={cn(
+            'inline-flex h-5 shrink-0 items-center rounded-full border px-2 text-xs font-semibold',
+            getStatusChipClasses(currentStatus),
+            // White pill on the phase-tinted header, like the card bands.
+            'border-transparent bg-card',
+          )}
+        >
+          {formatBillStatusName(currentStatus)}
+        </span>
+      )}
+      <SessionYearChip year={bill.year} />
+      {/* Dead but its companion lives on: no "Failed" badge; the briefing's
+          yellow box explains the companion instead. */}
+      {showFailed && (
+        <span className="inline-flex h-5 items-center rounded-full bg-card px-2 text-xs font-semibold text-lehua">Failed</span>
+      )}
+      {/* Badge is a DIRECT flex child, with the term trigger inside it —
+          wrapping the badge in the trigger introduced an inline,
+          baseline-aligned button that broke items-center. */}
+      {fiscal && (
+        // Green, not the secondary gray the past-session year badge uses.
+        <Badge className="h-5 text-xs border-transparent bg-kalo-100 text-kalo hover:bg-kalo-100/80">
+          <Term slug="fiscal" variant="chip" billId={bill.id} className="leading-none">
+            Fiscal
+          </Term>
+        </Badge>
+      )}
+    </>
+  );
+
+  // Counts on the tab pills; 0 or unknown shows no pill.
+  const tabCounts: Partial<Record<DialogTab['id'], number>> = {
+    versions: billDetails?.versions?.length,
+    updates: billDetails?.updates?.length,
+    comments: user ? billComments.comments.length : undefined,
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-[100vw] sm:max-w-7xl h-[100dvh] sm:h-[95vh] flex flex-col overflow-hidden p-0 md:p-0 gap-0 rounded-none sm:rounded-lg [&>button]:p-2 [&>button]:rounded-md sm:[&>button]:p-0 sm:[&>button]:rounded-sm">
+      <DialogContent className="max-w-[100vw] sm:max-w-7xl h-[100dvh] sm:h-[95vh] flex flex-col overflow-hidden p-0 md:p-0 pb-[env(safe-area-inset-bottom)] sm:pb-0 gap-0 rounded-none sm:rounded-lg [&>button]:p-2 [&>button]:rounded-md sm:[&>button]:p-0 sm:[&>button]:rounded-sm">
         {/* Header — compact, with progress.
             text-left overrides DialogHeader's `text-center sm:text-left` default,
             which centered the "RELATING TO ..." title on mobile while the bill
@@ -438,7 +546,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
         <DialogHeader
           className={cn(
             'px-4 sm:px-6 pt-4 sm:pt-5 pb-3 sm:pb-4 border-b border-ink/10 shrink-0 text-left',
-            bill.dead && !hasLiveCompanion(bill) ? 'bg-lehua-100' : getColumnPhaseBg(currentStatus ?? ''),
+            showFailed ? 'bg-lehua-100' : getColumnPhaseBg(currentStatus ?? ''),
           )}
         >
           <div className="flex items-start justify-between gap-4">
@@ -450,57 +558,60 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 <DialogTitle data-bill-tour="number" className="docket rounded-full bg-card px-2.5 py-1 text-sm leading-none text-primary">
                   {bill.bill_number}
                 </DialogTitle>
-                <SessionYearChip year={bill.year} />
-                {/* Dead but its companion lives on: no "Failed" badge; the briefing's
-                    yellow box explains the companion instead. */}
-                {bill.dead && !hasLiveCompanion(bill) ? (
-                  <span className="inline-flex h-5 items-center rounded-full bg-card px-2 text-xs font-semibold text-lehua">Failed</span>
-                ) : (
-                  currentStatus && (
-                    <span
-                      className={cn(
-                        'inline-flex h-5 items-center rounded-full border px-2 text-xs font-semibold',
-                        getStatusChipClasses(currentStatus),
-                        'border-transparent bg-card',
-                      )}
-                    >
-                      {formatBillStatusName(currentStatus)}
-                    </span>
-                  )
-                )}
-                {/* Badge is a DIRECT flex child, with the term trigger inside it —
-                    wrapping the badge in the trigger introduced an inline,
-                    baseline-aligned button that broke items-center. */}
-                {fiscal && (
-                  // Green, not the secondary gray the past-session year badge uses.
-                  <Badge className="h-5 text-xs border-transparent bg-kalo-100 text-kalo hover:bg-kalo-100/80">
-                    <Term slug="fiscal" variant="chip" billId={bill.id} className="leading-none">
-                      Fiscal
-                    </Term>
-                  </Badge>
-                )}
+                {/* Desktop: badges beside the number. Mobile moves them to the
+                    title line below, leaving this row to the number alone. */}
+                {!isMobile && billBadges}
                 {/* One entry point for all conceptual explanation, so the
-                    surrounding labels can stay unmarked and legible. */}
-                <BillBreakdownButton
-                  bill={billForPanels}
-                  currentStatus={currentStatus}
-                  deadlineName={nextDeadline?.name ?? null}
-                />
+                    surrounding labels can stay unmarked and legible. Mobile
+                    shows it on the title line instead, right-anchored. */}
+                {!isMobile && breakdownButton}
               </div>
               {/* w-fit so the spotlight tour's highlight hugs the title text
                   instead of the full header width; max-w-full keeps a long
                   title wrapping/clamping as before. */}
-              {/* Headline as on the cards: the curated nickname or cleaned-up
-                  title, in Purple Franklin; the official title sits under it. */}
-              {formatBillHeadline(bill) && (
+              {/* Headline as on the cards, in Purple Franklin: the curated
+                  nickname when there is one, with the official subject under
+                  it; otherwise the subject itself is the headline. */}
+              {bill.nickname?.trim() && (
                 <p className="font-display text-xl font-bold leading-tight tracking-[-0.015em] text-uala line-clamp-2 sm:text-2xl sm:line-clamp-1">
-                  {formatBillHeadline(bill)}
+                  {bill.nickname.trim()}
                 </p>
               )}
-              <DialogDescription data-bill-tour="title" className="mt-0.5 w-fit max-w-full text-xs font-semibold uppercase tracking-wide text-ink-muted line-clamp-2 sm:line-clamp-1">
-                {bill.bill_title}
+              <DialogDescription
+                data-bill-tour="title"
+                className={cn(
+                  'w-fit max-w-full line-clamp-2 sm:line-clamp-1',
+                  bill.nickname?.trim()
+                    ? 'mt-0.5 text-xs font-semibold uppercase tracking-wide text-ink-muted'
+                    : 'font-display text-xl font-bold leading-tight tracking-[-0.015em] text-uala sm:text-2xl',
+                )}
+              >
+                {/* Just the subject: "RELATING TO GOVERNMENT." reads "Government".
+                    Official title only — not the nickname, which may differ. */}
+                {formatBillHeadline({ bill_title: bill.bill_title }) ?? bill.bill_title}
               </DialogDescription>
             </div>
+            {/* Mobile: Track (from Find Bills) and the source link as an icon
+                button, in line with the bill number. mr-9 keeps clear of the
+                dialog's absolute close button. Desktop shows the link in full. */}
+            {(trackSlot || capitolUrl) && (
+              <div className="mr-9 flex shrink-0 items-center gap-1 sm:hidden">
+                {trackSlot}
+                {capitolUrl && (
+                  <Button asChild variant="ghost" size="icon" className="h-8 w-8 text-primary">
+                    <a
+                      href={capitolUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="View on Hawaii State Legislature (opens in a new tab)"
+                      title="View on Hawaii State Legislature"
+                    >
+                      <ExternalLink className="h-5 w-5" />
+                    </a>
+                  </Button>
+                )}
+              </div>
+            )}
             {/* Source link — in line with the title, desktop only */}
             {billDetails?.bill_url && (
               <a
@@ -516,41 +627,62 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
             )}
           </div>
 
+          {/* Mobile: the badges get their own row under the title, full header
+              width, with How to read anchored to the right edge (ml-auto). */}
+          {isMobile && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+              {billBadges}
+              <span className="ml-auto inline-flex">{breakdownButton}</span>
+            </div>
+          )}
+
           {/* Tab row — sub-nav styling (light-gray pill, dark-teal active),
               matching the main header's sub-nav; source link on the right */}
           <div className="mt-3 flex items-center justify-between gap-3">
-            {/* Three short labels fit at 375px with roughly 45px to spare, but the
-                margin is thin enough to depend on font rendering — so the row
-                scrolls horizontally rather than clipping the last tab.
-                min-w-0 lets it actually shrink inside the flex parent. */}
+            {/* Mobile: icon-only tabs share the full width equally, so each is a
+                comfortable tap target (~80px at 375px). Desktop: labelled tabs
+                sized to content; the row scrolls horizontally rather than
+                clipping the last tab if it ever runs out of room. min-w-0 lets
+                it actually shrink inside the flex parent. */}
             <nav
               aria-label="Bill views"
-              className="inline-flex h-10 min-w-0 max-w-full items-center overflow-x-auto rounded-md bg-secondary p-1 shadow-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex h-11 w-full min-w-0 max-w-full items-stretch gap-1 overflow-x-auto rounded-md bg-secondary p-1 shadow-sm sm:inline-flex sm:h-10 sm:w-auto sm:gap-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              {TABS.filter((t) => !t.mobileOnly || isMobile).map(({ id, label, shortLabel, icon: Icon }) => {
+              {TABS.filter((t) => !t.mobileOnly || isMobile).map(({ id, label, icon: Icon }) => {
                 const active = activeTab === id;
+                const count = tabCounts[id];
                 return (
                   <button
                     key={id}
                     type="button"
                     onClick={() => setActiveTab(id)}
                     aria-current={active ? 'page' : undefined}
+                    aria-label={isMobile ? `${label}${count ? ` (${count})` : ''}` : undefined}
+                    title={isMobile ? label : undefined}
                     className={cn(
-                      'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-sm px-2.5 sm:px-3 py-1.5 text-sm font-medium transition-all',
+                      'inline-flex flex-1 items-center justify-center whitespace-nowrap rounded-sm px-3 text-sm font-medium transition-all sm:flex-none sm:shrink-0 sm:py-1.5',
                       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ring-offset-background',
                       active
                         ? 'bg-primary text-white shadow-sm'
                         : 'text-secondary-foreground hover:bg-white/50',
                     )}
                   >
-                    <Icon className="h-4 w-4 sm:mr-2" />
-                    {/* Three tabs don't fit at 375px with full labels, so mobile
-                        gets the short form. The icon carries the rest. The update
-                        COUNT deliberately lives only in the panel heading next to
-                        Refresh, not here — showing it in both puts the same number
-                        twice on one screen. */}
-                    <span className="ml-1.5 sm:ml-0 sm:hidden">{shortLabel ?? label}</span>
+                    <Icon className="h-5 w-5 sm:mr-2 sm:h-4 sm:w-4" />
+                    {/* Mobile is icon-only (plus count): four labelled tabs
+                        don't fit at 375px. The aria-label names each tab. */}
                     <span className="hidden sm:inline">{label}</span>
+                    {/* Count pill. On mobile the Updates panel heading hides its
+                        own count, so the number shows once per screen. */}
+                    {count ? (
+                      <span
+                        className={cn(
+                          'ml-1.5 min-w-[1.25rem] rounded-full px-1.5 text-center text-[11px] font-semibold leading-5 tabular-nums',
+                          active ? 'bg-white/20 text-white' : 'bg-foreground/10 text-secondary-foreground',
+                        )}
+                      >
+                        {count}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}
@@ -561,20 +693,20 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 wrapper alongside whichever Write Testimony variant renders. */}
             <div data-bill-tour="actions" className="hidden sm:flex shrink-0 items-center gap-2">
               {trackSlot}
-              {renderRemoveAction(false)}
+              {renderRemoveAction()}
               {!user ? (
                 /* Logged-out (the dialog is reachable from public search): both
                    CTAs lead to authenticated flows, so they become login prompts
                    rather than dead buttons, landing on the flow they named. */
                 <>
-                  <Button asChild size="sm" variant="outline">
+                  <Button asChild size="sm" variant="outline" className={CTA_CLASS}>
                     <LoginLink next={`/bills/${bill.id}/testimony`}>
                       <PenLine className="mr-1.5 h-3.5 w-3.5" />
                       Login to write a testimony
                     </LoginLink>
                   </Button>
                   {!contactDisabled && (
-                    <Button asChild size="sm" variant="outline">
+                    <Button asChild size="sm" variant="outline" className={CTA_CLASS}>
                       <LoginLink next={`/bills/${bill.id}/contact`}>
                         <Landmark className="mr-1.5 h-3.5 w-3.5" />
                         Login to contact a legislator
@@ -585,7 +717,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               ) : draftEligibility.allowed ? (
                 <>
                   {testimonyUrgent && testimonyCountdown && (
-                    <span className="font-mono text-xs font-semibold text-alaea-800 whitespace-nowrap">
+                    <span className="text-xs font-semibold text-lehua whitespace-nowrap">
                       Testimony {testimonyCountdown}
                     </span>
                   )}
@@ -594,8 +726,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       <TooltipTrigger asChild>
                         <Button
                           size="sm"
-                          variant="act"
-                          className="relative"
+                          variant="outline"
+                          className={cn('relative', CTA_CLASS)}
                           disabled={navigatingTo !== null}
                           onClick={() => goTo('testimony')}
                         >
@@ -626,7 +758,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span className="inline-block shrink-0 cursor-not-allowed">
-                        <Button size="sm" variant="outline" disabled className="pointer-events-none">
+                        <Button size="sm" variant="outline" disabled className={cn("pointer-events-none", CTA_CLASS)}>
                           <PenLine className="mr-1.5 h-3.5 w-3.5" />
                           Write Testimony
                         </Button>
@@ -643,7 +775,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <span className="inline-block shrink-0 cursor-not-allowed">
-                        <Button size="sm" variant="outline" disabled className="pointer-events-none">
+                        <Button size="sm" variant="outline" disabled className={cn("pointer-events-none", CTA_CLASS)}>
                           <Landmark className="mr-1.5 h-3.5 w-3.5" />
                           {contactLabel}
                         </Button>
@@ -658,6 +790,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 <Button
                   size="sm"
                   variant="outline"
+                  className={CTA_CLASS}
                   disabled={navigatingTo !== null}
                   onClick={() => goTo('contact')}
                 >
@@ -732,6 +865,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                       else if (action === 'testimony') goTo('testimony');
                       else if (action === 'contact') goTo('contact');
                     }}
+                    actionButtons={mobileActionButtons}
+                    footerAction={isMobile ? renderRemoveAction(true) : undefined}
                   />
 
                   {/* Both twins failed: still name the companion. */}
@@ -854,8 +989,9 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
               <div className="px-4 sm:px-5 pt-4 sm:pt-5 pb-3 border-b shrink-0 flex items-center justify-between">
                 <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                   Status Updates
+                  {/* Mobile shows this count on the Updates tab pill instead. */}
                   {billDetails?.updates && (
-                    <span className="ml-1.5 text-muted-foreground">({billDetails.updates.length})</span>
+                    <span className="ml-1.5 hidden text-muted-foreground sm:inline">({billDetails.updates.length})</span>
                   )}
                 </h3>
                 {user && (
@@ -926,86 +1062,13 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                     <TabsContent value="versions" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
                       <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} />
                     </TabsContent>
+                    <TabsContent value="comments" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
+                      <BillCommentsTab state={billComments} />
+                    </TabsContent>
                     <TabsContent value="updates" className={cn('flex-1 min-h-0 mt-0 flex flex-col data-[state=inactive]:hidden', FADE_IN)}>
                       {activityPanel}
                     </TabsContent>
                   </Tabs>
-
-                  {/* Sticky action bar — the testimony CTA in thumb reach. Closed
-                      testimony/contact just shows as a disabled button; the
-                      reason text was dropped to save vertical space. */}
-                  <div data-bill-tour="actions" className="shrink-0 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-1.5">
-                    {/* Two CTAs share a half-width row; Track Bill sits full
-                        width beneath them. The labels are shortened here because
-                        at half of a 375px screen the full verbiage wraps. */}
-                    {!user ? (
-                      /* Logged-out: both flows require an account, so the CTAs
-                         become login prompts instead of buttons that dead-end. */
-                      <div className={cn('grid gap-1.5', contactDisabled ? 'grid-cols-1' : 'grid-cols-2')}>
-                        <Button asChild variant="outline" className="h-11 w-full px-2">
-                          <LoginLink next={`/bills/${bill.id}/testimony`}>
-                            <PenLine className="mr-1.5 h-4 w-4 shrink-0" />
-                            <span className="truncate">Login to testify</span>
-                          </LoginLink>
-                        </Button>
-                        {!contactDisabled && (
-                          <Button asChild variant="outline" className="h-11 w-full px-2">
-                            <LoginLink next={`/bills/${bill.id}/contact`}>
-                              <Landmark className="mr-1.5 h-4 w-4 shrink-0" />
-                              <span className="truncate">Login to contact</span>
-                            </LoginLink>
-                          </Button>
-                        )}
-                      </div>
-                    ) : (
-                      <>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <Button
-                            variant="act"
-                            className="h-11 w-full px-2"
-                            disabled={!draftEligibility.allowed || navigatingTo !== null}
-                            onClick={() => goTo('testimony')}
-                          >
-                            {navigatingTo === 'testimony' ? <Loader2 className="mr-1.5 h-4 w-4 shrink-0 animate-spin" /> : <PenLine className="mr-1.5 h-4 w-4 shrink-0" />}
-                            <span className="truncate">Testimony</span>
-                          </Button>
-                          <Button
-                            variant="outline"
-                            className="h-11 w-full px-2"
-                            disabled={contactDisabled || navigatingTo !== null}
-                            onClick={() => goTo('contact')}
-                          >
-                            {navigatingTo === 'contact' ? <Loader2 className="mr-1.5 h-4 w-4 shrink-0 animate-spin" /> : <Landmark className="mr-1.5 h-4 w-4 shrink-0" />}
-                            <span className="truncate">Contact</span>
-                          </Button>
-                        </div>
-                        {testimonyEligibility.allowed && testimonyUrgent && testimonyCountdown && (
-                          <p className="text-center text-xs font-medium text-red-600">
-                            Testimony {testimonyCountdown}
-                          </p>
-                        )}
-                      </>
-                    )}
-
-                    {/* The desktop CTA row is hidden below sm:, so the remove /
-                        untrack action is repeated here, full width. */}
-                    {renderRemoveAction(true)}
-                    {/* Likewise the track control: full width, below the pair —
-                        its label is forced back on because the search page's
-                        button is icon-only at this breakpoint. */}
-                    {trackSlot && (
-                      <div className="[&_button]:h-11 [&_button]:w-full [&_button>span]:inline [&_a]:h-11 [&_a]:w-full [&_a>span]:inline">
-                        {trackSlot}
-                      </div>
-                    )}
-                    {/* Why track — the answer at the moment of deciding. The
-                        update emails are sent by the scraper service, not this app. */}
-                    {isPreview && (
-                      <p className="text-center text-xs text-muted-foreground">
-                        Get email updates when it moves, plus its hearings on your calendar.
-                      </p>
-                    )}
-                  </div>
                 </>
               );
             }
@@ -1023,6 +1086,9 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
                 </TabsContent>
                 <TabsContent value="versions" className={cn('flex-1 min-h-0 mt-0 data-[state=inactive]:hidden', FADE_IN)}>
                   <VersionsReportsTab billId={shownId ?? ""} versions={billDetails?.versions ?? []} reports={billDetails?.reports ?? []} />
+                </TabsContent>
+                <TabsContent value="comments" className={cn('flex-1 min-h-0 mt-0 data-[state=inactive]:hidden', FADE_IN)}>
+                  <BillCommentsTab state={billComments} />
                 </TabsContent>
               </Tabs>
             );

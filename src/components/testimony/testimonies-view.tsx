@@ -1155,7 +1155,7 @@ function WriterPill({ name, isDraft }: { name: string; isDraft: boolean }) {
 const POSITION_STYLES: Record<TestimonyPosition, { label: string; className: string }> = {
   support: { label: 'Support', className: 'border-transparent bg-kalo-100 text-kalo' },
   oppose: { label: 'Oppose', className: 'border-transparent bg-lehua-100 text-lehua' },
-  comments: { label: 'Comments', className: 'border-transparent bg-uala-100 text-uala' },
+  support_with_amendments: { label: 'Support w/ amendments', className: 'border-transparent bg-alaea-100 text-alaea-800' },
 };
 
 function PositionBadge({ position }: { position: TestimonyPosition }) {

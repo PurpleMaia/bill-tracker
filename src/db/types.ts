@@ -46,6 +46,15 @@ export interface AuthKey {
   user_id: string | null;
 }
 
+export interface BillComments {
+  bill_id: string;
+  body: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  tenant_id: string | null;
+  user_id: string;
+}
+
 export interface BillIntroducers {
   bill_id: string;
   legislator_id: string;
@@ -183,6 +192,18 @@ export interface Members {
   id: Generated<string>;
   org_role: Generated<OrgRole>;
   tenant_id: string;
+  user_id: string;
+}
+
+export interface Notifications {
+  actor_user_id: string | null;
+  bill_id: string;
+  comment_id: string | null;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  read_at: Timestamp | null;
+  tenant_id: string | null;
+  type: string;
   user_id: string;
 }
 
@@ -345,6 +366,7 @@ export interface UserBills {
 export interface UserPreferences {
   ai_opt_in: Generated<boolean>;
   created_at: Generated<Timestamp>;
+  email_comment_notifications: Generated<boolean>;
   interest_keywords: Generated<string[]>;
   interest_topics: Generated<string[]>;
   kanban_detailed_view: Generated<boolean>;
@@ -356,6 +378,7 @@ export interface UserPreferences {
 export interface DB {
   archived_current_committee_backup: ArchivedCurrentCommitteeBackup;
   auth_key: AuthKey;
+  bill_comments: BillComments;
   bill_introducers: BillIntroducers;
   bill_tags: BillTags;
   bill_versions: BillVersions;
@@ -367,6 +390,7 @@ export interface DB {
   legislator_contacts: LegislatorContacts;
   legislators: Legislators;
   members: Members;
+  notifications: Notifications;
   org_bills: OrgBills;
   org_follows: OrgFollows;
   password_reset_tokens: PasswordResetTokens;

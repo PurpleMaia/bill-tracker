@@ -123,10 +123,10 @@ export function positionLabel(position: TestimonyPosition): string {
   switch (position) {
     case 'support':
       return 'Testimony in SUPPORT of';
+    case 'support_with_amendments':
+      return 'Testimony in SUPPORT WITH AMENDMENTS of';
     case 'oppose':
       return 'Testimony in OPPOSITION to';
-    default:
-      return 'Comments on';
   }
 }
 

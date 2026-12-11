@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { withBillParam, billActionHref, hasNonBillParams, stripBillParam } from '../bills/bill-dialog-url';
+import { withBillParam, billActionHref, hasNonBillParams, stripBillParam, parseBillTab } from '../bills/bill-dialog-url';
 
 describe('withBillParam', () => {
   it('adds bill to an empty query', () => {
@@ -60,5 +60,27 @@ describe('hasNonBillParams', () => {
   it('detects other params', () => {
     expect(hasNonBillParams('?bill=1&stages=a')).toBe(true);
     expect(hasNonBillParams('tracked=untracked')).toBe(true);
+  });
+});
+
+describe('billTab param', () => {
+  it('is dropped along with the bill', () => {
+    expect(withBillParam('?view=kanban&bill=1&billTab=comments', null)).toBe('?view=kanban');
+  });
+
+  it('drops billOrg along with the bill too', () => {
+    expect(withBillParam('?bill=1&billTab=comments&billOrg=t1', null)).toBe('');
+  });
+
+  it('is kept while a bill stays open', () => {
+    expect(withBillParam('?bill=1&billTab=comments', '2')).toBe('?bill=2&billTab=comments');
+  });
+
+  it('parses only linkable tabs', () => {
+    expect(parseBillTab('comments')).toBe('comments');
+    expect(parseBillTab('versions')).toBe('versions');
+    expect(parseBillTab('updates')).toBeNull();
+    expect(parseBillTab('nope')).toBeNull();
+    expect(parseBillTab(null)).toBeNull();
   });
 });

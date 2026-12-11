@@ -20,8 +20,8 @@ interface TestimonyHeaderFormProps {
 
 const POSITION_LABELS: Array<{ value: TestimonyPosition; label: string }> = [
   { value: 'support', label: 'Support' },
+  { value: 'support_with_amendments', label: 'Support with amendments' },
   { value: 'oppose', label: 'Oppose' },
-  { value: 'comments', label: 'Comments only' },
 ];
 
 // Compact on phones so the editor sits higher and stays above the keyboard.

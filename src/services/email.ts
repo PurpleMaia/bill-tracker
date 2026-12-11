@@ -342,3 +342,60 @@ export async function sendInviteEmail(email: string, orgName: string, inviteToke
     return { success: false, error };
   }
 }
+
+/**
+ * Tells a teammate who tracks a bill that someone in their org commented on it.
+ * Plain notification: the link carries no credential. Never throws; returns
+ * { success } like the other senders. Addresses are deliberately not logged.
+ */
+export async function sendCommentNotificationEmail(opts: {
+  to: string;
+  authorName: string;
+  orgName: string;
+  billNumber: string | null;
+  billTitle: string | null;
+  excerpt: string;
+  url: string;
+  settingsUrl: string;
+}) {
+  if (!resend) {
+    if (process.env.NODE_ENV === 'development') {
+      console.log('📧 [dev only] Comment notification email skipped (RESEND_API_KEY not set):', opts.url);
+    }
+    return { success: false, error: 'Email service not configured' };
+  }
+
+  const billLabel = opts.billNumber || 'a bill';
+  try {
+    const { error } = await resend.emails.send({
+      from: FROM_EMAIL,
+      to: opts.to,
+      // Plain-text subject: no escaping (see sendInviteEmail).
+      subject: `${opts.authorName} commented on ${billLabel}`,
+      html: renderEmailShell({
+        heading: `New comment on ${billLabel}`,
+        preheader: `${opts.authorName}: ${opts.excerpt}`,
+        body: `
+          ${p(`<strong>${escapeHtml(opts.authorName)}</strong> commented on <strong>${escapeHtml(billLabel)}</strong>${
+            opts.billTitle ? ` (${escapeHtml(opts.billTitle)})` : ''
+          } in ${escapeHtml(opts.orgName)}:`)}
+          ${p(escapeHtml(opts.excerpt), `padding:12px 16px; background-color:${T.background}; border-radius:${T.radius}; white-space:pre-wrap;`)}
+          ${button(opts.url, 'View comment')}
+          ${fallbackLink(opts.url)}
+          ${footnote(
+            `You're getting this because you track ${escapeHtml(billLabel)} in ${escapeHtml(opts.orgName)}. ` +
+              `<a href="${opts.settingsUrl}" style="color:${T.primary};">Turn off comment emails</a> in Settings → Preferences.`,
+          )}
+        `,
+      }),
+    });
+    if (error) {
+      console.warn('Resend API error (comment notification):', error?.name ?? 'unknown');
+      return { success: false, error };
+    }
+    return { success: true };
+  } catch (error) {
+    console.warn('Exception sending comment notification email:', error instanceof Error ? error.message : 'unknown');
+    return { success: false, error };
+  }
+}
