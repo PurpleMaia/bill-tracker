@@ -35,6 +35,7 @@ export type FlowTourTarget =
   | 'contacts'
   | 'committee'
   | 'other-committees'
+  | 'resources'
   | 'help';
 
 export interface WalkthroughStep {
@@ -60,6 +61,12 @@ export interface Walkthrough {
 
 const APP = 'Hawaiʻi Bill Tracker';
 
+const RESOURCES_STEP: WalkthroughStep = {
+  target: 'resources',
+  title: 'Not sure what to write?',
+  body: 'Hawaiʻi Food+ Policy’s Session Toolkit explains how the session works, and its public templates give you examples to start from. Both open in a new tab.',
+};
+
 const HELP_STEP: WalkthroughStep = {
   target: 'help',
   title: 'See this again anytime',
@@ -84,12 +91,12 @@ export function testimonyWalkthrough({ billNumber }: { billNumber: string }): Wa
       {
         target: 'details',
         title: 'Who it’s from',
-        body: 'Your name, your organization (optional), and whether you support, oppose, or are commenting. These print at the top of the testimony.',
+        body: 'Your name, your organization (optional), and whether you support, support with amendments, or oppose. These print at the top of the testimony.',
       },
       {
         target: 'editor',
         title: 'Your testimony',
-        body: `Write why ${billNumber} matters to you. Your draft saves as you type, so you can come back to it later.`,
+        body: `A new testimony starts like a letter, with "Aloha," and an introduction built from your name and position. Finish the "This matters because ..." line with why ${billNumber} matters to you. Your draft saves as you type, so you can come back to it later.`,
       },
       {
         target: 'versions',
@@ -106,6 +113,7 @@ export function testimonyWalkthrough({ billNumber }: { billNumber: string }): Wa
         title: 'Review and download',
         body: 'Opens once you’ve written something. On Review you download a PDF or DOCX (or copy the text). That file is what you submit on capitol.hawaii.gov.',
       },
+      RESOURCES_STEP,
       HELP_STEP,
     ],
     next: `After you submit on capitol.hawaii.gov, come back and press "I submitted it on the Capitol site" so ${billNumber} shows as done in Testimonies. That's only a note for you. It doesn't send anything.`,
@@ -193,6 +201,7 @@ export function contactWalkthrough({
             body: `${billNumber} goes through its committees in order. These are the others on its path. Contact them only after the bill has moved on to them.`,
           },
           CALL_STEP,
+          RESOURCES_STEP,
           HELP_STEP,
         ],
         next: `If the chair schedules a hearing, it shows up on ${billNumber} here. That's your cue to write testimony. Chairs decide their own agenda, so there is no guarantee, but adding your voice raises the odds.`,
@@ -211,6 +220,7 @@ export function contactWalkthrough({
           },
           CONTACT_REFERENCE_STEP,
           ...emailSteps(),
+          RESOURCES_STEP,
           HELP_STEP,
         ],
         next: `If the conferees agree, ${billNumber} goes back to both chambers for a final vote, then to the Governor. The new status shows on the bill here.`,
@@ -249,6 +259,7 @@ export function contactWalkthrough({
             title: 'Call script',
             body: "Prefer the phone? Switch to this tab for what to say to the Governor's office.",
           },
+          RESOURCES_STEP,
           HELP_STEP,
         ],
         next: `When the Governor signs or vetoes ${billNumber}, the new status shows on the bill here. The Governor's office tallies messages by position, so short and clear is best.`,
@@ -267,6 +278,7 @@ export function contactWalkthrough({
           },
           CONTACT_REFERENCE_STEP,
           ...emailSteps(),
+          RESOURCES_STEP,
           HELP_STEP,
         ],
         next: 'Override votes are rare and happen in a short window, so contact them soon.',

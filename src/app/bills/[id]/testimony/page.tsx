@@ -28,6 +28,8 @@ import { TestimonyExportStep } from '@/components/testimony/testimony-export-ste
 import { TestimonySubmitGuide } from '@/components/testimony/testimony-submit-guide';
 import { TestimonyRoundSwitcher } from '@/components/testimony/testimony-round-switcher';
 import { FlowWalkthrough } from '@/components/tour/flow-walkthrough';
+import { AdvocacyHelpLinks } from '@/components/take-action/advocacy-help-links';
+import { isUntouchedStarter, starterDoc, type StarterInput } from '@/lib/testimony/starter-text';
 import { TESTIMONY_WALKTHROUGH_KEY, testimonyWalkthrough } from '@/lib/tour/flow-walkthroughs';
 import { ArrowLeft, ArrowRight, Eye, Loader2, Lock, Users } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
@@ -43,6 +45,16 @@ function draftContent(draft: TestimonyDraft): unknown {
     draft.contentJson && typeof draft.contentJson === 'object' &&
     Array.isArray((draft.contentJson as { content?: unknown[] }).content);
   return hasContent ? draft.contentJson : EMPTY_DOC;
+}
+
+/** Starter-text inputs from the header fields and the bill. */
+function starterInputFor(form: TestimonyHeaderValue, bill: BillDetails): StarterInput {
+  return {
+    authorName: form.authorName,
+    position: form.position,
+    billNumber: bill.bill_number,
+    billTitle: bill.bill_title,
+  };
 }
 
 /** Whether focus landed somewhere that opens the on-screen keyboard. */
@@ -75,7 +87,7 @@ export default function TestimonyPage() {
   const [form, setForm] = useState<TestimonyHeaderValue>({
     authorName: '',
     organization: '',
-    position: 'comments' as TestimonyPosition,
+    position: 'support' as TestimonyPosition,
   });
   const [contentJson, setContentJson] = useState<unknown>(EMPTY_DOC);
   const [submitted, setSubmitted] = useState(false);
@@ -110,6 +122,8 @@ export default function TestimonyPage() {
   const requestedIdRef = useRef(requestedId); // read once on load; switching updates the URL itself
   const startCurrentRoundRef = useRef(searchParams.get('round') === 'current');
   const authorDefaultRef = useRef('');
+  // The loaded bill, for building a new testimony's starter text inside hydrate.
+  const billRef = useRef<BillDetails | null>(null);
   authorDefaultRef.current = user ? fullNameOrUsername(user) : '';
 
   /** URL of this page with `t` pointing at the given testimony (other params kept). */
@@ -128,8 +142,13 @@ export default function TestimonyPage() {
   const hydrate = useCallback((draft: TestimonyDraft | null) => {
     const nextForm: TestimonyHeaderValue = draft
       ? { authorName: draft.authorName, organization: draft.organization, position: draft.position }
-      : { authorName: authorDefaultRef.current, organization: '', position: 'comments' };
-    const nextContent = draft ? draftContent(draft) : EMPTY_DOC;
+      : { authorName: authorDefaultRef.current, organization: '', position: 'support' };
+    // A new testimony opens on starter text ("My name is … I am in support of …").
+    const nextContent = draft
+      ? draftContent(draft)
+      : billRef.current
+        ? starterDoc(starterInputFor(nextForm, billRef.current))
+        : EMPTY_DOC;
     setForm(nextForm);
     setContentJson(nextContent);
     setSubmitted(draft?.submittedAt != null);
@@ -167,6 +186,7 @@ export default function TestimonyPage() {
           (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
         );
         setBill(details);
+        billRef.current = details;
         let list = fetched;
         setTestimonies(list);
         // ?t= names a testimony that isn't the user's: a teammate's, shared with the active org.
@@ -400,6 +420,14 @@ export default function TestimonyPage() {
   }, []);
 
   const handleFormChange = (next: TestimonyHeaderValue) => {
+    // Starter text the writer hasn't touched follows the name and position fields.
+    const b = billRef.current;
+    if (b && !readOnlyRef.current && isUntouchedStarter(contentRef.current, starterInputFor(formRef.current, b))) {
+      const nextContent = starterDoc(starterInputFor(next, b));
+      setContentJson(nextContent);
+      contentRef.current = nextContent;
+      setEditorKey((k) => k + 1);
+    }
     setForm(next);
     formRef.current = next;
     scheduleSave();
@@ -412,7 +440,11 @@ export default function TestimonyPage() {
   };
 
   // An empty testimony can't move on to Review (or be skipped past via the stepper).
-  const hasText = useMemo(() => tiptapHasText(contentJson), [contentJson]);
+  // Untouched starter text doesn't count: the writer still has to say why it matters.
+  const hasText = useMemo(
+    () => tiptapHasText(contentJson) && !(bill && isUntouchedStarter(contentJson, starterInputFor(form, bill))),
+    [contentJson, form, bill],
+  );
 
   // The tour walks the Write step, so replaying it from Review/Submit returns there first.
   const startTour = useCallback(() => setStep(1), []);
@@ -541,9 +573,9 @@ export default function TestimonyPage() {
           onFocus={(e) => setTyping(isTextEntry(e.target))}
           onBlur={() => setTyping(false)}
         >
-          {/* On phones, room at the bottom for the fixed stepper bar. */}
+          {/* On phones, room at the bottom for the fixed stepper bar and the Bill info button above it. */}
           {/* Bottom padding follows isMobile alone (not sm:), which runs past the sm breakpoint. */}
-          <div className={['mx-auto max-w-3xl space-y-4 px-4 pt-4 sm:px-6 sm:pt-6', isMobile ? 'pb-20' : 'pb-4 sm:pb-6'].join(' ')}>
+          <div className={['mx-auto max-w-3xl space-y-4 px-4 pt-4 sm:px-6 sm:pt-6', isMobile ? 'pb-32' : 'pb-4 sm:pb-6'].join(' ')}>
 
             {teammate && (
               <div className="flex items-start gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm">
@@ -571,13 +603,14 @@ export default function TestimonyPage() {
                   <div data-flow-tour="details">
                     <TestimonyHeaderForm value={form} onChange={handleFormChange} disabled={readOnly} />
                   </div>
-                  {/* Phones: Next sits above the editor so it isn't buried under the keyboard. */}
-                  {isMobile && nextRow}
+                  {/* Help sits above the editor (on phones, clear of the Bill info button in the
+                      bottom-left corner); the last row is the right-aligned Review button. */}
+                  <AdvocacyHelpLinks />
                   <div data-flow-tour="editor">
                     {/* Remounts when switching rounds so the editor shows that round's body. */}
                     <TestimonyEditor key={editorKey} initialContent={contentJson} onChange={handleContentChange} readOnly={readOnly} />
                   </div>
-                  {!isMobile && nextRow}
+                  {nextRow}
                 </>
               )}
 
@@ -610,6 +643,7 @@ export default function TestimonyPage() {
                 />
               )}
             </div>
+            {step !== 1 && <AdvocacyHelpLinks />}
           </div>
         </main>
       </div>
