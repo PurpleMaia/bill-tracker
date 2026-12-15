@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/
 import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/core/utils';
-import { COMPANION_EXPLAINER, companionHeadline } from '@/lib/bills/companions';
+import { COMPANION_EXPLAINER, companionHeadline, hasLiveCompanion } from '@/lib/bills/companions';
 import { stageLabel } from '@/lib/bills/stage-labels';
 import type { Bill, BillCompanion } from '@/types/legislation';
 
@@ -18,8 +18,8 @@ export function spacedBillNumber(n: string): string {
 
 /**
  * The "companion" note shared by both popovers: what a companion bill is, plus a
- * link to this one. Used in the yellow pill's popover and in the Failed popover
- * when both twins died.
+ * link to this one. Used in the companion popovers and in the Failed popover when
+ * both twins died.
  */
 export function CompanionNote({
   companion,
@@ -62,10 +62,11 @@ export function CompanionNote({
 }
 
 interface CompanionInfoPopoverProps {
-  /** The dead bill's number (the one the user is looking at). */
+  /** The number of the bill the user is looking at. */
   billNumber: string;
-  /** Its live companion (must not be dead). */
   companion: BillCompanion;
+  /** The bill stopped but its companion lives on: the yellow version. */
+  movingOn?: boolean;
   /** In-app: open the companion's details. */
   onOpenCompanion?: () => void;
   /** Embed: link out to the companion instead. */
@@ -79,12 +80,14 @@ interface CompanionInfoPopoverProps {
 }
 
 /**
- * Yellow explanation shown in place of the red "why it failed" popover when a dead
- * bill's companion (same proposal, other chamber) is still alive or became law.
+ * Explains a bill's companion and links to it. Yellow when the bill stopped but its
+ * companion (same proposal, other chamber) is still alive or became law, where it
+ * replaces the red "why it failed" popover; neutral for any other pair.
  */
 export function CompanionInfoPopover({
   billNumber,
   companion,
+  movingOn = true,
   onOpenCompanion,
   linkOutHref,
   onShowWhy,
@@ -100,20 +103,28 @@ export function CompanionInfoPopover({
 
   const content = (
     <>
-      <div className={cn('flex items-center gap-2.5 rounded-t-lg border-b border-ochre/20 bg-ochre-soft/60 px-4 pb-3 pt-4', isMobile && 'pr-10')}>
-        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-ochre-soft">
-          <Info className="h-4 w-4 text-ochre" />
+      <div className={cn('flex items-center gap-2.5 rounded-t-lg border-b px-4 pb-3 pt-4', movingOn ? 'border-ochre/20 bg-ochre-soft/60' : 'bg-muted/40', isMobile && 'pr-10')}>
+        <div className={cn('flex h-7 w-7 items-center justify-center rounded-full', movingOn ? 'bg-ochre-soft text-ochre' : 'bg-secondary text-secondary-foreground')}>
+          {movingOn ? <Info className="h-4 w-4" /> : <ArrowRightLeft className="h-4 w-4" />}
         </div>
-        <Heading className="text-[15px] font-semibold text-ochre">
-          Its companion is still active
+        <Heading className={cn('text-[15px] font-semibold', movingOn && 'text-ochre')}>
+          {movingOn ? 'Its companion is still active' : 'This bill has a companion'}
         </Heading>
       </div>
       <div className="space-y-3.5 px-4 py-4">
         <p className="text-sm leading-relaxed text-foreground">
-          <span className="font-semibold">{billNumber}</span> stopped, but its companion{' '}
+          {movingOn ? (
+            <><span className="font-semibold">{billNumber}</span> stopped, but its companion{' '}</>
+          ) : (
+            <><span className="font-semibold">{billNumber}</span> has a companion in the other chamber.{' '}</>
+          )}
           <span className="font-semibold">{number}</span>{' '}
-          {companion.enacted ? 'became law' : <>is still moving{stage ? <> (now: {stage})</> : null}</>}. Follow{' '}
-          {number} to keep up with this proposal.
+          {companion.enacted
+            ? 'became law'
+            : companion.dead
+              ? 'has stopped'
+              : <>is still moving{stage ? <> (now: {stage})</> : null}</>}.
+          {movingOn && <> Follow {number} to keep up with this proposal.</>}
         </p>
         <CompanionNote companion={companion} onOpenCompanion={onOpenCompanion} linkOutHref={linkOutHref} />
         {(onTrack || onShowWhy) && (
@@ -229,6 +240,49 @@ export function CompanionChip({ bill, className, ...popover }: CompanionChipProp
           <span className="truncate">{headline}</span>
         </span>
         <span className="flex shrink-0 items-center bg-ochre-soft px-2 text-ochre">Info ›</span>
+      </button>
+    </CompanionInfoPopover>
+  );
+}
+
+interface CompanionBadgeProps {
+  bill: Pick<Bill, 'bill_number' | 'dead' | 'companion'>;
+  onOpenCompanion?: () => void;
+  linkOutHref?: string;
+  className?: string;
+}
+
+/**
+ * Quiet "Companion: SB 456" chip for any bill that has a companion, alive or dead.
+ * Cards show it unless the bill is dead with a live companion, where the yellow
+ * CompanionChip already names it. Renders nothing for a bill without a companion.
+ */
+export function CompanionBadge({ bill, onOpenCompanion, linkOutHref, className }: CompanionBadgeProps) {
+  const companion = bill.companion;
+  if (!companion) return null;
+  const number = spacedBillNumber(companion.bill_number);
+
+  return (
+    <CompanionInfoPopover
+      billNumber={bill.bill_number}
+      companion={companion}
+      movingOn={hasLiveCompanion(bill)}
+      onOpenCompanion={onOpenCompanion}
+      linkOutHref={linkOutHref}
+    >
+      <button
+        type="button"
+        className={cn(
+          'inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-border bg-secondary/60 px-2 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          className,
+        )}
+        onClick={(e) => e.stopPropagation()}
+        // Enter/Space would otherwise also reach the card and open its details.
+        onKeyDown={(e) => e.stopPropagation()}
+        aria-label={`Companion bill: ${number}. More info.`}
+      >
+        <ArrowRightLeft className="h-3 w-3 shrink-0" aria-hidden />
+        Companion: {number}
       </button>
     </CompanionInfoPopover>
   );

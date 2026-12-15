@@ -171,6 +171,25 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
         </RadioGroup>
       </fieldset>
 
+      {/* Checking both narrows to bills that are both. */}
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-medium">Bill type</legend>
+        <BillTypeCheckbox
+          id="type-companion"
+          label="Has a companion bill"
+          hint="Same proposal in the other chamber"
+          checked={filters.companionOnly}
+          onChange={(companionOnly) => onChange({ ...filters, companionOnly })}
+        />
+        <BillTypeCheckbox
+          id="type-fiscal"
+          label="Fiscal bill"
+          hint="Goes to a money committee (FIN or WAM)"
+          checked={filters.fiscalOnly}
+          onChange={(fiscalOnly) => onChange({ ...filters, fiscalOnly })}
+        />
+      </fieldset>
+
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-medium">Tracking</legend>
         {/* User-scoped: a logged-out visitor has no tracked set, so the control
@@ -275,6 +294,41 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
           Bills referred to any of these committees.
         </p>
       </fieldset>
+    </div>
+  );
+}
+
+/** A yes/no "Bill type" filter with a line saying what the term means. */
+function BillTypeCheckbox({
+  id,
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start gap-2">
+      <Checkbox
+        id={id}
+        className="mt-0.5"
+        checked={checked}
+        onCheckedChange={(value) => onChange(value === true)}
+        aria-describedby={`${id}-hint`}
+      />
+      <div>
+        <Label htmlFor={id} className="cursor-pointer text-sm font-normal">
+          {label}
+        </Label>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      </div>
     </div>
   );
 }

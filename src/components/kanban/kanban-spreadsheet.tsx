@@ -22,7 +22,7 @@ import { parseCommitteeCodes } from '@/lib/testimony/committees';
 import { filterBills } from '@/lib/bills/bill-filters';
 import { getNextDeadline } from '@/lib/bills/dead-bill';
 import { hasLiveCompanion } from '@/lib/bills/companions';
-import { CompanionChip } from './companion-chip';
+import { CompanionBadge, CompanionChip } from './companion-chip';
 import type { SessionDeadlines, DeadlineEntry } from '@/lib/bills/dead-bill';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
@@ -325,13 +325,20 @@ export function KanbanSpreadsheet() {
                         >
                           {formatBillStatusName(bill.current_bill_status)}
                         </Term>
-                        {movingOn && (
+                        {bill.companion && (
                           <div className="mt-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                            <CompanionChip
-                              bill={bill}
-                              onOpenCompanion={() => bill.companion && openBillDetails(bill.companion.id)}
-                              onShowWhy={() => openBillDetails(bill.id)}
-                            />
+                            {movingOn ? (
+                              <CompanionChip
+                                bill={bill}
+                                onOpenCompanion={() => bill.companion && openBillDetails(bill.companion.id)}
+                                onShowWhy={() => openBillDetails(bill.id)}
+                              />
+                            ) : (
+                              <CompanionBadge
+                                bill={bill}
+                                onOpenCompanion={() => bill.companion && openBillDetails(bill.companion.id)}
+                              />
+                            )}
                           </div>
                         )}
                       </TableCell>

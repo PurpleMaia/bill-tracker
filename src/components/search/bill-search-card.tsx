@@ -3,7 +3,7 @@
 import React from 'react';
 import { ArrowRightLeft, History, Info } from 'lucide-react';
 import { DeadBillInfoPopover } from '@/components/kanban/dead-bill-info-popover';
-import { CompanionInfoPopover } from '@/components/kanban/companion-chip';
+import { CompanionBadge, CompanionInfoPopover } from '@/components/kanban/companion-chip';
 import { companionHeadline, hasLiveCompanion } from '@/lib/bills/companions';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { TrackButton } from './track-button';
@@ -198,8 +198,8 @@ function BillSearchCardComponent({
               on the right. Sits OUTSIDE the dimming wrapper above, because
               opacity/filter on a parent creates a composited group a child
               cannot escape — nested, the red button would render washed out. */}
-          {(committeeCodes || bill.dead) && (
-            <div className="mt-2 flex items-center gap-1.5">
+          {(committeeCodes || bill.dead || bill.companion) && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {committeeCodes && (
                 <span
                   className={cn(
@@ -209,6 +209,14 @@ function BillSearchCardComponent({
                 >
                   {committeeCodes}
                 </span>
+              )}
+
+              {/* movingOn cards already name the companion in the top row. */}
+              {!movingOn && (
+                <CompanionBadge
+                  bill={bill}
+                  onOpenCompanion={() => bill.companion && onCardClick(bill.companion.id)}
+                />
               )}
 
               {movingOn && bill.companion ? (

@@ -21,7 +21,7 @@ import { FADE_IN } from '@/lib/core/motion';
 import { Clock, ExternalLink, FileText, Files, Landmark, LayoutDashboard, Loader2, MessageSquare, PenLine, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
-import { CompanionNote, spacedBillNumber } from './companion-chip';
+import { CompanionBadge, CompanionNote, spacedBillNumber } from './companion-chip';
 import { hasLiveCompanion } from '@/lib/bills/companions';
 import { stageLabel } from '@/lib/bills/stage-labels';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -491,7 +491,7 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
     />
   );
 
-  // Current status, session year, Failed and Fiscal. Beside the bill number on
+  // Current status, session year, Failed, Fiscal and companion. Beside the bill number on
   // desktop; on their own row under the title on mobile. A fragment, so each
   // badge stays a direct flex child.
   const showFailed = bill.dead && !hasLiveCompanion(bill);
@@ -526,6 +526,8 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
           </Term>
         </Badge>
       )}
+      {/* Keyed so an open popover closes when its link switches to the companion. */}
+      <CompanionBadge key={bill.id} bill={bill} onOpenCompanion={openCompanion} />
     </>
   );
 

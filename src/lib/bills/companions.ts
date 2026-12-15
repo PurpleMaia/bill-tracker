@@ -1,7 +1,7 @@
 // PURE companion-bill pairing (no DB). A Hawaiʻi measure is often introduced as a
 // companion pair (HB123 / SB456); usually only one advances and the other dies on a
-// deadline. These helpers find a dead bill's live companion so the board can say
-// "Moving as SB 456" instead of "Failed". `bills.dead` itself is never changed.
+// deadline. These helpers find a bill's companion, so cards can name it and a dead bill
+// can say "Moving as SB 456" instead of "Failed". `bills.dead` itself is never changed.
 import type { BillCompanion } from '@/types/legislation';
 import { statusRank } from '@/lib/bills/derived-status';
 
@@ -23,7 +23,10 @@ export interface CompanionCandidate {
 
 export const ENACTED_STATUSES: readonly string[] = ['governorSigns', 'lawWithoutSignature'];
 
-/** "sb 456 SD1" → "SB456": uppercase, no spaces, no HD/SD/CD draft suffixes. */
+/**
+ * "sb 456 SD1" → "SB456": uppercase, no spaces, no HD/SD/CD draft suffixes.
+ * Mirrored in SQL by normalizedNumber() in db/queries/companions.ts; change both.
+ */
 export function normalizeCompanionNumber(n: string | null | undefined): string {
   if (!n) return '';
   return n
@@ -61,11 +64,11 @@ export function isPair(a: CompanionCandidate, b: CompanionCandidate): boolean {
 }
 
 /**
- * The companion to show for a dead bill: a live one if any (non-archived first, then
- * furthest along); otherwise a dead one, so the card can say the twin failed too.
+ * The companion to show for a bill: a live one if any (non-archived first, then
+ * furthest along); otherwise a dead one, so the card can still name it.
  */
-export function pickCompanion(dead: CompanionCandidate, candidates: CompanionCandidate[]): CompanionCandidate | null {
-  const pairs = candidates.filter((c) => isPair(dead, c));
+export function pickCompanion(bill: CompanionCandidate, candidates: CompanionCandidate[]): CompanionCandidate | null {
+  const pairs = candidates.filter((c) => isPair(bill, c));
   if (pairs.length === 0) return null;
   pairs.sort(
     (x, y) =>
@@ -79,24 +82,6 @@ export function pickCompanion(dead: CompanionCandidate, candidates: CompanionCan
 /** Plain-language explainer shown wherever a companion is mentioned. */
 export const COMPANION_EXPLAINER =
   'Lawmakers often introduce the same proposal in both chambers at once: a House bill and a matching Senate bill, called companions. Usually only one of the pair keeps moving, so one can stop while the other carries the idea forward.';
-
-/**
- * LIKE pattern for draft-suffixed rows of a bare number ("SB1432" → "SB1432 %"), as
- * some stored bill_numbers still carry "SD2" etc. The space keeps SB20 off SB200.
- */
-export function suffixedNumberPattern(bareNumber: string): string {
-  return `${bareNumber.replace(/([%_\\])/g, '\\$1')} %`;
-}
-
-/**
- * jsonb `@>` probe for "a live bill whose companions list this number". Number only:
- * `@>` is an exact JSON match, and the companion's link year can differ from this
- * bill's year (second year of a biennium), so the year check is left to `isPair`.
- */
-export function reverseLookupProbe(billNumber: string | null | undefined): string | null {
-  const n = normalizeCompanionNumber(billNumber);
-  return n ? JSON.stringify([{ bill_number: n }]) : null;
-}
 
 /**
  * The companion's status is a snapshot taken at board load. When the companion is on
