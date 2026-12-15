@@ -527,7 +527,12 @@ export function BillDetailsDialog({ billID, isOpen, onClose, boardMode = 'own', 
         </Badge>
       )}
       {/* Keyed so an open popover closes when its link switches to the companion. */}
-      <CompanionBadge key={bill.id} bill={bill} onOpenCompanion={openCompanion} />
+      <CompanionBadge
+        key={bill.id}
+        bill={bill}
+        onOpenCompanion={openCompanion}
+        className="border-ochre bg-ochre text-white hover:bg-ochre/90"
+      />
     </>
   );
 

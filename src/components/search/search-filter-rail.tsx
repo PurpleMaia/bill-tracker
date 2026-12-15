@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ChevronRight, ChevronsUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { InfoHint } from '@/components/ui/info-hint';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -279,6 +280,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
       <fieldset className="min-w-0 space-y-2">
         <LegendWithReset
           label="Referred to committee"
+          hint="Bills referred to any of these committees."
           showReset={filters.committees.length > 0}
           onReset={() => onChange({ ...filters, committees: [] })}
         />
@@ -290,15 +292,12 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
           loading={committees.isPending}
           error={committees.isError}
         />
-        <p className="text-xs text-muted-foreground">
-          Bills referred to any of these committees.
-        </p>
       </fieldset>
     </div>
   );
 }
 
-/** A yes/no "Bill type" filter with a line saying what the term means. */
+/** A yes/no "Bill type" filter with an info button saying what the term means. */
 function BillTypeCheckbox({
   id,
   label,
@@ -313,22 +312,17 @@ function BillTypeCheckbox({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-start gap-2">
+    <div className="flex items-center gap-2">
       <Checkbox
         id={id}
-        className="mt-0.5"
         checked={checked}
         onCheckedChange={(value) => onChange(value === true)}
         aria-describedby={`${id}-hint`}
       />
-      <div>
-        <Label htmlFor={id} className="cursor-pointer text-sm font-normal">
-          {label}
-        </Label>
-        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          {hint}
-        </p>
-      </div>
+      <Label htmlFor={id} className="cursor-pointer text-sm font-normal">
+        {label}
+      </Label>
+      <InfoHint label={label} hint={hint} hintId={`${id}-hint`} />
     </div>
   );
 }
@@ -337,16 +331,22 @@ function BillTypeCheckbox({
     has a selection. Shared by every multi-pick filter so they clear alike. */
 function LegendWithReset({
   label,
+  hint,
   showReset,
   onReset,
 }: {
   label: string;
+  /** Shown from an info button beside the label. */
+  hint?: string;
   showReset: boolean;
   onReset: () => void;
 }) {
   return (
     <div className="mb-2 flex items-center justify-between">
-      <legend className="text-sm font-medium">{label}</legend>
+      <div className="flex items-center gap-2">
+        <legend className="text-sm font-medium">{label}</legend>
+        {hint && <InfoHint label={label} hint={hint} />}
+      </div>
       {showReset && (
         <button
           type="button"
