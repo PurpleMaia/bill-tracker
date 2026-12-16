@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ChevronRight, ChevronsUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { InfoHint } from '@/components/ui/info-hint';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -171,6 +172,25 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
         </RadioGroup>
       </fieldset>
 
+      {/* Checking both narrows to bills that are both. */}
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-medium">Bill type</legend>
+        <BillTypeCheckbox
+          id="type-companion"
+          label="Has a companion bill"
+          hint="Same proposal in the other chamber"
+          checked={filters.companionOnly}
+          onChange={(companionOnly) => onChange({ ...filters, companionOnly })}
+        />
+        <BillTypeCheckbox
+          id="type-fiscal"
+          label="Fiscal bill"
+          hint="Goes to a money committee (FIN or WAM)"
+          checked={filters.fiscalOnly}
+          onChange={(fiscalOnly) => onChange({ ...filters, fiscalOnly })}
+        />
+      </fieldset>
+
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-medium">Tracking</legend>
         {/* User-scoped: a logged-out visitor has no tracked set, so the control
@@ -260,6 +280,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
       <fieldset className="min-w-0 space-y-2">
         <LegendWithReset
           label="Referred to committee"
+          hint="Bills referred to any of these committees."
           showReset={filters.committees.length > 0}
           onReset={() => onChange({ ...filters, committees: [] })}
         />
@@ -271,10 +292,37 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
           loading={committees.isPending}
           error={committees.isError}
         />
-        <p className="text-xs text-muted-foreground">
-          Bills referred to any of these committees.
-        </p>
       </fieldset>
+    </div>
+  );
+}
+
+/** A yes/no "Bill type" filter with an info button saying what the term means. */
+function BillTypeCheckbox({
+  id,
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <Checkbox
+        id={id}
+        checked={checked}
+        onCheckedChange={(value) => onChange(value === true)}
+        aria-describedby={`${id}-hint`}
+      />
+      <Label htmlFor={id} className="cursor-pointer text-sm font-normal">
+        {label}
+      </Label>
+      <InfoHint label={label} hint={hint} hintId={`${id}-hint`} />
     </div>
   );
 }
@@ -283,16 +331,22 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
     has a selection. Shared by every multi-pick filter so they clear alike. */
 function LegendWithReset({
   label,
+  hint,
   showReset,
   onReset,
 }: {
   label: string;
+  /** Shown from an info button beside the label. */
+  hint?: string;
   showReset: boolean;
   onReset: () => void;
 }) {
   return (
     <div className="mb-2 flex items-center justify-between">
-      <legend className="text-sm font-medium">{label}</legend>
+      <div className="flex items-center gap-2">
+        <legend className="text-sm font-medium">{label}</legend>
+        {hint && <InfoHint label={label} hint={hint} />}
+      </div>
       {showReset && (
         <button
           type="button"

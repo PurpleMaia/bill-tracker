@@ -303,3 +303,27 @@ describe('legislator filters and sort in URL + count', () => {
     expect(activeFilterCount({ ...DEFAULT_FILTERS, sort: 'title' })).toBe(0);
   });
 });
+
+describe('companion and fiscal filters', () => {
+  it('are off by default and absent from the query string', () => {
+    const qs = filtersToQueryString(DEFAULT_FILTERS);
+    expect(qs).not.toMatch(/companion|fiscal/);
+    const parsed = parseSearchParams(new URLSearchParams(qs));
+    expect(parsed.companionOnly).toBe(false);
+    expect(parsed.fiscalOnly).toBe(false);
+  });
+
+  it('round-trip through the query string independently', () => {
+    for (const [companionOnly, fiscalOnly] of [[true, false], [false, true], [true, true]]) {
+      const qs = filtersToQueryString({ ...DEFAULT_FILTERS, companionOnly, fiscalOnly });
+      const parsed = parseSearchParams(new URLSearchParams(qs));
+      expect(parsed.companionOnly).toBe(companionOnly);
+      expect(parsed.fiscalOnly).toBe(fiscalOnly);
+    }
+  });
+
+  it('each count as an active filter', () => {
+    expect(activeFilterCount({ ...DEFAULT_FILTERS, companionOnly: true })).toBe(1);
+    expect(activeFilterCount({ ...DEFAULT_FILTERS, companionOnly: true, fiscalOnly: true })).toBe(2);
+  });
+});

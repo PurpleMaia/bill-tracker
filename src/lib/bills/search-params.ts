@@ -32,6 +32,10 @@ export interface SearchFilters {
   /** Committee acronyms (upper-cased) the bill was referred to; a bill
    *  matches ANY of them. */
   committees: string[];
+  /** Only bills with a companion (same measure, other chamber) in our records. */
+  companionOnly: boolean;
+  /** Only fiscal bills: referred to FIN or WAM (see isFiscalBill). */
+  fiscalOnly: boolean;
   sort: SortChoice;
 }
 
@@ -51,6 +55,8 @@ export const DEFAULT_FILTERS: SearchFilters = {
   trackedFilter: 'all',
   introducerIds: [],
   committees: [],
+  companionOnly: false,
+  fiscalOnly: false,
   sort: 'auto',
 };
 
@@ -165,6 +171,8 @@ export function normalizeFilters(filters: SearchFilters): SearchFilters {
     trackedFilter: filters.trackedFilter,
     introducerIds: [...filters.introducerIds].sort(),
     committees: [...filters.committees].sort(),
+    companionOnly: filters.companionOnly,
+    fiscalOnly: filters.fiscalOnly,
     sort: filters.sort,
   };
 }
@@ -181,6 +189,8 @@ export function activeFilterCount(filters: SearchFilters): number {
   if (filters.trackedFilter !== DEFAULT_FILTERS.trackedFilter) count++;
   if (filters.introducerIds.length > 0) count++;
   if (filters.committees.length > 0) count++;
+  if (filters.companionOnly) count++;
+  if (filters.fiscalOnly) count++;
   return count;
 }
 
@@ -236,6 +246,8 @@ export function filtersToQueryString(
   if (n.trackedFilter !== 'all') qs.set('tracked', n.trackedFilter);
   if (n.introducerIds.length) qs.set('introducer', n.introducerIds.join(','));
   if (n.committees.length) qs.set('committee', n.committees.join(','));
+  if (n.companionOnly) qs.set('companion', '1');
+  if (n.fiscalOnly) qs.set('fiscal', '1');
   if (n.sort !== 'auto') qs.set('sort', n.sort);
   if (cursor) qs.set('cursor', cursor);
   return qs.toString();
@@ -264,6 +276,8 @@ export function parseSearchParams(params: URLSearchParams): SearchFilters {
     trackedFilter: tracked === 'tracked' || tracked === 'untracked' ? tracked : 'all',
     introducerIds: parseUuidList(params.get('introducer')),
     committees: parseCommitteeList(params.get('committee')),
+    companionOnly: params.get('companion') === '1',
+    fiscalOnly: params.get('fiscal') === '1',
     sort: sort === 'relevance' || sort === 'title' ? sort : 'auto',
   };
 }

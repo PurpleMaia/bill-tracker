@@ -15,7 +15,7 @@ import { db } from '@/db/kysely/client';
 import { StatusUpdates } from '@/db/types';
 import { Selectable, sql } from 'kysely';
 import { getBatchBillTags } from '@/db/queries/tags';
-import { getCompanions } from '@/db/queries/companions';
+import { getCompanions, hasCompanionExpr } from '@/db/queries/companions';
 import { mapBillDataToBillClient, convertDataToBillShape, mapVersionRow, mapReportRow, toBillSearchResult } from '@/db/queries/bill-mappers';
 
 // ==============================================
@@ -268,7 +268,7 @@ export async function getAdditionalBillData(billIds: string[], includeTrackedBy:
     }
   }
 
-  // Live companions of dead bills (public data, so not gated on includeTrackedBy).
+  // Each bill's companion (public data, so not gated on includeTrackedBy).
   const companions = await getCompanions(billIds, tenantId);
 
   return { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses, companions };
@@ -346,7 +346,7 @@ export async function getBillDetails(billId: string): Promise<BillDetails> {
     const [updates, { versions, reports }, companions] = await Promise.all([
       getStatusUpdatesForBill(billId),
       getBillVersionsAndReports(billId),
-      // So a dead bill opened outside a board (e.g. Find Bills) still shows its live companion.
+      // So a bill opened outside a board (e.g. Find Bills) still shows its companion.
       getCompanions([billId]),
     ]);
     console.log(`[BILL DETAILS] Found ${updates.length} status updates, ${versions.length} versions, ${reports.length} reports for bill ${billId.slice(0, 6)}`);
@@ -627,6 +627,8 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
     stages,
     deadFilter,
     trackedFilter,
+    companionOnly,
+    fiscalOnly,
     cursor,
     limit = SEARCH_PAGE_SIZE,
     userId,
@@ -687,6 +689,13 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
     if (committees.length) {
       out = out.where(
         sql<boolean>`regexp_split_to_array(upper(coalesce(bills.committee_assignment, '')), '[^A-Z0-9-]+') && ${committees}::text[]`,
+      );
+    }
+    if (companionOnly) out = out.where(hasCompanionExpr);
+    // Same rule as isFiscalBill(), so the filter matches the details' Fiscal badge.
+    if (fiscalOnly) {
+      out = out.where((eb: any) =>
+        eb.or(['%FIN%', '%WAM%'].map((p) => eb('committee_assignment', 'ilike', p))),
       );
     }
     return out as T;
@@ -850,7 +859,7 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
   const pageIds = page.map((r: any) => r.id);
   const [updateByBillId, companions] = await Promise.all([
     getLatestStatusUpdates(pageIds),
-    // Dead bills' companions (one batched lookup), for the yellow "companion lives on" card.
+    // Each bill's companion (one batched lookup), for the card's companion chip.
     getCompanions(pageIds),
   ]);
 

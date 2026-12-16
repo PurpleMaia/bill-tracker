@@ -42,7 +42,8 @@ The main ideas:
 - **Bills** are global records. They come from the Legislature's website by way
   of a separate service, `bill-scraper`.
 - **Find Bills** is search across every bill, with filters for status, year,
-  committee, and legislator, plus recommendations based on a user's interests.
+  companion and fiscal bills, committee, and legislator, plus recommendations
+  based on a user's interests.
 - **Your Tracker** is a Kanban board of the bills a user or their organization
   tracks. Columns are stages of the legislative pipeline. Cards show deadlines,
   committees, and the latest status line. A bill that has failed says why.
@@ -624,16 +625,22 @@ bill number) is set on the stalled twin even while the measure keeps moving.
 `bill-scraper` saves each bill's Capitol companions into `bills.companions`
 (`[{bill_number, year}]`; backfill with `npm run backfill:companions` there).
 `getCompanions()` in `src/db/queries/companions.ts`, called from
-`getAdditionalBillData` and `getBillDetails`, gives each dead bill its companion: a
-live one if any, else a dead one. Pairing is symmetric (either bill may list the
+`getAdditionalBillData`, `getBillDetails`, `searchBills` and the recommendations query,
+gives every bill that has one its companion, alive or dead: a live one if any, else a
+dead one. Pairing is symmetric (either bill may list the
 other), because a stalled bill may never be re-scraped. The pure pairing is in
 `src/lib/bills/companions.ts`. The result rides on the client `Bill` as `companion`.
 
-- **Companion alive (or became law):** the card gets a yellow wash and `CompanionChip`,
-  a yellow "Moving as SB 456 | Info ›" pill, instead of the red Failed pill. Its popover
+- **Any pair:** cards, spreadsheet rows and the details header show `CompanionBadge`, a
+  neutral "Companion: SB 456" chip that explains the pair and links to the other bill.
+- **Bill dead, companion alive (or became law):** the card gets a yellow wash and `CompanionChip`,
+  a yellow "Moving as SB 456 | Info ›" pill, instead of the red Failed pill and the badge. Its popover
   explains what a companion bill is, links to it, and on own boards offers "Track SB 456".
 - **Both twins dead:** the card stays Failed, and the Failed popover names the companion
   and links to it.
+
+Find Bills' "Has a companion bill" filter uses `hasCompanionExpr` (same file), the SQL
+version of `isPair()`, so it returns exactly the bills whose cards show a companion.
 
 This is display only: `dead`, `bill_status` and `org_bills` are untouched.
 

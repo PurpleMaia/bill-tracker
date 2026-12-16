@@ -6,8 +6,6 @@ import {
   pickCompanion,
   hasLiveCompanion,
   companionHeadline,
-  reverseLookupProbe,
-  suffixedNumberPattern,
   syncCompanionStatus,
   type CompanionCandidate,
 } from '../bills/companions';
@@ -77,6 +75,10 @@ describe('pickCompanion', () => {
   it('returns a dead companion when no live one exists (both twins failed)', () => {
     expect(pickCompanion(deadHB, [cand({ id: 'sb', bill_number: 'SB456', dead: true })])?.id).toBe('sb');
   });
+  it('finds the companion of a bill that is still alive', () => {
+    const liveSB = cand({ id: 'sb', bill_number: 'SB456' });
+    expect(pickCompanion({ ...deadHB, dead: false }, [liveSB])?.id).toBe('sb');
+  });
   it('prefers a live companion over a further-along dead one', () => {
     const hb = cand({ id: 'hb', bill_number: 'HB123', dead: true, companions: [{ bill_number: 'SB456', year: 2025 }, { bill_number: 'SB789', year: 2025 }] });
     const deadLate = cand({ id: 'd', bill_number: 'SB456', dead: true, bill_status: 'conferencePassed' });
@@ -132,24 +134,6 @@ describe('hasLiveCompanion', () => {
     expect(hasLiveCompanion({ dead: false, companion: c })).toBe(false);
     expect(hasLiveCompanion({ dead: true, companion: null })).toBe(false);
     expect(hasLiveCompanion({ dead: true, companion: { ...c, dead: true } })).toBe(false);
-  });
-});
-
-describe('reverseLookupProbe', () => {
-  it('probes by normalized number only, leaving the year to isPair', () => {
-    expect(reverseLookupProbe('hb 123')).toBe('[{"bill_number":"HB123"}]');
-  });
-  it('returns null when there is no number', () => {
-    expect(reverseLookupProbe(null)).toBeNull();
-  });
-});
-
-describe('suffixedNumberPattern', () => {
-  it('matches draft-suffixed variants with a space boundary', () => {
-    expect(suffixedNumberPattern('SB1432')).toBe('SB1432 %');
-  });
-  it('escapes LIKE metacharacters', () => {
-    expect(suffixedNumberPattern('SB_1%')).toBe('SB\\_1\\% %');
   });
 });
 
