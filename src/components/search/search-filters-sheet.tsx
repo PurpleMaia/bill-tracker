@@ -1,7 +1,6 @@
 'use client';
 
-import { SlidersHorizontal } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { ListFilter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { SearchFilterRail } from './search-filter-rail';
@@ -21,14 +20,9 @@ export function SearchFiltersSheet({ filters, onChange, onClear, loggedIn }: Sea
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline" size="sm" className="min-h-[44px] xl:hidden">
-          <SlidersHorizontal className="mr-2 h-4 w-4" aria-hidden="true" />
-          Filters
-          {count > 0 && (
-            <Badge variant="secondary" className="ml-2 h-5 min-w-5 px-1 text-xs">
-              {count}
-            </Badge>
-          )}
+        <Button variant="outline" size="xs" className="px-3 text-sm md:hidden">
+          <ListFilter aria-hidden="true" />
+          Filters{count > 0 && ` (${count})`}
         </Button>
       </SheetTrigger>
       <SheetContent side="left" className="w-[300px] overflow-y-auto">

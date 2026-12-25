@@ -18,7 +18,8 @@ export function useBillComments(billId: string | null, refreshKey?: unknown) {
   const [comments, setComments] = useState<BillComment[]>([]);
   // Commenting requires tracking the bill; the server decides and enforces it.
   const [canComment, setCanComment] = useState(false);
-  const [loading, setLoading] = useState(false);
+  // True from the start, so the tab never claims "no comments" before it has looked.
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {

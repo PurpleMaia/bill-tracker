@@ -2,7 +2,7 @@
 
 // Action arm for AI summaries. THE consent boundary: opt-in is read from the DB
 // here, server-side, before any inference. The client-side check in
-// report-summary.tsx is a UI courtesy, NOT enforcement (spec §3).
+// bill-dialog/summary.tsx is a UI courtesy, NOT enforcement (spec §3).
 //
 // A cache hit is not an inference — it returns without calling the model.
 

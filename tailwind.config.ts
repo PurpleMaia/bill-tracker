@@ -110,8 +110,10 @@ export default {
   			coral: 'hsl(var(--coral))',
   			ochre: {
   				DEFAULT: 'hsl(var(--ochre))',
-  				soft: 'hsl(var(--ochre-soft))'
-  			}
+  				soft: 'hsl(var(--ochre-soft))',
+  				'100': 'hsl(var(--ochre-100))'
+  			},
+  			'step-now': 'hsl(var(--step-now))'
   		},
   		// App-wide stacking layers, lowest to highest. Use these names for
   		// anything fixed/sticky at page level; plain z-0/z-10/z-20 stay fine for
@@ -197,6 +199,11 @@ export default {
   			},
   			// Opacity-only mount-in, for places where movement would distract
   			// (the bill dialog's tabs, the version diff).
+  			'fade-out': {
+  				to: {
+  					opacity: '0'
+  				}
+  			},
   			'fade-in': {
   				from: {
   					opacity: '0'
@@ -230,7 +237,13 @@ export default {
   			// Three pulses, then done (the board clears the highlight after).
   			'focus-pulse': 'focus-pulse 1.6s cubic-bezier(0, 0, 0.2, 1) 3',
   			// Same timing and stagger as rise-in, minus the movement.
-  			'fade-in': 'fade-in 320ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--stagger, 0) * 45ms) backwards'
+  			'fade-in': 'fade-in 320ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--stagger, 0) * 45ms) backwards',
+  			// Content replacing its skeleton or a dialog opening: opacity only, all
+  			// at once, so nothing on the page moves.
+  			'appear': 'fade-in 200ms ease-out backwards',
+  			'vanish': 'fade-out 150ms ease-in forwards',
+  			// Skeletons wait before showing, so a fast load shows none.
+  			'bone-in': 'fade-in 200ms ease-out 150ms backwards'
   		}
   	}
   },

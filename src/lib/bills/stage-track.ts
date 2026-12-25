@@ -77,7 +77,7 @@ export const STAGE_TRACK: readonly StageSectionDef[] = [
   {
     id: 'governor',
     name: 'Governor',
-    shortName: 'Gov.',
+    shortName: 'Governor',
     steps: [
       { id: 'govDesk', label: "On the Governor's desk", statuses: ['transmittedGovernor', 'vetoList'] },
       { id: 'law', label: 'Became law', statuses: [] },

@@ -190,7 +190,14 @@ export function deriveBriefingFacts(bill: BillDetails, today: string): BriefingF
   // the actionable ask is urging the conferees, pushed above instead) or with
   // the Governor (the Governor step above replaces it).
   if (contactable && committeeCodes.length > 0 && !isEnacted(status) && !atConference && !governorStage) {
-    nextSteps.push({ text: 'Contact the committee chairs to schedule a hearing.', action: 'contact' });
+    // Once a hearing is on the calendar there is nothing left to ask the chair to
+    // schedule; the useful call is to say where you stand before the vote.
+    nextSteps.push({
+      text: isTestimonyUrgent(status)
+        ? 'Tell the committee chairs where you stand before the hearing.'
+        : 'Contact the committee chairs to schedule a hearing.',
+      action: 'contact',
+    });
   }
 
   return {

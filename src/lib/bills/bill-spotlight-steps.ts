@@ -90,9 +90,9 @@ export function buildSpotlightSteps(reading: readonly ReadingStep[]): SpotlightS
   steps.push({
     id: 'updates',
     target: 'updates',
-    label: 'Status updates',
+    label: 'History',
     value: null,
-    body: 'The official history of the bill, newest first. Each entry is something that happened to it, and the letter shows the chamber: H for House, S for Senate.',
+    body: 'The official history of the bill, newest first. Each entry is something that happened to it, with the date and the chamber.',
   });
 
   steps.push({
@@ -100,7 +100,7 @@ export function buildSpotlightSteps(reading: readonly ReadingStep[]): SpotlightS
     target: 'actions',
     label: 'Take action',
     value: null,
-    body: 'Track the bill to follow it, write testimony before its hearing, or contact a legislator.',
+    body: 'What helps most right now, in order: write testimony before a hearing, see what changed, or contact a legislator.',
   });
 
   return steps;

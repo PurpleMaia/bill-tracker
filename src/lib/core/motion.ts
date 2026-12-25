@@ -24,3 +24,6 @@ const MAX_STAGGER = 6;
 export function riseDelay(i: number): CSSProperties {
   return { '--stagger': Math.min(i, MAX_STAGGER) } as CSSProperties;
 }
+
+/** Opacity-only, unstaggered: content replacing its skeleton, or a panel changing in place. */
+export const APPEAR = 'animate-appear motion-reduce:animate-none';

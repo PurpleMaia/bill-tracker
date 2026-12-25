@@ -243,3 +243,13 @@ describe('deriveBriefingFacts standing and fiscal', () => {
     expect(facts.fiscal).toBe(true);
   });
 });
+
+describe('contact step wording', () => {
+  const contactText = (status: string) =>
+    deriveBriefingFacts(baseBill({ current_bill_status: status }), '2026-02-01').nextSteps.find((s) => s.action === 'contact')?.text;
+
+  it('asks for a hearing only while there is none', () => {
+    expect(contactText('waiting2')).toBe('Contact the committee chairs to schedule a hearing.');
+    expect(contactText('scheduled1')).toBe('Tell the committee chairs where you stand before the hearing.');
+  });
+});

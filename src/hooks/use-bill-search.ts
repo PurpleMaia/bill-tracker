@@ -75,5 +75,6 @@ export function useBillSearch(filters: SearchFilters, tenantId?: string | null) 
     hasNextPage: query.hasNextPage,
     fetchNextPage: query.fetchNextPage,
     error: query.error as Error | null,
+    refetch: query.refetch,
   };
 }

@@ -1,130 +1,78 @@
 'use client';
 
 import Link from 'next/link';
-import { PageIcon } from '@/components/main/page-intro';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 import { cn } from '@/lib/core/utils';
 
-/**
- * Front-door hero for the search page.
- *
- * This page is the app's landing surface, so a first-time visitor arrives with no
- * idea what the corpus contains or what a useful query looks like. The search bar
- * lives inside this card (rather than above it) so the first thing a newcomer
- * reads explains what they're searching before they're asked to type; the
- * suggestion chips give them a one-click way in, since an empty box offers
- * nothing to act on.
- */
-// A spread of the subjects bills most often cover (2025–26 titles: housing,
-// education, health, UH, AI…), led by the food-system ones this tracker
-// started from.
-const SUGGESTIONS = [
-  'agriculture',
-  'water rights',
-  'food security',
-  'housing',
-  'health care',
-  'education',
-  'university of hawaii',
-  'artificial intelligence',
-];
+// The subjects bills most often cover, led by the food-system ones this
+// tracker started from. An empty box offers a newcomer nothing to act on.
+const SUGGESTIONS = ['agriculture', 'water rights', 'food security', 'housing'];
 
-/** The only suggestions shown on phones, where the full set crowds the hero. */
-const PHONE_SUGGESTIONS = new Set(['agriculture', 'water rights']);
+const PANEL_LINK =
+  'font-semibold underline decoration-1 underline-offset-[3px] hover:decoration-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper-raised rounded-sm';
 
 interface SearchIntroProps {
   onSuggestionClick: (term: string) => void;
-  /** The search input, rendered inside the card beneath the description. */
+  /** The search input, rendered inside the panel beneath the sentence. */
   children: React.ReactNode;
-  /**
-   * Hides the suggestion chips once the user has typed a query. Filters and
-   * year selections keep the chips visible — they're always a valid entry point.
-   */
+  /** Suggestions step aside once something is typed; their space stays, so nothing moves. */
   showSuggestions: boolean;
 }
 
-export function SearchIntro({
-  onSuggestionClick,
-  children,
-  showSuggestions,
-}: SearchIntroProps) {
+/**
+ * The green panel that opens Find Bills, for everyone. Olive Green is this
+ * section's colour (Take Action is Dark Blue, Community Purple). Text is full
+ * white: the olive only holds 5.0:1, so no translucent white here.
+ */
+export function SearchIntro({ onSuggestionClick, children, showSuggestions }: SearchIntroProps) {
   return (
-    /* Olive Green (--olive-deep) card: Find Bills' section colour (Take Action
-       is Dark Blue, Community Purple), with the page icon beside the title. Text
-       is full white: the olive only holds 5.0:1, so no translucent white here.
-       The white search box and suggestion pills stand out on it. */
-    <div className="rounded-xl bg-olive-deep p-5 text-primary-foreground shadow-[0_1px_3px_hsl(var(--ink)/0.12)] sm:p-6">
-      {/* Top-aligned with the icon, like the other sections' PageIntro. */}
-      <div className="flex items-start gap-4 sm:gap-5">
-        <PageIcon src="/icons/pages/find-bills.svg" />
-        <div className="min-w-0 flex-1">
-          <p className="mb-1.5 hidden text-xs font-semibold text-primary-foreground md:block">
-            Start here &middot; Every bill this session, in one place
-          </p>
-          <h1 className="font-display text-[26px] font-bold leading-[30px] tracking-[-0.025em] sm:text-[30px] sm:leading-[34px]">
-            Search Hawai&#699;i legislation
-          </h1>
-          <p className="mt-1 text-sm text-primary-foreground">
-            Search by bill number, topic or keyword, then track it or speak up.
-          </p>
-        </div>
-      </div>
-
-      {/* The search input itself. */}
-      <div className="mt-4">{children}</div>
-
-      {showSuggestions && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-primary-foreground">Try</span>
-          {SUGGESTIONS.map((term) => (
-            <button
-              key={term}
-              type="button"
-              onClick={() => onSuggestionClick(term)}
-              className={cn(
-                'inline-flex h-7 items-center rounded-full bg-card px-3 text-xs font-semibold text-olive-dark transition-colors hover:bg-olive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60',
-                // After the base so tailwind-merge keeps `hidden` on phones.
-                !PHONE_SUGGESTIONS.has(term) && 'hidden sm:inline-flex',
-              )}
-            >
-              {term}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Build credit — relocated here from the header so the logo stays a clean
-          link home. Quiet, at the foot of the card. */}
-      <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-primary-foreground/30 pt-3 text-xs text-primary-foreground">
-        <p>
-          Made by{' '}
-          <a
-            href="https://www.foodpluspolicy.com/"
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-primary-foreground underline decoration-primary-foreground/30 underline-offset-2 hover:decoration-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
-          >
-            Hawai&#699;i Food+ Policy
-            <NewTabHint />
-          </a>{' '}
-          &amp;{' '}
-          <a
-            href="https://www.purplemaia.org/"
-            target="_blank"
-            rel="noreferrer"
-            className="font-medium text-primary-foreground underline decoration-primary-foreground/30 underline-offset-2 hover:decoration-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
-          >
-            Purple Mai&#699;a Foundation
-            <NewTabHint />
-          </a>
+    <div className="grid grid-cols-1 items-center gap-x-6 gap-y-4 rounded-xl bg-olive-deep p-6 text-paper-raised sm:grid-cols-[88px_minmax(0,1fr)]">
+      {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG */}
+      <img
+        src="/icons/pages/find-bills.svg"
+        alt=""
+        className="hidden h-[88px] w-[88px] rounded-md bg-paper-raised p-2 sm:block"
+      />
+      <div>
+        <h1 className="font-display text-[28px] font-bold leading-[34px] tracking-[-0.02em]">Search Hawai&#699;i legislation</h1>
+        <p className="text-sm">
+          Find a bill, follow it, and speak up before the vote.{' '}
+          <Link href="/guide" className={PANEL_LINK}>
+            Read the quick guide
+          </Link>
         </p>
-        <Link
-          href="/guide"
-          className="text-sm font-semibold text-primary-foreground underline decoration-primary-foreground/40 underline-offset-[3px] hover:decoration-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60"
-        >
-          New here? Read the quick guide
-        </Link>
       </div>
+      <div className="sm:col-span-2">{children}</div>
+      <p
+        className={cn('flex flex-wrap gap-x-4 gap-y-1 text-sm sm:col-span-2', !showSuggestions && 'invisible')}
+        aria-hidden={!showSuggestions || undefined}
+      >
+        <span>Try</span>
+        {SUGGESTIONS.map((term) => (
+          <button key={term} type="button" onClick={() => onSuggestionClick(term)} className={PANEL_LINK}>
+            {term}
+          </button>
+        ))}
+      </p>
     </div>
+  );
+}
+
+const CREDIT_LINK = 'font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2';
+
+export function MadeBy() {
+  return (
+    <footer className="mt-8 text-sm">
+      Made by{' '}
+      <a href="https://www.foodpluspolicy.com/" target="_blank" rel="noreferrer" className={CREDIT_LINK}>
+        Hawai&#699;i Food+ Policy
+        <NewTabHint />
+      </a>{' '}
+      and{' '}
+      <a href="https://www.purplemaia.org/" target="_blank" rel="noreferrer" className={CREDIT_LINK}>
+        Purple Mai&#699;a Foundation
+        <NewTabHint />
+      </a>
+    </footer>
   );
 }

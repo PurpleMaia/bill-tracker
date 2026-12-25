@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Compass, ArrowRight, ChevronLeft, ChevronRight, ListChecks, XCircle } from 'lucide-react';
+import { ArrowRight, CircleHelp, ChevronLeft, ChevronRight, ListChecks, XCircle } from 'lucide-react';
 import type { BillDetails } from '@/types/legislation';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,7 +11,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/core/utils';
@@ -275,7 +274,7 @@ export function BillBreakdownButton({
   currentStatus: string;
   deadlineName?: string | null;
 }) {
-  // The pill starts the spotlight tour over the real bill dialog; the list
+  // The button starts the spotlight tour over the real bill dialog; the list
   // dialog (step-by-step cards, or everything at once) is its fallback.
   const [tourOpen, setTourOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
@@ -284,29 +283,16 @@ export function BillBreakdownButton({
 
   return (
     <>
-      {/* The halo sits in a wrapper BEHIND the button so it doesn't fight the
-          button's own shadow-sm; it pulses a few px out, then rests. */}
-      <span className="relative inline-flex">
-        <span
-          className="pointer-events-none absolute inset-0 rounded-full motion-safe:animate-soft-ping"
-          aria-hidden="true"
-        />
-        <Button
-          size="sm"
-          onClick={() => setTourOpen(true)}
-          /* The one control that teaches the rest, so it must not read as just
-             another chip: a solid yellow pill with a pulsing halo and a guide
-             icon, where the surrounding badges (Failed, Fiscal) are muted. */
-          className="relative h-7 gap-1.5 rounded-full border border-yellow-500/70 bg-yellow-400 px-2.5 text-xs font-semibold text-yellow-950 shadow-sm hover:bg-yellow-300 hover:text-yellow-950"
-          aria-label="How to read this bill"
-        >
-          <Compass className="h-4 w-4" aria-hidden="true" />
-          {/* Always labeled — even on mobile the pill reads "How to read",
-              expanding to the full phrase once there's room. */}
-          <span className="sm:hidden">How to read</span>
-          <span className="hidden sm:inline">How to read this</span>
-        </Button>
-      </span>
+      {/* Bold olive, so people new to bills find it. On a phone it is a round
+          "?" with its own column, so a long bill number never moves it. */}
+      <Button
+        onClick={() => setTourOpen(true)}
+        aria-label="How to read this"
+        className="h-10 w-10 shrink-0 rounded-full bg-olive-dark p-0 text-paper-raised hover:bg-olive-deep md:w-auto md:rounded-md md:px-4 [&_svg]:size-6 md:[&_svg]:size-4"
+      >
+        <CircleHelp aria-hidden="true" />
+        <span className="hidden md:inline">How to read this</span>
+      </Button>
 
       <BillSpotlightTour
         open={tourOpen}

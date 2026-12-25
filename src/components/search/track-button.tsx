@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Loader2, UserPlus } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LoginLink } from '@/components/auth/login-link';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -13,16 +13,6 @@ import { ToastAction } from '@/components/ui/toast';
 import { data } from '@/lib/data-client';
 import { cn } from '@/lib/core/utils';
 
-/**
- * Icon-only below `sm`, full "Track Bill" label above it.
- *
- * At 375px the labelled button was 111px wide — roughly a third of the card's
- * header row — which crowded the bill number and status badges. Square and
- * 36px keeps it a comfortable tap target while giving the badges their space
- * back; the aria-label carries the meaning the hidden text would have.
- */
-const COMPACT_ON_MOBILE = 'h-9 w-9 p-0 sm:h-9 sm:w-auto sm:px-3';
-
 interface TrackButtonProps {
   billId: string;
   billNumber: string;
@@ -32,17 +22,13 @@ interface TrackButtonProps {
    * is_tracked (resolved server-side); defaults to false for logged-out search.
    */
   initialTracked?: boolean;
-  /**
-   * Shorter form used on Find Bills (results and recommendations): "Track"
-   * instead of the board's "Track Bill" wording, with no extra icon margin.
-   */
-  compact?: boolean;
-  /**
-   * Outline instead of solid teal. Used on the Find Bills result list, where a
-   * solid button on every card made the list read as a wall of CTAs.
-   */
-  quiet?: boolean;
-  /** Extra classes, merged last (e.g. a smaller size inside the recommendations panel). */
+  /** Wording before the bill is tracked, e.g. "Track this bill". */
+  label?: string;
+  /** Filled, for the first step of What to do. */
+  variant?: 'outline' | 'act';
+  /** 32px beside a card or step, 40px on its own. */
+  size?: 'xs' | 'default';
+  /** Extra classes, merged last. */
   className?: string;
 }
 
@@ -54,14 +40,11 @@ export function TrackButton({
   billId,
   billNumber,
   initialTracked = false,
-  compact = false,
-  quiet = false,
+  label = 'Track',
+  variant = 'outline',
+  size = 'xs',
   className,
 }: TrackButtonProps) {
-  const trackLabel = compact ? 'Track' : 'Track Bill';
-  // Button already spaces icon and label (gap-2); the compact form adds no margin.
-  const iconGap = compact ? '' : 'sm:mr-1.5';
-
   const { user, activeTenant } = useAuth();
   const { toast } = useToast();
   const { refreshBills } = useBills();
@@ -69,6 +52,14 @@ export function TrackButton({
   const viewOnBoard = useViewOnBoard();
   const [isTracking, setIsTracking] = useState(false);
   const [isTracked, setIsTracked] = useState(initialTracked);
+  // The button becomes plain text once tracked; keep keyboard focus on it.
+  const trackedRef = useRef<HTMLSpanElement>(null);
+  const justTracked = useRef(false);
+  useEffect(() => {
+    if (!isTracked || !justTracked.current) return;
+    justTracked.current = false;
+    trackedRef.current?.focus();
+  }, [isTracked]);
 
   // A card can outlive a refetch that changes is_tracked after mount: login or
   // org switch (-> true), or the bill being removed on the board (-> false).
@@ -78,12 +69,15 @@ export function TrackButton({
     setIsTracked(initialTracked);
   }, [initialTracked]);
 
+  // One width for both states, so a card never reflows when a bill is tracked.
+  const box = cn(size === 'xs' ? 'px-3 text-sm' : 'px-4', label === 'Track' && 'min-w-[88px]', className);
+
   if (!user) {
     return (
-      <Button asChild size="sm" variant={quiet ? 'outline' : 'default'} className={cn(COMPACT_ON_MOBILE, className)}>
+      <Button asChild size={size} variant={variant} className={box}>
         <LoginLink aria-label={`Track ${billNumber}`}>
-          <UserPlus className={cn('h-4 w-4', iconGap)} aria-hidden="true" />
-          <span className="hidden sm:inline">{trackLabel}</span>
+          <Plus aria-hidden="true" />
+          {label}
         </LoginLink>
       </Button>
     );
@@ -96,6 +90,7 @@ export function TrackButton({
         billId,
         tenantId: activeTenant?.tenantId,
       });
+      justTracked.current = true;
       setIsTracked(true);
       // The cached search pages still hold is_tracked:false for this bill, so a
       // "Not tracked" list would keep showing it and a second button (e.g. the
@@ -136,27 +131,36 @@ export function TrackButton({
     }
   };
 
+  if (isTracked) {
+    return (
+      <span
+        ref={trackedRef}
+        tabIndex={-1}
+        aria-label={`${billNumber} is tracked`}
+        className={cn(
+          'inline-flex items-center justify-end gap-1.5 whitespace-nowrap text-sm font-semibold text-ulu focus:outline-none',
+          size === 'xs' ? 'h-8' : 'h-10',
+          label === 'Track' && 'min-w-[88px]',
+          className,
+        )}
+      >
+        <Check className="h-4 w-4" aria-hidden="true" />
+        Tracked
+      </span>
+    );
+  }
+
   return (
-    /* Matches the board's Track Bill button: default (teal) variant, UserPlus
-       icon, same verbiage — so the action looks identical wherever it appears.
-       The tracked state drops to `secondary` because it is a completed state,
-       not a call to action. */
     <Button
-      size="sm"
-      variant={isTracked ? 'secondary' : quiet ? 'outline' : 'default'}
+      size={size}
+      variant={variant}
       onClick={handleTrack}
-      disabled={isTracking || isTracked}
-      aria-label={isTracked ? `${billNumber} is tracked` : `Track ${billNumber}`}
-      className={cn(COMPACT_ON_MOBILE, className)}
+      disabled={isTracking}
+      aria-label={label === 'Track' ? `Track ${billNumber}` : undefined}
+      className={box}
     >
-      {isTracking ? (
-        <Loader2 className={cn('h-4 w-4 animate-spin', iconGap)} aria-hidden="true" />
-      ) : isTracked ? (
-        <Check className={cn('h-4 w-4', iconGap)} aria-hidden="true" />
-      ) : (
-        <UserPlus className={cn('h-4 w-4', iconGap)} aria-hidden="true" />
-      )}
-      <span className="hidden sm:inline">{isTracked ? 'Tracked' : trackLabel}</span>
+      <Plus aria-hidden="true" />
+      {label}
     </Button>
   );
 }

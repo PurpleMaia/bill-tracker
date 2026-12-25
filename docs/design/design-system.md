@@ -79,6 +79,25 @@ signature) `kalo-100`, vetoed `lehua-100`. Search and
 recommendation status chips use the same phases
 (`src/components/search/status-chip-classes.ts`).
 
+Find Bills and the bill dialog follow a stricter set of rules, to be applied to
+the other pages as they are redesigned:
+
+- Say each thing once. Icons go on action buttons only.
+- One filled Salmon (`act`) button per view. Summarize is white with a Salmon
+  outline and the sparkle icon, and asks first ("Summarize this report?").
+- Records are told apart by a tinted status area (`billTone`, `TONE_CLASS` in
+  `src/lib/bills/bill-status-line.ts`), not by borders, shadows or stripes. A
+  stopped bill whose companion is still moving is light brown (`ochre-100`).
+- Badges are for the session year, Fiscal and Companion only (`BillBadges`).
+- Section titles are 20px Franklin 800 (`SectionTitle` in
+  `src/components/bill-dialog/parts.tsx`); nothing is smaller than 13px.
+- Timelines (`Timeline`, same file) are white cards on `paper-sunk`, joined by a
+  thin line of dots.
+- Motion only fades (`APPEAR` in `src/lib/core/motion.ts`), so nothing jumps.
+  Loading shows `Bones` in the place and size of what is coming; `useHeldLoading`
+  skips them when the answer is quick and stops them flickering.
+- `olive-dark` is the help button's colour and nothing else's.
+
 Page sections share three patterns:
 
 - **Title panel** — `PageIntro` (`src/components/main/page-intro.tsx`): a
@@ -95,7 +114,7 @@ Page sections share three patterns:
 - **Bill band** — `BillBand` (`src/components/bills/bill-band.tsx`): the
   phase-tinted strip across the top of a bill card (bill number, year and
   status as white pills; red when failed). Testimony and Contact cards use it;
-  Find Bills cards draw the same band inline. Card titles are Purple Franklin.
+  Find Bills cards use a tinted column on the left instead.
 - **Calls to action** — starting or finishing something (new testimony, start
   testimony, contact, follow, log in) uses the Salmon `act` button; the quieter
   next step stays a Dark Blue text link. Org cards on Community open with a
@@ -104,5 +123,6 @@ Page sections share three patterns:
 ## Avoid
 
 Inter/Geist/system-font-only UIs, display fonts without the ʻokina, bubbly
-20px+ corners on cards, coloured left-border cards, gradient or sparkle "AI" badges,
+20px+ corners on cards, coloured left-border cards, gradient or sparkle "AI" badges
+(the sparkle on the Summarize button is the one exception),
 emoji in the interface, and more than one `act` button in view.

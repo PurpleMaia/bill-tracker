@@ -105,7 +105,7 @@ src/
     embed/[slug]/   # Public org board for iframes (the only path other sites may frame)
     login/ register/ reset-password/ verify-email/ learn/
                     # (useSearchParams must be wrapped in Suspense — see register/)
-  components/       # React components, grouped by area (kanban/ search/ testimony/ take-action/ boards/
+  components/       # React components, grouped by area (kanban/ bill-dialog/ search/ testimony/ take-action/ boards/
                     #   recommendations/ calendar/ analytics/ tour/ learn/ settings/ admin/ supervisor/
                     #   auth/ tags/ main/ bills/ llm/ scraper/ ui/)
   hooks/

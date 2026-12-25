@@ -144,19 +144,19 @@ export function ActiveFilterChips({ filters, onChange, onClear }: ActiveFilterCh
           onClick={chip.onRemove}
           aria-label={`Remove ${chip.label} filter`}
           className={cn(
-            'inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'inline-flex h-7 items-center gap-1 rounded-sm bg-paper-sunk px-2 text-[13px] font-semibold text-ink transition-colors duration-100 hover:bg-rule focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             !chip.keepCase && 'capitalize',
           )}
         >
           {chip.label}
-          <X className="h-3 w-3" aria-hidden="true" />
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       ))}
       {chips.length > 1 && (
         <button
           type="button"
           onClick={onClear}
-          className="ml-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="ml-1 rounded-sm text-sm font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Clear all
         </button>

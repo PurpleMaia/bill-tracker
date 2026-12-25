@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ChevronLeft, Search, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -12,39 +12,33 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
 import { UrlBillDetailsDialog } from '@/components/kanban/url-bill-details-dialog';
 import { ActiveFilterChips } from './active-filter-chips';
-import { BillSearchCard } from './bill-search-card';
+import { BillCardSkeleton, BillSearchCard } from './bill-search-card';
 import { SearchFilterRail } from './search-filter-rail';
 import { SearchFiltersSheet } from './search-filters-sheet';
-import { SearchIntro } from './search-intro';
-import { RecommendedBills, SHOW_BUTTON } from '@/components/recommendations/recommended-bills';
-import { TrackButton } from './track-button';
+import { MadeBy, SearchIntro } from './search-intro';
+import { RecommendedBills } from '@/components/recommendations/recommended-bills';
 import { ScrollToTopButton } from '@/components/main/scroll-to-top-button';
 import { useBillSearch } from '@/hooks/use-bill-search';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useTrack } from '@/hooks/use-track';
 import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { useMediaQuery } from '@/hooks/use-media-query';
+import { useHeldLoading } from '@/hooks/use-held-loading';
 import { useRecommendationsHidden } from '@/hooks/use-recommendations-hidden';
-import type { BillSearchResult } from '@/types/legislation';
+import type { Bill, BillSearchResult } from '@/types/legislation';
 import { hasNonBillParams } from '@/lib/bills/bill-dialog-url';
 import {
   DEFAULT_FILTERS,
   parseSearchParams,
   resolveSortMode,
-  SEARCH_PAGE_SIZE,
   activeFilterCount,
   type SearchFilters,
   type SortMode,
 } from '@/lib/bills/search-params';
 import { loadSearchFilters, saveSearchFilters } from '@/lib/bills/search-filter-storage';
 import { cn } from '@/lib/core/utils';
-import { RISE_IN, riseDelay } from '@/lib/core/motion';
-
-const SORT_LABELS: Record<SortMode, string> = { relevance: 'Relevance', title: 'Title A–Z' };
+import { APPEAR } from '@/lib/core/motion';
 
 export function BillSearchView() {
   const { user, activeTenant } = useAuth();
@@ -102,6 +96,7 @@ export function BillSearchView() {
     hasNextPage,
     fetchNextPage,
     error,
+    refetch,
   } = useBillSearch(filters, activeTenant?.tenantId);
 
   // One bill_search event per distinct non-empty query, once its results have
@@ -119,15 +114,13 @@ export function BillSearchView() {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
   // The page itself scrolls (the layout's <main>), not an inner pane, so the
-  // wheel/trackpad works anywhere on the page. The side columns are sticky and
-  // sized to the visible part of <main>.
+  // wheel/trackpad works anywhere on the page.
   const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
-  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
 
   const handleClear = useCallback(() => setFilters(DEFAULT_FILTERS), []);
   const handleCardClick = useCallback((billId: string) => openBillDialog(billId), [openBillDialog]);
   // A recommended bill may not be in the loaded search pages, so remember it:
-  // the dialog's Track slot is built from whichever list holds the open bill.
+  // the dialog's header and Track button come from whichever list holds the open bill.
   const [openedRecommendation, setOpenedRecommendation] = useState<BillSearchResult | null>(null);
   const handleRecommendationOpen = useCallback(
     (bill: BillSearchResult) => {
@@ -143,14 +136,7 @@ export function BillSearchView() {
   //
   // `root` is the page's scroll container (<main>), which clips the viewport.
   useEffect(() => {
-    const main = resultsRef.current?.closest('main') ?? null;
-    setScrollEl(main);
-    if (!main) return;
-    const measure = () => setViewportHeight(main.clientHeight);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(main);
-    return () => observer.disconnect();
+    setScrollEl(resultsRef.current?.closest('main') ?? null);
   }, []);
 
   useEffect(() => {
@@ -186,21 +172,23 @@ export function BillSearchView() {
   ]);
 
   const hasQuery = filters.q.trim().length > 0;
-  // Recommendations only on the untouched page; a search or filter means the
-  // user is looking for something specific.
-  const showRecommendations = !hasQuery && activeFilterCount(filters) === 0;
-  // Viewer collapsed the recommendations (remembered per browser).
+  // Below 1240px the recommendations sit between the search box and the results,
+  // so a search or filter folds them to their heading unless the viewer opened
+  // them. The wide layout keeps them in their own column throughout.
+  const browsing = !hasQuery && activeFilterCount(filters) === 0;
   const [recsHidden, setRecsHidden] = useRecommendationsHidden();
-  // Phones: Show pressed during a search/filter keeps it open until the page resets.
   const [recsOpenedWhileSearching, setRecsOpenedWhileSearching] = useState(false);
   useEffect(() => {
-    if (showRecommendations) setRecsOpenedWhileSearching(false);
-  }, [showRecommendations]);
-  // The full placeholder runs past a phone-width input; phones get the short one.
-  const isMobile = useIsMobile();
-  // Exactly one recommendations variant is mounted: the side panel at lg+ (1024px),
-  // the inline section below. Undefined until mounted, so neither renders first.
-  const isDesktop = useMediaQuery('(min-width: 1024px)');
+    if (browsing) setRecsOpenedWhileSearching(false);
+  }, [browsing]);
+  const showSkeleton = useHeldLoading(isLoading);
+  const sort = resolveSortMode(filters);
+  // With nothing typed there is nothing to match, so the same order (rank, then
+  // newest change) is simply the most recently updated first.
+  const sortLabels: Record<SortMode, string> = {
+    relevance: filters.q.trim() ? 'Best match' : 'Recently updated',
+    title: 'Title A to Z',
+  };
   // The dialog takes only a bill id; the Track control needs the bill number for
   // its label and toasts, so resolve the open row from the loaded results.
   const openBill = openBillId
@@ -208,255 +196,166 @@ export function BillSearchView() {
       (openedRecommendation?.id === openBillId ? openedRecommendation : undefined))
     : undefined;
 
-  const searchInput = (
-    <>
-      <label htmlFor="bill-search" className="sr-only">
-        Search bills by number, title, or description
-      </label>
-      <div className="relative">
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden="true"
-        />        
-        <Input
-          id="bill-search"
-          type="text"
-          role="searchbox"
-          placeholder={isMobile ? 'Bill number, title, or keyword' : 'Search bill number, title, or text…'}
-          value={filters.q}
-          onChange={(e) => setFilters({ ...filters, q: e.target.value })}
-          className="h-11 pl-9 pr-9"
-        />
-        {hasQuery && (
-          <button
-            type="button"
-            onClick={() => setFilters({ ...filters, q: '' })}
-            aria-label="Clear search"
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        )}
-      </div>
-    </>
-  );
-
-  // Side columns show only at lg+, where the page padding is md:py-6 (24px top
-  // and bottom); they fill exactly the visible height of <main>.
-  const sideColumnStyle = viewportHeight ? { height: viewportHeight - 64 } : undefined;
-
   return (
-    <div className="mx-auto flex w-full max-w-7xl items-start gap-6 px-4 py-5 sm:px-6 md:px-8 md:py-8 lg:gap-8">
-      {/* Filter rail only at xl: between lg and xl the recommendations panel takes
-          the side column and filters stay in the Filters sheet. Sticky, so it
-          stays put while the page scrolls; only it scrolls if taller than the screen. */}
-      <aside className="sticky top-8 hidden w-60 shrink-0 xl:block" style={sideColumnStyle}>
-        <div className="h-full min-h-0 overflow-y-auto pr-2">
-          <SearchFilterRail
-            filters={filters}
-            onChange={setFilters}
-            onClear={handleClear}
-            loggedIn={isLoggedIn}
-          />
-        </div>
+    <div
+      className={cn(
+        'mx-auto grid w-full max-w-[1344px] grid-cols-[minmax(0,1fr)] gap-x-6 px-4 pb-8 pt-6',
+        // Phones: panel, recommendations, results. Signed out, the invitation to log in goes last.
+        isLoggedIn ? "[grid-template-areas:'top'_'recs'_'list']" : "[grid-template-areas:'top'_'list'_'recs']",
+        "md:grid-cols-[184px_minmax(0,1fr)] md:grid-rows-[auto_auto_1fr] md:px-8 md:pb-12 md:pt-8 md:[grid-template-areas:'filters_top'_'filters_recs'_'filters_list']",
+        'min-[1240px]:grid-rows-[auto_1fr]',
+        recsHidden && isLoggedIn
+          ? "min-[1240px]:grid-cols-[168px_minmax(0,1fr)] min-[1240px]:[grid-template-areas:'filters_top'_'filters_list']"
+          : "min-[1240px]:grid-cols-[168px_minmax(0,1fr)_256px] min-[1240px]:[grid-template-areas:'filters_top_recs'_'filters_list_recs']",
+      )}
+    >
+      {/* Sticky, so the filters stay in reach; scrolls on its own only when
+          taller than the screen. Phones open the same controls from Filters. */}
+      <aside
+        aria-label="Filters"
+        className="sticky top-8 hidden max-h-[calc(100dvh-136px)] self-start overflow-y-auto pb-1 pl-1 [grid-area:filters] md:-ml-1 md:block"
+      >
+        <SearchFilterRail filters={filters} onChange={setFilters} onClear={handleClear} loggedIn={isLoggedIn} />
       </aside>
 
-      <div className="relative min-w-0 flex-1">
-        {/* The hero, meta row, and results flow with the page scroll, so the CTA
-            scrolls away with everything else. The scroll-to-top button brings it back. */}
-        <div ref={resultsRef}>
-          <div className={cn('mb-6', RISE_IN)}>
-            <SearchIntro
-              onSuggestionClick={(term) => setFilters({ ...filters, q: term })}
-              showSuggestions={!hasQuery}
-            >
-              {searchInput}
-            </SearchIntro>
-
-            {/* Phones/tablets: recommendations sit above the count/sort bar, which
-                governs only the full results below. Laptops and up get the side
-                panel instead (see the right-hand aside). */}
-            {/* Always offered on phones, like the desktop panel. While searching
-                or filtering it starts collapsed (unless the viewer opened it),
-                so it doesn't push the results down. */}
-            {isDesktop === false && (
-              <div>
-                <div className="mt-6">
-                  <RecommendedBills
-                    variant="inline"
-                    onOpenBill={handleRecommendationOpen}
-                    hidden={recsHidden || (!showRecommendations && !recsOpenedWhileSearching)}
-                    onHiddenChange={(hide) => {
-                      setRecsHidden(hide);
-                      setRecsOpenedWhileSearching(!hide);
-                    }}
-                  />
-                </div>
-                <h2 className="mt-6 font-display text-lg font-bold tracking-[-0.01em]">All bills</h2>
-              </div>
-            )}
-
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2">
-                <p className="text-sm text-muted-foreground" aria-live="polite">
-                  {isLoading ? (
-                    'Searching…'
-                  ) : (
-                    <>
-                      <span className="font-medium text-foreground">
-                        {totalCount.toLocaleString()}
-                      </span>{' '}
-                      {totalCount === 1 ? 'bill' : 'bills'}
-                    </>
-                  )}
-                </p>
-                {/* Shows the effective order ('auto' resolved); picking one
-                    pins it explicitly so it no longer follows the auto rule.
-                    While 'auto', the value is a key no item has, so picking
-                    the option already shown still fires onValueChange and pins it. */}
-                <Select
-                  value={filters.sort === 'auto' ? `auto:${resolveSortMode(filters)}` : filters.sort}
-                  onValueChange={(sort) => setFilters({ ...filters, sort: sort as SortMode })}
-                >
-                  <SelectTrigger
-                    aria-label="Sort results"
-                    className="h-8 w-auto gap-1.5 border-none bg-transparent px-2 text-xs text-muted-foreground shadow-none hover:text-foreground"
-                  >
-                    <SelectValue>{SORT_LABELS[resolveSortMode(filters)]}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(['relevance', 'title'] as const).map((mode) => (
-                      <SelectItem key={mode} value={mode} className="text-xs">
-                        {SORT_LABELS[mode]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              {/* Desktop with the side column hidden: bring it back from here. */}
-              {isDesktop && recsHidden && (
-                <Button
-                  size="sm"
-                  className={cn(SHOW_BUTTON, 'ml-auto h-8 px-2.5 text-xs font-semibold')}
-                  onClick={() => setRecsHidden(false)}
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  Show recommendations
-                </Button>
-              )}
-              <SearchFiltersSheet
-                filters={filters}
-                onChange={setFilters}
-                onClear={handleClear}
-                loggedIn={isLoggedIn}
-              />
-            </div>
-
-            <div className="empty:hidden [&:not(:empty)]:mt-2.5">
-              <ActiveFilterChips filters={filters} onChange={setFilters} onClear={handleClear} />
-            </div>
-          </div>
-
-          {error && (
-            <div className="rounded-xl border border-destructive/40 bg-lehua-100 p-4 text-sm font-medium text-lehua">
-              Could not load bills: {error.message}
-            </div>
-          )}
-
-          {isLoading ? (
-            <div className="space-y-4">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-32 w-full rounded-xl" />
-              ))}
-            </div>
-          ) : !error && filters.committees.length > 0 && totalCount === 0 ? (
-            <div className={cn('py-16 text-center', RISE_IN)}>
-              <p className="text-sm font-medium">
-                No matching bills were referred to{' '}
-                {filters.committees.length === 1 ? 'this committee' : 'these committees'}.
-              </p>
-              <Button variant="outline" size="sm" className="mt-4" onClick={handleClear}>
-                Clear filters
-              </Button>
-            </div>
-          ) : bills.length === 0 ? (
-            <div className={cn('py-16 text-center', RISE_IN)}>
-              <p className="font-display text-lg font-bold tracking-[-0.01em]">No bills found</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Try a different search term or clear your filters.
-              </p>
-              <Button variant="outline" size="sm" className="mt-4" onClick={handleClear}>
-                Clear filters
-              </Button>
-            </div>
-          ) : (
-            // Keyed by result set: a new filter set remounts every card so the
-            // whole list cascades in, even bills that were already showing.
-            <ul key={resultSetKey} className="space-y-4">
-              {bills.map((bill, i) => (
-                <li
-                  key={bill.id}
-                  // Stagger restarts per page, so an appended page cascades in
-                  // from its own first card instead of all landing at the cap.
-                  // Stable keys mean cards already shown never replay.
-                  className={RISE_IN}
-                  style={riseDelay(i % SEARCH_PAGE_SIZE)}
-                >
-                  <BillSearchCard
-                    bill={bill}
-                    query={debouncedQuery}
-                    onCardClick={handleCardClick}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div ref={sentinelRef} aria-hidden="true" className="h-1" />
-
-          {hasNextPage && (
-            <div className="py-6 text-center">
-              <Button
-                variant="outline"
-                onClick={() => fetchNextPage()}
-                disabled={isFetchingNextPage}
-                className="min-h-[44px]"
+      <div className="min-w-0 [grid-area:top]">
+        <SearchIntro onSuggestionClick={(term) => setFilters({ ...filters, q: term })} showSuggestions={!hasQuery}>
+          <label htmlFor="bill-search" className="sr-only">
+            Search bills by number, title or topic
+          </label>
+          <div className="relative">
+            <Input
+              id="bill-search"
+              type="text"
+              role="searchbox"
+              placeholder="Bill number, title or topic"
+              value={filters.q}
+              onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+              className="h-11 bg-paper-raised px-4 pr-11 text-base text-ink sm:text-[15px]"
+            />
+            {hasQuery && (
+              <button
+                type="button"
+                onClick={() => setFilters({ ...filters, q: '' })}
+                aria-label="Clear search"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-2 text-ink-muted hover:bg-paper-sunk hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                {isFetchingNextPage ? 'Loading…' : 'Load more'}
-              </Button>
-            </div>
-          )}
-        </div>
-
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </SearchIntro>
       </div>
 
-      {/* Laptops and up: recommendations get their own column so the main list
-          stays purely search results. Stays visible while searching, since it
-          no longer pushes results down. Not scrollable: it shows what fits the
-          screen height and Refresh moves to the next set. */}
-      {/* Always mounted so hiding can slide: the column's width (and the gap
-          before it, cancelled by a matching negative margin) eases to zero and
-          the results widen into the space; Show eases it back. The inner box
-          keeps the full w-80 so the panel never reflows mid-slide. */}
-      <aside
-        aria-hidden={recsHidden || undefined}
+      <RecommendedBills
+        onOpenBill={handleRecommendationOpen}
+        folded={recsHidden || (!browsing && !recsOpenedWhileSearching)}
+        onFoldedChange={(fold) => {
+          setRecsHidden(fold);
+          setRecsOpenedWhileSearching(!fold);
+        }}
+        hidden={recsHidden}
+        onHide={() => setRecsHidden(true)}
         className={cn(
-          'sticky top-8 hidden shrink-0 overflow-hidden lg:block',
-          'transition-[width,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-          recsHidden ? 'w-0 lg:-ml-8' : 'w-80',
+          'min-w-0 [grid-area:recs] min-[1240px]:mt-0',
+          isLoggedIn ? 'mt-6' : 'mt-8 md:mt-6',
         )}
-        style={sideColumnStyle}
-      >
-        <div className="h-full min-h-0 w-80">
-          {isDesktop && !recsHidden && (
-            <RecommendedBills
-              variant="panel"
-              onOpenBill={handleRecommendationOpen}
-              onHiddenChange={setRecsHidden}
-            />
+      />
+
+      <div ref={resultsRef} className="min-w-0 [grid-area:list]" aria-busy={showSkeleton || undefined}>
+        <div className="mb-3 mt-6 flex min-h-8 items-center justify-between gap-4">
+          <p className="min-w-0 flex-1 text-sm" aria-live="polite">
+            {showSkeleton ? (
+              'Loading bills'
+            ) : error ? null : (
+              <>
+                <b className="font-bold">{totalCount.toLocaleString()}</b> {totalCount === 1 ? 'bill' : 'bills'}
+              </>
+            )}
+          </p>
+          {isLoggedIn && recsHidden && (
+            <button
+              type="button"
+              onClick={() => setRecsHidden(false)}
+              className="hidden rounded-sm text-sm font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[1240px]:block"
+            >
+              Show recommendations
+            </button>
           )}
+          <div className="flex items-center gap-2 text-sm">
+            <span className="hidden sm:inline" aria-hidden="true">
+              Sort by
+            </span>
+            {/* Shows the effective order ('auto' resolved); picking one pins it.
+                While 'auto', the value is a key no item has, so picking the
+                option already shown still fires onValueChange and pins it. */}
+            <Select
+              value={filters.sort === 'auto' ? `auto:${sort}` : filters.sort}
+              onValueChange={(next) => setFilters({ ...filters, sort: next as SortMode })}
+            >
+              <SelectTrigger aria-label="Sort by" className="h-8 w-auto gap-1.5 border-rule-strong bg-paper-raised px-3 text-sm font-semibold">
+                <SelectValue>{sortLabels[sort]}</SelectValue>
+              </SelectTrigger>
+              <SelectContent align="end">
+                {(['relevance', 'title'] as const).map((mode) => (
+                  <SelectItem key={mode} value={mode}>
+                    {sortLabels[mode]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <SearchFiltersSheet filters={filters} onChange={setFilters} onClear={handleClear} loggedIn={isLoggedIn} />
         </div>
-      </aside>
+
+        <div className="empty:hidden [&:not(:empty)]:mb-3">
+          <ActiveFilterChips filters={filters} onChange={setFilters} onClear={handleClear} />
+        </div>
+
+        {showSkeleton ? (
+          <div className="grid gap-3">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <BillCardSkeleton key={i} />
+            ))}
+          </div>
+        ) : error ? (
+          <div role="alert" className="py-12">
+            <h2 className="font-display text-xl font-bold leading-[26px]">We could not load the bills</h2>
+            <p className="mb-4 mt-1 text-[15px] leading-[23px]">Check your connection and try again.</p>
+            <Button variant="outline" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : bills.length === 0 ? (
+          <NothingFound
+            query={debouncedQuery.trim()}
+            filtered={activeFilterCount(filters) > 0}
+            committees={filters.committees.length}
+            onClearSearch={() => setFilters({ ...filters, q: '' })}
+            onClearFilters={() => setFilters({ ...DEFAULT_FILTERS, q: filters.q })}
+          />
+        ) : (
+          // Keyed by result set, so a new set fades in as one.
+          <ul key={resultSetKey} className={cn('grid gap-3', APPEAR)}>
+            {bills.map((bill) => (
+              <li key={bill.id}>
+                <BillSearchCard bill={bill} query={debouncedQuery} onCardClick={handleCardClick} />
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div ref={sentinelRef} aria-hidden="true" className="h-1" />
+
+        {hasNextPage && !showSkeleton && (
+          <div className="py-6 text-center">
+            <Button variant="outline" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+              Load more
+            </Button>
+          </div>
+        )}
+        {!showSkeleton && <MadeBy />}
+      </div>
 
       {/* Back to the search bar once the hero has scrolled out of reach. */}
       <ScrollToTopButton label="Scroll back to search" />
@@ -464,20 +363,54 @@ export function BillSearchView() {
       {/* The board's own dialog, reused rather than reimplemented — BillsProvider
           wraps the whole app, so it works here. It degrades for logged-out
           visitors: the testimony and contact CTAs become login prompts.
-          trackSlot adds the Track control the board's own copy doesn't need:
-          a bill opened from search may not be tracked yet. */}
+          canTrack adds the Track button the board's own copy doesn't need: a
+          bill opened from here may not be tracked yet. */}
       <UrlBillDetailsDialog
+        seed={openBill ? ({ ...openBill, current_bill_status: openBill.bill_status } as unknown as Bill) : null}
+        canTrack={!!openBill}
         isTracked={openBill?.is_tracked ?? false}
-        trackSlot={
-          openBill ? (
-            <TrackButton
-              billId={openBill.id}
-              billNumber={openBill.bill_number}
-              initialTracked={openBill.is_tracked}
-            />
-          ) : undefined
-        }
       />
+    </div>
+  );
+}
+
+function NothingFound({
+  query,
+  filtered,
+  committees,
+  onClearSearch,
+  onClearFilters,
+}: {
+  query: string;
+  filtered: boolean;
+  committees: number;
+  onClearSearch: () => void;
+  onClearFilters: () => void;
+}) {
+  return (
+    <div className={cn('py-12', APPEAR)}>
+      <h2 className="font-display text-xl font-bold leading-[26px]">
+        {query ? <>No bills match &ldquo;{query}&rdquo;</> : 'No bills match these filters'}
+      </h2>
+      <p className="mb-4 mt-1 text-[15px] leading-[23px]">
+        {committees > 0 && !query
+          ? `None were referred to ${committees === 1 ? 'this committee' : 'these committees'} in the sessions you picked.`
+          : query
+            ? `Try one broader word, such as \u201cfarm\u201d or \u201cwater\u201d, or a bill number like HB 1427.${filtered ? ' Your filters may also be hiding matches.' : ''}`
+            : 'Take one off to see more bills.'}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        {query && (
+          <Button variant="outline" onClick={onClearSearch}>
+            Clear search
+          </Button>
+        )}
+        {filtered && (
+          <Button variant="outline" onClick={onClearFilters}>
+            Clear filters
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

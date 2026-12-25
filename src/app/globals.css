@@ -80,6 +80,8 @@
     --coral: 11 82% 61.6%; /* #ed6b4d brand Salmon — decorative only (white text 3.1:1) */
     --ochre: 36 55% 35%; /* #8a6228 — urgency text/icons */
     --ochre-soft: 40 60% 92%; /* urgency chip background */
+    --ochre-100: 32 49% 82%; /* #e8d6c0 light tan: stopped, but its companion bill is still moving; alaea-800 text 4.7:1 */
+    --step-now: 26 90% 37%; /* #b45309 the step a bill is waiting at */
 
     /* Sidebar variables */
     --sidebar-background: var(--paper);

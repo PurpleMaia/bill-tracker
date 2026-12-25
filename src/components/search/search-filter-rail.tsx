@@ -8,7 +8,6 @@ import { InfoHint } from '@/components/ui/info-hint';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/core/utils';
 import { SIMPLIFIED_COLUMNS } from '@/lib/bills/kanban-columns';
 import {
@@ -43,7 +42,7 @@ interface SearchFilterRailProps {
   filters: SearchFilters;
   onChange: (next: SearchFilters) => void;
   onClear: () => void;
-  /** Tracked/not-tracked is user-scoped — disabled with a hint when logged out. */
+  /** Tracked/not-tracked is user-scoped, so it is left out when logged out. */
   loggedIn: boolean;
 }
 
@@ -109,19 +108,8 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
-          Filters
-        </h2>
-        {activeFilterCount(filters) > 0 && (
-          <Button variant="ghost" size="sm" onClick={onClear} className="h-auto p-1 text-xs">
-            Clear all
-          </Button>
-        )}
-      </div>
-
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-[13px] font-bold">Session</legend>
+        <legend className="mb-2 text-sm font-bold">Session</legend>
         {YEARS.map((year) => (
           <div key={year} className="flex items-center gap-2">
             <Checkbox
@@ -132,7 +120,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
             <Label htmlFor={`year-${year}`} className="cursor-pointer text-sm font-normal">
               {year}
               {PAST_SESSION_YEARS.includes(year) && (
-                <span className="ml-1.5 text-xs text-muted-foreground">(past session)</span>
+                <span className="sr-only"> (past session)</span>
               )}
             </Label>
           </div>
@@ -140,7 +128,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-[13px] font-bold">Chamber</legend>
+        <legend className="mb-2 text-sm font-bold">Chamber</legend>
         {(['house', 'senate'] as Chamber[]).map((chamber) => (
           <div key={chamber} className="flex items-center gap-2">
             <Checkbox
@@ -148,15 +136,15 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
               checked={filters.chambers.includes(chamber)}
               onCheckedChange={() => toggleChamber(chamber)}
             />
-            <Label htmlFor={`chamber-${chamber}`} className="cursor-pointer text-sm font-normal capitalize">
-              {chamber}
+            <Label htmlFor={`chamber-${chamber}`} className="cursor-pointer text-sm font-normal">
+              {chamber === 'house' ? 'House' : 'Senate'}
             </Label>
           </div>
         ))}
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-[13px] font-bold">Status</legend>
+        <legend className="mb-2 text-sm font-bold">Status</legend>
         <RadioGroup
           value={filters.deadFilter}
           onValueChange={(value) => onChange({ ...filters, deadFilter: value as DeadFilter })}
@@ -164,7 +152,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
           {(['all', 'alive', 'dead'] as DeadFilter[]).map((value) => (
             <div key={value} className="flex items-center gap-2">
               <RadioGroupItem value={value} id={`dead-${value}`} />
-              <Label htmlFor={`dead-${value}`} className="cursor-pointer text-sm font-normal capitalize">
+              <Label htmlFor={`dead-${value}`} className="cursor-pointer text-sm font-normal">
                 {value === 'all' ? 'All bills' : value === 'dead' ? 'Failed' : 'Active'}
               </Label>
             </div>
@@ -174,41 +162,30 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
 
       {/* Checking both narrows to bills that are both. */}
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-[13px] font-bold">Bill type</legend>
+        <legend className="mb-2 text-sm font-bold">Bill type</legend>
         <BillTypeCheckbox
           id="type-companion"
-          label="Has a companion bill"
+          label="Has a companion"
           hint="Same proposal in the other chamber"
           checked={filters.companionOnly}
           onChange={(companionOnly) => onChange({ ...filters, companionOnly })}
         />
         <BillTypeCheckbox
           id="type-fiscal"
-          label="Fiscal bill"
+          label="Fiscal"
           hint="Goes to a money committee (FIN or WAM)"
           checked={filters.fiscalOnly}
           onChange={(fiscalOnly) => onChange({ ...filters, fiscalOnly })}
         />
       </fieldset>
 
-      <fieldset className="space-y-2">
-        <legend className="mb-2 text-[13px] font-bold">Tracking</legend>
-        {/* User-scoped: a logged-out visitor has no tracked set, so the control
-            is disabled and a hover tooltip says why rather than silently doing
-            nothing. Kept visible (not hidden) so the capability is discoverable. */}
-        {loggedIn ? (
-          <TrackingRadioGroup filters={filters} onChange={onChange} disabled={false} />
-        ) : (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="cursor-not-allowed">
-                <TrackingRadioGroup filters={filters} onChange={onChange} disabled />
-              </div>
-            </TooltipTrigger>
-            <TooltipContent>Sign in to filter by tracked bills</TooltipContent>
-          </Tooltip>
-        )}
-      </fieldset>
+      {/* User-scoped, so a signed-out visitor, who tracks nothing, is not offered it. */}
+      {loggedIn && (
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-sm font-bold">Tracking</legend>
+          <TrackingRadioGroup filters={filters} onChange={onChange} />
+        </fieldset>
+      )}
 
       <fieldset className="space-y-2">
         <LegendWithReset
@@ -227,7 +204,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
             <Button
               variant="outline"
               role="combobox"
-              className="h-9 w-full justify-between px-3 text-xs font-normal"
+              className="h-10 w-full justify-between px-3 text-sm font-normal"
             >
               <span className="truncate">
                 {filters.stages.length === 0
@@ -293,6 +270,13 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
           error={committees.isError}
         />
       </fieldset>
+
+      {/* Last, so it never pushes the groups down as it appears. */}
+      {activeFilterCount(filters) > 0 && (
+        <Button variant="link" onClick={onClear} className="h-auto p-0">
+          Clear filters
+        </Button>
+      )}
     </div>
   );
 }
@@ -344,14 +328,14 @@ function LegendWithReset({
   return (
     <div className="mb-2 flex items-center justify-between">
       <div className="flex items-center gap-2">
-        <legend className="text-[13px] font-bold">{label}</legend>
+        <legend className="text-sm font-bold">{label}</legend>
         {hint && <InfoHint label={label} hint={hint} />}
       </div>
       {showReset && (
         <button
           type="button"
           onClick={onReset}
-          className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          className="text-sm font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2"
         >
           Reset
         </button>
@@ -396,7 +380,7 @@ function StageRow({
             checked={selectedStages.includes(stageId)}
             onCheckedChange={() => onToggleStage(stageId)}
           />
-          <span className="text-xs capitalize leading-tight">{stageLabel(stageId)}</span>
+          <span className="text-sm capitalize leading-tight">{stageLabel(stageId)}</span>
         </label>
         {expandable && (
           <button
@@ -422,7 +406,7 @@ function StageRow({
                   exists both pre- and post-crossover). Only shown when a stage
                   has more than one phase group to separate. */}
               {groups.length > 1 && (
-                <p className="px-2 pt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <p className="px-2 pt-1 text-[13px] font-semibold text-muted-foreground">
                   {group.heading}
                 </p>
               )}
@@ -438,7 +422,7 @@ function StageRow({
                     checked={selectedStages.includes(child.id)}
                     onCheckedChange={() => onToggleStage(child.id)}
                   />
-                  <span className="text-xs leading-tight">{child.label}</span>
+                  <span className="text-sm leading-tight">{child.label}</span>
                 </label>
               ))}
             </div>
@@ -449,27 +433,21 @@ function StageRow({
   );
 }
 
-/** The tracked/not-tracked radio group, shared by the enabled and disabled
-    (tooltip-wrapped) branches so the markup can't drift between them. */
 function TrackingRadioGroup({
   filters,
   onChange,
-  disabled,
 }: {
   filters: SearchFilters;
   onChange: (next: SearchFilters) => void;
-  disabled: boolean;
 }) {
   return (
     <RadioGroup
-      value={disabled ? 'all' : filters.trackedFilter}
+      value={filters.trackedFilter}
       onValueChange={(value) => onChange({ ...filters, trackedFilter: value as TrackedFilter })}
-      disabled={disabled}
-      className={disabled ? 'pointer-events-none opacity-50' : undefined}
     >
       {TRACKED_OPTIONS.map(({ value, label }) => (
         <div key={value} className="flex items-center gap-2">
-          <RadioGroupItem value={value} id={`tracked-${value}`} disabled={disabled} />
+          <RadioGroupItem value={value} id={`tracked-${value}`} />
           <Label htmlFor={`tracked-${value}`} className="cursor-pointer text-sm font-normal">
             {label}
           </Label>
