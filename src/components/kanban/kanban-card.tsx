@@ -20,7 +20,7 @@ function ChipTooltip({ content, children }: { content: React.ReactNode; children
     </TooltipProvider>
   );
 }
-import { X, UserPlus, Loader2, Plus } from 'lucide-react';
+import { X, UserPlus, Loader2, Mail, PenLine, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useContacts } from '@/hooks/use-contacts';
 import { CONTACT_STAGE_ACTIONS, coversCurrentStage, getContactStage } from '@/lib/legislators/contact-stage';
@@ -44,6 +44,7 @@ import { DeadBillInfoPopover } from './dead-bill-info-popover';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { CardTool } from './card-tool';
 import { AssignBillDialog } from './assign-bill-dialog';
 import { RemoveFromBoardDialog } from './remove-from-board-dialog';
 import { useFirstFailedPulse } from '@/hooks/use-first-failed-pulse';
@@ -90,9 +91,6 @@ function WhyButton({ tone, ...props }: { tone: 'failed' | 'vetoed' } & Omit<Reac
     </DeadBillInfoPopover>
   );
 }
-
-/** The small tools at the top right of a card. */
-const CARD_TOOL = 'h-7 w-7 cursor-pointer p-0 text-ink/75 hover:bg-paper-sunk hover:text-primary';
 
 /** The card's one action: what to do on the left, the time left on the right. */
 const CARD_CTA = 'h-9 w-full min-w-0 justify-between gap-2 px-3 text-sm max-md:h-11';
@@ -485,45 +483,38 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                         <AssignBillDialog
                           bill={bill}
                           trigger={
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className={CARD_TOOL}
+                            <CardTool
+                              tip="Assign to a user"
                               onClick={(e) => e.stopPropagation()}
-                              title="Assign to user"
                               aria-label={`Assign ${bill.bill_number} to a user`}
                             >
-                              <UserPlus className="h-4 w-4" />
-                            </Button>
+                              <UserPlus />
+                            </CardTool>
                           }
                         />
                       )}
                       {canUntrack && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className={cn(CARD_TOOL, 'hover:text-destructive')}
+                        <CardTool
+                          tip="Untrack bill"
+                          className="hover:text-destructive"
                           onClick={(e) => { e.stopPropagation(); onUnadopt?.(bill.id); }}
-                          title="Untrack bill"
                           aria-label={`Untrack ${bill.bill_number}`}
                         >
-                          <X className="h-4 w-4" />
-                        </Button>
+                          <X />
+                        </CardTool>
                       )}
                       {canRemoveFromBoard && (
                         <RemoveFromBoardDialog
                           bill={bill}
                           trigger={
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className={cn(CARD_TOOL, 'hover:text-destructive')}
+                            <CardTool
+                              tip="Remove from board"
+                              className="hover:text-destructive"
                               onClick={(e) => e.stopPropagation()}
-                              title="Remove from board"
                               aria-label={`Remove ${bill.bill_number} from the board`}
                             >
-                              <X className="h-4 w-4" />
-                            </Button>
+                              <X />
+                            </CardTool>
                           }
                         />
                       )}
@@ -711,7 +702,10 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       onClick={(e) => goTo(e, 'testimony')}
                       aria-label={`${testimonyState === 'draft' ? 'Finish testimony draft' : 'Write testimony'} for ${bill.bill_number}`}
                     >
-                      <span className="truncate">{testimonyState === 'draft' ? 'Finish your draft' : 'Write testimony'}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <PenLine aria-hidden="true" />
+                        <span className="truncate">{testimonyState === 'draft' ? 'Finish your draft' : 'Write testimony'}</span>
+                      </span>
                       {navigatingTo === 'testimony'
                         ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                         : countdownLabel && <span className="shrink-0 font-medium tabular-nums">{countdownLabel}</span>}
@@ -728,7 +722,10 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     title={showDeadlineCountdown && nextDeadline && deadlineDaysAway !== null ? formatDeadlineStanding(nextDeadline, deadlineDaysAway, true) : undefined}
                     aria-label={`${CONTACT_STAGE_ACTIONS[contactStage]} for ${bill.bill_number}`}
                   >
-                    <span className="truncate">{CONTACT_STAGE_ACTIONS[contactStage]}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Mail aria-hidden="true" />
+                      <span className="truncate">{CONTACT_STAGE_ACTIONS[contactStage]}</span>
+                    </span>
                     {navigatingTo === 'contact'
                       ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                       : showDeadlineCountdown && nextDeadline && deadlineDaysAway !== null && (

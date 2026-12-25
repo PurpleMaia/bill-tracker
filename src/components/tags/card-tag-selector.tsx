@@ -2,15 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { Plus } from 'lucide-react';
+import { Plus, Tags } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
-import { getTagsAction, getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
+import { CardTool } from '@/components/kanban/card-tool';
+import { getTagsAction, updateBillTagsAction } from '@/app/actions/tags';
 import type { Tag } from '@/types/legislation';
 import { canApplyTags } from '@/lib/auth/permissions';
 import { toast } from '@/hooks/use-toast';
@@ -129,14 +129,15 @@ export function AddTagButton({ billId, billTags = [], onTagsChange, readOnly = f
   return (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button
-            variant="ghost"
-            className="h-7 gap-1 rounded-sm px-1.5 text-[13px] font-semibold text-ink/75 hover:bg-paper-sunk hover:text-primary [&_svg]:size-3.5"
+          <CardTool
+            tip={displayTags.length === 0 ? 'Add tags' : 'Edit tags'}
+            aria-label={displayTags.length === 0 ? 'Add tags' : 'Edit tags'}
+            className="w-auto gap-0.5 px-1.5"
             onClick={(e) => e.stopPropagation()}
           >
-            <Plus />
-            {displayTags.length === 0 ? 'Add tag' : 'Edit tags'}
-          </Button>
+            <Plus className="!size-3" />
+            <Tags />
+          </CardTool>
         </PopoverTrigger>
         <PopoverContent className="w-64 p-3" onClick={(e) => e.stopPropagation()}>
           <div className="space-y-2">

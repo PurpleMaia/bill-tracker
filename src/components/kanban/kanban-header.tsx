@@ -18,7 +18,7 @@ import { TagFilterList } from '../tags/tag-filter-list';
 import { TagsDialog } from '../tags/tags-dialog';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
-import { Search, UserPlus } from 'lucide-react';
+import { Search, Tags, UserPlus } from 'lucide-react';
 import { getTagsAction } from '@/app/actions/tags';
 import type { Tag } from '@/types/legislation';
 
@@ -288,6 +288,7 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
                 variant="outline"
                 className="shrink-0"
               >
+                <Tags aria-hidden="true" />
                 Manage tags
               </Button>
             )}

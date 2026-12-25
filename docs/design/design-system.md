@@ -71,7 +71,7 @@ the air (dragged card, menus, dialogs).
 | Tabs: text on a hairline with a 3px ulu underline | `src/components/ui/tabs.tsx` |
 | Inputs: white with a 2px bottom border | `src/components/ui/input.tsx`, `textarea.tsx` |
 | Board column: phase tint, phase in plain words, bold Franklin step name, count in a white circle. Its "?" only explains the stage, never repeats the name | `src/components/kanban/kanban-column.tsx`; phases from `getLegislativePhase`, `PHASE_LABELS`, `COLUMN_STEP_NAMES` in `src/lib/bills/kanban-columns.ts` |
-| Bill card: bill number, bold Franklin headline, one line of news (`lib/bills/card-facts.ts`), team activity as coloured words, one Salmon button. A stopped card is tinted whole (`lehua-50`, or `ochre-50` when its companion is moving) with "Why?" or "Info" at the lower right | `src/components/kanban/kanban-card.tsx` |
+| Bill card: bill number, bold Franklin headline, one line of news (`lib/bills/card-facts.ts`), team activity as coloured words, one Salmon button with an icon (pen to write, envelope to contact). Its small tools (tags, assign, remove) are icon only and named on hover (`card-tool.tsx`). A stopped card is tinted whole (`lehua-50`, or `ochre-50` when its companion is moving) with "Why?" or "Info" at the lower right | `src/components/kanban/kanban-card.tsx` |
 | `.docket`, `.eyebrow` utility classes | `src/app/globals.css` |
 
 Board phase tints: first chamber `ulu-100`, crossover `sand`, conference
