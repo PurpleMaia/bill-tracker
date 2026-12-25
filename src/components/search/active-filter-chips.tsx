@@ -83,6 +83,23 @@ export function ActiveFilterChips({ filters, onChange, onClear }: ActiveFilterCh
     });
   }
 
+  if (filters.companionOnly) {
+    chips.push({
+      key: 'companion',
+      label: 'Has a companion',
+      keepCase: true,
+      onRemove: () => onChange({ ...filters, companionOnly: false }),
+    });
+  }
+
+  if (filters.fiscalOnly) {
+    chips.push({
+      key: 'fiscal',
+      label: 'fiscal',
+      onRemove: () => onChange({ ...filters, fiscalOnly: false }),
+    });
+  }
+
   for (const stage of filters.stages) {
     chips.push({
       key: `stage-${stage}`,

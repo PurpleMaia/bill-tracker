@@ -27,7 +27,7 @@ import { CONTACT_STAGE_ACTIONS, coversCurrentStage, getContactStage } from '@/li
 import { contactedByNames, teamTestimonyChip } from '@/lib/bills/team-activity';
 import { billActionHref, stripBillParam, withBillParam } from '@/lib/bills/bill-dialog-url';
 import { hasLiveCompanion } from '@/lib/bills/companions';
-import { CompanionChip } from './companion-chip';
+import { CompanionBadge, CompanionChip } from './companion-chip';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { isPastSessionYear } from '@/lib/bills/session-years';
 import { Button } from '@/components/ui/button';
@@ -674,6 +674,16 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       </div>
                     )}
                   </div>
+
+                  {/* Outside the dimmed group, so it stays readable on a failed card.
+                      A movingOn card names its companion in the yellow chip instead. */}
+                  {!movingOn && (
+                    <CompanionBadge
+                      bill={bill}
+                      linkOutHref={companionHref && bill.companion ? companionHref(bill.companion.id) : undefined}
+                      onOpenCompanion={openCompanion}
+                    />
+                  )}
 
                   {/* Bottom-right: tiered deadline countdown for any bill with an
                       upcoming deadline — Failed takes over the corner when the

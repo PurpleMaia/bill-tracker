@@ -20,7 +20,7 @@ export interface AdditionalBillData {
   trackedCount?: Record<string, number>;
   updates?: StatusUpdate[]; // For getBillDetails - direct updates array
   orgBillStatuses?: Record<string, string>; // org-scoped bill statuses keyed by bill_id
-  companions?: Record<string, BillCompanion>; // live companion of a dead bill, keyed by the dead bill's id
+  companions?: Record<string, BillCompanion>; // each bill's companion, keyed by the bill's id
   versions?: BillVersion[]; // For getBillDetails - direct versions array
   reports?: CommitteeReport[]; // For getBillDetails - direct reports array
 }

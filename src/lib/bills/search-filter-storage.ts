@@ -74,6 +74,8 @@ export function loadSearchFilters(): SearchFilters | null {
       trackedFilter,
       introducerIds: idList(value.introducerIds, value.introducerId),
       committees: parseCommitteeList(value.committees),
+      companionOnly: value.companionOnly === true,
+      fiscalOnly: value.fiscalOnly === true,
       sort,
     };
   } catch {

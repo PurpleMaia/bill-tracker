@@ -180,6 +180,8 @@ export function BillSearchView() {
     filters.trackedFilter,
     filters.introducerIds,
     filters.committees,
+    filters.companionOnly,
+    filters.fiscalOnly,
     filters.sort,
   ]);
 
