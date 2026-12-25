@@ -85,26 +85,27 @@ export function DialogHeader({
       )}
       <header
         className={cn(
-          'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 pb-3 md:grid-cols-[minmax(0,1fr)_auto_40px] md:px-6 md:py-4',
+          'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 pb-3 md:gap-x-6 md:px-6 md:py-4',
           backTo ? 'pt-4' : 'pt-7',
           tone ? tone.bg : 'bg-paper',
         )}
       >
         {bill && tone ? (
           <>
-            <div className="min-w-0 md:col-span-2">
+            <div className="min-w-0">
               <p data-bill-tour="number" className="docket w-fit text-[15px] leading-5">{spacedNumber(bill.bill_number)}</p>
               <BillTitle key={bill.id} title={formatBillHeadline(bill) ?? bill.bill_title} />
             </div>
-            <DialogPrimitive.Close
-              aria-label="Close"
-              className="-mr-2.5 -mt-2 hidden h-10 w-10 items-center justify-center justify-self-end rounded-md hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex"
-            >
-              <X className="h-5 w-5" aria-hidden="true" />
-            </DialogPrimitive.Close>
-            {/* Beside the title on a phone; at the end of the badge row on a laptop. */}
-            <div className="flex items-start md:col-span-2 md:col-start-2 md:row-start-3 md:mt-2 md:justify-end">{helpButton}</div>
-            <p className="col-span-full text-[15px] leading-[23px] md:row-start-2">
+            <div className="flex items-start md:-mr-2.5 md:-mt-2 md:h-10 md:items-center md:gap-2">
+              {helpButton}
+              <DialogPrimitive.Close
+                aria-label="Close"
+                className="hidden h-10 w-10 items-center justify-center rounded-md hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </DialogPrimitive.Close>
+            </div>
+            <p className="col-span-full text-[15px] leading-[23px]">
               <b className={cn('font-bold', tone.text)}>{when.lead}</b>
               {when.rest}
             </p>
@@ -114,7 +115,7 @@ export function DialogHeader({
               committeeAssignment={committeeAssignment}
               companion={bill.companion}
               onOpenCompanion={onOpenCompanion}
-              className="col-span-full mt-2 md:col-span-1 md:col-start-1 md:row-start-3"
+              className="col-span-full mt-2"
             />
           </>
         ) : (

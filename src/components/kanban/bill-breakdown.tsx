@@ -285,7 +285,7 @@ export function BillBreakdownButton({
     <>
       {/* Bold olive, so people new to bills find it. On a phone it is a round
           "?" with its own column, so a long bill number never moves it; on a
-          laptop it is as tall as the badges it shares a row with. */}
+          laptop it is as tall as the badges, beside the close button. */}
       <Button
         onClick={() => setTourOpen(true)}
         aria-label="How to read this"
