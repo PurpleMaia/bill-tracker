@@ -325,7 +325,7 @@ export function CommentsTab({
                 className="mt-6"
                 onSubmit={(e) => { e.preventDefault(); void post(); }}
               >
-                <label htmlFor="new-comment" className="font-display text-[17px] font-bold leading-[22px]">
+                <label htmlFor="new-comment" className="font-display text-base font-bold leading-[22px]">
                   Add a {noun}
                 </label>
                 <Textarea

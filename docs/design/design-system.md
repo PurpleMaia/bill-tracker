@@ -109,8 +109,8 @@ the other pages as they are redesigned:
 - Filters must fit a laptop screen: short fixed answers sit side by side, and lists
   that grow (sessions, stages, legislators, committees) are dropdowns.
 - Badges are for the session year, Fiscal and Companion only (`BillBadges`).
-- Section titles are 20px Franklin 800 (`SectionTitle` in
-  `src/components/bill-dialog/parts.tsx`); nothing is smaller than 13px.
+- Section titles in bill details are 18px Franklin 800, the size of the bill title
+  (`SectionTitle` in `src/components/bill-dialog/parts.tsx`); nothing is smaller than 13px.
 - Timelines (`Timeline`, same file) are white cards on `paper-sunk`, joined by a
   thin line of dots.
 - Motion only fades (`APPEAR` in `src/lib/core/motion.ts`), so nothing jumps.

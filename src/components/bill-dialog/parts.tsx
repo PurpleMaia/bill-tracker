@@ -11,7 +11,7 @@ export const PANEL = 'p-4 md:p-6';
 export function SectionTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn('mb-3 font-display text-xl font-extrabold leading-[26px] tracking-[-0.01em] focus:outline-none', className)}
+      className={cn('mb-3 font-display text-lg font-extrabold leading-6 tracking-[-0.01em] focus:outline-none', className)}
       {...props}
     />
   );

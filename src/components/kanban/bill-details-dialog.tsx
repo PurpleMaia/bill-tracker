@@ -267,7 +267,7 @@ export function BillDetailsDialog({
 
         {failed && !loaded ? (
           <div role="alert" className={cn('min-h-0 flex-1', PANEL, APPEAR)}>
-            <h3 className="font-display text-xl font-extrabold leading-[26px]">We could not load this bill</h3>
+            <h3 className="font-display text-lg font-extrabold leading-6">We could not load this bill</h3>
             <p className="mb-4 mt-1 text-[15px] leading-[23px]">Check your connection and try again.</p>
             <Button variant="outline" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
           </div>

@@ -27,7 +27,7 @@ import { Summary } from './summary';
 
 const TEXT = 'max-w-[68ch] text-[15px] leading-[25px]';
 const FACT = 'max-w-[62ch] text-[15px] leading-[23px]';
-const INNER_TITLE = 'font-display text-[17px] font-bold leading-[22px]';
+const INNER_TITLE = 'font-display text-base font-bold leading-[22px]';
 /** Unchanged sections shown in place; more than this are folded. */
 const UNCHANGED_SHOWN = 3;
 

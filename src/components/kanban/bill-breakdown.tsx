@@ -284,11 +284,12 @@ export function BillBreakdownButton({
   return (
     <>
       {/* Bold olive, so people new to bills find it. On a phone it is a round
-          "?" with its own column, so a long bill number never moves it. */}
+          "?" with its own column, so a long bill number never moves it; on a
+          laptop it is as tall as the badges it shares a row with. */}
       <Button
         onClick={() => setTourOpen(true)}
         aria-label="How to read this"
-        className="h-10 w-10 shrink-0 rounded-full bg-olive-dark p-0 text-paper-raised hover:bg-olive-deep md:w-auto md:rounded-md md:px-4 [&_svg]:size-6 md:[&_svg]:size-4"
+        className="h-10 w-10 shrink-0 rounded-full bg-olive-dark p-0 text-paper-raised hover:bg-olive-deep md:h-6 md:w-auto md:gap-1 md:rounded-sm md:px-2 md:text-[13px] md:leading-[22px] [&_svg]:size-6 md:[&_svg]:size-3.5"
       >
         <CircleHelp aria-hidden="true" />
         <span className="hidden md:inline">How to read this</span>

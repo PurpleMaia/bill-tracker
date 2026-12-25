@@ -163,7 +163,7 @@ function DocumentLink(props: { onClick: () => void; children: React.ReactNode })
   return (
     <button
       type="button"
-      className={cn(LINK, 'mb-2 mt-0.5 block text-left font-display text-[17px] font-bold leading-[22px]')}
+      className={cn(LINK, 'mb-2 mt-0.5 block text-left font-display text-base font-bold leading-[22px]')}
       {...props}
     />
   );
@@ -249,7 +249,7 @@ function WhatToDo({
                 {i + 1}
               </span>
               <div className="min-w-0">
-                <h4 className={cn('font-bold', i === 0 ? 'font-display text-[17px] leading-[22px]' : 'text-sm')}>{item.title}</h4>
+                <h4 className={cn('font-bold', i === 0 ? 'font-display text-base leading-[22px]' : 'text-sm')}>{item.title}</h4>
                 {item.detail && (
                   <p className={cn('text-sm', item.due ? 'font-semibold text-alaea-800' : i === 0 ? 'text-ink' : 'text-[13px] leading-[18px] text-ink-muted')}>
                     {item.detail}

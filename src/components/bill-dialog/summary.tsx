@@ -113,7 +113,7 @@ export function Summary({
             }}
             className="fixed inset-0 z-overlay m-auto h-fit w-[min(440px,calc(100vw-32px))] rounded-lg bg-paper-raised p-6 text-ink shadow-lift data-[state=open]:animate-appear data-[state=closed]:animate-vanish motion-reduce:!animate-none"
           >
-            <DialogPrimitive.Title className="font-display text-xl font-extrabold leading-[26px] tracking-[-0.01em]">
+            <DialogPrimitive.Title className="font-display text-lg font-extrabold leading-6 tracking-[-0.01em]">
               {copy.title}
             </DialogPrimitive.Title>
             <DialogPrimitive.Description className="mt-2 text-[15px] leading-[23px]">{copy.text}</DialogPrimitive.Description>

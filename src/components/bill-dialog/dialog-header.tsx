@@ -85,43 +85,40 @@ export function DialogHeader({
       )}
       <header
         className={cn(
-          'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 pb-3 md:gap-x-6 md:px-6 md:py-4',
+          'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 pb-3 md:grid-cols-[minmax(0,1fr)_auto_40px] md:px-6 md:py-4',
           backTo ? 'pt-4' : 'pt-7',
           tone ? tone.bg : 'bg-paper',
         )}
       >
         {bill && tone ? (
           <>
-            <div className="min-w-0">
+            <div className="min-w-0 md:col-span-2">
               <p data-bill-tour="number" className="docket w-fit text-[15px] leading-5">{spacedNumber(bill.bill_number)}</p>
               <BillTitle key={bill.id} title={formatBillHeadline(bill) ?? bill.bill_title} />
             </div>
-            <div className="flex items-start gap-3">
-              {helpButton}
-              <DialogPrimitive.Close
-                aria-label="Close"
-                className="hidden h-10 w-10 items-center justify-center rounded-md hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </DialogPrimitive.Close>
-            </div>
-            <div className="col-span-2">
-              <p className="max-w-[75ch] text-[15px] leading-[23px]">
-                <b className={cn('font-bold', tone.text)}>{when.lead}</b>
-                {when.rest}
-              </p>
-              <BillBadges
-                year={bill.year}
-                session
-                committeeAssignment={committeeAssignment}
-                companion={bill.companion}
-                onOpenCompanion={onOpenCompanion}
-                className="mt-2"
-              />
-            </div>
+            <DialogPrimitive.Close
+              aria-label="Close"
+              className="-mr-2.5 -mt-2 hidden h-10 w-10 items-center justify-center justify-self-end rounded-md hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </DialogPrimitive.Close>
+            {/* Beside the title on a phone; at the end of the badge row on a laptop. */}
+            <div className="flex items-start md:col-span-2 md:col-start-2 md:row-start-3 md:mt-2 md:justify-end">{helpButton}</div>
+            <p className="col-span-full text-[15px] leading-[23px] md:row-start-2">
+              <b className={cn('font-bold', tone.text)}>{when.lead}</b>
+              {when.rest}
+            </p>
+            <BillBadges
+              year={bill.year}
+              session
+              committeeAssignment={committeeAssignment}
+              companion={bill.companion}
+              onOpenCompanion={onOpenCompanion}
+              className="col-span-full mt-2 md:col-span-1 md:col-start-1 md:row-start-3"
+            />
           </>
         ) : (
-          <Bones className="col-span-2">
+          <Bones className="col-span-full">
             <Bone className="my-1 h-3 w-20" />
             <Bone className="mb-3 mt-2 h-5 w-56 max-w-full" />
             <Bone className="my-1.5 h-3 w-80 max-w-full" />
