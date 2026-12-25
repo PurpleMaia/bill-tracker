@@ -103,7 +103,8 @@ the other pages as they are redesigned:
   down, tap the handle or tap the page above to close.
 - A companion is named without its draft suffixes ("HB 1427", `plainNumber`); a
   bill's own card shows them smaller beside the number.
-- A title in bill details takes two lines at most, with "Show full title" under it.
+- A title in bill details is 18px, or 15px (16px on laptops) past 80 characters. It
+  takes two lines at most, with "Show full title" under it.
 - A new feature carries `NewTag` beside its name and on its button.
 - Filters must fit a laptop screen: short fixed answers sit side by side, and lists
   that grow (sessions, stages, legislators, committees) are dropdowns.

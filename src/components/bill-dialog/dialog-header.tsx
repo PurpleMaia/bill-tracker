@@ -31,20 +31,20 @@ function BillTitle({ title }: { title: string }) {
   }, [full, title]);
 
   return (
-    <div className="mb-2 mt-0.5">
+    <div className="mb-1.5 mt-0.5">
       <DialogPrimitive.Title
         ref={ref}
         data-bill-tour="title"
         className={cn(
-          'w-fit max-w-[60ch] break-words font-display font-extrabold tracking-[-0.015em]',
-          title.length > LONG_TITLE ? 'text-xl leading-[26px]' : 'text-2xl leading-[30px]',
+          'w-fit break-words font-display font-extrabold tracking-[-0.01em]',
+          title.length > LONG_TITLE ? 'max-w-[90ch] text-[15px] leading-5 md:text-base md:leading-[22px]' : 'max-w-[60ch] text-lg leading-6',
           !full && 'line-clamp-2',
         )}
       >
         {title}
       </DialogPrimitive.Title>
       {cut && (
-        <button type="button" aria-expanded={full} onClick={() => setFull(!full)} className={cn(LINK, 'mt-1 text-sm')}>
+        <button type="button" aria-expanded={full} onClick={() => setFull(!full)} className={cn(LINK, 'mt-0.5 text-sm')}>
           {full ? 'Show less' : 'Show full title'}
         </button>
       )}
@@ -85,7 +85,7 @@ export function DialogHeader({
       )}
       <header
         className={cn(
-          'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 pb-4 md:gap-x-6 md:p-6',
+          'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 pb-3 md:gap-x-6 md:px-6 md:py-4',
           backTo ? 'pt-4' : 'pt-7',
           tone ? tone.bg : 'bg-paper',
         )}
@@ -116,7 +116,7 @@ export function DialogHeader({
                 committeeAssignment={committeeAssignment}
                 companion={bill.companion}
                 onOpenCompanion={onOpenCompanion}
-                className="mt-3"
+                className="mt-2"
               />
             </div>
           </>
