@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Pencil, X } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { Pencil, RefreshCw, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { LoginLink } from '@/components/auth/login-link';
 import { Bone, Bones } from '@/components/ui/bone';
@@ -18,20 +18,31 @@ import { RECOMMENDATION_TOPICS } from '@/lib/bills/recommendation-topics';
 import { plainNumber } from '@/lib/bills/companions';
 import { cn, formatBillHeadline } from '@/lib/core/utils';
 import { APPEAR } from '@/lib/core/motion';
+import { columnHeight, fitColumn, fitRow, MAX_CARDS, nextPage, pageStart } from '@/lib/recommendations/fit-cards';
 import type { RecommendedBill } from '@/types/legislation';
 
-/** Cards in the wide column before "See more". */
-const PER_PAGE = 4;
-
 const PANEL = 'rounded-xl border bg-paper-raised p-4';
-const CARD = 'relative overflow-hidden rounded-xl border bg-paper-raised';
-const CARD_AT = 'flex items-baseline gap-2 px-3 py-2';
-const CARD_WHAT = 'flex h-[92px] flex-col justify-between px-3 py-2.5';
-// One sideways row, the next card showing at the edge; a column from 1240px.
-const LIST =
-  '-mx-4 grid snap-x snap-proximity auto-cols-[272px] grid-flow-col gap-3 overflow-x-auto scroll-px-4 px-4 min-[1240px]:mx-0 min-[1240px]:px-0 min-[1240px]:grid-flow-row min-[1240px]:grid-cols-1 min-[1240px]:overflow-visible';
+const CARD = 'relative flex h-full flex-col overflow-hidden rounded-xl border bg-paper-raised';
+const CARD_AT = 'flex shrink-0 items-baseline gap-2 px-3 py-1';
+const CARD_WHAT = 'flex min-h-0 flex-1 flex-col justify-between px-3 py-1.5';
+// Phones swipe one sideways row of every bill, the next card showing at the
+// edge. Wider screens never scroll: a row, or from 1240px a column, of as many
+// cards as fit (`--n`), and Refresh shows the next ones.
+const LIST = cn(
+  '-mx-4 grid h-full snap-x snap-proximity auto-cols-[272px] auto-rows-[112px] grid-flow-col gap-3 overflow-x-auto scroll-px-4 px-4',
+  'md:mx-0 md:grid-flow-row md:auto-cols-auto md:grid-cols-[repeat(var(--n),minmax(0,1fr))] md:overflow-visible md:px-0',
+  'min-[1240px]:auto-rows-auto min-[1240px]:grid-cols-1 min-[1240px]:grid-rows-[repeat(var(--n),minmax(0,1fr))] min-[1240px]:gap-2',
+);
 
-function RecommendationCard({ bill, topic, onOpenBill }: { bill: RecommendedBill; topic: string | null; onOpenBill: (bill: RecommendedBill) => void }) {
+interface CardProps {
+  bill: RecommendedBill;
+  topic: string | null;
+  /** On a low screen the card is its title alone, without the topic. */
+  short: boolean;
+  onOpenBill: (bill: RecommendedBill) => void;
+}
+
+function RecommendationCard({ bill, topic, short, onOpenBill }: CardProps) {
   // The topic being looked at is the one worth naming.
   const matched = topic ? [topic, ...bill.matched.filter((m) => m !== topic)] : bill.matched;
   const where = { bill_number: bill.bill_number, status: bill.bill_status, dead: bill.dead, companion: bill.companion };
@@ -64,7 +75,7 @@ function RecommendationCard({ bill, topic, onOpenBill }: { bill: RecommendedBill
             <TrackButton billId={bill.id} billNumber={bill.bill_number} initialTracked={bill.is_tracked} />
           </div>
         </div>
-        {matched.length > 0 && (
+        {!short && matched.length > 0 && (
           <p className="flex items-center gap-2 text-[13px] font-semibold">
             <span className="sr-only">Topic: </span>
             <TopicName label={matched[0]} />
@@ -80,10 +91,10 @@ function RecommendationCard({ bill, topic, onOpenBill }: { bill: RecommendedBill
   );
 }
 
-function RecommendationSkeleton() {
+function RecommendationSkeleton({ short }: { short: boolean }) {
   return (
     <div className={CARD}>
-      <Bones>
+      <Bones className="flex h-full flex-col">
         <div className={cn(CARD_AT, 'bg-paper')}>
           <Bone className="my-1 h-3 w-[170px]" />
         </div>
@@ -92,10 +103,76 @@ function RecommendationSkeleton() {
             <Bone className="mt-1 h-3 w-2/5" />
             <Bone className="h-8 w-[88px] rounded-md" />
           </div>
-          <Bone className="h-6 w-1/2 rounded-full" />
+          {!short && <Bone className="h-6 w-1/2 rounded-full" />}
         </div>
       </Bones>
     </div>
+  );
+}
+
+/**
+ * The cards, as many as fit, and Refresh for the rest. The column is as tall as
+ * four cards and gives way when the screen is lower, so its height never
+ * depends on what is in it and measuring settles at once.
+ */
+function CardPages({ bills, loading, topic, onOpenBill }: { bills: RecommendedBill[]; loading: boolean; topic: string | null; onOpenBill: (bill: RecommendedBill) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const total = loading ? MAX_CARDS : bills.length;
+  const [{ count, short }, setFit] = useState({ count: Math.min(MAX_CARDS, total), short: false });
+  const [offset, setOffset] = useState(0);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => {
+      const next = window.matchMedia('(min-width: 1240px)').matches
+        ? fitColumn(el.clientHeight, total)
+        : { count: window.matchMedia('(min-width: 768px)').matches ? fitRow(el.clientWidth) : total, short: false };
+      setFit((fit) => (fit.count === next.count && fit.short === next.short ? fit : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [total]);
+
+  const start = pageStart(offset, count, total);
+  const shown = bills.slice(start, start + count);
+  return (
+    <>
+      <div
+        ref={box}
+        className="min-h-0 min-[1240px]:h-[var(--column)]"
+        style={{ '--column': `${columnHeight(total)}px`, '--n': count } as CSSProperties}
+      >
+        {loading ? (
+          <div className={LIST}>
+            {Array.from({ length: count }, (_, i) => (
+              <RecommendationSkeleton key={i} short={short} />
+            ))}
+          </div>
+        ) : (
+          <ul key={start} className={cn(LIST, APPEAR)}>
+            {shown.map((bill) => (
+              <li key={bill.id} className="min-w-0 snap-start">
+                <RecommendationCard bill={bill} topic={topic} short={short} onOpenBill={onOpenBill} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      {!loading && total > count && (
+        <div className="mt-2 hidden shrink-0 items-center justify-between gap-3 md:flex">
+          <p className="text-sm text-ink-muted" aria-live="polite">
+            {start + 1}&ndash;{start + shown.length} of {total}
+          </p>
+          <Button variant="outline" size="sm" onClick={() => setOffset(nextPage(offset, count, total))}>
+            <RefreshCw aria-hidden="true" />
+            Refresh
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -146,14 +223,13 @@ interface RecommendedBillsProps {
 
 /**
  * Bills matched to the viewer's topics, in a white panel: beside the results on
- * wide screens, where it stays in view as the page scrolls, and a sideways row
- * above them on narrow ones. With no bills to show
+ * wide screens, where it stays in view as the page scrolls, and a row above
+ * them on narrow ones. With no bills to show
  * it is one slim row asking for topics, so it never holds an empty column.
  */
 export function RecommendedBills({ recs, onOpenBill, onHide, className }: RecommendedBillsProps) {
   const { signedIn, names, items, loading, isError, refetch, hasBills } = recs;
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [seeAll, setSeeAll] = useState(false);
   const [allTopics, setAllTopics] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   // A picked topic can be removed in the picker; the panel then shows everything.
@@ -202,8 +278,8 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
   }
 
   return (
-    <section aria-labelledby="recs-title" aria-busy={loading || undefined} className={cn(PANEL, 'flex flex-col overflow-hidden', className)}>
-      <div className="flex items-center justify-between gap-3">
+    <section aria-labelledby="recs-title" aria-busy={loading || undefined} className={cn(PANEL, 'flex flex-col overflow-hidden min-[1240px]:p-3', className)}>
+      <div className="flex shrink-0 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <h2 id="recs-title" className="font-display text-[17px] font-bold leading-[22px]">Recommended</h2>
           <NewTag />
@@ -216,17 +292,14 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
         </div>
       </div>
       {/* Pressing a topic narrows the panel to it; pressing it again shows everything. */}
-      <div role="group" aria-label="Your topics" className={cn('-m-1 mb-3 mt-1 flex shrink-0 gap-1.5 p-1', allTopics && 'always-scrollbar flex-wrap min-[1240px]:max-h-[146px] min-[1240px]:overflow-y-auto')}>
+      <div role="group" aria-label="Your topics" className={cn('-m-1 mb-2 mt-0 flex shrink-0 gap-1.5 p-1', allTopics && 'always-scrollbar flex-wrap min-[1240px]:max-h-[146px] min-[1240px]:overflow-y-auto')}>
         {listed.map((name) => (
           <button
             key={name}
             type="button"
             aria-pressed={topic === name}
             className={TOPIC_CHIP}
-            onClick={() => {
-              setPicked(topic === name ? null : name);
-              setSeeAll(false);
-            }}
+            onClick={() => setPicked(topic === name ? null : name)}
           >
             <TopicName label={name} />
           </button>
@@ -243,35 +316,10 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
           </button>
         )}
       </div>
-      {/* In the column only this part scrolls: the topics and See more stay put. */}
-      <div className="always-scrollbar min-h-0 min-[1240px]:-mr-3 min-[1240px]:overflow-y-auto min-[1240px]:pr-3">
-      {loading ? (
-        <div className={LIST}>
-          {Array.from({ length: PER_PAGE }, (_, i) => (
-            <RecommendationSkeleton key={i} />
-          ))}
-        </div>
-      ) : matching.length === 0 ? (
+      {!loading && matching.length === 0 ? (
         <p className="text-sm text-ink-muted">No bills for this topic right now.</p>
       ) : (
-        <ul key={topic} className={cn(LIST, APPEAR)}>
-          {matching.map((bill, i) => (
-            <li key={bill.id} className={cn('snap-start', !seeAll && i >= PER_PAGE && 'min-[1240px]:hidden')}>
-              <RecommendationCard bill={bill} topic={topic} onOpenBill={onOpenBill} />
-            </li>
-          ))}
-        </ul>
-      )}
-      </div>
-      {!loading && matching.length > PER_PAGE && (
-        <Button
-          variant="outline"
-          className="mt-4 hidden w-full shrink-0 min-[1240px]:inline-flex"
-          aria-expanded={seeAll}
-          onClick={() => setSeeAll(!seeAll)}
-        >
-          {seeAll ? 'See fewer' : `See ${matching.length - PER_PAGE} more`}
-        </Button>
+        <CardPages key={topic} bills={matching} loading={loading} topic={topic} onOpenBill={onOpenBill} />
       )}
       {picker}
     </section>

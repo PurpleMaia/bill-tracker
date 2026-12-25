@@ -246,7 +246,7 @@ export function BillSearchView() {
           recs={recs}
           onOpenBill={handleRecommendationOpen}
           onHide={() => crossFade(() => setRecsHidden(true))}
-          className={cn('mt-4 min-w-0 self-start [grid-area:recs]', recsColumn && 'min-[1240px]:sticky min-[1240px]:top-8 min-[1240px]:mt-0 min-[1240px]:max-h-[calc(100dvh-136px)]')}
+          className={cn('mt-4 min-w-0 self-start [grid-area:recs]', recsColumn && 'min-[1240px]:sticky min-[1240px]:top-8 min-[1240px]:mt-0 min-[1240px]:max-h-[calc(100dvh-120px)]')}
         />
       )}
 
