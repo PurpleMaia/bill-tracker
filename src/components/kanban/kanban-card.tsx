@@ -20,7 +20,7 @@ function ChipTooltip({ content, children }: { content: React.ReactNode; children
     </TooltipProvider>
   );
 }
-import { X, UserPlus, Loader2, Mail, PenLine, Plus } from 'lucide-react';
+import { X, UserPlus, Info, Loader2, Mail, PenLine, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useContacts } from '@/hooks/use-contacts';
 import { CONTACT_STAGE_ACTIONS, coversCurrentStage, getContactStage } from '@/lib/legislators/contact-stage';
@@ -62,13 +62,12 @@ import {
 } from '@/components/ui/alert-dialog';
 import { cardVisibility } from '@/lib/bills/board-display';
 
-/** The button at a stopped card's lower right that explains what happened. */
+/** The button at a failed card's lower right that explains what happened. */
 const EXPLAIN =
   'ml-auto h-7 shrink-0 self-end border px-2.5 text-[13px] font-semibold max-md:h-9 max-md:px-3';
 const EXPLAIN_TONE = {
   failed: 'border-lehua/50 text-lehua hover:bg-lehua-100 hover:text-lehua',
   vetoed: 'border-veto/50 text-veto hover:bg-veto-100 hover:text-veto',
-  moving: 'border-ochre/60 text-alaea-800 hover:bg-ochre-100 hover:text-alaea-800',
 };
 
 /**
@@ -543,7 +542,8 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 </p>
 
                 {/* The news in a few words: the hearing if one is set, or else the last
-                    thing that happened. The full date and official text are in the tooltip. */}
+                    thing that happened. In its own panel, so it doesn't run on from the
+                    description. The full date and official text are in the tooltip. */}
                 {bill.latest_update && update && (
                   <ChipTooltip
                     content={
@@ -555,10 +555,12 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       </>
                     }
                   >
-                    <p className="mt-2 line-clamp-2 text-[13px] leading-[18px] text-muted-foreground">
-                      <span className="font-semibold text-foreground">{update.lead}</span>
-                      {update.rest && <> {update.rest}</>}
-                    </p>
+                    <div className={cn('mt-2.5 rounded-md px-2.5 py-2 text-[13px] leading-[18px]', tone === 'failed' || tone === 'moving' ? 'bg-paper-raised/80' : 'bg-paper-sunk')}>
+                      <p className="line-clamp-2">
+                        <span className="font-bold">{update.lead}</span>
+                        {update.rest && <> {update.rest}</>}
+                      </p>
+                    </div>
                   </ChipTooltip>
                 )}
 
@@ -643,15 +645,14 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       onShowWhy={() => onCardClick(bill)}
                       onTrack={onTrackCompanion && !companionOnBoard ? () => onTrackCompanion(bill) : undefined}
                     >
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        className={cn(EXPLAIN, EXPLAIN_TONE.moving)}
+                      <CardTool
+                        tip="About its companion bill"
+                        className="-mb-1 -mr-1 ml-auto h-8 w-8 shrink-0 self-end rounded-full text-alaea-800 hover:bg-ochre-100 hover:text-alaea-800 max-md:h-10 max-md:w-10 [&_svg]:size-5"
                         onClick={(e) => e.stopPropagation()}
                         aria-label={`${statusPhrase}. More info.`}
                       >
-                        Info
-                      </Button>
+                        <Info />
+                      </CardTool>
                     </CompanionInfoPopover>
                   )}
                   {showAsFailed && (

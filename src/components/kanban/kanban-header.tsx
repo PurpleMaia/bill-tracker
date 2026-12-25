@@ -203,7 +203,7 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
       searchSlot={mobile ? renderSearchInput(mobileSearchRef, false) : undefined}
       scopeSlot={mobile && !isActiveBoards && activeTenant ? (
         <div className="space-y-1.5">
-          <h4 className="text-xs font-medium text-muted-foreground">VIEWING</h4>
+          <h4 className="text-sm font-bold">Tracked by</h4>
           <ViewScopeToggle className="w-full [&>button]:min-w-0 [&>button]:flex-1 [&>button]:justify-center" />
         </div>
       ) : undefined}
@@ -266,7 +266,10 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
               </div>
             </div>
           ) : (
-            <ViewScopeToggle className="shrink-0" />
+            <div className="flex shrink-0 items-center gap-2.5">
+              <span className="text-sm font-bold" aria-hidden="true">Tracked by</span>
+              <ViewScopeToggle />
+            </div>
           ))}
 
         {/* Find group: search + filters narrow the same result set */}

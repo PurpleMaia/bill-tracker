@@ -79,7 +79,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
       const copyIds = (bill.tags ?? []).map((t) => t.id);
       if (tenantId && copyIds.length > 0 && canApplyTags(activeTenant?.orgRole)) {
         // Merge, not replace: a teammate may already have tagged the companion
-        // (it can be on the org board but outside this user's "My bills" view).
+        // (it can be on the org board but outside this user's "Tracked by: Me" view).
         const existing = await getBillTagsAction({ billId: companion.id, tenantId });
         const tagIds = [...new Set([...existing.map((t) => t.id), ...copyIds])];
         await updateBillTagsAction({ billId: companion.id, tagIds, tenantId });

@@ -117,7 +117,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
           // laptop), 4 xl (laptop), 5 2xl (desktop). Phones show one centered
           // column 2.5rem narrower than the board, leaving a ~0.75rem stub of
           // each neighbour peeking in — the cue that the board scrolls sideways.
-          'flex h-full shrink-0 flex-col rounded-[18px]',
+          'flex h-full shrink-0 flex-col overflow-hidden rounded-[18px]',
           'w-[calc(100vw-3.5rem)] sm:w-[calc((100vw-1.5rem)/2)] md:w-[calc((100vw-3rem)/2)]',
           'lg:w-[calc((100vw-4rem)/3)] xl:w-[calc((100vw-5rem)/4)] 2xl:w-[calc((100vw-6rem)/5)]',
           getColumnPhaseBg(columnId),
@@ -167,9 +167,9 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
             which refuses to shrink below nowrap text (e.g. truncated status lines)
             and pushes cards past the column edge. Force it to block — this scroll
             area is vertical-only, so table shrink-wrap sizing isn't needed. */}
-        <ScrollArea className="flex-1 p-2 [&_[data-radix-scroll-area-viewport]>div]:!block">
+        <ScrollArea className="flex-1 px-2 pt-2 [&_[data-radix-scroll-area-viewport]>div]:!block">
           <div
-            className="flex flex-col gap-2"
+            className="flex flex-col gap-2 pb-3"
             ref={(el) => {
               // Get the viewport element (parent of this div) and store it in the shared map
               if (el && el.parentElement && columnScrollViewportRefs && columnIndex !== undefined) {
@@ -265,14 +265,15 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
             waiting at the end of it. Own board, signed in — tracking works
             without an org (it then lands in the user's own bills), and phones
             have no other in-board Track action. It links to the search page
-            pre-filtered to this stage. */}
+            pre-filtered to this stage. White with a top line, so a card
+            scrolling under it reads as going behind a bar, not as cut off. */}
         {user && boardMode === 'own' && (
-          <div className="shrink-0 px-2 pb-2">
+          <div className="relative shrink-0 border-t border-rule-strong/40 bg-paper-raised p-1 shadow-[0_-4px_10px_hsl(var(--ink)/0.07)]">
             <Link
               href={columnTrackSearchHref(columnId)}
               // Quiet text: there is one in every column, and the filled
               // buttons on the cards above are what need doing.
-              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-semibold text-primary transition-colors hover:bg-paper-raised/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-semibold text-primary transition-colors hover:bg-paper-sunk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-9"
             >
               <Plus className="h-4 w-4" />
               Track bills at this stage
