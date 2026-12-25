@@ -37,12 +37,40 @@ export const TONE_CLASS: Record<BillTone, { bg: string; text: string }> = {
   moving: { bg: 'bg-ochre-100', text: 'text-alaea-800' },
 };
 
-export function billTone({ status, dead, companion }: Omit<BillStatusInput, 'bill_number'>): BillTone {
+/**
+ * Fill for the steps a bill has been through. One colour per outcome: blue is
+ * moving, green is law, red failed, brown lives on in its companion.
+ */
+export const TRACK_FILL: Record<BillTone, string> = {
+  first: 'bg-ulu',
+  crossover: 'bg-ulu',
+  conference: 'bg-ulu',
+  governor: 'bg-ulu',
+  law: 'bg-kalo-600',
+  failed: 'bg-lehua',
+  moving: 'bg-ochre',
+};
+
+/** The step a moving bill is waiting at. Edged, so it holds on every tint. */
+export const STEP_NOW = 'bg-step-now ring-1 ring-inset ring-olive-dark';
+
+/** On the Governor's veto list, but not vetoed: the bill can still become law. */
+function mayBeVetoed(status: string | null | undefined, latestText: string | null | undefined): boolean {
+  if (status !== 'vetoList' || !latestText) return false;
+  const stage = getGovernorStage(status, [{ statustext: latestText }]);
+  return !!stage && stage !== 'vetoed';
+}
+
+export function billTone(
+  { status, dead, companion }: Omit<BillStatusInput, 'bill_number'>,
+  latestText?: string | null,
+): BillTone {
   const phase = getLegislativePhase(status);
   // Some rows are flagged dead after they became law; law wins.
   if (phase === 'enacted') return 'law';
   if (hasLiveCompanion({ dead, companion })) return 'moving';
-  if (dead || phase === 'vetoed') return 'failed';
+  if (dead) return 'failed';
+  if (phase === 'vetoed') return mayBeVetoed(status, latestText) ? 'governor' : 'failed';
   return phase;
 }
 
@@ -107,10 +135,7 @@ export function billStatusPhrase(
     const day = hawaiiDate(hearing, { weekday: 'short', month: 'short', day: 'numeric' });
     return `${hearing > now ? 'Hearing' : 'Heard'} ${day}`;
   }
-  if (status === 'vetoList' && latestText) {
-    const stage = getGovernorStage(status, [{ statustext: latestText }]);
-    if (stage && stage !== 'vetoed') return 'May be vetoed';
-  }
+  if (mayBeVetoed(status, latestText)) return 'May be vetoed';
   if (status && /deferred/i.test(status)) return 'Deferred';
   return (status && PLAIN_PHRASE[status]) || 'No status yet';
 }

@@ -89,7 +89,7 @@ export function CommitteeCombobox({
           aria-expanded={open}
           aria-label={label}
           disabled={loading || error}
-          className="group h-9 w-full justify-between px-3 text-xs font-normal"
+          className="group h-10 w-full justify-between px-3 text-sm font-normal md:h-8"
         >
           <span
             className={cn(

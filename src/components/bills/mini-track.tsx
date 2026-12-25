@@ -1,24 +1,22 @@
-import { deriveStageTrack, type StageStepState } from '@/lib/bills/stage-track';
+import { STEP_NOW, TRACK_FILL, type BillTone } from '@/lib/bills/bill-status-line';
+import { deriveStageTrack } from '@/lib/bills/stage-track';
 import { cn } from '@/lib/core/utils';
-
-const FILL: Record<StageStepState, string> = {
-  done: 'bg-ulu',
-  current: 'bg-step-now',
-  failed: 'bg-lehua',
-  upcoming: 'bg-paper-raised',
-};
 
 /**
  * StageTrack without its labels, for a card's tinted block. Decorative: the
  * status phrase above it says the same thing in words.
  */
-export function MiniTrack({ status, dead, className }: { status: string | null | undefined; dead: boolean; className?: string }) {
+export function MiniTrack({ status, dead, tone, className }: { status: string | null | undefined; dead: boolean; tone: BillTone; className?: string }) {
   return (
-    <span aria-hidden="true" className={cn('flex w-full gap-1', className)}>
+    <span aria-hidden="true" className={cn('flex w-full items-center gap-1', className)}>
       {deriveStageTrack(status, dead).sections.map((section) => (
-        <span key={section.id} className="flex gap-px" style={{ flex: section.steps.length }}>
+        <span key={section.id} className="flex items-center gap-px" style={{ flex: section.steps.length }}>
           {section.steps.map((step) => (
-            <span key={step.id} className={cn('h-[5px] flex-1 rounded-[2px]', FILL[step.state])} />
+            <span key={step.id} className={cn(
+                'h-[5px] flex-1 rounded-[2px]',
+                step.state === 'upcoming' ? 'bg-paper-raised' : step.state === 'current' && tone !== 'failed' ? cn('h-2', STEP_NOW) : TRACK_FILL[tone],
+                (step.state === 'failed' || step.state === 'current') && 'h-2',
+              )} />
           ))}
         </span>
       ))}

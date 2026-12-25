@@ -46,7 +46,7 @@ export function BillBadges({
           className={cn(
             BADGE,
             // z-10: on a card the title's click area covers everything else.
-            'relative z-10 border-ulu bg-paper-raised text-ulu transition-colors duration-100 hover:bg-ulu hover:text-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+            'relative z-10 border-ochre bg-ochre-50 text-alaea-800 transition-colors duration-100 hover:bg-alaea-800 hover:text-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
           )}
         >
           Companion {spacedNumber(companion.bill_number)}

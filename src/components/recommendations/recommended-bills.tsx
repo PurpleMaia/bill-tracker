@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import { X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { LoginLink } from '@/components/auth/login-link';
 import { Bone, Bones } from '@/components/ui/bone';
+import { Button } from '@/components/ui/button';
 import { TrackButton } from '@/components/search/track-button';
 import { InterestPickerDialog } from './interest-picker-dialog';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -23,16 +25,17 @@ const ROW_MAX = 12;
 const TOPICS_SHOWN = 4;
 
 const LINK = 'text-sm font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const PANEL = 'rounded-xl border bg-paper-raised p-4';
 const CARD = 'relative overflow-hidden rounded-xl border bg-paper-raised';
 const CARD_AT = 'flex items-baseline gap-2 px-3 py-2';
 const CARD_WHAT = 'flex h-[78px] items-center justify-between gap-2 px-3';
 // One sideways row, the next card showing at the edge; a column from 1240px.
 const LIST =
-  '-mx-4 grid snap-x snap-proximity auto-cols-[272px] grid-flow-col gap-3 overflow-x-auto scroll-px-4 px-4 md:mx-0 md:scroll-px-0 md:px-0 min-[1240px]:grid-flow-row min-[1240px]:auto-cols-auto min-[1240px]:overflow-visible';
+  '-mx-4 grid snap-x snap-proximity auto-cols-[272px] grid-flow-col gap-3 overflow-x-auto scroll-px-4 px-4 min-[1240px]:mx-0 min-[1240px]:px-0 min-[1240px]:grid-flow-row min-[1240px]:auto-cols-auto min-[1240px]:overflow-visible';
 
 function RecommendationCard({ bill, onOpenBill }: { bill: RecommendedBill; onOpenBill: (bill: RecommendedBill) => void }) {
   const where = { bill_number: bill.bill_number, status: bill.bill_status, dead: bill.dead, companion: bill.companion };
-  const tone = TONE_CLASS[billTone(where)];
+  const tone = TONE_CLASS[billTone(where, bill.latest_update?.statustext)];
   return (
     <article
       className={cn(
@@ -88,125 +91,133 @@ function RecommendationSkeleton() {
   );
 }
 
-interface RecommendedBillsProps {
-  /**
-   * Opens the bill's details. Passes the whole bill (not just its id) so the
-   * page can show Track in the dialog even when the bill isn't in its search results.
-   */
-  onOpenBill: (bill: RecommendedBill) => void;
-  /** Folded to its heading below 1240px, e.g. while searching. */
-  folded: boolean;
-  onFoldedChange: (folded: boolean) => void;
-  /** Hidden from the wide layout's column; the page offers the way back. */
-  hidden: boolean;
-  onHide: () => void;
-  className?: string;
-}
-
-export function RecommendedBills({ onOpenBill, folded, onFoldedChange, hidden, onHide, className }: RecommendedBillsProps) {
+/**
+ * The viewer's recommendations and the topics behind them. The page reads it
+ * too: only recommendations worth a column get one.
+ */
+export function useRecommendations() {
   const { user, activeTenant, preferences } = useAuth();
   const tenantId = activeTenant?.tenantId ?? null;
   const topics = preferences?.interest_topics ?? [];
   const keywords = preferences?.interest_keywords ?? [];
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [pages, setPages] = useState(1);
-
-  const { data: recs, isLoading, isError, refetch } = useQuery({
+  const query = useQuery({
     // Keyed by org (tracked bills are left out per org) and by interests, so new
     // topics load fresh instead of showing the old matches until the refetch lands.
     queryKey: ['recommendations', tenantId, [...topics, '|', ...keywords].join('\n')],
     queryFn: () => data.recommendations.get({ tenantId }),
     enabled: !!user,
   });
-  const loading = useHeldLoading(!!user && isLoading);
-
-  if (!user) {
-    return (
-      <section aria-labelledby="recs-title" className={className}>
-        <h2 id="recs-title" className="font-display text-[17px] font-bold leading-[22px]">Get bills picked for you</h2>
-        <p className="mt-1 text-sm">
-          Choose the topics you care about and we will match bills to them.{' '}
-          <LoginLink className={LINK}>Log in to choose topics</LoginLink>
-        </p>
-      </section>
-    );
-  }
-
   const names = [
     ...RECOMMENDATION_TOPICS.filter((t) => topics.includes(t.id)).map((t) => t.label.toLowerCase()),
     ...keywords,
   ];
+  const items = query.data?.items ?? [];
+  const loading = useHeldLoading(!!user && names.length > 0 && query.isLoading);
+  return {
+    signedIn: !!user,
+    names,
+    items,
+    loading,
+    isError: query.isError,
+    refetch: query.refetch,
+    /** There are bills to show, or about to be. */
+    hasBills: loading || items.length > 0,
+  };
+}
+
+interface RecommendedBillsProps {
+  recs: ReturnType<typeof useRecommendations>;
+  /**
+   * Opens the bill's details. Passes the whole bill (not just its id) so the
+   * page can show Track in the dialog even when the bill isn't in its search results.
+   */
+  onOpenBill: (bill: RecommendedBill) => void;
+  onHide: () => void;
+  className?: string;
+}
+
+/**
+ * Bills matched to the viewer's topics, in a white panel: beside the results on
+ * wide screens, a sideways row above them on narrow ones. With no bills to show
+ * it is one slim row asking for topics, so it never holds an empty column.
+ */
+export function RecommendedBills({ recs, onOpenBill, onHide, className }: RecommendedBillsProps) {
+  const { signedIn, names, items, loading, isError, refetch, hasBills } = recs;
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pages, setPages] = useState(1);
   const listed = names.slice(0, TOPICS_SHOWN).join(', ') + (names.length > TOPICS_SHOWN ? ` and ${names.length - TOPICS_SHOWN} more` : '');
-  const changeTopics = (
-    <button type="button" className={LINK} onClick={() => setPickerOpen(true)}>
-      {names.length > 0 ? 'Change topics' : 'Choose topics'}
-    </button>
-  );
-  const items = recs?.items ?? [];
   const shown = pages * PER_PAGE;
+  const picker = <InterestPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} />;
+  const hide = (
+    <Button variant="ghost" size="icon-sm" className="-mr-2 shrink-0" aria-label="Hide recommendations" title="Hide" onClick={onHide}>
+      <X aria-hidden="true" />
+    </Button>
+  );
+
+  if (!hasBills) {
+    const noMatch = signedIn && names.length > 0;
+    return (
+      <section aria-labelledby="recs-title" className={cn(PANEL, 'flex items-start gap-3 md:items-center', className)}>
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h2 id="recs-title" className="font-display text-[17px] font-bold leading-[22px]">Get bills picked for you</h2>
+            <p className="text-sm text-ink-muted">
+              {isError
+                ? 'We could not load your recommendations.'
+                : noMatch
+                  ? `No bills match your topics yet: ${listed}.`
+                  : 'Choose the topics you care about and we will match bills to them.'}
+            </p>
+          </div>
+          {isError ? (
+            <Button variant="outline" onClick={() => void refetch()}>Try again</Button>
+          ) : signedIn ? (
+            <Button variant={noMatch ? 'outline' : 'act'} onClick={() => setPickerOpen(true)}>
+              {noMatch ? 'Change topics' : 'Choose topics'}
+            </Button>
+          ) : (
+            <Button asChild variant="act">
+              <LoginLink>Log in to choose topics</LoginLink>
+            </Button>
+          )}
+        </div>
+        {hide}
+        {picker}
+      </section>
+    );
+  }
 
   return (
-    <section aria-labelledby="recs-title" className={cn(hidden && 'min-[1240px]:hidden', className)}>
-      <div className="flex items-baseline justify-between gap-3">
+    <section aria-labelledby="recs-title" aria-busy={loading || undefined} className={cn(PANEL, 'overflow-hidden', className)}>
+      <div className="flex items-center justify-between gap-3">
         <h2 id="recs-title" className="font-display text-[17px] font-bold leading-[22px]">Recommended for you</h2>
-        <button
-          type="button"
-          className={cn(LINK, 'min-[1240px]:hidden')}
-          aria-expanded={!folded}
-          aria-label={`${folded ? 'Show' : 'Hide'} recommendations`}
-          onClick={() => onFoldedChange(!folded)}
-        >
-          {folded ? 'Show' : 'Hide'}
-        </button>
-        <button type="button" className={cn(LINK, 'hidden min-[1240px]:block')} aria-label="Hide recommendations" onClick={onHide}>
-          Hide
-        </button>
+        {hide}
       </div>
-
-      <div className={cn(folded && 'hidden min-[1240px]:block')} aria-busy={loading || undefined}>
-        {isError ? (
-          <p role="status" className="mt-1 text-sm">
-            We could not load your recommendations.{' '}
-            <button type="button" className={LINK} onClick={() => void refetch()}>
-              Try again
-            </button>
-          </p>
-        ) : (
-          <>
-            <p className="mb-3 mt-1 text-sm">
-              {names.length === 0
-                ? 'Pick a few topics and we will match bills to them. '
-                : !loading && recs && items.length === 0
-                  ? `No bills match your topics yet: ${listed}. `
-                  : `From your topics: ${listed}. `}
-              {changeTopics}
-            </p>
-            {loading ? (
-              <div className={LIST}>
-                {Array.from({ length: PER_PAGE }, (_, i) => (
-                  <RecommendationSkeleton key={i} />
-                ))}
-              </div>
-            ) : (
-              items.length > 0 && (
-                <ul className={cn(LIST, APPEAR)}>
-                  {items.slice(0, Math.max(shown, ROW_MAX)).map((bill, i) => (
-                    <li key={bill.id} className={cn('snap-start', i >= shown && 'min-[1240px]:hidden', i >= ROW_MAX && 'max-[1239px]:hidden')}>
-                      <RecommendationCard bill={bill} onOpenBill={onOpenBill} />
-                    </li>
-                  ))}
-                </ul>
-              )
-            )}
-            {!loading && items.length > shown && (
-              <button type="button" className={cn(LINK, 'mt-3 hidden text-sm min-[1240px]:block')} onClick={() => setPages((n) => n + 1)}>
-                Show more
-              </button>
-            )}
-          </>
-        )}
-      </div>
-      <InterestPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} />
+      <p className="mb-3 text-sm">
+        From your topics: {listed}.{' '}
+        <button type="button" className={LINK} onClick={() => setPickerOpen(true)}>Change topics</button>
+      </p>
+      {loading ? (
+        <div className={LIST}>
+          {Array.from({ length: PER_PAGE }, (_, i) => (
+            <RecommendationSkeleton key={i} />
+          ))}
+        </div>
+      ) : (
+        <ul className={cn(LIST, APPEAR)}>
+          {items.slice(0, Math.max(shown, ROW_MAX)).map((bill, i) => (
+            <li key={bill.id} className={cn('snap-start', i >= shown && 'min-[1240px]:hidden', i >= ROW_MAX && 'max-[1239px]:hidden')}>
+              <RecommendationCard bill={bill} onOpenBill={onOpenBill} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {!loading && items.length > shown && (
+        <button type="button" className={cn(LINK, 'mt-3 hidden min-[1240px]:block')} onClick={() => setPages((n) => n + 1)}>
+          Show more
+        </button>
+      )}
+      {picker}
     </section>
   );
 }

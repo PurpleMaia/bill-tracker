@@ -18,7 +18,7 @@ import { BillCardSkeleton, BillSearchCard } from './bill-search-card';
 import { SearchFilterRail } from './search-filter-rail';
 import { SearchFiltersSheet } from './search-filters-sheet';
 import { MadeBy, SearchIntro } from './search-intro';
-import { RecommendedBills } from '@/components/recommendations/recommended-bills';
+import { RecommendedBills, useRecommendations } from '@/components/recommendations/recommended-bills';
 import { ScrollToTopButton } from '@/components/main/scroll-to-top-button';
 import { useBillSearch } from '@/hooks/use-bill-search';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -172,15 +172,10 @@ export function BillSearchView() {
   ]);
 
   const hasQuery = filters.q.trim().length > 0;
-  // Below 1240px the recommendations sit between the search box and the results,
-  // so a search or filter folds them to their heading unless the viewer opened
-  // them. The wide layout keeps them in their own column throughout.
-  const browsing = !hasQuery && activeFilterCount(filters) === 0;
+  const recs = useRecommendations();
   const [recsHidden, setRecsHidden] = useRecommendationsHidden();
-  const [recsOpenedWhileSearching, setRecsOpenedWhileSearching] = useState(false);
-  useEffect(() => {
-    if (browsing) setRecsOpenedWhileSearching(false);
-  }, [browsing]);
+  // Only bills earn the wide layout's column; an invitation is a slim row.
+  const recsColumn = recs.hasBills && !recsHidden;
   const showSkeleton = useHeldLoading(isLoading);
   const sort = resolveSortMode(filters);
   // With nothing typed there is nothing to match, so the same order (rank, then
@@ -200,20 +195,17 @@ export function BillSearchView() {
     <div
       className={cn(
         'mx-auto grid w-full max-w-[1344px] grid-cols-[minmax(0,1fr)] gap-x-6 px-4 pb-8 pt-6',
-        // Phones: panel, recommendations, results. Signed out, the invitation to log in goes last.
-        isLoggedIn ? "[grid-template-areas:'top'_'recs'_'list']" : "[grid-template-areas:'top'_'list'_'recs']",
-        "md:grid-cols-[184px_minmax(0,1fr)] md:grid-rows-[auto_auto_1fr] md:px-8 md:pb-12 md:pt-8 md:[grid-template-areas:'filters_top'_'filters_recs'_'filters_list']",
-        'min-[1240px]:grid-rows-[auto_1fr]',
-        recsHidden && isLoggedIn
-          ? "min-[1240px]:grid-cols-[168px_minmax(0,1fr)] min-[1240px]:[grid-template-areas:'filters_top'_'filters_list']"
-          : "min-[1240px]:grid-cols-[168px_minmax(0,1fr)_256px] min-[1240px]:[grid-template-areas:'filters_top_recs'_'filters_list_recs']",
+        "[grid-template-areas:'top'_'recs'_'list']",
+        "md:grid-cols-[196px_minmax(0,1fr)] md:grid-rows-[auto_auto_1fr] md:px-8 md:pb-12 md:pt-8 md:[grid-template-areas:'filters_top'_'filters_recs'_'filters_list']",
+        recsColumn &&
+          "min-[1240px]:grid-cols-[196px_minmax(0,1fr)_288px] min-[1240px]:grid-rows-[auto_1fr] min-[1240px]:[grid-template-areas:'filters_top_recs'_'filters_list_recs']",
       )}
     >
       {/* Sticky, so the filters stay in reach; scrolls on its own only when
           taller than the screen. Phones open the same controls from Filters. */}
       <aside
         aria-label="Filters"
-        className="sticky top-8 hidden max-h-[calc(100dvh-136px)] self-start overflow-y-auto pb-1 pl-1 [grid-area:filters] md:-ml-1 md:block"
+        className="always-scrollbar sticky top-8 hidden max-h-[calc(100dvh-136px)] self-start overflow-y-auto pb-1 pl-1 pr-3 [grid-area:filters] md:-ml-1 md:-mr-3 md:block"
       >
         <SearchFilterRail filters={filters} onChange={setFilters} onClear={handleClear} loggedIn={isLoggedIn} />
       </aside>
@@ -247,20 +239,14 @@ export function BillSearchView() {
         </SearchIntro>
       </div>
 
-      <RecommendedBills
-        onOpenBill={handleRecommendationOpen}
-        folded={recsHidden || (!browsing && !recsOpenedWhileSearching)}
-        onFoldedChange={(fold) => {
-          setRecsHidden(fold);
-          setRecsOpenedWhileSearching(!fold);
-        }}
-        hidden={recsHidden}
-        onHide={() => setRecsHidden(true)}
-        className={cn(
-          'min-w-0 [grid-area:recs] min-[1240px]:mt-0',
-          isLoggedIn ? 'mt-6' : 'mt-8 md:mt-6',
-        )}
-      />
+      {!recsHidden && (
+        <RecommendedBills
+          recs={recs}
+          onOpenBill={handleRecommendationOpen}
+          onHide={() => setRecsHidden(true)}
+          className={cn('mt-4 min-w-0 self-start [grid-area:recs]', recsColumn && 'min-[1240px]:mt-0')}
+        />
+      )}
 
       <div ref={resultsRef} className="min-w-0 [grid-area:list]" aria-busy={showSkeleton || undefined}>
         <div className="mb-3 mt-6 flex min-h-8 items-center justify-between gap-4">
@@ -273,14 +259,10 @@ export function BillSearchView() {
               </>
             )}
           </p>
-          {isLoggedIn && recsHidden && (
-            <button
-              type="button"
-              onClick={() => setRecsHidden(false)}
-              className="hidden rounded-sm text-sm font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[1240px]:block"
-            >
-              Show recommendations
-            </button>
+          {recsHidden && (
+            <Button variant="outline" size="xs" className="px-3 text-sm" onClick={() => setRecsHidden(false)}>
+              Recommendations
+            </Button>
           )}
           <div className="flex items-center gap-2 text-sm">
             <span className="hidden sm:inline" aria-hidden="true">

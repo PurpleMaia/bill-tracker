@@ -29,7 +29,7 @@ export function DialogHeader({
   onBack: () => void;
   onOpenCompanion: () => void;
 }) {
-  const tone = bill && TONE_CLASS[billTone({ status: bill.current_bill_status, dead: bill.dead, companion: bill.companion })];
+  const tone = bill && TONE_CLASS[billTone({ status: bill.current_bill_status, dead: bill.dead, companion: bill.companion }, bill.latest_update?.statustext)];
   return (
     <>
       {backTo && (

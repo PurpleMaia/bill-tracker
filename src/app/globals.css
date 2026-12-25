@@ -36,6 +36,7 @@
     --alaea-800: 36 59% 30.0%; /* #7a561f ochre text — 5.2:1 on alaea-100, 5.8:1 on sand */
     --kalo: 123 40% 19.6%; /* #1e4620 enacted text — 8.4:1 on kalo-100 */
     --kalo-100: 115 32% 87%; /* #d6e8d4 enacted / signed-into-law tint */
+    --kalo-600: 123 43% 33%; /* #307833 enacted progress bar — 4.3:1 on kalo-100 */
     --lehua: 0 72% 41%; /* #b41d1d Food+ destructive red, a shade deeper so stamp text holds 5.0:1 on lehua-100 */
     --lehua-100: 8 71% 90%; /* #f8d7d2 vetoed tint */
     --sand: 40 60% 92%; /* #f7efde Food+ yellow (ochre-soft): crossover / waiting tint */
@@ -81,7 +82,8 @@
     --ochre: 36 55% 35%; /* #8a6228 — urgency text/icons */
     --ochre-soft: 40 60% 92%; /* urgency chip background */
     --ochre-100: 32 49% 82%; /* #e8d6c0 light tan: stopped, but its companion bill is still moving; alaea-800 text 4.7:1 */
-    --step-now: 26 90% 37%; /* #b45309 the step a bill is waiting at */
+    --ochre-50: 35 55% 94%; /* companion badge fill: paler than ochre-100, so it shows on a brown header */
+    --step-now: 66 38% 55.3%; /* #b0b862 bright olive: the step a bill is waiting at; 3.5:1 beside ulu, edged in olive-dark on tints */
 
     /* Sidebar variables */
     --sidebar-background: var(--paper);
@@ -121,3 +123,7 @@
     @apply text-[11px] font-bold uppercase leading-[14px] tracking-[0.08em] text-muted-foreground;
   }
 }
+
+/* A scroll area that shows it scrolls: macOS hides its own bar until you try. */
+.always-scrollbar::-webkit-scrollbar { width: 6px; }
+.always-scrollbar::-webkit-scrollbar-thumb { border-radius: 3px; background: hsl(var(--rule-strong)); }

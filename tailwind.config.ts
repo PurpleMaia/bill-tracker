@@ -88,7 +88,8 @@ export default {
   			},
   			kalo: {
   				DEFAULT: 'hsl(var(--kalo))',
-  				'100': 'hsl(var(--kalo-100))'
+  				'100': 'hsl(var(--kalo-100))',
+  				'600': 'hsl(var(--kalo-600))'
   			},
   			lehua: {
   				DEFAULT: 'hsl(var(--lehua))',
@@ -111,6 +112,7 @@ export default {
   			ochre: {
   				DEFAULT: 'hsl(var(--ochre))',
   				soft: 'hsl(var(--ochre-soft))',
+  				'50': 'hsl(var(--ochre-50))',
   				'100': 'hsl(var(--ochre-100))'
   			},
   			'step-now': 'hsl(var(--step-now))'

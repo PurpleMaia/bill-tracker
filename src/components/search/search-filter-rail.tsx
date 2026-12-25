@@ -1,13 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ChevronRight, ChevronsUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { InfoHint } from '@/components/ui/info-hint';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { cn } from '@/lib/core/utils';
 import { SIMPLIFIED_COLUMNS } from '@/lib/bills/kanban-columns';
 import {
@@ -33,9 +32,9 @@ import {
 const YEARS = [...LIVE_SESSION_YEARS, ...PAST_SESSION_YEARS];
 
 const TRACKED_OPTIONS: { value: TrackedFilter; label: string }[] = [
-  { value: 'all', label: 'All bills' },
+  { value: 'all', label: 'All' },
   { value: 'tracked', label: 'Tracked' },
-  { value: 'untracked', label: 'Not tracked' },
+  { value: 'untracked', label: 'Untracked' },
 ];
 
 interface SearchFilterRailProps {
@@ -107,62 +106,51 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
   const committees = useCommitteeOptions();
 
   return (
-    <div className="space-y-6">
-      <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-bold">Session</legend>
-        {YEARS.map((year) => (
-          <div key={year} className="flex items-center gap-2">
-            <Checkbox
-              id={`year-${year}`}
-              checked={filters.years.includes(year)}
-              onCheckedChange={() => toggleYear(year)}
-            />
-            <Label htmlFor={`year-${year}`} className="cursor-pointer text-sm font-normal">
-              {year}
-              {PAST_SESSION_YEARS.includes(year) && (
-                <span className="sr-only"> (past session)</span>
-              )}
-            </Label>
-          </div>
-        ))}
-      </fieldset>
-
-      <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-bold">Chamber</legend>
-        {(['house', 'senate'] as Chamber[]).map((chamber) => (
-          <div key={chamber} className="flex items-center gap-2">
-            <Checkbox
-              id={`chamber-${chamber}`}
-              checked={filters.chambers.includes(chamber)}
-              onCheckedChange={() => toggleChamber(chamber)}
-            />
-            <Label htmlFor={`chamber-${chamber}`} className="cursor-pointer text-sm font-normal">
-              {chamber === 'house' ? 'House' : 'Senate'}
-            </Label>
-          </div>
-        ))}
-      </fieldset>
-
-      <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-bold">Status</legend>
-        <RadioGroup
-          value={filters.deadFilter}
-          onValueChange={(value) => onChange({ ...filters, deadFilter: value as DeadFilter })}
-        >
-          {(['all', 'alive', 'dead'] as DeadFilter[]).map((value) => (
-            <div key={value} className="flex items-center gap-2">
-              <RadioGroupItem value={value} id={`dead-${value}`} />
-              <Label htmlFor={`dead-${value}`} className="cursor-pointer text-sm font-normal">
-                {value === 'all' ? 'All bills' : value === 'dead' ? 'Failed' : 'Active'}
-              </Label>
-            </div>
-          ))}
-        </RadioGroup>
-      </fieldset>
+    <div className="space-y-4 md:space-y-3">
+      <Segments
+        legend="Session"
+        name="session"
+        multiple
+        options={YEARS.map((year) => ({ value: String(year), label: String(year) }))}
+        selected={filters.years.map(String)}
+        onToggle={(year) => toggleYear(Number(year))}
+      />
+      <Segments
+        legend="Chamber"
+        name="chamber"
+        multiple
+        options={[
+          { value: 'house', label: 'House' },
+          { value: 'senate', label: 'Senate' },
+        ]}
+        selected={filters.chambers}
+        onToggle={(chamber) => toggleChamber(chamber as Chamber)}
+      />
+      <Segments
+        legend="Status"
+        name="status"
+        options={[
+          { value: 'all', label: 'All' },
+          { value: 'alive', label: 'Active' },
+          { value: 'dead', label: 'Failed' },
+        ]}
+        selected={[filters.deadFilter]}
+        onToggle={(value) => onChange({ ...filters, deadFilter: value as DeadFilter })}
+      />
+      {/* User-scoped, so a signed-out visitor, who tracks nothing, is not offered it. */}
+      {loggedIn && (
+        <Segments
+          legend="Tracking"
+          name="tracking"
+          options={TRACKED_OPTIONS}
+          selected={[filters.trackedFilter]}
+          onToggle={(value) => onChange({ ...filters, trackedFilter: value as TrackedFilter })}
+        />
+      )}
 
       {/* Checking both narrows to bills that are both. */}
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-bold">Bill type</legend>
+        <legend className="text-sm font-bold">Bill type</legend>
         <BillTypeCheckbox
           id="type-companion"
           label="Has a companion"
@@ -178,14 +166,6 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
           onChange={(fiscalOnly) => onChange({ ...filters, fiscalOnly })}
         />
       </fieldset>
-
-      {/* User-scoped, so a signed-out visitor, who tracks nothing, is not offered it. */}
-      {loggedIn && (
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-sm font-bold">Tracking</legend>
-          <TrackingRadioGroup filters={filters} onChange={onChange} />
-        </fieldset>
-      )}
 
       <fieldset className="space-y-2">
         <LegendWithReset
@@ -204,7 +184,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
             <Button
               variant="outline"
               role="combobox"
-              className="h-10 w-full justify-between px-3 text-sm font-normal"
+              className="h-10 w-full justify-between px-3 text-sm font-normal md:h-8"
             >
               <span className="truncate">
                 {filters.stages.length === 0
@@ -326,7 +306,7 @@ function LegendWithReset({
   onReset: () => void;
 }) {
   return (
-    <div className="mb-2 flex items-center justify-between">
+    <div className="flex items-center justify-between">
       <div className="flex items-center gap-2">
         <legend className="text-sm font-bold">{label}</legend>
         {hint && <InfoHint label={label} hint={hint} />}
@@ -433,26 +413,48 @@ function StageRow({
   );
 }
 
-function TrackingRadioGroup({
-  filters,
-  onChange,
+/**
+ * One question, its few answers side by side in a single row. Real checkboxes
+ * (pick any) or radios (pick one) underneath, so keyboards and screen readers
+ * get what they expect.
+ */
+function Segments({
+  legend,
+  name,
+  options,
+  selected,
+  onToggle,
+  multiple = false,
 }: {
-  filters: SearchFilters;
-  onChange: (next: SearchFilters) => void;
+  legend: string;
+  name: string;
+  options: { value: string; label: string }[];
+  selected: string[];
+  onToggle: (value: string) => void;
+  multiple?: boolean;
 }) {
+  // The phone sheet can be mounted beside the rail: radios must not share a name.
+  const id = useId();
   return (
-    <RadioGroup
-      value={filters.trackedFilter}
-      onValueChange={(value) => onChange({ ...filters, trackedFilter: value as TrackedFilter })}
-    >
-      {TRACKED_OPTIONS.map(({ value, label }) => (
-        <div key={value} className="flex items-center gap-2">
-          <RadioGroupItem value={value} id={`tracked-${value}`} />
-          <Label htmlFor={`tracked-${value}`} className="cursor-pointer text-sm font-normal">
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-bold">{legend}</legend>
+      <div className="flex rounded-md border border-rule-strong bg-paper-raised">
+        {options.map(({ value, label }) => (
+          <label
+            key={value}
+            className="flex h-10 flex-1 cursor-pointer items-center justify-center whitespace-nowrap border-l border-rule px-2 text-[13px] first:rounded-l-[7px] first:border-l-0 last:rounded-r-[7px] hover:bg-paper-sunk has-[:checked]:bg-ulu-100 has-[:checked]:font-bold has-[:checked]:text-ulu has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring md:h-8"
+          >
+            <input
+              type={multiple ? 'checkbox' : 'radio'}
+              name={`${id}-${name}`}
+              checked={selected.includes(value)}
+              onChange={() => onToggle(value)}
+              className="sr-only"
+            />
             {label}
-          </Label>
-        </div>
-      ))}
-    </RadioGroup>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }

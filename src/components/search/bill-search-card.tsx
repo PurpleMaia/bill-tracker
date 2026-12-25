@@ -34,9 +34,9 @@ function highlight(text: string, query: string): React.ReactNode {
 
 // Shared by the card and its skeleton, so a loaded list lands exactly on it.
 const CARD =
-  'grid min-h-[94px] grid-cols-1 overflow-hidden rounded-xl border bg-paper-raised sm:grid-cols-[200px_minmax(0,1fr)_auto]';
+  'grid min-h-[100px] grid-cols-1 overflow-hidden rounded-xl border bg-paper-raised sm:grid-cols-[200px_minmax(0,1fr)_auto]';
 const AT = 'col-start-1 row-start-1 flex flex-col px-4 py-3';
-const WHAT = 'col-start-1 row-start-2 min-h-[126px] min-w-0 px-4 pb-4 pt-3 sm:col-start-2 sm:row-start-1 sm:min-h-0 sm:pb-3';
+const WHAT = 'col-start-1 row-start-2 min-h-[126px] min-w-0 px-4 pb-4 pt-3 sm:col-start-2 sm:row-start-1 sm:min-h-0 sm:pb-3 sm:[container-type:inline-size]';
 const GO = 'relative z-10 col-start-1 row-start-1 self-center justify-self-end pr-4 sm:col-start-3 sm:self-start sm:pt-3';
 
 interface BillSearchCardProps {
@@ -55,7 +55,8 @@ function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardPro
   // match there would otherwise look like no match at all.
   const officialTitle = bill.nickname?.trim() ? formatBillHeadline({ bill_title: bill.bill_title }) : null;
   const where = { bill_number: bill.bill_number, status: bill.bill_status, dead: bill.dead, companion: bill.companion };
-  const tone = TONE_CLASS[billTone(where)];
+  const kind = billTone(where, bill.latest_update?.statustext);
+  const tone = TONE_CLASS[kind];
   const note = companionNote(where);
 
   return (
@@ -70,17 +71,18 @@ function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardPro
         <p className={cn('mt-0.5 whitespace-nowrap text-sm font-bold', tone.text)}>
           {billStatusPhrase(where, bill.latest_update?.statustext, new Date())}
         </p>
-        <MiniTrack status={bill.bill_status} dead={bill.dead} className="mt-auto max-w-[160px] pt-2 sm:max-w-none" />
+        <MiniTrack tone={kind} status={bill.bill_status} dead={bill.dead} className="mt-auto max-w-[160px] pt-2 sm:max-w-none" />
       </div>
 
       <div className={WHAT}>
-        <div className="flex-wrap items-center gap-x-3 gap-y-1 sm:flex">
+        <div className="items-center gap-x-3 sm:[@container(min-width:380px)]:flex">
           <h3 className="min-w-0 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em]">
             {/* The title is the control; its ::before spreads the click area over the card. */}
             <button
               type="button"
               onClick={() => onCardClick(bill.id)}
-              className="text-left before:absolute before:inset-0 hover:underline focus-visible:outline-none"
+              title={headline}
+              className="block w-full truncate text-left before:absolute before:inset-0 hover:underline focus-visible:outline-none"
             >
               {highlight(headline, query)}
             </button>
@@ -90,14 +92,14 @@ function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardPro
             committeeAssignment={bill.committee_assignment}
             companion={bill.companion}
             onOpenCompanion={onCardClick}
-            className="mt-1.5 sm:mt-0"
+            className="mt-1.5 shrink-0 sm:mt-1 sm:flex-nowrap sm:[@container(min-width:380px)]:mt-0"
           />
         </div>
-        <p className={cn('mt-1 text-sm', note ? 'line-clamp-1' : 'line-clamp-2')}>
+        <p className={cn('mt-1 text-sm', note ? 'truncate' : 'line-clamp-2 sm:line-clamp-1 sm:[@container(min-width:380px)]:line-clamp-2')}>
           {officialTitle && <>{highlight(officialTitle, query)}. </>}
           {highlight(bill.description, query)}
         </p>
-        {note && <p className="text-sm font-semibold text-alaea-800">{note}</p>}
+        {note && <p className="text-sm font-semibold text-alaea-800 sm:hidden sm:[@container(min-width:380px)]:line-clamp-1">{note}</p>}
       </div>
 
       <div className={GO}>

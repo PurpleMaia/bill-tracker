@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 import { Term } from '@/components/ui/term';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
-import { spacedNumber, type LeadSentence } from '@/lib/bills/bill-status-line';
+import { billTone, spacedNumber, type LeadSentence } from '@/lib/bills/bill-status-line';
 import type { TodoItem } from '@/lib/bills/what-to-do';
 import { APPEAR } from '@/lib/core/motion';
 import { cn, parseLocalDate } from '@/lib/core/utils';
@@ -72,7 +72,7 @@ export function OverviewTab(props: OverviewTabProps) {
         <section className={cn(text && SECTION_GAP)}>
           <SectionTitle>Where it is</SectionTitle>
           <div data-bill-tour="stage">
-            <StageTrack status={bill.current_bill_status} dead={bill.dead} />
+            <StageTrack tone={billTone({ status: bill.current_bill_status, dead: bill.dead, companion: bill.companion }, bill.latest_update?.statustext)} status={bill.current_bill_status} dead={bill.dead} />
           </div>
           {loading ? (
             <Bones className="mt-3">

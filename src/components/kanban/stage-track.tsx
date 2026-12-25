@@ -2,15 +2,9 @@
 
 import { useMemo } from 'react';
 import { cn } from '@/lib/core/utils';
+import { STEP_NOW, TRACK_FILL, type BillTone } from '@/lib/bills/bill-status-line';
 import { deriveStageTrack, type StageStepState } from '@/lib/bills/stage-track';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-
-const STEP_FILL: Record<StageStepState, string> = {
-  done: 'bg-ulu',
-  current: 'bg-step-now',
-  failed: 'bg-lehua',
-  upcoming: 'border border-rule bg-paper-sunk',
-};
 
 const STATE_WORD: Record<StageStepState, string> = {
   done: 'done',
@@ -27,10 +21,12 @@ const STATE_WORD: Record<StageStepState, string> = {
 export function StageTrack({
   status,
   dead,
+  tone,
   className,
 }: {
   status: string | null | undefined;
   dead: boolean;
+  tone: BillTone;
   className?: string;
 }) {
   const track = useMemo(() => deriveStageTrack(status, dead), [status, dead]);
@@ -51,7 +47,11 @@ export function StageTrack({
                           aria-current={step.state === 'current' || step.state === 'failed' ? 'step' : undefined}
                           className={cn(
                             'block h-1.5 rounded-sm',
-                            STEP_FILL[step.state],
+                            step.state === 'upcoming'
+                              ? 'border border-rule bg-paper-sunk'
+                              : step.state === 'current' && tone !== 'failed'
+                                ? STEP_NOW
+                                : TRACK_FILL[tone],
                             (step.state === 'current' || step.state === 'failed') && '-my-px h-2',
                           )}
                         >
