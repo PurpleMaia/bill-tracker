@@ -28,7 +28,7 @@ import { contactedByNames, teamTestimonyChip } from '@/lib/bills/team-activity';
 import { billActionHref, stripBillParam, withBillParam } from '@/lib/bills/bill-dialog-url';
 import { hasLiveCompanion } from '@/lib/bills/companions';
 import { CompanionBadge, CompanionInfoPopover } from './companion-chip';
-import { billStatusPhrase } from '@/lib/bills/bill-status-line';
+import { billStatusPhrase, billTone, TONE_CLASS } from '@/lib/bills/bill-status-line';
 import { cardUpdate, deadlineShort, spellOutCountdown, trackerLabel } from '@/lib/bills/card-facts';
 import { draftSuffix, plainNumber } from '@/lib/bills/companions';
 import { formatNames } from '@/lib/bills/team-activity';
@@ -61,26 +61,32 @@ import {
 } from '@/components/ui/alert-dialog';
 import { cardVisibility } from '@/lib/bills/board-display';
 
-/** The line under a stopped bill's number: what happened, and a way to read more. */
-const STOPPED_LINE =
-  'mt-0.5 block max-w-full rounded-sm text-left text-[13px] font-bold leading-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+/** The button at a stopped card's lower right that explains what happened. */
+const EXPLAIN =
+  'ml-auto h-7 shrink-0 self-end border px-2.5 text-[13px] font-semibold max-md:h-9 max-md:px-3';
+const EXPLAIN_TONE = {
+  failed: 'border-lehua/50 text-lehua hover:bg-lehua-100 hover:text-lehua',
+  vetoed: 'border-veto/50 text-veto hover:bg-veto-100 hover:text-veto',
+  moving: 'border-ochre/60 text-alaea-800 hover:bg-ochre-100 hover:text-alaea-800',
+};
 
 /**
- * A failed card's "Failed in committee · Why?": opens the explanation. Its own
- * component so the one-time pulse hook only runs for failed cards.
+ * A failed card's "Why?": opens the explanation. Its own component so the
+ * one-time pulse hook only runs for failed cards.
  */
-function FailedLine({ phrase, ...props }: { phrase: string } & Omit<React.ComponentProps<typeof DeadBillInfoPopover>, 'children'>) {
+function WhyButton({ tone, ...props }: { tone: 'failed' | 'vetoed' } & Omit<React.ComponentProps<typeof DeadBillInfoPopover>, 'children'>) {
   const pulse = useFirstFailedPulse();
   return (
     <DeadBillInfoPopover {...props}>
-      <button
-        type="button"
-        className={cn(STOPPED_LINE, 'text-lehua', pulse && 'motion-safe:animate-why-ring')}
+      <Button
+        size="xs"
+        variant="outline"
+        className={cn(EXPLAIN, EXPLAIN_TONE[tone], pulse && 'motion-safe:animate-why-ring')}
         onClick={(e) => e.stopPropagation()}
-        aria-label={`${phrase}. Why did this bill fail?`}
+        aria-label={`Why did ${props.billNumber} stop?`}
       >
-        {phrase} · <span className="underline underline-offset-2">Why?</span>
-      </button>
+        Why?
+      </Button>
     </DeadBillInfoPopover>
   );
 }
@@ -149,6 +155,10 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     // A dead bill whose companion is still alive reads as "moving", not "Failed".
     const movingOn = hasLiveCompanion(bill);
     const showAsFailed = bill.dead && !movingOn;
+    // A stopped bill's colour, the same one it has in Find Bills. A vetoed bill's
+    // column already carries its colour, so only its words do.
+    const stoppedTone = billTone({ status: bill.current_bill_status, dead: bill.dead, companion: bill.companion });
+    const tone = bill.dead && (stoppedTone === 'failed' || stoppedTone === 'moving' || stoppedTone === 'vetoed') ? stoppedTone : null;
     const openCompanion = () => {
       if (bill.companion) router.push(withBillParam(window.location.search, bill.companion.id));
     };
@@ -381,6 +391,8 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 // keyboard focus): reduced-motion users get a still glow.
                 isHighlighted &&
                   "border-primary motion-safe:animate-focus-pulse motion-reduce:shadow-[0_0_0_3px_hsl(var(--primary)/0.35)]",
+                tone === 'failed' && 'border-lehua/30 bg-lehua-50',
+                tone === 'moving' && 'border-ochre/50 bg-ochre-50',
                 className
             )}
             style={style}
@@ -443,18 +455,11 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
             <div className="flex flex-col">
 
             <div className="flex w-full cursor-pointer flex-col">
-                {/* Number, year and the card's tools. A stopped bill's sits on a
-                    tinted band that says what happened, as on the other pages. */}
-                <div
-                  className={cn(
-                    'px-3 pt-2.5',
-                    (showAsFailed || movingOn) && 'pb-2',
-                    showAsFailed && 'bg-lehua-100',
-                    movingOn && 'bg-ochre-100',
-                  )}
-                >
+                {/* Number, year and the card's tools. A stopped bill's is followed
+                    by what happened to it. */}
+                <div className="px-3 pt-2.5">
                   <div className="flex min-h-6 items-center gap-2">
-                    <span className={cn('docket shrink-0 text-[15px]', showAsFailed ? 'text-lehua' : movingOn ? 'text-alaea-800' : 'text-ulu')}>
+                    <span className={cn('docket shrink-0 text-[15px]', tone ? TONE_CLASS[tone].text : 'text-ulu')}>
                       {plainNumber(bill.bill_number)}
                       {drafts && <span className="ml-1.5 text-[13px] font-medium opacity-80">{drafts}</span>}
                     </span>
@@ -525,58 +530,12 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     </div>
                   </div>
 
-                  {movingOn && bill.companion && (
-                    <CompanionInfoPopover
-                      billNumber={bill.bill_number}
-                      companion={bill.companion}
-                      linkOutHref={companionHref ? companionHref(bill.companion.id) : undefined}
-                      onOpenCompanion={openCompanion}
-                      onShowWhy={() => onCardClick(bill)}
-                      onTrack={onTrackCompanion && !companionOnBoard ? () => onTrackCompanion(bill) : undefined}
-                    >
-                      <button
-                        type="button"
-                        className={cn(STOPPED_LINE, 'text-alaea-800')}
-                        onClick={(e) => e.stopPropagation()}
-                        aria-label={`${statusPhrase}. ${bill.bill_number} itself stopped. More info.`}
-                      >
-                        {statusPhrase} · <span className="underline underline-offset-2">Details</span>
-                      </button>
-                    </CompanionInfoPopover>
-                  )}
-                  {showAsFailed && (
-                    <FailedLine
-                      phrase={statusPhrase}
-                      companion={bill.companion}
-                      onOpenCompanion={openCompanion}
-                      companionHref={companionHref && bill.companion ? companionHref(bill.companion.id) : undefined}
-                      billNumber={bill.bill_number}
-                      year={bill.year}
-                      billStatus={bill.current_bill_status}
-                      billUrl={bill.bill_url}
-                      committeeAssignment={bill.committee_assignment}
-                      latestUpdate={bill.latest_update}
-                      removeSlot={canRemoveFromBoard ? (
-                        <RemoveFromBoardDialog
-                          bill={bill}
-                          trigger={
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="w-full h-8 text-xs border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              onClick={(e) => e.stopPropagation()}
-                              aria-label={`Remove ${bill.bill_number} from the board`}
-                            >
-                              Remove from board
-                            </Button>
-                          }
-                        />
-                      ) : undefined}
-                    />
+                  {tone && (
+                    <p className={cn('mt-0.5 text-[13px] font-bold leading-[18px]', TONE_CLASS[tone].text)}>{statusPhrase}</p>
                   )}
                 </div>
 
-                <div className={cn('px-3 pb-3', showAsFailed || movingOn ? 'pt-2.5' : 'pt-1')}>
+                <div className="px-3 pb-3 pt-1">
                 {/* Headline — curated nickname or cleaned-up official title */}
                 {headline && (
                   <p className={cn('line-clamp-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em]', showAsFailed && 'text-ink-muted')} title={headline}>
@@ -615,7 +574,8 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 <CardTags tags={bill.tags} className="mt-2" />
 
                 {/* Committees and what your team has done, as plain words. */}
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
+                <div className={cn('flex items-end gap-2', tone && 'mt-1')}>
+                <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
                     {committeeCodes && (
                       <ChipTooltip content={committeeTooltip}>
                         <span className={cn(FACT, 'text-muted-foreground')}>{committeeCodes}</span>
@@ -682,6 +642,57 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                         onOpenCompanion={openCompanion}
                       />
                     )}
+                </div>
+                  {movingOn && bill.companion && (
+                    <CompanionInfoPopover
+                      billNumber={bill.bill_number}
+                      companion={bill.companion}
+                      linkOutHref={companionHref ? companionHref(bill.companion.id) : undefined}
+                      onOpenCompanion={openCompanion}
+                      onShowWhy={() => onCardClick(bill)}
+                      onTrack={onTrackCompanion && !companionOnBoard ? () => onTrackCompanion(bill) : undefined}
+                    >
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        className={cn(EXPLAIN, EXPLAIN_TONE.moving)}
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`${statusPhrase}. More info.`}
+                      >
+                        Info
+                      </Button>
+                    </CompanionInfoPopover>
+                  )}
+                  {showAsFailed && (
+                    <WhyButton
+                      tone={tone === 'vetoed' ? 'vetoed' : 'failed'}
+                      companion={bill.companion}
+                      onOpenCompanion={openCompanion}
+                      companionHref={companionHref && bill.companion ? companionHref(bill.companion.id) : undefined}
+                      billNumber={bill.bill_number}
+                      year={bill.year}
+                      billStatus={bill.current_bill_status}
+                      billUrl={bill.bill_url}
+                      committeeAssignment={bill.committee_assignment}
+                      latestUpdate={bill.latest_update}
+                      removeSlot={canRemoveFromBoard ? (
+                        <RemoveFromBoardDialog
+                          bill={bill}
+                          trigger={
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="w-full h-8 text-xs border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Remove ${bill.bill_number} from the board`}
+                            >
+                              Remove from board
+                            </Button>
+                          }
+                        />
+                      ) : undefined}
+                    />
+                  )}
                 </div>
                 </div>
             </div>

@@ -56,7 +56,7 @@ function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardPro
   // match there would otherwise look like no match at all.
   const officialTitle = bill.nickname?.trim() ? formatBillHeadline({ bill_title: bill.bill_title }) : null;
   const where = { bill_number: bill.bill_number, status: bill.bill_status, dead: bill.dead, companion: bill.companion };
-  const kind = billTone(where, bill.latest_update?.statustext);
+  const kind = billTone(where);
   const tone = TONE_CLASS[kind];
   const note = companionNote(where);
   const drafts = draftSuffix(bill.bill_number);

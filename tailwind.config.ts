@@ -94,9 +94,14 @@ export default {
   			},
   			lehua: {
   				DEFAULT: 'hsl(var(--lehua))',
+  				'50': 'hsl(var(--lehua-50))',
   				'100': 'hsl(var(--lehua-100))'
   			},
-  			veto: { '100': 'hsl(var(--veto-100))' },
+  			veto: {
+  				DEFAULT: 'hsl(var(--veto))',
+  				'100': 'hsl(var(--veto-100))',
+  				'600': 'hsl(var(--veto-600))'
+  			},
   			sand: 'hsl(var(--sand))',
   			sky: 'hsl(var(--sky))',
   			uala: {

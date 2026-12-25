@@ -46,7 +46,7 @@ function RecommendationCard({ bill, topic, short, onOpenBill }: CardProps) {
   // The topic being looked at is the one worth naming.
   const matched = topic ? [topic, ...bill.matched.filter((m) => m !== topic)] : bill.matched;
   const where = { bill_number: bill.bill_number, status: bill.bill_status, dead: bill.dead, companion: bill.companion };
-  const tone = TONE_CLASS[billTone(where, bill.latest_update?.statustext)];
+  const tone = TONE_CLASS[billTone(where)];
   return (
     <article
       className={cn(

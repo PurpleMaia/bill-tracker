@@ -17,7 +17,7 @@ import {
 import type { BillStatus } from '@/db/types';
 
 /** The phase tint a bill wears, plus the two ways a stopped bill can read. */
-export type BillTone = 'first' | 'crossover' | 'conference' | 'governor' | 'law' | 'failed' | 'moving';
+export type BillTone = 'first' | 'crossover' | 'conference' | 'governor' | 'vetoed' | 'law' | 'failed' | 'moving';
 
 export interface BillStatusInput {
   bill_number: string;
@@ -32,6 +32,7 @@ export const TONE_CLASS: Record<BillTone, { bg: string; text: string }> = {
   crossover: { bg: 'bg-sand', text: 'text-alaea-800' },
   conference: { bg: 'bg-uala-100', text: 'text-uala' },
   governor: { bg: 'bg-alaea-100', text: 'text-alaea-800' },
+  vetoed: { bg: 'bg-veto-100', text: 'text-veto' },
   law: { bg: 'bg-kalo-100', text: 'text-kalo' },
   failed: { bg: 'bg-lehua-100', text: 'text-lehua' },
   moving: { bg: 'bg-ochre-100', text: 'text-alaea-800' },
@@ -49,6 +50,7 @@ export const TRACK_FILL: Record<BillTone, { step: string; point: string }> = {
   crossover: MOVING_TRACK,
   conference: MOVING_TRACK,
   governor: MOVING_TRACK,
+  vetoed: { step: 'bg-veto-600/50', point: 'bg-veto-600' },
   law: { step: 'bg-kalo-600', point: 'bg-kalo-600' },
   failed: { step: 'bg-lehua/50', point: 'bg-lehua' },
   moving: { step: 'bg-ochre/50', point: 'bg-ochre' },
@@ -61,17 +63,16 @@ function mayBeVetoed(status: string | null | undefined, latestText: string | nul
   return !!stage && stage !== 'vetoed';
 }
 
-export function billTone(
-  { status, dead, companion }: Omit<BillStatusInput, 'bill_number'>,
-  latestText?: string | null,
-): BillTone {
+/** The colour a bill wears: the tint of its board column, unless it stopped. */
+export function billTone({ status, dead, companion }: Omit<BillStatusInput, 'bill_number'>): BillTone {
   const phase = getLegislativePhase(status);
   // Some rows are flagged dead after they became law; law wins.
   if (phase === 'enacted') return 'law';
   if (hasLiveCompanion({ dead, companion })) return 'moving';
-  if (dead) return 'failed';
-  if (phase === 'vetoed') return mayBeVetoed(status, latestText) ? 'governor' : 'failed';
-  return phase;
+  // Anything on the veto list sits in the Vetoed column, so it wears that colour
+  // even when it is also flagged dead or is only expected to be vetoed.
+  if (phase === 'vetoed') return 'vetoed';
+  return dead ? 'failed' : phase;
 }
 
 const HEARING_STATUS = /^(crossoverS|s)cheduled[123]$|^conferenceScheduled$/;

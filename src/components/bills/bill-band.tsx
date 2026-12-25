@@ -1,5 +1,5 @@
 import { cn, formatBillStatusName } from '@/lib/core/utils';
-import { getColumnPhaseBg } from '@/lib/bills/kanban-columns';
+import { getColumnPhaseBg, getLegislativePhase } from '@/lib/bills/kanban-columns';
 import { getStatusChipClasses } from '@/components/search/status-chip-classes';
 
 interface BillBandProps {
@@ -20,11 +20,12 @@ interface BillBandProps {
  * open with it so a long list splits into clearly separate cards.
  */
 export function BillBand({ number, year, status, dead, right, className }: BillBandProps) {
+  const failed = dead && getLegislativePhase(status) !== 'vetoed';
   return (
     <div
       className={cn(
         'flex min-h-11 flex-wrap items-center gap-1.5 border-b border-ink/10 px-4 py-2',
-        dead ? 'bg-lehua-100' : getColumnPhaseBg(status ?? ''),
+        failed ? 'bg-lehua-100' : getColumnPhaseBg(status ?? ''),
         className,
       )}
     >
@@ -34,7 +35,7 @@ export function BillBand({ number, year, status, dead, right, className }: BillB
           {year}
         </span>
       )}
-      {dead ? (
+      {failed ? (
         <span className="inline-flex h-5 items-center rounded-full bg-card px-2 text-xs font-semibold text-lehua">
           Failed
         </span>

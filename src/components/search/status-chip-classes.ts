@@ -20,7 +20,7 @@ const PHASE_CHIP_CLASSES: Record<StatusPhase, string> = {
   conference: 'border-transparent bg-uala-100 text-uala',
   governor: 'border-transparent bg-alaea-100 text-alaea-800',
   enacted: 'border-transparent bg-kalo-100 text-kalo',
-  vetoed: 'border-transparent bg-lehua-100 text-lehua',
+  vetoed: 'border-transparent bg-veto-100 text-veto',
 };
 
 export function getStatusChipClasses(status: string | null | undefined): string {

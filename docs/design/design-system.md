@@ -45,7 +45,7 @@ Food+ palette.
 | `alaea-100`, `alaea-800` | warm amber #fae0b4 (warmer than crossover's yellow), ochre #7a561f (5.2:1) | Time-sensitive / governor tint; urgency text |
 | `kalo`, `kalo-100` | #1e4620, #d6e8d4 | Passed / enacted; signed-into-law tint |
 | `lehua`, `lehua-100` | #b41d1d, #f8d7d2 | Failed / destructive; failed tint |
-| `veto-100` | #e8d4d7 | The Vetoed column |
+| `veto`, `veto-600`, `veto-100` | #6b2e36, #9a4c56, #e8d4d7 | Vetoed: text, progress point, tint |
 | `sand` | Food+ yellow #f7efde (text: `alaea-800` ochre) | Crossover / waiting tint |
 | `uala`, `uala-100` | Purple #49304d, Purple tint #ede6ee | Conference text and tint; Find Bills card titles |
 
@@ -71,12 +71,12 @@ the air (dragged card, menus, dialogs).
 | Tabs: text on a hairline with a 3px ulu underline | `src/components/ui/tabs.tsx` |
 | Inputs: white with a 2px bottom border | `src/components/ui/input.tsx`, `textarea.tsx` |
 | Board column: phase tint, phase in plain words, bold Franklin step name, count in a white circle. Its "?" only explains the stage, never repeats the name | `src/components/kanban/kanban-column.tsx`; phases from `getLegislativePhase`, `PHASE_LABELS`, `COLUMN_STEP_NAMES` in `src/lib/bills/kanban-columns.ts` |
-| Bill card: bill number, bold Franklin headline, one line of news (`lib/bills/card-facts.ts`), team activity as coloured words, one Salmon button. A stopped bill opens with a red or brown band | `src/components/kanban/kanban-card.tsx` |
+| Bill card: bill number, bold Franklin headline, one line of news (`lib/bills/card-facts.ts`), team activity as coloured words, one Salmon button. A stopped card is tinted whole (`lehua-50`, or `ochre-50` when its companion is moving) with "Why?" or "Info" at the lower right | `src/components/kanban/kanban-card.tsx` |
 | `.docket`, `.eyebrow` utility classes | `src/app/globals.css` |
 
 Board phase tints: first chamber `ulu-100`, crossover `sand`, conference
 `uala-100`, governor `alaea-100`, signed into law (and law without
-signature) `kalo-100`, vetoed `veto-100` (dusty rose; red stays for failed bills). Search and
+signature) `kalo-100`, vetoed `veto-100` (dusty rose; red stays for failed bills). Every bill on the veto list wears that rose in lists and bill details too. Search and
 recommendation status chips use the same phases
 (`src/components/search/status-chip-classes.ts`).
 
@@ -91,7 +91,7 @@ the other pages as they are redesigned:
   `src/lib/bills/bill-status-line.ts`), not by borders, shadows or stripes. A
   stopped bill whose companion is still moving is light brown (`ochre-100`).
 - Progress bars (`TRACK_FILL`) are soft behind a bold current step: a round point
-  on cards, a full step in bill details. Blue while a bill is moving; red if it failed, brown if its companion is
+  on cards, a full step in bill details. Blue while a bill is moving; red if it failed, rose if vetoed, brown if its companion is
   still moving, solid green once it is law. Steps not reached stay empty.
 - The Companion badge is brown, like the note about a moving companion.
 - Bill cards are one height: titles stay on one line and end in "…".

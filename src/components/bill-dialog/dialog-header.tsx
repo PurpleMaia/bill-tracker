@@ -76,9 +76,9 @@ export function DialogHeader({
   onBack: () => void;
   onOpenCompanion: () => void;
 }) {
-  const tone = bill && TONE_CLASS[billTone({ status: bill.current_bill_status, dead: bill.dead, companion: bill.companion }, bill.latest_update?.statustext)];
+  const tone = bill && TONE_CLASS[billTone({ status: bill.current_bill_status, dead: bill.dead, companion: bill.companion })];
   // Everything else the line says is known from the list and shows at once.
-  const settles = tone === TONE_CLASS.failed || tone === TONE_CLASS.law;
+  const settles = tone === TONE_CLASS.failed || tone === TONE_CLASS.vetoed || tone === TONE_CLASS.law;
   const unsure = loading && settles ? when.rest.replace(/^[.\s]+/, '') || (tone === TONE_CLASS.law ? 'as Act 000' : '') : '';
   return (
     <>

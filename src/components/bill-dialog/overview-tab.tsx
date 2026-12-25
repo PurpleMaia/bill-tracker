@@ -73,7 +73,7 @@ export function OverviewTab(props: OverviewTabProps) {
         <section className={cn(text && SECTION_GAP)}>
           <SectionTitle>Where it is</SectionTitle>
           <div data-bill-tour="stage">
-            <StageTrack tone={billTone({ status: bill.current_bill_status, dead: bill.dead, companion: bill.companion }, bill.latest_update?.statustext)} status={bill.current_bill_status} dead={bill.dead} />
+            <StageTrack tone={billTone({ status: bill.current_bill_status, dead: bill.dead, companion: bill.companion })} status={bill.current_bill_status} dead={bill.dead} />
           </div>
           {loading ? (
             <Bones className="mt-3">
