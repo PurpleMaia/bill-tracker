@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { X } from 'lucide-react';
+import { Lightbulb, X } from 'lucide-react';
+import { BetaTag } from '@/components/ui/beta-tag';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -38,7 +39,7 @@ import {
 } from '@/lib/bills/search-params';
 import { loadSearchFilters, saveSearchFilters } from '@/lib/bills/search-filter-storage';
 import { cn } from '@/lib/core/utils';
-import { APPEAR } from '@/lib/core/motion';
+import { APPEAR, crossFade } from '@/lib/core/motion';
 
 export function BillSearchView() {
   const { user, activeTenant } = useAuth();
@@ -243,13 +244,15 @@ export function BillSearchView() {
         <RecommendedBills
           recs={recs}
           onOpenBill={handleRecommendationOpen}
-          onHide={() => setRecsHidden(true)}
-          className={cn('mt-4 min-w-0 self-start [grid-area:recs]', recsColumn && 'min-[1240px]:mt-0')}
+          onHide={() => crossFade(() => setRecsHidden(true))}
+          className={cn('mt-4 min-w-0 self-start [grid-area:recs]', recsColumn && 'min-[1240px]:sticky min-[1240px]:top-8 min-[1240px]:mt-0 min-[1240px]:max-h-[calc(100dvh-136px)]')}
         />
       )}
 
       <div ref={resultsRef} className="min-w-0 [grid-area:list]" aria-busy={showSkeleton || undefined}>
-        <div className="mb-3 mt-6 flex min-h-8 items-center justify-between gap-4">
+        {/* On phones the Recommendations button takes the first line with the count,
+            and Sort and Filters share the next. */}
+        <div className={cn('mb-3 mt-6 flex min-h-8 items-center justify-between gap-x-4 gap-y-1.5 max-md:gap-x-3', recsHidden && 'max-md:flex-wrap')}>
           <p className="min-w-0 flex-1 text-sm" aria-live="polite">
             {showSkeleton ? (
               'Loading bills'
@@ -260,12 +263,15 @@ export function BillSearchView() {
             )}
           </p>
           {recsHidden && (
-            <Button variant="outline" size="xs" className="px-3 text-sm" onClick={() => setRecsHidden(false)}>
+            <Button size="xs" className="px-3 text-sm max-md:h-10" onClick={() => crossFade(() => setRecsHidden(false))}>
+              <Lightbulb aria-hidden="true" />
               Recommendations
+              <BetaTag />
             </Button>
           )}
-          <div className="flex items-center gap-2 text-sm">
-            <span className="hidden sm:inline" aria-hidden="true">
+          {recsHidden && <span className="basis-full md:hidden" aria-hidden="true" />}
+          <div className={cn('flex items-center gap-2 text-sm', recsHidden && 'max-md:flex-1')}>
+            <span className="hidden lg:inline" aria-hidden="true">
               Sort by
             </span>
             {/* Shows the effective order ('auto' resolved); picking one pins it.
@@ -275,7 +281,7 @@ export function BillSearchView() {
               value={filters.sort === 'auto' ? `auto:${sort}` : filters.sort}
               onValueChange={(next) => setFilters({ ...filters, sort: next as SortMode })}
             >
-              <SelectTrigger aria-label="Sort by" className="h-8 w-auto gap-1.5 border-rule-strong bg-paper-raised px-3 text-sm font-semibold">
+              <SelectTrigger aria-label="Sort by" className="h-8 w-auto gap-1.5 max-md:h-10 max-md:flex-1 border-rule-strong bg-paper-raised px-3 text-sm font-semibold">
                 <SelectValue>{sortLabels[sort]}</SelectValue>
               </SelectTrigger>
               <SelectContent align="end">
@@ -287,7 +293,7 @@ export function BillSearchView() {
               </SelectContent>
             </Select>
           </div>
-          <SearchFiltersSheet filters={filters} onChange={setFilters} onClear={handleClear} loggedIn={isLoggedIn} />
+          <SearchFiltersSheet filters={filters} onChange={setFilters} onClear={handleClear} loggedIn={isLoggedIn} total={error || (isFetching && !isFetchingNextPage) ? null : totalCount} />
         </div>
 
         <div className="empty:hidden [&:not(:empty)]:mb-3">

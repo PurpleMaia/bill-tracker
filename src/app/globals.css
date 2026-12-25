@@ -127,3 +127,7 @@
 /* A scroll area that shows it scrolls: macOS hides its own bar until you try. */
 .always-scrollbar::-webkit-scrollbar { width: 6px; }
 .always-scrollbar::-webkit-scrollbar-thumb { border-radius: 3px; background: hsl(var(--rule-strong)); }
+
+/* crossFade() in lib/core/motion.ts */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 300ms; animation-timing-function: ease-in-out; }

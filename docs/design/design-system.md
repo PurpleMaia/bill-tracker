@@ -95,7 +95,11 @@ the other pages as they are redesigned:
 - The Companion badge is brown, like the note about a moving companion.
 - Bill cards are one height: titles stay on one line and end in "…".
 - Recommendations take a column only when there are bills to show; otherwise they
-  are one row above the list. They can be hidden.
+  are one row above the list. The column stays in view as the page scrolls and
+  scrolls inside itself. Hidden, they come back from a filled button above the list.
+- A change that rearranges the page (hiding recommendations) runs in `crossFade`
+  (`lib/core/motion.ts`), so the old layout fades into the new one.
+- An unfinished feature carries `BetaTag` beside its name and on its button.
 - Filters must fit a laptop screen: short fixed answers sit side by side, and lists
   that grow (sessions, stages, legislators, committees) are dropdowns.
 - Badges are for the session year, Fiscal and Companion only (`BillBadges`).

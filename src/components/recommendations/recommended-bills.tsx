@@ -5,6 +5,7 @@ import { Pencil, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { LoginLink } from '@/components/auth/login-link';
 import { Bone, Bones } from '@/components/ui/bone';
+import { BetaTag } from '@/components/ui/beta-tag';
 import { Button } from '@/components/ui/button';
 import { TrackButton } from '@/components/search/track-button';
 import { TOPIC_CHIP, TopicName } from './topic-chip';
@@ -18,12 +19,9 @@ import { cn, formatBillHeadline } from '@/lib/core/utils';
 import { APPEAR } from '@/lib/core/motion';
 import type { RecommendedBill } from '@/types/legislation';
 
-/** Cards shown at a time in the wide column; "Show more" adds as many again. */
+/** Cards in the wide column before "See more". */
 const PER_PAGE = 4;
-/** Cards in the sideways row on narrower screens. */
-const ROW_MAX = 12;
 
-const LINK = 'text-sm font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const PANEL = 'rounded-xl border bg-paper-raised p-4';
 const CARD = 'relative overflow-hidden rounded-xl border bg-paper-raised';
 const CARD_AT = 'flex items-baseline gap-2 px-3 py-2';
@@ -147,13 +145,14 @@ interface RecommendedBillsProps {
 
 /**
  * Bills matched to the viewer's topics, in a white panel: beside the results on
- * wide screens, a sideways row above them on narrow ones. With no bills to show
+ * wide screens, where it stays in view as the page scrolls, and a sideways row
+ * above them on narrow ones. With no bills to show
  * it is one slim row asking for topics, so it never holds an empty column.
  */
 export function RecommendedBills({ recs, onOpenBill, onHide, className }: RecommendedBillsProps) {
   const { signedIn, names, items, loading, isError, refetch, hasBills } = recs;
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [pages, setPages] = useState(1);
+  const [seeAll, setSeeAll] = useState(false);
   const [allTopics, setAllTopics] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   // A picked topic can be removed in the picker; the panel then shows everything.
@@ -161,10 +160,9 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
   const matching = topic ? items.filter((bill) => bill.matched.includes(topic)) : items;
   // Closed, the row holds one topic: the picked one, or else the first.
   const listed = allTopics ? names : [topic ?? names[0]];
-  const shown = pages * PER_PAGE;
   const picker = <InterestPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} />;
   const hide = (
-    <Button variant="ghost" size="icon-sm" className="-mr-2 shrink-0" aria-label="Hide recommendations" title="Hide" onClick={onHide}>
+    <Button variant="ghost" size="icon-sm" className="-mr-2 shrink-0 max-md:h-10 max-md:w-10" aria-label="Hide recommendations" title="Hide" onClick={onHide}>
       <X aria-hidden="true" />
     </Button>
   );
@@ -203,18 +201,21 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
   }
 
   return (
-    <section aria-labelledby="recs-title" aria-busy={loading || undefined} className={cn(PANEL, 'overflow-hidden', className)}>
+    <section aria-labelledby="recs-title" aria-busy={loading || undefined} className={cn(PANEL, 'flex flex-col overflow-hidden', className)}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id="recs-title" className="font-display text-[17px] font-bold leading-[22px]">Recommended for you</h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 id="recs-title" className="font-display text-[17px] font-bold leading-[22px]">Recommended</h2>
+          <BetaTag />
+        </div>
         <div className="flex shrink-0">
-          <Button variant="ghost" size="icon-sm" aria-label="Change topics" title="Change topics" onClick={() => setPickerOpen(true)}>
+          <Button variant="ghost" size="icon-sm" className="max-md:h-10 max-md:w-10" aria-label="Change topics" title="Change topics" onClick={() => setPickerOpen(true)}>
             <Pencil aria-hidden="true" />
           </Button>
           {hide}
         </div>
       </div>
       {/* Pressing a topic narrows the panel to it; pressing it again shows everything. */}
-      <div role="group" aria-label="Your topics" className={cn('mb-4 mt-2 flex gap-1.5', allTopics && 'flex-wrap')}>
+      <div role="group" aria-label="Your topics" className={cn('-m-1 mb-3 mt-1 flex shrink-0 gap-1.5 p-1', allTopics && 'always-scrollbar flex-wrap min-[1240px]:max-h-[146px] min-[1240px]:overflow-y-auto')}>
         {listed.map((name) => (
           <button
             key={name}
@@ -223,7 +224,7 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
             className={TOPIC_CHIP}
             onClick={() => {
               setPicked(topic === name ? null : name);
-              setPages(1);
+              setSeeAll(false);
             }}
           >
             <TopicName label={name} />
@@ -241,6 +242,8 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
           </button>
         )}
       </div>
+      {/* In the column only this part scrolls: the topics and See more stay put. */}
+      <div className="always-scrollbar min-h-0 min-[1240px]:-mr-3 min-[1240px]:overflow-y-auto min-[1240px]:pr-3">
       {loading ? (
         <div className={LIST}>
           {Array.from({ length: PER_PAGE }, (_, i) => (
@@ -251,17 +254,23 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
         <p className="text-sm text-ink-muted">No bills for this topic right now.</p>
       ) : (
         <ul key={topic} className={cn(LIST, APPEAR)}>
-          {matching.slice(0, Math.max(shown, ROW_MAX)).map((bill, i) => (
-            <li key={bill.id} className={cn('snap-start', i >= shown && 'min-[1240px]:hidden', i >= ROW_MAX && 'max-[1239px]:hidden')}>
+          {matching.map((bill, i) => (
+            <li key={bill.id} className={cn('snap-start', !seeAll && i >= PER_PAGE && 'min-[1240px]:hidden')}>
               <RecommendationCard bill={bill} topic={topic} onOpenBill={onOpenBill} />
             </li>
           ))}
         </ul>
       )}
-      {!loading && matching.length > shown && (
-        <button type="button" className={cn(LINK, 'mt-3 hidden min-[1240px]:block')} onClick={() => setPages((n) => n + 1)}>
-          Show more
-        </button>
+      </div>
+      {!loading && matching.length > PER_PAGE && (
+        <Button
+          variant="outline"
+          className="mt-4 hidden w-full shrink-0 min-[1240px]:inline-flex"
+          aria-expanded={seeAll}
+          onClick={() => setSeeAll(!seeAll)}
+        >
+          {seeAll ? 'See fewer' : `See ${matching.length - PER_PAGE} more`}
+        </Button>
       )}
       {picker}
     </section>

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 
 /**
  * Mount-in transition shared by the main pages: fade while rising a few px
@@ -27,3 +28,16 @@ export function riseDelay(i: number): CSSProperties {
 
 /** Opacity-only, unstaggered: content replacing its skeleton, or a panel changing in place. */
 export const APPEAR = 'animate-appear motion-reduce:animate-none';
+
+/**
+ * Run a state change that rearranges the page as one cross-fade from the old
+ * layout to the new, so nothing jumps (timing in globals.css). Browsers without
+ * view transitions, and reduced-motion users, get the plain change.
+ */
+export function crossFade(update: () => void) {
+  if (!('startViewTransition' in document) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    update();
+    return;
+  }
+  document.startViewTransition(() => flushSync(update));
+}

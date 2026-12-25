@@ -304,7 +304,7 @@ function BillTypeCheckbox({
         onCheckedChange={(value) => onChange(value === true)}
         aria-describedby={`${id}-hint`}
       />
-      <Label htmlFor={id} className="cursor-pointer text-sm font-normal">
+      <Label htmlFor={id} className="cursor-pointer py-1.5 text-sm font-normal md:py-0">
         {label}
       </Label>
       <InfoHint label={label} hint={hint} hintId={`${id}-hint`} />
