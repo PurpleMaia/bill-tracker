@@ -22,8 +22,6 @@ import type { RecommendedBill } from '@/types/legislation';
 const PER_PAGE = 4;
 /** Cards in the sideways row on narrower screens. */
 const ROW_MAX = 12;
-/** Topics shown before "+N". */
-const TOPICS_SHOWN = 4;
 
 const LINK = 'text-sm font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const PANEL = 'rounded-xl border bg-paper-raised p-4';
@@ -32,7 +30,7 @@ const CARD_AT = 'flex items-baseline gap-2 px-3 py-2';
 const CARD_WHAT = 'flex h-[92px] flex-col justify-between px-3 py-2.5';
 // One sideways row, the next card showing at the edge; a column from 1240px.
 const LIST =
-  '-mx-4 grid snap-x snap-proximity auto-cols-[272px] grid-flow-col gap-3 overflow-x-auto scroll-px-4 px-4 min-[1240px]:mx-0 min-[1240px]:px-0 min-[1240px]:grid-flow-row min-[1240px]:auto-cols-auto min-[1240px]:overflow-visible';
+  '-mx-4 grid snap-x snap-proximity auto-cols-[272px] grid-flow-col gap-3 overflow-x-auto scroll-px-4 px-4 min-[1240px]:mx-0 min-[1240px]:px-0 min-[1240px]:grid-flow-row min-[1240px]:grid-cols-1 min-[1240px]:overflow-visible';
 
 function RecommendationCard({ bill, topic, onOpenBill }: { bill: RecommendedBill; topic: string | null; onOpenBill: (bill: RecommendedBill) => void }) {
   // The topic being looked at is the one worth naming.
@@ -161,6 +159,8 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
   // A picked topic can be removed in the picker; the panel then shows everything.
   const topic = picked && names.includes(picked) ? picked : null;
   const matching = topic ? items.filter((bill) => bill.matched.includes(topic)) : items;
+  // Closed, the row holds one topic: the picked one, or else the first.
+  const listed = allTopics ? names : [topic ?? names[0]];
   const shown = pages * PER_PAGE;
   const picker = <InterestPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} />;
   const hide = (
@@ -214,8 +214,8 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
         </div>
       </div>
       {/* Pressing a topic narrows the panel to it; pressing it again shows everything. */}
-      <div role="group" aria-label="Your topics" className="mb-4 mt-2 flex flex-wrap gap-1.5">
-        {names.slice(0, allTopics ? undefined : TOPICS_SHOWN).map((name) => (
+      <div role="group" aria-label="Your topics" className={cn('mb-4 mt-2 flex gap-1.5', allTopics && 'flex-wrap')}>
+        {listed.map((name) => (
           <button
             key={name}
             type="button"
@@ -229,14 +229,15 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
             <TopicName label={name} />
           </button>
         ))}
-        {!allTopics && names.length > TOPICS_SHOWN && (
+        {names.length > 1 && (
           <button
             type="button"
-            className={cn(TOPIC_CHIP, 'pl-3')}
-            aria-label={`Show ${names.length - TOPICS_SHOWN} more topics`}
-            onClick={() => setAllTopics(true)}
+            className={cn(TOPIC_CHIP, 'shrink-0 pl-3')}
+            aria-expanded={allTopics}
+            aria-label={allTopics ? 'Show fewer topics' : `Show ${names.length - 1} more topics`}
+            onClick={() => setAllTopics(!allTopics)}
           >
-            +{names.length - TOPICS_SHOWN}
+            {allTopics ? 'Less' : `+${names.length - 1}`}
           </button>
         )}
       </div>

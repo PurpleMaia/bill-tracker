@@ -121,14 +121,17 @@ export function InterestPickerDialog({ open, onOpenChange }: InterestPickerDialo
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>What do you care about?</DialogTitle>
           <DialogDescription>
             Pick topics and add your own keywords. We use them to recommend bills on Find Bills.
           </DialogDescription>
         </DialogHeader>
-        <InterestsEditor value={draft} onChange={setDraft} disabled={saving} />
+        {/* Only the topics scroll, so Save is always in reach. Padding keeps focus rings whole. */}
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto border-b px-1 pb-4">
+          <InterestsEditor value={draft} onChange={setDraft} disabled={saving} />
+        </div>
         <DialogFooter>
           <Button
             variant="ghost"

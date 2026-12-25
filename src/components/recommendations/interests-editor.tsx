@@ -10,6 +10,7 @@ import {
   MAX_KEYWORD_LENGTH,
   MIN_KEYWORD_LENGTH,
   RECOMMENDATION_TOPICS,
+  TOPIC_GROUPS,
   normalizeInterests,
 } from '@/lib/bills/recommendation-topics';
 
@@ -67,26 +68,29 @@ export function InterestsEditor({ value, onChange, disabled }: InterestsEditorPr
     );
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
-        {RECOMMENDATION_TOPICS.map((topic) => {
-          const selected = value.topics.includes(topic.id);
-          return (
-            <button
-              key={topic.id}
-              type="button"
-              aria-pressed={selected}
-              disabled={disabled}
-              onClick={() => toggleTopic(topic.id)}
-              className={TOPIC_CHIP}
-            >
-              <TopicName label={topic.label} full />
-            </button>
-          );
-        })}
-      </div>
+    <div className="flex flex-col gap-5">
+      {TOPIC_GROUPS.map((group) => (
+        <fieldset key={group}>
+          <legend className="mb-2 text-sm font-bold">{group}</legend>
+          <div className="flex flex-wrap gap-2">
+            {RECOMMENDATION_TOPICS.filter((topic) => topic.group === group).map((topic) => (
+              <button
+                key={topic.id}
+                type="button"
+                aria-pressed={value.topics.includes(topic.id)}
+                disabled={disabled}
+                onClick={() => toggleTopic(topic.id)}
+                className={TOPIC_CHIP}
+              >
+                <TopicName label={topic.label} full />
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      ))}
 
       <div className="flex flex-col gap-2">
+        <p className="text-sm font-bold">Your own keywords</p>
         <Input
           value={draft}
           disabled={disabled || atCap}

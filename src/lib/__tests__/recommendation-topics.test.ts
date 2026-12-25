@@ -1,12 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import {
   RECOMMENDATION_TOPICS,
+  TOPIC_GROUPS,
   MAX_KEYWORDS,
   normalizeInterests,
   buildInterestTerms,
   SHORT_TERM_LENGTH,
   wordMatchPattern,
-  groupInterestTerms,
+  anyWordMatchPattern,
+  groupTermsByLabel,
 } from '@/lib/bills/recommendation-topics';
 
 describe('RECOMMENDATION_TOPICS', () => {
@@ -14,6 +16,11 @@ describe('RECOMMENDATION_TOPICS', () => {
     const ids = RECOMMENDATION_TOPICS.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+  });
+
+  it('lists every topic under a picker heading, with a label of its own', () => {
+    for (const topic of RECOMMENDATION_TOPICS) expect(TOPIC_GROUPS).toContain(topic.group);
+    expect(new Set(RECOMMENDATION_TOPICS.map((t) => t.label)).size).toBe(RECOMMENDATION_TOPICS.length);
   });
 
   it('has at least 3 lowercase non-empty terms per topic', () => {
@@ -84,26 +91,24 @@ describe('wordMatchPattern', () => {
   });
 });
 
-describe('groupInterestTerms', () => {
-  it('collapses a term shared by several topics into one entry with every label', () => {
+describe('anyWordMatchPattern', () => {
+  it('keeps each term anchored, so a short one still needs a whole word', () => {
+    expect(anyWordMatchPattern(['artificial intelligence', 'ai'])).toBe('(\\martificial intelligence|\\mai\\M)');
+  });
+});
+
+describe('groupTermsByLabel', () => {
+  it('gathers terms per interest, keeping a term two topics share in both', () => {
     expect(
-      groupInterestTerms([
+      groupTermsByLabel([
         { label: 'Food Access', term: 'school meal' },
         { label: 'Farm to School', term: 'school meal' },
         { label: 'Farm to School', term: 'school garden' },
+        { label: 'Farm to School', term: 'school garden' },
       ]),
     ).toEqual([
-      { term: 'school meal', labels: ['Food Access', 'Farm to School'] },
-      { term: 'school garden', labels: ['Farm to School'] },
+      { label: 'Food Access', terms: ['school meal'] },
+      { label: 'Farm to School', terms: ['school meal', 'school garden'] },
     ]);
-  });
-
-  it('does not repeat a label for the same term', () => {
-    expect(
-      groupInterestTerms([
-        { label: 'kalo', term: 'kalo' },
-        { label: 'kalo', term: 'kalo' },
-      ]),
-    ).toEqual([{ term: 'kalo', labels: ['kalo'] }]);
   });
 });

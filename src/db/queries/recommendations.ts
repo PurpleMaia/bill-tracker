@@ -6,8 +6,8 @@ import { toBillSearchResult } from '@/db/queries/bill-mappers';
 import { getCompanions } from '@/db/queries/companions';
 import {
   buildInterestTerms,
-  groupInterestTerms,
-  wordMatchPattern,
+  anyWordMatchPattern,
+  groupTermsByLabel,
 } from '@/lib/bills/recommendation-topics';
 import { RECOMMENDATION_YEARS } from '@/lib/bills/session-years';
 import { rankRecommendations } from '@/lib/bills/recommendation-ranking';
@@ -66,14 +66,14 @@ export async function getRecommendedBills(
   { tenantId = null, now = new Date() }: { tenantId?: string | null; now?: Date } = {},
 ): Promise<RecommendationsResponse> {
   const prefs = await getUserPreferences(userId);
-  const groups = groupInterestTerms(buildInterestTerms(prefs.interest_topics, prefs.interest_keywords));
+  const groups = groupTermsByLabel(buildInterestTerms(prefs.interest_topics, prefs.interest_keywords));
   if (groups.length === 0) return { hasInterests: false, items: [] };
 
   const trackedExpr = tenantId
     ? sql<boolean>`exists (select 1 from user_bills ub where ub.bill_id = bills.id and ub.user_id = ${userId} and ub.tenant_id = ${tenantId})`
     : sql<boolean>`exists (select 1 from user_bills ub where ub.bill_id = bills.id and ub.user_id = ${userId})`;
 
-  // One match flag per distinct term, computed once in the inner query. OFFSET 0
+  // One match flag per topic or keyword, computed once in the inner query. OFFSET 0
   // keeps Postgres from inlining it, which would re-evaluate every expression in
   // the outer WHERE.
   let inner = db
@@ -94,10 +94,10 @@ export async function getRecommendedBills(
     // Includes archived past sessions; newer years are ordered (and ranked) first.
     .where('year', 'in', RECOMMENDATION_YEARS)
     .where(sql<boolean>`not ${trackedExpr}`);
-  groups.forEach(({ term }, i) => {
-    const pattern = wordMatchPattern(term);
+  groups.forEach(({ terms }, i) => {
+    const phrases = sql.join(terms.map((term) => sql`phraseto_tsquery('english', ${term})`), sql` || `);
     inner = inner.select(
-      sql<boolean>`(search_vector @@ phraseto_tsquery('english', ${term}) OR bill_title ~* ${pattern} OR description ~* ${pattern})`.as(`m${i}`),
+      sql<boolean>`(search_vector @@ (${phrases}) OR concat_ws(E'\\n', bill_title, description) ~* ${anyWordMatchPattern(terms)})`.as(`m${i}`),
     ) as typeof inner;
   });
 
@@ -123,9 +123,8 @@ export async function getRecommendedBills(
 
   const candidates = rows.map((r) => {
     const matched: string[] = [];
-    groups.forEach(({ labels }, i) => {
-      if (!r[`m${i}`]) return;
-      for (const label of labels) if (!matched.includes(label)) matched.push(label);
+    groups.forEach(({ label }, i) => {
+      if (r[`m${i}`]) matched.push(label);
     });
     return {
       ...toBillSearchResult(r, updates.get(r.id), false),

@@ -89,8 +89,8 @@ the other pages as they are redesigned:
 - Records are told apart by a tinted status area (`billTone`, `TONE_CLASS` in
   `src/lib/bills/bill-status-line.ts`), not by borders, shadows or stripes. A
   stopped bill whose companion is still moving is light brown (`ochre-100`).
-- Progress bars (`TRACK_FILL`) are soft behind a bold round point at the current
-  step. Blue while a bill is moving; red if it failed, brown if its companion is
+- Progress bars (`TRACK_FILL`) are soft behind a bold current step: a round point
+  on cards, a full step in bill details. Blue while a bill is moving; red if it failed, brown if its companion is
   still moving, solid green once it is law. Steps not reached stay empty.
 - The Companion badge is brown, like the note about a moving companion.
 - Bill cards are one height: titles stay on one line and end in "…".

@@ -38,7 +38,8 @@ export const TONE_CLASS: Record<BillTone, { bg: string; text: string }> = {
 };
 
 /**
- * Progress bar colours: soft steps behind a bold round point. Blue while a bill
+ * Progress bar colours: soft steps behind a bold current one (a
+ * round point on cards, a full step in bill details). Blue while a bill
  * is moving; once it has an outcome, the colour of its status. A law has no
  * point, so its steps are bold.
  */

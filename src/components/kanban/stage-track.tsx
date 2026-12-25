@@ -15,8 +15,8 @@ const STATE_WORD: Record<StageStepState, string> = {
 
 /**
  * The legislative path as sections of steps: first chamber, crossover,
- * conference, Governor. Steps it got through are filled softly, and a bold
- * round point marks the one it is waiting at or stopped at.
+ * conference, Governor. Steps it got through are filled softly, and a
+ * bold one marks the one it is waiting at or stopped at.
  */
 export function StageTrack({
   status,
@@ -46,15 +46,14 @@ export function StageTrack({
                         <span
                           aria-current={step.state === 'current' || step.state === 'failed' ? 'step' : undefined}
                           className={cn(
-                            'relative block h-1.5 rounded-sm',
+                            'block h-1.5 rounded-sm',
                             step.state === 'upcoming'
                               ? 'border border-rule bg-paper-sunk'
-                              : TRACK_FILL[tone].step,
+                              : step.state === 'done'
+                                ? TRACK_FILL[tone].step
+                                : cn('-my-px h-2', TRACK_FILL[tone].point),
                           )}
                         >
-                          {(step.state === 'current' || step.state === 'failed') && (
-                            <span aria-hidden="true" className={cn('absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full', TRACK_FILL[tone].point)} />
-                          )}
                           <span className="sr-only">
                             {section.name}: {step.label}, {STATE_WORD[step.state]}
                           </span>
