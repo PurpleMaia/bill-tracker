@@ -5,7 +5,8 @@ import { TrackButton } from './track-button';
 import { BillBadges } from '@/components/bills/bill-badges';
 import { MiniTrack } from '@/components/bills/mini-track';
 import { Bone, Bones } from '@/components/ui/bone';
-import { billStatusPhrase, billTone, companionNote, spacedNumber, TONE_CLASS } from '@/lib/bills/bill-status-line';
+import { billStatusPhrase, billTone, companionNote, TONE_CLASS } from '@/lib/bills/bill-status-line';
+import { draftSuffix, plainNumber } from '@/lib/bills/companions';
 import { cn, formatBillHeadline } from '@/lib/core/utils';
 import type { BillSearchResult } from '@/types/legislation';
 
@@ -35,7 +36,7 @@ function highlight(text: string, query: string): React.ReactNode {
 // Shared by the card and its skeleton, so a loaded list lands exactly on it.
 const CARD =
   'grid min-h-[100px] grid-cols-1 overflow-hidden rounded-xl border bg-paper-raised lg:grid-cols-[200px_minmax(0,1fr)_auto]';
-const AT = 'col-start-1 row-start-1 flex flex-col px-4 py-3';
+const AT = 'col-start-1 row-start-1 min-w-0 flex flex-col px-4 py-3';
 const WHAT = 'col-start-1 row-start-2 min-h-[126px] min-w-0 px-4 pb-4 pt-3 lg:col-start-2 lg:row-start-1 lg:min-h-0 lg:pb-3 lg:[container-type:inline-size]';
 const GO = 'relative z-10 col-start-1 row-start-1 self-center justify-self-end pr-4 lg:col-start-3 lg:self-start lg:pt-3';
 
@@ -58,6 +59,7 @@ function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardPro
   const kind = billTone(where, bill.latest_update?.statustext);
   const tone = TONE_CLASS[kind];
   const note = companionNote(where);
+  const drafts = draftSuffix(bill.bill_number);
 
   return (
     <article
@@ -67,8 +69,11 @@ function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardPro
       )}
     >
       <div className={cn(AT, tone.bg)}>
-        <p className="docket text-[15px] leading-5">{highlight(spacedNumber(bill.bill_number), query)}</p>
-        <p className={cn('mt-0.5 whitespace-nowrap text-sm font-bold', tone.text)}>
+        <p className="docket truncate text-[15px] leading-5">
+          {highlight(plainNumber(bill.bill_number), query)}
+          {drafts && <span className="ml-1.5 text-[13px] tracking-normal">{drafts}</span>}
+        </p>
+        <p className={cn('mt-0.5 truncate text-sm font-bold', tone.text)}>
           {billStatusPhrase(where, bill.latest_update?.statustext, new Date())}
         </p>
         <MiniTrack tone={kind} status={bill.bill_status} dead={bill.dead} className="mt-auto max-w-[160px] pt-2 lg:max-w-none" />

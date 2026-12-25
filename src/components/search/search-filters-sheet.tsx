@@ -1,8 +1,10 @@
 'use client';
 
+import { useState } from 'react';
+import { Title } from '@radix-ui/react-dialog';
 import { ListFilter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { SwipeSheet } from '@/components/ui/swipe-sheet';
 import { SearchFilterRail } from './search-filter-rail';
 import { activeFilterCount, type SearchFilters } from '@/lib/bills/search-params';
 
@@ -16,41 +18,46 @@ interface SearchFiltersSheetProps {
 }
 
 /**
- * Mobile-only wrapper: the same rail, slid in from the left on demand. Filters
- * apply as they are picked, so the button at the bottom only closes the sheet;
- * it stays in view and counts what is left.
+ * Phones only: the same controls as the rail, in the sheet bill details uses,
+ * so it closes the same way. Filters apply as they are picked, so the button at
+ * the bottom only closes it; it stays in view and counts what is left.
  */
 export function SearchFiltersSheet({ filters, onChange, onClear, loggedIn, total }: SearchFiltersSheetProps) {
+  const [open, setOpen] = useState(false);
   const count = activeFilterCount(filters);
+  const close = () => setOpen(false);
 
   return (
-    <Sheet>
-      <SheetTrigger asChild>
-        <Button variant="outline" size="xs" className="px-3 text-sm max-md:h-10 md:hidden">
-          <ListFilter aria-hidden="true" />
-          Filters{count > 0 && ` (${count})`}
-        </Button>
-      </SheetTrigger>
-      <SheetContent side="left" className="flex w-[86vw] max-w-[340px] flex-col gap-0 p-0 data-[state=open]:duration-300">
-        <SheetHeader className="px-5 pb-3 pt-5 text-left">
-          <SheetTitle>Filter bills</SheetTitle>
-        </SheetHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-1">
-          <SearchFilterRail
-            filters={filters}
-            onChange={onChange}
-            onClear={onClear}
-            loggedIn={loggedIn}
-          />
+    <>
+      <Button
+        variant="outline"
+        size="xs"
+        className="px-3 text-sm max-md:h-10 md:hidden"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <ListFilter aria-hidden="true" />
+        Filters{count > 0 && ` (${count})`}
+      </Button>
+      <SwipeSheet
+        open={open}
+        onClose={close}
+        header={
+          <div className="border-b border-rule px-4 pb-3 pt-7">
+            <Title className="font-display text-xl font-extrabold leading-[26px] tracking-[-0.01em]">Filter bills</Title>
+          </div>
+        }
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-4">
+          <SearchFilterRail filters={filters} onChange={onChange} onClear={onClear} loggedIn={loggedIn} />
         </div>
-        <div className="border-t border-rule px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
-          <SheetClose asChild>
-            <Button className="h-11 w-full">
-              {total === null ? 'Show bills' : `Show ${total.toLocaleString()} ${total === 1 ? 'bill' : 'bills'}`}
-            </Button>
-          </SheetClose>
+        <div className="border-t border-rule px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+          <Button className="h-11 w-full" onClick={close}>
+            {total === null ? 'Show bills' : `Show ${total.toLocaleString()} ${total === 1 ? 'bill' : 'bills'}`}
+          </Button>
         </div>
-      </SheetContent>
-    </Sheet>
+      </SwipeSheet>
+    </>
   );
 }

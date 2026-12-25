@@ -104,6 +104,12 @@ describe('formatBillHeadline', () => {
     expect(formatBillHeadline({ bill_title: 'MAKING APPROPRIATIONS.' })).toBe('Making Appropriations');
   });
 
+  it('drops "A Bill For An Act" too', () => {
+    expect(formatBillHeadline({ bill_title: 'A BILL FOR AN ACT RELATING TO STATUTORY REVISION.' })).toBe('Statutory Revision');
+    expect(formatBillHeadline({ bill_title: 'A Bill For An Act Making Appropriations.' })).toBe('Making Appropriations');
+    expect(formatBillHeadline({ bill_title: 'RELATING TO ACTIVE TRANSPORTATION.' })).toBe('Active Transportation');
+  });
+
   it('ignores whitespace-only nicknames', () => {
     expect(formatBillHeadline({ nickname: '   ', bill_title: 'RELATING TO TAXATION.' })).toBe('Taxation');
   });

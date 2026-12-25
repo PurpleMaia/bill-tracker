@@ -6,6 +6,8 @@ import {
   pickCompanion,
   hasLiveCompanion,
   companionHeadline,
+  draftSuffix,
+  plainNumber,
   syncCompanionStatus,
   type CompanionCandidate,
 } from '../bills/companions';
@@ -117,7 +119,19 @@ describe('statusRank', () => {
   });
 });
 
+describe('plainNumber and draftSuffix', () => {
+  it('separates the bill from its drafts', () => {
+    expect(plainNumber('HB1427 HD1 SD2 CD1')).toBe('HB 1427');
+    expect(draftSuffix('HB1427 HD1 SD2 CD1')).toBe('HD1 SD2 CD1');
+    expect(plainNumber('SB456')).toBe('SB 456');
+    expect(draftSuffix('SB456')).toBe('');
+  });
+});
+
 describe('companionHeadline', () => {
+  it('leaves draft suffixes out', () => {
+    expect(companionHeadline({ ...base, bill_number: 'SB456 SD1 HD2 CD1' })).toBe('Moving as SB 456');
+  });
   const base: BillCompanion = { id: 'sb', bill_number: 'SB456', year: 2025, status: 'scheduled2', enacted: false, dead: false };
   it('reads "Moving as" for a live companion', () => {
     expect(companionHeadline(base)).toBe('Moving as SB 456');

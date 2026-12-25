@@ -23,7 +23,8 @@ export function toDate(val: unknown): Date | null {
 /**
  * Human-friendly card headline for a bill: the curated nickname when present,
  * otherwise the official title cleaned up — "RELATING TO FARM-TO-SCHOOL
- * PROCUREMENT." → "Farm-To-School Procurement". Returns null when there is
+ * PROCUREMENT." → "Farm-To-School Procurement" ("A BILL FOR AN ACT" goes too).
+ * Returns null when there is
  * nothing usable to show.
  */
 export function formatBillHeadline(bill: { nickname?: string | null; bill_title?: string | null }): string | null {
@@ -33,7 +34,7 @@ export function formatBillHeadline(bill: { nickname?: string | null; bill_title?
   const title = bill.bill_title?.trim();
   if (!title) return null;
 
-  const cleaned = title.replace(/^relating to\b\s*/i, '').replace(/\.+$/, '').trim();
+  const cleaned = title.replace(/^(?:(?:a bill for )?an act\b\s*)?(?:relating to\b\s*)?/i, '').replace(/\.+$/, '').trim();
   if (!cleaned) return null;
 
   return cleaned.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());

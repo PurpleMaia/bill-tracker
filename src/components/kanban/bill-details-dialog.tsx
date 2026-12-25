@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import * as TabsPrimitive from '@radix-ui/react-tabs';
-import { BillSheet } from '@/components/bill-dialog/bill-sheet';
+import { SwipeSheet } from '@/components/ui/swipe-sheet';
 import { CommentsTab } from '@/components/bill-dialog/comments-tab';
 import { DialogHeader } from '@/components/bill-dialog/dialog-header';
 import { OverviewTab } from '@/components/bill-dialog/overview-tab';
@@ -224,7 +224,7 @@ export function BillDetailsDialog({
   const panelClass = 'min-h-0 flex-1 overflow-y-auto focus-visible:outline-none md:overflow-hidden';
 
   return (
-    <BillSheet
+    <SwipeSheet
       open={isOpen}
       onClose={onClose}
       locked={leaving}
@@ -373,7 +373,7 @@ export function BillDetailsDialog({
           />
         ) : null}
       </footer>
-    </BillSheet>
+    </SwipeSheet>
   );
 }
 

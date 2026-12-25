@@ -99,6 +99,11 @@ the other pages as they are redesigned:
   scrolls inside itself. Hidden, they come back from a filled button above the list.
 - A change that rearranges the page (hiding recommendations) runs in `crossFade`
   (`lib/core/motion.ts`), so the old layout fades into the new one.
+- On phones, bill details and the filters open in `SwipeSheet`: swipe the header
+  down, tap the handle or tap the page above to close.
+- A companion is named without its draft suffixes ("HB 1427", `plainNumber`); a
+  bill's own card shows them smaller beside the number.
+- A title in bill details takes two lines at most, with "Show full title" under it.
 - An unfinished feature carries `BetaTag` beside its name and on its button.
 - Filters must fit a laptop screen: short fixed answers sit side by side, and lists
   that grow (sessions, stages, legislators, committees) are dropdowns.

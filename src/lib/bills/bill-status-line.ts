@@ -3,7 +3,7 @@
 // never reads one way in the list and another way when it is opened.
 import type { BillCompanion } from '@/types/legislation';
 import { getLegislativePhase } from '@/lib/bills/kanban-columns';
-import { companionHeadline, hasLiveCompanion } from '@/lib/bills/companions';
+import { companionHeadline, hasLiveCompanion, plainNumber } from '@/lib/bills/companions';
 import { isEnacted, getBillChamber } from '@/lib/bills/dead-bill';
 import { parseActNumber } from '@/lib/bills/bill-briefing-facts';
 import { getGovernorStage } from '@/lib/legislators/governor-contact';
@@ -143,7 +143,7 @@ export function billStatusPhrase(
 /** One line for a stopped bill whose companion carries the idea on; null otherwise. */
 export function companionNote(bill: Pick<BillStatusInput, 'dead' | 'companion' | 'status'>): string | null {
   if (!bill.companion || billTone(bill) !== 'moving') return null;
-  const number = spacedNumber(bill.companion.bill_number);
+  const number = plainNumber(bill.companion.bill_number);
   return bill.companion.enacted
     ? `This bill stopped, but its companion ${number} became law.`
     : `This bill stopped, but its companion ${number} is still moving.`;
@@ -187,7 +187,7 @@ export function billWhenLine(
   const phrase = billStatusPhrase(bill, latest, now);
 
   if (tone === 'moving' && bill.companion) {
-    const number = spacedNumber(bill.companion.bill_number);
+    const number = plainNumber(bill.companion.bill_number);
     return bill.companion.enacted
       ? { lead: `Stopped, but became law as ${number}`, rest: '. The companion bill carried the same idea through.' }
       : { lead: `Stopped, but moving as ${number}`, rest: '. The companion bill carries the same idea on.' };
@@ -248,7 +248,7 @@ export function billWhereLine(
 
   if (tone === 'failed' || tone === 'moving') {
     const moving = tone === 'moving' && bill.companion
-      ? ` ${spacedNumber(bill.companion.bill_number)} ${bill.companion.enacted ? 'became law' : 'is still moving'}.`
+      ? ` ${plainNumber(bill.companion.bill_number)} ${bill.companion.enacted ? 'became law' : 'is still moving'}.`
       : '';
     if (at < 0) return { lead: '', rest: `${extra.stoppedSummary ?? extra.description ?? ''}${moving}`.trim() };
     const committee = committeeName(referral[at], names, chamber);

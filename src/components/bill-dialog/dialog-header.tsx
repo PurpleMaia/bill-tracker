@@ -1,5 +1,6 @@
 'use client';
 
+import { useLayoutEffect, useRef, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ArrowLeft, X } from 'lucide-react';
 import { BillBadges } from '@/components/bills/bill-badges';
@@ -8,6 +9,48 @@ import { spacedNumber, billTone, TONE_CLASS, type LeadSentence } from '@/lib/bil
 import { cn, formatBillHeadline } from '@/lib/core/utils';
 import type { Bill } from '@/types/legislation';
 import { LINK } from './parts';
+
+/** Longer than this, a title is a paragraph: it is set a size smaller. */
+const LONG_TITLE = 80;
+
+/** Two lines at most, so a title never pushes the bill itself off the screen; the rest is a tap away. */
+function BillTitle({ title }: { title: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  const [full, setFull] = useState(false);
+  const [cut, setCut] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    // Open, nothing is cut off, but the way to close it must stay.
+    if (!el || full) return;
+    const measure = () => setCut(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [full, title]);
+
+  return (
+    <div className="mb-2 mt-0.5">
+      <DialogPrimitive.Title
+        ref={ref}
+        data-bill-tour="title"
+        className={cn(
+          'w-fit max-w-[60ch] break-words font-display font-extrabold tracking-[-0.015em]',
+          title.length > LONG_TITLE ? 'text-xl leading-[26px]' : 'text-2xl leading-[30px]',
+          !full && 'line-clamp-2',
+        )}
+      >
+        {title}
+      </DialogPrimitive.Title>
+      {cut && (
+        <button type="button" aria-expanded={full} onClick={() => setFull(!full)} className={cn(LINK, 'mt-1 text-sm')}>
+          {full ? 'Show less' : 'Show full title'}
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** The back row and the tinted block: which bill this is and what is happening to it. */
 export function DialogHeader({
@@ -51,12 +94,7 @@ export function DialogHeader({
           <>
             <div className="min-w-0">
               <p data-bill-tour="number" className="docket w-fit text-[15px] leading-5">{spacedNumber(bill.bill_number)}</p>
-              <DialogPrimitive.Title
-                data-bill-tour="title"
-                className="mb-2 mt-0.5 w-fit max-w-full font-display text-2xl font-extrabold leading-[30px] tracking-[-0.015em]"
-              >
-                {formatBillHeadline(bill) ?? bill.bill_title}
-              </DialogPrimitive.Title>
+              <BillTitle key={bill.id} title={formatBillHeadline(bill) ?? bill.bill_title} />
             </div>
             <div className="flex items-start gap-3">
               {helpButton}

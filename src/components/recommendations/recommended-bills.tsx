@@ -13,8 +13,9 @@ import { InterestPickerDialog } from './interest-picker-dialog';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useHeldLoading } from '@/hooks/use-held-loading';
 import { data } from '@/lib/data-client';
-import { billStatusPhrase, billTone, spacedNumber, TONE_CLASS } from '@/lib/bills/bill-status-line';
+import { billStatusPhrase, billTone, TONE_CLASS } from '@/lib/bills/bill-status-line';
 import { RECOMMENDATION_TOPICS } from '@/lib/bills/recommendation-topics';
+import { plainNumber } from '@/lib/bills/companions';
 import { cn, formatBillHeadline } from '@/lib/core/utils';
 import { APPEAR } from '@/lib/core/motion';
 import type { RecommendedBill } from '@/types/legislation';
@@ -43,7 +44,7 @@ function RecommendationCard({ bill, topic, onOpenBill }: { bill: RecommendedBill
       )}
     >
       <div className={cn(CARD_AT, tone.bg)}>
-        <span className="docket shrink-0 leading-5">{spacedNumber(bill.bill_number)}</span>
+        <span className="docket shrink-0 leading-5">{plainNumber(bill.bill_number)}</span>
         <span className={cn('truncate text-sm font-bold', tone.text)}>
           {billStatusPhrase(where, bill.latest_update?.statustext, new Date())}
         </span>

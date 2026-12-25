@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 import { Term } from '@/components/ui/term';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
-import { billTone, spacedNumber, type LeadSentence } from '@/lib/bills/bill-status-line';
+import { billTone, type LeadSentence } from '@/lib/bills/bill-status-line';
+import { plainNumber } from '@/lib/bills/companions';
 import type { TodoItem } from '@/lib/bills/what-to-do';
 import { APPEAR } from '@/lib/core/motion';
 import { cn, parseLocalDate } from '@/lib/core/utils';
@@ -195,7 +196,7 @@ function WhatToDo({
     }
     if (item.kind === 'companion') {
       const companion = bill.companion!;
-      const number = spacedNumber(companion.bill_number);
+      const number = plainNumber(companion.bill_number);
       return companion.enacted || companionTracked ? (
         <Button {...look} onClick={onOpenCompanion}>
           Open {number}

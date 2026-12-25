@@ -2,7 +2,7 @@
 
 import { ArrowRight } from 'lucide-react';
 import { isFiscalBill } from '@/lib/bills/dead-bill';
-import { spacedNumber } from '@/lib/bills/bill-status-line';
+import { plainNumber } from '@/lib/bills/companions';
 import { cn } from '@/lib/core/utils';
 import type { BillCompanion } from '@/types/legislation';
 
@@ -42,14 +42,14 @@ export function BillBadges({
         <button
           type="button"
           onClick={() => onOpenCompanion(companion.id)}
-          aria-label={`Open companion bill ${spacedNumber(companion.bill_number)}`}
+          aria-label={`Open companion bill ${plainNumber(companion.bill_number)}`}
           className={cn(
             BADGE,
             // z-10: on a card the title's click area covers everything else.
             'relative z-10 border-ochre bg-ochre-50 text-alaea-800 transition-colors duration-100 hover:bg-alaea-800 hover:text-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
           )}
         >
-          Companion {spacedNumber(companion.bill_number)}
+          Companion {plainNumber(companion.bill_number)}
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       )}

@@ -104,11 +104,19 @@ export function hasLiveCompanion(bill: { dead: boolean; companion?: { dead: bool
   return bill.dead && !!bill.companion && !bill.companion.dead;
 }
 
-/** "SB456" → "SB 456". */
-function spaced(billNumber: string): string {
-  return billNumber.replace(/^([A-Z]+)(\d)/i, '$1 $2');
+/**
+ * "HB1427 HD1 SD2 CD1" → "HB 1427": how any bill is named in passing. Draft
+ * suffixes say which version, not which bill, and are too long for a badge.
+ */
+export function plainNumber(billNumber: string): string {
+  return normalizeCompanionNumber(billNumber).replace(/^([A-Z]+)(\d)/, '$1 $2');
+}
+
+/** The draft suffixes on a bill number, or ''. */
+export function draftSuffix(billNumber: string): string {
+  return (billNumber.toUpperCase().match(/\b[HSC]D\d+\b/g) ?? []).join(' ');
 }
 
 export function companionHeadline(c: BillCompanion): string {
-  return `${c.enacted ? 'Became law as' : 'Moving as'} ${spaced(c.bill_number)}`;
+  return `${c.enacted ? 'Became law as' : 'Moving as'} ${plainNumber(c.bill_number)}`;
 }

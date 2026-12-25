@@ -16,12 +16,12 @@ const OVERLAY =
   'fixed inset-0 z-overlay bg-ink/70 data-[state=open]:animate-appear data-[state=closed]:animate-vanish motion-reduce:!animate-none';
 
 /**
- * The bill dialog's frame. One size from the first frame to the last, whatever
- * is inside, and it only ever fades. On a phone it is a sheet that leaves a
+ * The frame of bill details, and of the filters on phones. One size from the
+ * first frame to the last, whatever is inside, and it only ever fades. On a phone it is a sheet that leaves a
  * strip of the page above it and closes with a downward swipe on its header, a
  * tap on the handle, or a tap on the page.
  */
-export function BillSheet({
+export function SwipeSheet({
   open,
   onClose,
   locked = false,
@@ -43,6 +43,7 @@ export function BillSheet({
   const overlay = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; y: number; at: number; dy: number; speed: number; moved: boolean } | null>(null);
   const swallowClick = useRef(false);
+  const openedFrom = useRef<HTMLElement | null>(null);
 
   const place = (dy: number, settle = false) => {
     if (!sheet.current || !overlay.current) return;
@@ -100,7 +101,13 @@ export function BillSheet({
           // Start at the top of the dialog, not on whichever control comes first.
           onOpenAutoFocus={(e) => {
             e.preventDefault();
+            openedFrom.current = document.activeElement as HTMLElement | null;
             sheet.current?.focus();
+          }}
+          // Radix only knows the way back for its own Trigger, which this has none of.
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            openedFrom.current?.focus({ preventScroll: true });
           }}
           className={cn(
             'fixed inset-x-0 bottom-0 top-10 z-overlay flex flex-col overflow-hidden rounded-t-[16px] bg-paper-raised text-ink shadow-lift focus:outline-none',
