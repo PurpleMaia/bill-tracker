@@ -82,12 +82,22 @@ recommendation status chips use the same phases
 Find Bills and the bill dialog follow a stricter set of rules, to be applied to
 the other pages as they are redesigned:
 
-- Say each thing once. Icons go on action buttons only.
+- Say each thing once. Icons go on action buttons only, plus one round picture per
+  recommendation topic (`TopicName`).
 - One filled Salmon (`act`) button per view. Summarize is white with a Salmon
   outline and the sparkle icon, and asks first ("Summarize this report?").
 - Records are told apart by a tinted status area (`billTone`, `TONE_CLASS` in
   `src/lib/bills/bill-status-line.ts`), not by borders, shadows or stripes. A
   stopped bill whose companion is still moving is light brown (`ochre-100`).
+- Progress bars (`TRACK_FILL`) are soft behind a bold round point at the current
+  step. Blue while a bill is moving; red if it failed, brown if its companion is
+  still moving, solid green once it is law. Steps not reached stay empty.
+- The Companion badge is brown, like the note about a moving companion.
+- Bill cards are one height: titles stay on one line and end in "…".
+- Recommendations take a column only when there are bills to show; otherwise they
+  are one row above the list. They can be hidden.
+- Filters must fit a laptop screen: short fixed answers sit side by side, and lists
+  that grow (sessions, stages, legislators, committees) are dropdowns.
 - Badges are for the session year, Fiscal and Companion only (`BillBadges`).
 - Section titles are 20px Franklin 800 (`SectionTitle` in
   `src/components/bill-dialog/parts.tsx`); nothing is smaller than 13px.

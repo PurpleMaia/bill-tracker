@@ -29,6 +29,7 @@
     --ulu: 193 46% 29%; /* #285d6c brand Dark Blue: structure, links, focus — white text 7.3:1 */
     --ulu-600: 193 46% 33.9%; /* #2f6d7e Dark Blue hover — white text 5.8:1 */
     --sky: 197 33% 81.4%; /* #c0d6df brand Light Blue — Dark Blue text 4.9:1 */
+    --ulu-300: 193 26% 60%; /* #7ea9b4 soft Dark Blue: progress bar steps already passed, behind the bold ulu point */
     --ulu-100: 200 32% 90.8%; /* #e0eaef brand Light Blue (#c0d6df) lightened: first-chamber tint — Dark Blue text 6.0:1, ink-muted 4.8:1 */
     --alaea: 11 60% 47.6%; /* #c24b31 brand Salmon (#ed6b4d) deepened so bold white text holds 4.8:1: the civic-action fill */
     --alaea-700: 11 66% 39.2%; /* #a63a22 action hover — white text 6.5:1 */
@@ -83,7 +84,6 @@
     --ochre-soft: 40 60% 92%; /* urgency chip background */
     --ochre-100: 32 49% 82%; /* #e8d6c0 light tan: stopped, but its companion bill is still moving; alaea-800 text 4.7:1 */
     --ochre-50: 35 55% 94%; /* companion badge fill: paler than ochre-100, so it shows on a brown header */
-    --step-now: 66 38% 55.3%; /* #b0b862 bright olive: the step a bill is waiting at; 3.5:1 beside ulu, edged in olive-dark on tints */
 
     /* Sidebar variables */
     --sidebar-background: var(--paper);

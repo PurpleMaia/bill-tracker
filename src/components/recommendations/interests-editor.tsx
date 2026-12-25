@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
+import { TOPIC_CHIP, TopicName } from './topic-chip';
 import { Input } from '@/components/ui/input';
 import {
   MAX_KEYWORDS,
@@ -77,16 +78,9 @@ export function InterestsEditor({ value, onChange, disabled }: InterestsEditorPr
               aria-pressed={selected}
               disabled={disabled}
               onClick={() => toggleTopic(topic.id)}
-              className={cn(
-                'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                'disabled:cursor-not-allowed disabled:opacity-50',
-                selected
-                  ? 'border-transparent bg-primary text-primary-foreground'
-                  : 'bg-background text-foreground hover:bg-accent hover:text-accent-foreground',
-              )}
+              className={TOPIC_CHIP}
             >
-              {topic.label}
+              <TopicName label={topic.label} full />
             </button>
           );
         })}

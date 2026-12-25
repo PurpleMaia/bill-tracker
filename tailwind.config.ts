@@ -78,6 +78,7 @@ export default {
   			ulu: {
   				DEFAULT: 'hsl(var(--ulu))',
   				'600': 'hsl(var(--ulu-600))',
+  				'300': 'hsl(var(--ulu-300))',
   				'100': 'hsl(var(--ulu-100))'
   			},
   			alaea: {
@@ -115,7 +116,6 @@ export default {
   				'50': 'hsl(var(--ochre-50))',
   				'100': 'hsl(var(--ochre-100))'
   			},
-  			'step-now': 'hsl(var(--step-now))'
   		},
   		// App-wide stacking layers, lowest to highest. Use these names for
   		// anything fixed/sticky at page level; plain z-0/z-10/z-20 stay fine for

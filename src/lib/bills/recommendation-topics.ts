@@ -1,6 +1,8 @@
 export interface RecommendationTopic {
   id: string;
   label: string;
+  /** Used where the full label is too long. */
+  short?: string;
   /** Lowercase phrases; each is matched whole, never split into words. */
   terms: string[];
 }
@@ -19,11 +21,13 @@ export const RECOMMENDATION_TOPICS: RecommendationTopic[] = [
   {
     id: 'local-food-system',
     label: 'Local Food System Development',
+    short: 'Local Food',
     terms: ['local food', 'locally grown', 'food hub', 'food processing', 'value-added', 'food self-sufficiency', 'food sustainability', 'food system', 'food production', 'local agricultural products', 'hawaii grown'],
   },
   {
     id: 'soil-ecosystem',
     label: 'Soil & Ecosystem Health',
+    short: 'Soil Health',
     terms: ['soil', 'soil health', 'regenerative', 'carbon sequestration incentive', 'compost', 'pesticide', 'invasive species', 'watershed'],
   },
   {
@@ -39,11 +43,13 @@ export const RECOMMENDATION_TOPICS: RecommendationTopic[] = [
   {
     id: 'aquaponics-fishpond',
     label: 'Aquaponics/Fishpond',
+    short: 'Fishponds',
     terms: ['aquaponics', 'aquaculture', 'fishpond', 'loko iʻa', "loko i'a", 'fisheries', 'limu', 'mariculture'],
   },
   {
     id: 'emergency-preparedness',
     label: 'Emergency Preparedness',
+    short: 'Emergency Prep',
     terms: ['emergency preparedness', 'disaster preparedness', 'food security', 'food shortage', 'food supply', 'food stockpile', 'disaster recovery'],
   },
   {

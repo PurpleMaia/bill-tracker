@@ -38,21 +38,20 @@ export const TONE_CLASS: Record<BillTone, { bg: string; text: string }> = {
 };
 
 /**
- * Fill for the steps a bill has been through. One colour per outcome: blue is
- * moving, green is law, red failed, brown lives on in its companion.
+ * Progress bar colours: soft steps behind a bold round point. Blue while a bill
+ * is moving; once it has an outcome, the colour of its status. A law has no
+ * point, so its steps are bold.
  */
-export const TRACK_FILL: Record<BillTone, string> = {
-  first: 'bg-ulu',
-  crossover: 'bg-ulu',
-  conference: 'bg-ulu',
-  governor: 'bg-ulu',
-  law: 'bg-kalo-600',
-  failed: 'bg-lehua',
-  moving: 'bg-ochre',
+const MOVING_TRACK = { step: 'bg-ulu-300', point: 'bg-ulu' };
+export const TRACK_FILL: Record<BillTone, { step: string; point: string }> = {
+  first: MOVING_TRACK,
+  crossover: MOVING_TRACK,
+  conference: MOVING_TRACK,
+  governor: MOVING_TRACK,
+  law: { step: 'bg-kalo-600', point: 'bg-kalo-600' },
+  failed: { step: 'bg-lehua/50', point: 'bg-lehua' },
+  moving: { step: 'bg-ochre/50', point: 'bg-ochre' },
 };
-
-/** The step a moving bill is waiting at. Edged, so it holds on every tint. */
-export const STEP_NOW = 'bg-step-now ring-1 ring-inset ring-olive-dark';
 
 /** On the Governor's veto list, but not vetoed: the bill can still become law. */
 function mayBeVetoed(status: string | null | undefined, latestText: string | null | undefined): boolean {

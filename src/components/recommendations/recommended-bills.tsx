@@ -1,12 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { Pencil, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { LoginLink } from '@/components/auth/login-link';
 import { Bone, Bones } from '@/components/ui/bone';
 import { Button } from '@/components/ui/button';
 import { TrackButton } from '@/components/search/track-button';
+import { TOPIC_CHIP, TopicName } from './topic-chip';
 import { InterestPickerDialog } from './interest-picker-dialog';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useHeldLoading } from '@/hooks/use-held-loading';
@@ -21,19 +22,21 @@ import type { RecommendedBill } from '@/types/legislation';
 const PER_PAGE = 4;
 /** Cards in the sideways row on narrower screens. */
 const ROW_MAX = 12;
-/** Topics written out before "and N more". */
+/** Topics shown before "+N". */
 const TOPICS_SHOWN = 4;
 
 const LINK = 'text-sm font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const PANEL = 'rounded-xl border bg-paper-raised p-4';
 const CARD = 'relative overflow-hidden rounded-xl border bg-paper-raised';
 const CARD_AT = 'flex items-baseline gap-2 px-3 py-2';
-const CARD_WHAT = 'flex h-[78px] items-center justify-between gap-2 px-3';
+const CARD_WHAT = 'flex h-[92px] flex-col justify-between px-3 py-2.5';
 // One sideways row, the next card showing at the edge; a column from 1240px.
 const LIST =
   '-mx-4 grid snap-x snap-proximity auto-cols-[272px] grid-flow-col gap-3 overflow-x-auto scroll-px-4 px-4 min-[1240px]:mx-0 min-[1240px]:px-0 min-[1240px]:grid-flow-row min-[1240px]:auto-cols-auto min-[1240px]:overflow-visible';
 
-function RecommendationCard({ bill, onOpenBill }: { bill: RecommendedBill; onOpenBill: (bill: RecommendedBill) => void }) {
+function RecommendationCard({ bill, topic, onOpenBill }: { bill: RecommendedBill; topic: string | null; onOpenBill: (bill: RecommendedBill) => void }) {
+  // The topic being looked at is the one worth naming.
+  const matched = topic ? [topic, ...bill.matched.filter((m) => m !== topic)] : bill.matched;
   const where = { bill_number: bill.bill_number, status: bill.bill_status, dead: bill.dead, companion: bill.companion };
   const tone = TONE_CLASS[billTone(where, bill.latest_update?.statustext)];
   return (
@@ -50,7 +53,7 @@ function RecommendationCard({ bill, onOpenBill }: { bill: RecommendedBill; onOpe
         </span>
       </div>
       <div className={CARD_WHAT}>
-        <div className="min-w-0">
+        <div className="flex items-start justify-between gap-2">
           <h3 className="font-display text-[15px] font-bold leading-5">
             <button
               type="button"
@@ -60,13 +63,21 @@ function RecommendationCard({ bill, onOpenBill }: { bill: RecommendedBill; onOpe
               {formatBillHeadline(bill) ?? bill.bill_title}
             </button>
           </h3>
-          {bill.matched.length > 0 && (
-            <p className="truncate text-[13px] leading-[18px] text-ink-muted">Matches {bill.matched[0].toLowerCase()}</p>
-          )}
+          <div className="relative z-10 shrink-0">
+            <TrackButton billId={bill.id} billNumber={bill.bill_number} initialTracked={bill.is_tracked} />
+          </div>
         </div>
-        <div className="relative z-10">
-          <TrackButton billId={bill.id} billNumber={bill.bill_number} initialTracked={bill.is_tracked} />
-        </div>
+        {matched.length > 0 && (
+          <p className="flex items-center gap-2 text-[13px] font-semibold">
+            <span className="sr-only">Topic: </span>
+            <TopicName label={matched[0]} />
+            {matched.length > 1 && (
+              <span className="shrink-0 font-normal text-ink-muted" title={matched.slice(1).join(', ')}>
+                +{matched.length - 1}
+              </span>
+            )}
+          </p>
+        )}
       </div>
     </article>
   );
@@ -80,11 +91,11 @@ function RecommendationSkeleton() {
           <Bone className="my-1 h-3 w-[170px]" />
         </div>
         <div className={CARD_WHAT}>
-          <div className="w-1/2">
-            <Bone className="h-3 w-full" />
-            <Bone className="mt-2 h-3 w-4/5" />
+          <div className="flex justify-between">
+            <Bone className="mt-1 h-3 w-2/5" />
+            <Bone className="h-8 w-[88px] rounded-md" />
           </div>
-          <Bone className="h-8 w-[88px] rounded-md" />
+          <Bone className="h-6 w-1/2 rounded-full" />
         </div>
       </Bones>
     </div>
@@ -108,7 +119,7 @@ export function useRecommendations() {
     enabled: !!user,
   });
   const names = [
-    ...RECOMMENDATION_TOPICS.filter((t) => topics.includes(t.id)).map((t) => t.label.toLowerCase()),
+    ...RECOMMENDATION_TOPICS.filter((t) => topics.includes(t.id)).map((t) => t.label),
     ...keywords,
   ];
   const items = query.data?.items ?? [];
@@ -145,7 +156,11 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
   const { signedIn, names, items, loading, isError, refetch, hasBills } = recs;
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pages, setPages] = useState(1);
-  const listed = names.slice(0, TOPICS_SHOWN).join(', ') + (names.length > TOPICS_SHOWN ? ` and ${names.length - TOPICS_SHOWN} more` : '');
+  const [allTopics, setAllTopics] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  // A picked topic can be removed in the picker; the panel then shows everything.
+  const topic = picked && names.includes(picked) ? picked : null;
+  const matching = topic ? items.filter((bill) => bill.matched.includes(topic)) : items;
   const shown = pages * PER_PAGE;
   const picker = <InterestPickerDialog open={pickerOpen} onOpenChange={setPickerOpen} />;
   const hide = (
@@ -165,7 +180,7 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
               {isError
                 ? 'We could not load your recommendations.'
                 : noMatch
-                  ? `No bills match your topics yet: ${listed}.`
+                  ? 'No bills match your topics yet.'
                   : 'Choose the topics you care about and we will match bills to them.'}
             </p>
           </div>
@@ -191,28 +206,58 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
     <section aria-labelledby="recs-title" aria-busy={loading || undefined} className={cn(PANEL, 'overflow-hidden', className)}>
       <div className="flex items-center justify-between gap-3">
         <h2 id="recs-title" className="font-display text-[17px] font-bold leading-[22px]">Recommended for you</h2>
-        {hide}
+        <div className="flex shrink-0">
+          <Button variant="ghost" size="icon-sm" aria-label="Change topics" title="Change topics" onClick={() => setPickerOpen(true)}>
+            <Pencil aria-hidden="true" />
+          </Button>
+          {hide}
+        </div>
       </div>
-      <p className="mb-3 text-sm">
-        From your topics: {listed}.{' '}
-        <button type="button" className={LINK} onClick={() => setPickerOpen(true)}>Change topics</button>
-      </p>
+      {/* Pressing a topic narrows the panel to it; pressing it again shows everything. */}
+      <div role="group" aria-label="Your topics" className="mb-4 mt-2 flex flex-wrap gap-1.5">
+        {names.slice(0, allTopics ? undefined : TOPICS_SHOWN).map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={topic === name}
+            className={TOPIC_CHIP}
+            onClick={() => {
+              setPicked(topic === name ? null : name);
+              setPages(1);
+            }}
+          >
+            <TopicName label={name} />
+          </button>
+        ))}
+        {!allTopics && names.length > TOPICS_SHOWN && (
+          <button
+            type="button"
+            className={cn(TOPIC_CHIP, 'pl-3')}
+            aria-label={`Show ${names.length - TOPICS_SHOWN} more topics`}
+            onClick={() => setAllTopics(true)}
+          >
+            +{names.length - TOPICS_SHOWN}
+          </button>
+        )}
+      </div>
       {loading ? (
         <div className={LIST}>
           {Array.from({ length: PER_PAGE }, (_, i) => (
             <RecommendationSkeleton key={i} />
           ))}
         </div>
+      ) : matching.length === 0 ? (
+        <p className="text-sm text-ink-muted">No bills for this topic right now.</p>
       ) : (
-        <ul className={cn(LIST, APPEAR)}>
-          {items.slice(0, Math.max(shown, ROW_MAX)).map((bill, i) => (
+        <ul key={topic} className={cn(LIST, APPEAR)}>
+          {matching.slice(0, Math.max(shown, ROW_MAX)).map((bill, i) => (
             <li key={bill.id} className={cn('snap-start', i >= shown && 'min-[1240px]:hidden', i >= ROW_MAX && 'max-[1239px]:hidden')}>
-              <RecommendationCard bill={bill} onOpenBill={onOpenBill} />
+              <RecommendationCard bill={bill} topic={topic} onOpenBill={onOpenBill} />
             </li>
           ))}
         </ul>
       )}
-      {!loading && items.length > shown && (
+      {!loading && matching.length > shown && (
         <button type="button" className={cn(LINK, 'mt-3 hidden min-[1240px]:block')} onClick={() => setPages((n) => n + 1)}>
           Show more
         </button>

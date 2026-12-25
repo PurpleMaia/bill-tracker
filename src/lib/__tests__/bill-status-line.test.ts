@@ -23,6 +23,11 @@ describe('billTone', () => {
   it('keeps a law green even when the row is flagged dead', () => {
     expect(billTone(bill({ status: 'governorSigns', dead: true }))).toBe('law');
   });
+  it('keeps a bill on the veto list moving until it is vetoed', () => {
+    const listed = bill({ status: 'vetoList' });
+    expect(billTone(listed, 'Received notice of intent to veto (Gov. Msg. No. 1).')).toBe('governor');
+    expect(billTone(listed, 'Vetoed by the Governor (Gov. Msg. No. 1).')).toBe('failed');
+  });
 });
 
 describe('billStatusPhrase', () => {

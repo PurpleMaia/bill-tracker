@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { cn } from '@/lib/core/utils';
-import { STEP_NOW, TRACK_FILL, type BillTone } from '@/lib/bills/bill-status-line';
+import { TRACK_FILL, type BillTone } from '@/lib/bills/bill-status-line';
 import { deriveStageTrack, type StageStepState } from '@/lib/bills/stage-track';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -15,8 +15,8 @@ const STATE_WORD: Record<StageStepState, string> = {
 
 /**
  * The legislative path as sections of steps: first chamber, crossover,
- * conference, Governor. Done steps are filled, the step the bill is waiting at
- * is burnt orange, and a failed bill's stopping step is red.
+ * conference, Governor. Steps it got through are filled softly, and a bold
+ * round point marks the one it is waiting at or stopped at.
  */
 export function StageTrack({
   status,
@@ -46,15 +46,15 @@ export function StageTrack({
                         <span
                           aria-current={step.state === 'current' || step.state === 'failed' ? 'step' : undefined}
                           className={cn(
-                            'block h-1.5 rounded-sm',
+                            'relative block h-1.5 rounded-sm',
                             step.state === 'upcoming'
                               ? 'border border-rule bg-paper-sunk'
-                              : step.state === 'current' && tone !== 'failed'
-                                ? STEP_NOW
-                                : TRACK_FILL[tone],
-                            (step.state === 'current' || step.state === 'failed') && '-my-px h-2',
+                              : TRACK_FILL[tone].step,
                           )}
                         >
+                          {(step.state === 'current' || step.state === 'failed') && (
+                            <span aria-hidden="true" className={cn('absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full', TRACK_FILL[tone].point)} />
+                          )}
                           <span className="sr-only">
                             {section.name}: {step.label}, {STATE_WORD[step.state]}
                           </span>

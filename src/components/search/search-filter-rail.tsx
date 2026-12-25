@@ -58,6 +58,9 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
     onChange({ ...filters, years });
   };
 
+  const picked = YEARS.filter((year) => filters.years.includes(year));
+  const sessionText = picked.length === 0 ? 'Any session' : picked.length <= 2 ? picked.join(', ') : `${picked.length} sessions`;
+
   const toggleChamber = (chamber: Chamber) => {
     const chambers = filters.chambers.includes(chamber)
       ? filters.chambers.filter((c) => c !== chamber)
@@ -107,14 +110,32 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
 
   return (
     <div className="space-y-4 md:space-y-3">
-      <Segments
-        legend="Session"
-        name="session"
-        multiple
-        options={YEARS.map((year) => ({ value: String(year), label: String(year) }))}
-        selected={filters.years.map(String)}
-        onToggle={(year) => toggleYear(Number(year))}
-      />
+      {/* A dropdown, not a row of buttons: a year is added every session. */}
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-bold">Session</legend>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              aria-label={`Session: ${sessionText}`}
+              className="h-10 w-full justify-between px-3 text-sm font-normal md:h-8"
+            >
+              <span className="truncate">{sessionText}</span>
+              <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" aria-hidden="true" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-[--radix-popover-trigger-width] p-1.5">
+            <div className="max-h-72 overflow-y-auto">
+              {YEARS.map((year) => (
+                <label key={year} className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-muted">
+                  <Checkbox checked={filters.years.includes(year)} onCheckedChange={() => toggleYear(year)} />
+                  {year}
+                </label>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+      </fieldset>
       <Segments
         legend="Chamber"
         name="chamber"
