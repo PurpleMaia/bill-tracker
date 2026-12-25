@@ -50,6 +50,7 @@ Food+ palette.
 
 The shadcn roles (`primary`, `secondary`, `muted`, `accent`, `destructive`,
 `border`, `input`, `ring`, `chart-*`) map onto these. The older Food+ names now carry brand values: `olive` = Green,
+`olive-deep` #70733b (the Find Bills panel: brand Olive Green #898c48 deepened, white text 5.0:1),
 `olive-dark` #575e1e, `olive-soft` = Green tint, `ochre`/`ochre-soft` keep the original
 ochre and yellow, `coral` = Salmon (decorative only); `teal-light` is unchanged. Tailwind's own
 greys are untouched.
@@ -81,12 +82,12 @@ recommendation status chips use the same phases
 Page sections share three patterns:
 
 - **Title panel** — `PageIntro` (`src/components/main/page-intro.tsx`): a
-  panel in the section's colour, matching its page icon (Find Bills Salmon,
+  panel in the section's colour, matching its page icon (Find Bills Olive Green,
   Take Action Dark Blue, Community Purple). The icon keeps its original
   colours on a white tile (`PageIcon`), then a kicker, a Franklin headline
   and one sentence, top-aligned with the icon. The kicker says what the page
   is for in the bigger picture ("Take action · Speak up before the committee
-  votes"), not just repeat its name. It shows from `md` (768px) up; phones hide it. Text on the panel is full white (Salmon holds only 4.8:1).
+  votes"), not just repeat its name. It shows from `md` (768px) up; phones hide it. Text on the panel is full white (the olive holds only 5.0:1).
   Page icons are the brand SVGs in `public/icons/pages/`; the header logo is
   `public/brand/foodplus-olive.svg`. Take
   Action and Community use it; Find Bills' `SearchIntro` matches it with the

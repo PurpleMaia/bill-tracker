@@ -49,11 +49,11 @@ export function SearchIntro({
   showSuggestions,
 }: SearchIntroProps) {
   return (
-    /* Salmon (--alaea) card: Find Bills' section colour (Take Action is
-       Dark Blue, Community Purple), with the page icon beside the title. Text
-       is full white: Salmon only holds 4.8:1, so no translucent white here.
+    /* Olive Green (--olive-deep) card: Find Bills' section colour (Take Action
+       is Dark Blue, Community Purple), with the page icon beside the title. Text
+       is full white: the olive only holds 5.0:1, so no translucent white here.
        The white search box and suggestion pills stand out on it. */
-    <div className="rounded-xl bg-alaea p-5 text-primary-foreground shadow-[0_1px_3px_hsl(var(--ink)/0.12)] sm:p-6">
+    <div className="rounded-xl bg-olive-deep p-5 text-primary-foreground shadow-[0_1px_3px_hsl(var(--ink)/0.12)] sm:p-6">
       {/* Top-aligned with the icon, like the other sections' PageIntro. */}
       <div className="flex items-start gap-4 sm:gap-5">
         <PageIcon src="/icons/pages/find-bills.svg" />
@@ -82,7 +82,7 @@ export function SearchIntro({
               type="button"
               onClick={() => onSuggestionClick(term)}
               className={cn(
-                'inline-flex h-7 items-center rounded-full bg-card px-3 text-xs font-semibold text-alaea-700 transition-colors hover:bg-alaea-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60',
+                'inline-flex h-7 items-center rounded-full bg-card px-3 text-xs font-semibold text-olive-dark transition-colors hover:bg-olive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60',
                 // After the base so tailwind-merge keeps `hidden` on phones.
                 !PHONE_SUGGESTIONS.has(term) && 'hidden sm:inline-flex',
               )}

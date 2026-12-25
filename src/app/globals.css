@@ -73,6 +73,7 @@
 
     /* Food+ brand accent tokens (original values) */
     --olive: 66 38% 55.3%; /* #b0b862 brand Green — fills and borders only, never text */
+    --olive-deep: 63 32% 34%; /* #70733b brand Olive Green (#898c48) deepened so white text holds 5.0:1: the Find Bills panel */
     --olive-dark: 67 52% 24.3%; /* #575e1e — 6.9:1 on white, 5.7:1 on olive-soft */
     --olive-soft: 67 38% 86.7%; /* #e7ead0 */
     --teal-light: 181 46% 33%; /* #2c7a7c */

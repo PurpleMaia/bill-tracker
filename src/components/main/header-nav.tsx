@@ -9,10 +9,9 @@ import { isActiveBoardsPath } from '@/lib/boards/board-routes';
 
 export const NAV_ITEMS = [
   // `image` is the section's brand icon (also on its page title panel), shown in
-  // the mobile menu (Your Tracker uses the main logo). `icon` is kept for any
-  // future compact use.
+  // the mobile menu. `icon` is kept for any future compact use.
   { href: '/find-bills', label: 'Find Bills', icon: Search, image: '/icons/pages/find-bills.svg' },
-  { href: '/tracker', label: 'Your Tracker', icon: KanbanSquareIcon, image: '/logo.svg' },
+  { href: '/tracker', label: 'Your Tracker', icon: KanbanSquareIcon, image: '/icons/pages/tracker.svg' },
   // Testimony + Contact Legislators; /take-action lands on the Testimony tab.
   {
     href: TAKE_ACTION_ROOT,

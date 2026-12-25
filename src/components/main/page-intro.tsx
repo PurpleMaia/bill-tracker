@@ -14,7 +14,7 @@ interface PageIntroProps {
   /** Heading level for the title; pages with their own (sr-only) h1 pass 'h2'. */
   titleAs?: 'h1' | 'h2';
   /** The section's colour, matching its page icon: Take Action is Dark Blue,
-   *  Community Purple (Find Bills' SearchIntro is Salmon). White text on all. */
+   *  Community Purple (Find Bills' SearchIntro is Olive Green). White text on all. */
   tone?: 'blue' | 'purple' | 'salmon';
   /** Path to the section's page icon (an SVG in public/icons/pages), shown in
    *  its own colours on a white tile left of the title. */
