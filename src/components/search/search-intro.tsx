@@ -27,17 +27,17 @@ interface SearchIntroProps {
  */
 export function SearchIntro({ onSuggestionClick, children, showSuggestions }: SearchIntroProps) {
   return (
-    <div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-3 gap-y-4 rounded-xl bg-olive-deep p-6 text-paper-raised max-sm:p-5 sm:gap-x-6 sm:grid-cols-[88px_minmax(0,1fr)]">
+    <div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-3 gap-y-4 rounded-xl bg-olive-deep p-6 text-paper-raised max-sm:p-5 sm:gap-x-5 sm:grid-cols-[72px_minmax(0,1fr)]">
       {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG */}
       <img
         src="/icons/pages/find-bills.svg"
         alt=""
-        className="h-14 w-14 rounded-md bg-paper-raised p-1.5 sm:h-[88px] sm:w-[88px] sm:p-2"
+        className="h-14 w-14 rounded-md bg-paper-raised p-1.5 sm:h-[72px] sm:w-[72px]"
       />
       {/* On phones the sentence drops below the logo, to the full width. */}
       <div className="contents sm:block">
         <h1 className="font-display text-2xl font-bold leading-7 sm:text-[28px] sm:leading-[34px] tracking-[-0.02em]">Search Hawai&#699;i legislation</h1>
-        <p className="col-span-2 text-sm">
+        <p className="col-span-2 text-sm sm:mt-1.5">
           Find a bill, follow it, and speak up before the vote.{' '}
           <Link href="/guide" className={PANEL_LINK}>
             Read the quick guide
