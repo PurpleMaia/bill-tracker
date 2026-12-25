@@ -104,7 +104,7 @@ the other pages as they are redesigned:
 - A companion is named without its draft suffixes ("HB 1427", `plainNumber`); a
   bill's own card shows them smaller beside the number.
 - A title in bill details takes two lines at most, with "Show full title" under it.
-- An unfinished feature carries `BetaTag` beside its name and on its button.
+- A new feature carries `NewTag` beside its name and on its button.
 - Filters must fit a laptop screen: short fixed answers sit side by side, and lists
   that grow (sessions, stages, legislators, committees) are dropdowns.
 - Badges are for the session year, Fiscal and Companion only (`BillBadges`).

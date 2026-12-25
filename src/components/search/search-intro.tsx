@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 import { cn } from '@/lib/core/utils';
 
-// The subjects bills most often cover, led by the food-system ones this
-// tracker started from. An empty box offers a newcomer nothing to act on.
-const SUGGESTIONS = ['agriculture', 'water rights', 'food security', 'housing'];
+// The subjects bills most often cover, food-system ones
+// included. An empty box offers a newcomer nothing to act on. Phones leave out
+// the last, so the rest fit on one line.
+const SUGGESTIONS = ['housing', 'water rights', 'food security', 'agriculture'];
 
 const PANEL_LINK =
   'font-semibold underline decoration-1 underline-offset-[3px] hover:decoration-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper-raised rounded-sm';
@@ -26,30 +27,31 @@ interface SearchIntroProps {
  */
 export function SearchIntro({ onSuggestionClick, children, showSuggestions }: SearchIntroProps) {
   return (
-    <div className="grid grid-cols-1 items-center gap-x-6 gap-y-4 rounded-xl bg-olive-deep p-6 text-paper-raised sm:grid-cols-[88px_minmax(0,1fr)]">
+    <div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-3 gap-y-4 rounded-xl bg-olive-deep p-6 text-paper-raised max-sm:p-5 sm:gap-x-6 sm:grid-cols-[88px_minmax(0,1fr)]">
       {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG */}
       <img
         src="/icons/pages/find-bills.svg"
         alt=""
-        className="hidden h-[88px] w-[88px] rounded-md bg-paper-raised p-2 sm:block"
+        className="h-14 w-14 rounded-md bg-paper-raised p-1.5 sm:h-[88px] sm:w-[88px] sm:p-2"
       />
-      <div>
-        <h1 className="font-display text-[28px] font-bold leading-[34px] tracking-[-0.02em]">Search Hawai&#699;i legislation</h1>
-        <p className="text-sm">
+      {/* On phones the sentence drops below the logo, to the full width. */}
+      <div className="contents sm:block">
+        <h1 className="font-display text-2xl font-bold leading-7 sm:text-[28px] sm:leading-[34px] tracking-[-0.02em]">Search Hawai&#699;i legislation</h1>
+        <p className="col-span-2 text-sm">
           Find a bill, follow it, and speak up before the vote.{' '}
           <Link href="/guide" className={PANEL_LINK}>
             Read the quick guide
           </Link>
         </p>
       </div>
-      <div className="sm:col-span-2">{children}</div>
+      <div className="col-span-2">{children}</div>
       <p
-        className={cn('flex flex-wrap gap-x-4 gap-y-1 text-sm sm:col-span-2', !showSuggestions && 'invisible')}
+        className={cn('flex flex-wrap gap-x-4 gap-y-1 text-sm col-span-2', !showSuggestions && 'invisible')}
         aria-hidden={!showSuggestions || undefined}
       >
         <span>Try</span>
-        {SUGGESTIONS.map((term) => (
-          <button key={term} type="button" onClick={() => onSuggestionClick(term)} className={PANEL_LINK}>
+        {SUGGESTIONS.map((term, i) => (
+          <button key={term} type="button" onClick={() => onSuggestionClick(term)} className={cn(PANEL_LINK, i === SUGGESTIONS.length - 1 && 'max-sm:hidden')}>
             {term}
           </button>
         ))}

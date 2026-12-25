@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Lightbulb, X } from 'lucide-react';
-import { BetaTag } from '@/components/ui/beta-tag';
+import { NewTag } from '@/components/ui/new-tag';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -266,7 +266,7 @@ export function BillSearchView() {
             <Button size="xs" className="px-3 text-sm max-md:h-10" onClick={() => crossFade(() => setRecsHidden(false))}>
               <Lightbulb aria-hidden="true" />
               Recommendations
-              <BetaTag />
+              <NewTag />
             </Button>
           )}
           {recsHidden && <span className="basis-full md:hidden" aria-hidden="true" />}

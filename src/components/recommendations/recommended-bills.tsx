@@ -5,7 +5,7 @@ import { Pencil, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { LoginLink } from '@/components/auth/login-link';
 import { Bone, Bones } from '@/components/ui/bone';
-import { BetaTag } from '@/components/ui/beta-tag';
+import { NewTag } from '@/components/ui/new-tag';
 import { Button } from '@/components/ui/button';
 import { TrackButton } from '@/components/search/track-button';
 import { TOPIC_CHIP, TopicName } from './topic-chip';
@@ -206,7 +206,7 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <h2 id="recs-title" className="font-display text-[17px] font-bold leading-[22px]">Recommended</h2>
-          <BetaTag />
+          <NewTag />
         </div>
         <div className="flex shrink-0">
           <Button variant="ghost" size="icon-sm" className="max-md:h-10 max-md:w-10" aria-label="Change topics" title="Change topics" onClick={() => setPickerOpen(true)}>
