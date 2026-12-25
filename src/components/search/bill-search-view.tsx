@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Lightbulb, X } from 'lucide-react';
+import { Lightbulb, Search, X } from 'lucide-react';
 import { NewTag } from '@/components/ui/new-tag';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -217,6 +217,7 @@ export function BillSearchView() {
             Search bills by number, title or topic
           </label>
           <div className="relative">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-muted" aria-hidden="true" />
             <Input
               id="bill-search"
               type="text"
@@ -224,7 +225,7 @@ export function BillSearchView() {
               placeholder="Bill number, title or topic"
               value={filters.q}
               onChange={(e) => setFilters({ ...filters, q: e.target.value })}
-              className="h-11 bg-paper-raised px-4 pr-11 text-base text-ink sm:text-[15px]"
+              className="h-11 bg-paper-raised pl-11 pr-11 text-base text-ink sm:text-[15px]"
             />
             {hasQuery && (
               <button

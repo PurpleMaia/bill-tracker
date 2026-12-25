@@ -82,8 +82,8 @@ recommendation status chips use the same phases
 Find Bills and the bill dialog follow a stricter set of rules, to be applied to
 the other pages as they are redesigned:
 
-- Say each thing once. Icons go on action buttons only, plus one round picture per
-  recommendation topic (`TopicName`).
+- Say each thing once. Icons go on action buttons and in the search box only, plus
+  one round picture per recommendation topic (`TopicName`).
 - One filled Salmon (`act`) button per view. Summarize is white with a Salmon
   outline and the sparkle icon, and asks first ("Summarize this report?").
 - Records are told apart by a tinted status area (`billTone`, `TONE_CLASS` in
