@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { cn, formatBillHeadline, formatBillStatusName, formatRelativeDate, parseLocalDate, todayHawaii } from '@/lib/core/utils';
+import { cn, formatBillHeadline, parseLocalDate, todayHawaii } from '@/lib/core/utils';
 import { canAssignBills } from '@/lib/auth/permissions';
 import { parseCommittees } from '@/lib/bills/dead-bill';
 import { isAwaitingHearing } from '@/lib/bills/kanban-columns';
@@ -20,18 +20,22 @@ function ChipTooltip({ content, children }: { content: React.ReactNode; children
     </TooltipProvider>
   );
 }
-import { Sparkles, X, Check, Users, PenLine, UserPlus, Hourglass, AlarmClock, History, Loader2, Plus, Landmark, ArrowRight } from 'lucide-react';
+import { X, UserPlus, Loader2, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useContacts } from '@/hooks/use-contacts';
 import { CONTACT_STAGE_ACTIONS, coversCurrentStage, getContactStage } from '@/lib/legislators/contact-stage';
 import { contactedByNames, teamTestimonyChip } from '@/lib/bills/team-activity';
 import { billActionHref, stripBillParam, withBillParam } from '@/lib/bills/bill-dialog-url';
 import { hasLiveCompanion } from '@/lib/bills/companions';
-import { CompanionBadge, CompanionChip } from './companion-chip';
+import { CompanionBadge, CompanionInfoPopover } from './companion-chip';
+import { billStatusPhrase } from '@/lib/bills/bill-status-line';
+import { cardUpdate, deadlineShort, spellOutCountdown, trackerLabel } from '@/lib/bills/card-facts';
+import { draftSuffix, plainNumber } from '@/lib/bills/companions';
+import { formatNames } from '@/lib/bills/team-activity';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { isPastSessionYear } from '@/lib/bills/session-years';
 import { Button } from '@/components/ui/button';
-import { CardTagSelector } from '../tags/card-tag-selector';
+import { AddTagButton, CardTags } from '../tags/card-tag-selector';
 import { getNextDeadline, getDeadlineTier, formatDeadlineStanding } from '@/lib/bills/dead-bill';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { HAWAII_TIME_ZONE, getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
@@ -57,55 +61,38 @@ import {
 } from '@/components/ui/alert-dialog';
 import { cardVisibility } from '@/lib/bills/board-display';
 
-/** Grays out a failed card's content; the corner X and "Why?" pill stay sharp. */
-const deadDim = 'opacity-50 grayscale-[50%]';
-
-/** The always-visible corner X on a failed card. */
-function failedCornerX(ariaLabel: string, title: string, onActivate?: () => void) {
-  return (
-    <Button
-      size="sm"
-      variant="outline"
-      className="cursor-pointer h-6 w-6 p-0 shrink-0 bg-white border-destructive/35 text-destructive hover:bg-destructive/10 hover:text-destructive"
-      onClick={(e) => { e.stopPropagation(); onActivate?.(); }}
-      title={title}
-      aria-label={ariaLabel}
-    >
-      <X className="h-3.5 w-3.5" />
-    </Button>
-  );
-}
+/** The line under a stopped bill's number: what happened, and a way to read more. */
+const STOPPED_LINE =
+  'mt-0.5 block max-w-full rounded-sm text-left text-[13px] font-bold leading-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /**
- * The failed card's "Failed | Why? ›" pill: opens the dead-bill explanation.
- * Its own component so the one-time pulse hook only runs for failed cards.
+ * A failed card's "Failed in committee · Why?": opens the explanation. Its own
+ * component so the one-time pulse hook only runs for failed cards.
  */
-function FailedWhyPill(props: Omit<React.ComponentProps<typeof DeadBillInfoPopover>, 'children'>) {
+function FailedLine({ phrase, ...props }: { phrase: string } & Omit<React.ComponentProps<typeof DeadBillInfoPopover>, 'children'>) {
   const pulse = useFirstFailedPulse();
   return (
     <DeadBillInfoPopover {...props}>
       <button
         type="button"
-        className={cn(
-          'inline-flex h-[22px] shrink-0 items-stretch overflow-hidden rounded-sm border-[1.5px] border-destructive font-mono text-[11px] font-semibold uppercase leading-none tracking-[0.04em]',
-          pulse && 'motion-safe:animate-why-ring'
-        )}
+        className={cn(STOPPED_LINE, 'text-lehua', pulse && 'motion-safe:animate-why-ring')}
         onClick={(e) => e.stopPropagation()}
-        aria-label="Failed. Why did this bill fail?"
+        aria-label={`${phrase}. Why did this bill fail?`}
       >
-        <span className="flex items-center bg-destructive px-1.5 text-destructive-foreground">Failed</span>
-        <span className="flex items-center bg-lehua-100 px-1.5 text-destructive">Why? ›</span>
+        {phrase} · <span className="underline underline-offset-2">Why?</span>
       </button>
     </DeadBillInfoPopover>
   );
 }
 
-/**
- * Stamp: the design system's record-style status mark (mono, uppercase,
- * square, bordered). Colour comes from the caller; the word carries meaning.
- */
-const STAMP =
-  'inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-semibold';
+/** The small tools at the top right of a card. */
+const CARD_TOOL = 'h-7 w-7 cursor-pointer p-0 text-ink/75 hover:bg-paper-sunk hover:text-primary';
+
+/** The card's one action: what to do on the left, the time left on the right. */
+const CARD_CTA = 'h-9 w-full min-w-0 justify-between gap-2 px-3 text-sm max-md:h-11';
+
+/** What has been done, or can't be: words in the colour of their meaning, no badge. */
+const FACT = 'text-[13px] font-semibold leading-[18px]';
 
 interface KanbanCardProps extends React.HTMLAttributes<HTMLDivElement> {
   bill: Bill;
@@ -169,6 +156,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const canSeeTracking = activeTenant?.orgRole === 'admin';
     const trackedBy = bill.tracked_by ?? [];
     const trackedCount = bill.tracked_count ?? trackedBy.length;
+    const trackers = vis.showTrackedCount && canSeeTracking ? trackerLabel(trackedBy, trackedCount, user?.id) : null;
 
     const canAssign = vis.showRemoveAssign && canAssignBills(user, activeTenant?.orgRole);
     // Removing a bill takes it off the board for EVERYONE in the org, so it is
@@ -179,6 +167,11 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const canUntrack = vis.showRemoveAssign && !canRemoveFromBoard && showUnadoptButton && !!onUnadopt;
 
     const headline = formatBillHeadline(bill);
+    const statusPhrase = billStatusPhrase(
+      { bill_number: bill.bill_number, status: bill.current_bill_status, dead: bill.dead, companion: bill.companion },
+      bill.latest_update?.statustext,
+      new Date(),
+    );
     const committeeReferrals = bill.committee_assignment ? parseCommittees(bill.committee_assignment) : [];
     const committeeCodes = committeeReferrals.length > 0 ? committeeReferrals.join(' · ') : null;
 
@@ -207,6 +200,11 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
       </div>
     ) : null;
 
+    const now = new Date();
+    const update = bill.latest_update
+      ? cardUpdate(bill.latest_update, { status: bill.current_bill_status, committeeAssignment: bill.committee_assignment }, now)
+      : null;
+    const drafts = draftSuffix(bill.bill_number);
     const today = todayHawaii();
     const nextDeadline = !bill.dead && bill.committee_assignment && bill.current_bill_status
       ? getNextDeadline(
@@ -281,14 +279,30 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     // dialog's closed Write action (getTestimonyEligibility).
     const recommended =
       !bill.dead && hasCommitteeRecommendation(bill.latest_update?.statustext ?? '');
-    // Still-open hearing: show the "Testimony due" chip when no draft/submission exists yet.
-    const testimonyDue =
-      !testimonyState && !recommended && !!testimonyDeadline && !testimonyDeadline.hearingPassed && !!hearingAt;
+    // Same eligibility rules as the dialog and testimony page (closed in
+    // conference and later, and after the final hearing deadline), so the card
+    // never says testimony is due when it can't be given.
+    const testimonyOpen =
+      !recommended &&
+      !!testimonyDeadline &&
+      !testimonyDeadline.hearingPassed &&
+      !!hearingAt &&
+      getTestimonyEligibility({
+        dead: bill.dead,
+        billStatus: bill.current_bill_status as DBBillStatus,
+        committeeAssignment: bill.committee_assignment ?? null,
+        deadlines: deadlinesForYear(bill.year),
+        today,
+        hearingPassed: testimonyDeadline.hearingPassed,
+        latestStatusText: bill.latest_update?.statustext ?? null,
+        billYear: bill.year,
+      }).allowed;
+    const testimonyDue = !testimonyState && testimonyOpen;
     // Hearing has passed (by date) or the committee has reported the bill out:
     // show a muted "Testimony closed" chip instead.
     const testimonyClosed =
       !testimonyState && (!!testimonyDeadline?.hearingPassed || recommended);
-    const countdownLabel = testimonyDeadline?.countdown ?? null;
+    const countdownLabel = testimonyDeadline?.countdown ? spellOutCountdown(testimonyDeadline.countdown) : null;
 
     // Bottom-right fate countdown while the bill waits for a hearing: if the
     // committee chair doesn't schedule it before the next deadline, it fails.
@@ -310,24 +324,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     // contacted for this stage yet → contact CTA (same rule as Take Action's
     // "Need to contact"). Hidden until contacts load so it doesn't flash.
     const showActions = !!user && vis.showTestimonyAlert && !bill.dead;
-    const testimonyOpen =
-      !recommended && !!testimonyDeadline && !testimonyDeadline.hearingPassed && !!hearingAt;
-    // Same eligibility rules as the dialog and testimony page (closed in
-    // conference and later, and after the final hearing deadline), so the card
-    // never offers a flow that's already closed.
-    const testimonyCta =
-      showActions &&
-      testimonyOpen &&
-      testimonyState !== 'submitted' &&
-      getTestimonyEligibility({
-        dead: bill.dead,
-        billStatus: bill.current_bill_status as DBBillStatus,
-        committeeAssignment: bill.committee_assignment ?? null,
-        deadlines: deadlinesForYear(bill.year),
-        today,
-        hearingPassed: testimonyDeadline?.hearingPassed,
-        latestStatusText: bill.latest_update?.statustext ?? null,
-      }).allowed;
+    const testimonyCta = showActions && testimonyOpen && testimonyState !== 'submitted';
     const contactStage = showActions
       ? getContactStage({
           status: bill.current_bill_status,
@@ -372,12 +369,6 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
             ref={ref}
             className={cn(
                 "group relative rounded-xl border bg-card text-card-foreground shadow-[0_1px_2px_hsl(var(--ink)/0.08)] transition-[border-color,box-shadow,transform] duration-100 w-full",
-                // Red wash as a gradient layer over the opaque card white — a
-                // translucent bg-destructive/5 would replace bg-card and blend
-                // with the olive column behind, reading yellow.
-                showAsFailed && "[background-image:linear-gradient(hsl(var(--destructive)/0.05),hsl(var(--destructive)/0.05))] border-destructive/20",
-                // Dead, but its companion lives on: a yellow wash instead of the red one.
-                movingOn && "[background-image:linear-gradient(hsl(var(--ochre-soft)),hsl(var(--ochre-soft)))] border-ochre/40",
                 // Keyboard-only focus ring: :focus-visible stays false for mouse
                 // clicks, so selecting a card with the mouse draws no border.
                 "outline-none focus-visible:ring-2 has-[:focus-visible]:ring-2 ring-ring ring-offset-2",
@@ -449,72 +440,70 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
             aria-label={`View details for ${bill.bill_number}: ${bill.bill_title}`}
             tabIndex={0}
         >
-            {/* Content layer. On dead bills the content is grayed out piece by
-                piece (see deadDim) so the corner X and the "Why?" pill can stay
-                sharp; opacity on a parent can't be undone by a child. */}
             <div className="flex flex-col">
 
-            {/* Main content area */}
-            <div
-                className="flex flex-col w-full cursor-pointer p-3 pb-2"
-            >
-                {/* Bill number + year + X remove button */}
-                <div className="flex items-center gap-1.5">
-                  <div className={cn("flex items-center gap-1.5 min-w-0", showAsFailed && deadDim)}>
-                    {/* Docket head: the bill number as the record writes it, in a
-                        soft ʻulu pill so it reads as a label, not a headline. */}
-                    <span className="docket rounded-full bg-ulu-100 px-2 py-[3px] text-ulu">
-                      {bill.bill_number}
+            <div className="flex w-full cursor-pointer flex-col">
+                {/* Number, year and the card's tools. A stopped bill's sits on a
+                    tinted band that says what happened, as on the other pages. */}
+                <div
+                  className={cn(
+                    'px-3 pt-2.5',
+                    (showAsFailed || movingOn) && 'pb-2',
+                    showAsFailed && 'bg-lehua-100',
+                    movingOn && 'bg-ochre-100',
+                  )}
+                >
+                  <div className="flex min-h-6 items-center gap-2">
+                    <span className={cn('docket shrink-0 text-[15px]', showAsFailed ? 'text-lehua' : movingOn ? 'text-alaea-800' : 'text-ulu')}>
+                      {plainNumber(bill.bill_number)}
+                      {drafts && <span className="ml-1.5 text-[13px] font-medium opacity-80">{drafts}</span>}
                     </span>
                     {/* A past-session bill is always flagged; a live-session year is
                         only shown when archived bills are mixed into the board. */}
                     {(showArchived || isPastSessionYear(bill.year)) && (
                       <SessionYearChip year={bill.year} />
                     )}
-                  </div>
-                  {/* Failed cards: always visible (phones have no hover) and
-                      outside the grayed content so it isn't dimmed. */}
-                  {showAsFailed && (canRemoveFromBoard || canUntrack) && (
-                    <div className="ml-auto flex items-center shrink-0">
-                      {canRemoveFromBoard && (
-                        <RemoveFromBoardDialog bill={bill} trigger={failedCornerX(`Remove ${bill.bill_number} from the board`, 'Remove from board')} />
+                    {/* Shown on hover on a laptop, but also while a control inside has
+                        keyboard focus or its menu is open, always on touch screens
+                        (no hover), and always on a failed card. */}
+                    <div
+                      className={cn(
+                        'ml-auto flex shrink-0 items-center gap-0.5 transition-opacity',
+                        !showAsFailed &&
+                          'opacity-0 focus-within:opacity-100 group-hover:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100',
                       )}
-                      {canUntrack && failedCornerX(`Untrack ${bill.bill_number}`, 'Untrack bill', () => onUnadopt?.(bill.id))}
-                    </div>
-                  )}
-                  {/* Hover-revealed on desktop, but also shown while a button inside has
-                      keyboard focus (so focus never lands on an invisible control) and
-                      always on touch screens, which have no hover. */}
-                  {!showAsFailed && (canAssign || canUntrack || canRemoveFromBoard) && (
-                    <div className="ml-auto flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
-                      {canUntrack && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="cursor-pointer h-6 w-6 p-0 text-muted-foreground hover:bg-secondary hover:text-destructive"
-                          onClick={(e) => { e.stopPropagation(); onUnadopt?.(bill.id); }}
-                          title="Untrack bill"
-                          aria-label={`Untrack ${bill.bill_number}`}
-                        >
-                          <X className="h-3 w-3" />
-                        </Button>
+                    >
+                      {!showAsFailed && (
+                        <AddTagButton billId={bill.id} billTags={bill.tags} readOnly={boardMode === 'active-boards'} />
                       )}
-                      {canAssign && (
+                      {!showAsFailed && canAssign && (
                         <AssignBillDialog
                           bill={bill}
                           trigger={
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="cursor-pointer h-6 w-6 p-0 text-muted-foreground hover:bg-secondary hover:text-primary"
+                              className={CARD_TOOL}
                               onClick={(e) => e.stopPropagation()}
                               title="Assign to user"
                               aria-label={`Assign ${bill.bill_number} to a user`}
                             >
-                              <UserPlus className="h-3 w-3" />
+                              <UserPlus className="h-4 w-4" />
                             </Button>
                           }
                         />
+                      )}
+                      {canUntrack && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className={cn(CARD_TOOL, 'hover:text-destructive')}
+                          onClick={(e) => { e.stopPropagation(); onUnadopt?.(bill.id); }}
+                          title="Untrack bill"
+                          aria-label={`Untrack ${bill.bill_number}`}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
                       )}
                       {canRemoveFromBoard && (
                         <RemoveFromBoardDialog
@@ -523,39 +512,89 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="cursor-pointer h-6 w-6 p-0 text-muted-foreground hover:bg-secondary hover:text-destructive"
+                              className={cn(CARD_TOOL, 'hover:text-destructive')}
                               onClick={(e) => e.stopPropagation()}
                               title="Remove from board"
                               aria-label={`Remove ${bill.bill_number} from the board`}
                             >
-                              <X className="h-3 w-3" />
+                              <X className="h-4 w-4" />
                             </Button>
                           }
                         />
                       )}
                     </div>
+                  </div>
+
+                  {movingOn && bill.companion && (
+                    <CompanionInfoPopover
+                      billNumber={bill.bill_number}
+                      companion={bill.companion}
+                      linkOutHref={companionHref ? companionHref(bill.companion.id) : undefined}
+                      onOpenCompanion={openCompanion}
+                      onShowWhy={() => onCardClick(bill)}
+                      onTrack={onTrackCompanion && !companionOnBoard ? () => onTrackCompanion(bill) : undefined}
+                    >
+                      <button
+                        type="button"
+                        className={cn(STOPPED_LINE, 'text-alaea-800')}
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`${statusPhrase}. ${bill.bill_number} itself stopped. More info.`}
+                      >
+                        {statusPhrase} · <span className="underline underline-offset-2">Details</span>
+                      </button>
+                    </CompanionInfoPopover>
+                  )}
+                  {showAsFailed && (
+                    <FailedLine
+                      phrase={statusPhrase}
+                      companion={bill.companion}
+                      onOpenCompanion={openCompanion}
+                      companionHref={companionHref && bill.companion ? companionHref(bill.companion.id) : undefined}
+                      billNumber={bill.bill_number}
+                      year={bill.year}
+                      billStatus={bill.current_bill_status}
+                      billUrl={bill.bill_url}
+                      committeeAssignment={bill.committee_assignment}
+                      latestUpdate={bill.latest_update}
+                      removeSlot={canRemoveFromBoard ? (
+                        <RemoveFromBoardDialog
+                          bill={bill}
+                          trigger={
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="w-full h-8 text-xs border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Remove ${bill.bill_number} from the board`}
+                            >
+                              Remove from board
+                            </Button>
+                          }
+                        />
+                      ) : undefined}
+                    />
                   )}
                 </div>
 
-                <div className={showAsFailed ? cn("flex flex-col", deadDim) : "contents"}>
+                <div className={cn('px-3 pb-3', showAsFailed || movingOn ? 'pt-2.5' : 'pt-1')}>
                 {/* Headline — curated nickname or cleaned-up official title */}
                 {headline && (
-                  <p className="mt-2.5 line-clamp-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em]" title={headline}>
+                  <p className={cn('line-clamp-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em]', showAsFailed && 'text-ink-muted')} title={headline}>
                     {headline}
                   </p>
                 )}
 
                 {/* Description — 2 lines with ellipsis */}
                 <p className={cn(
-                  'line-clamp-2 leading-relaxed',
-                  headline ? 'mt-1 text-[13px] leading-[18px] text-muted-foreground' : 'mt-2.5 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em] text-foreground'
+                  'line-clamp-2',
+                  headline ? 'mt-0.5 text-sm leading-5 text-muted-foreground' : 'font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em] text-foreground'
                 )}>
                   {bill.description}
                 </p>
 
-                {/* Latest activity — relative time for scannability; the full
-                    date and untruncated text live in the tooltip */}
-                {bill.latest_update && (
+                {/* The news in a few words: the hearing if one is set, or else the last
+                    thing that happened. The full date and official text are in the tooltip. */}
+                {bill.latest_update && update && (
                   <ChipTooltip
                     content={
                       <>
@@ -566,241 +605,124 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       </>
                     }
                   >
-                    <div className="mt-2 flex items-center gap-1 rounded-sm bg-paper-sunk/70 px-2 py-1.5">
-                      <History className="h-3 w-3 shrink-0 text-foreground/70" aria-hidden="true" />
-                      <span className="shrink-0 text-xs font-medium text-foreground/70">
-                        {formatRelativeDate(bill.latest_update.date)}
-                      </span>
-                      <p className="min-w-0 line-clamp-2 sm:line-clamp-1 text-xs text-muted-foreground">
-                        &mdash; {bill.latest_update.statustext}
-                      </p>
-                    </div>
+                    <p className="mt-2 line-clamp-2 text-[13px] leading-[18px] text-muted-foreground">
+                      <span className="font-semibold text-foreground">{update.lead}</span>
+                      {update.rest && <> {update.rest}</>}
+                    </p>
                   </ChipTooltip>
                 )}
-                </div>{/* end grayed headline/description/activity */}
 
-                {/* Tags sit below the reading content: the docket head and
-                    title lead the card. On another org's board the bill carries
-                    that org's tags, shown to everyone but editable by no one. */}
-                <div className={cn("mt-2 min-w-0", showAsFailed && deadDim)}>
-                  <CardTagSelector billId={bill.id} billTags={bill.tags} readOnly={boardMode === 'active-boards'} />
-                </div>
+                <CardTags tags={bill.tags} className="mt-2" />
 
-                {/* Status badges footer.
-                    Bottom-left: committee identity, superseded by testimony
-                    progress chips when there's testimony state.
-                    Bottom-right: deadline countdown, superseded by Failed. */}
-                <div className="flex items-center flex-wrap gap-1.5 mt-2.5">
-                  <div className={showAsFailed ? cn("flex items-center flex-wrap gap-1.5 min-w-0", deadDim) : "contents"}>
-                    {/* Committee is the bill's identity, so it always shows;
-                        progress stamps sit beside it. Hover/focus tooltip only —
-                        a tap falls through to the card. */}
+                {/* Committees and what your team has done, as plain words. */}
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
                     {committeeCodes && (
                       <ChipTooltip content={committeeTooltip}>
-                        <span className={cn(STAMP, "border-rule bg-paper-raised text-muted-foreground")}>
-                          {committeeCodes}
-                        </span>
+                        <span className={cn(FACT, 'text-muted-foreground')}>{committeeCodes}</span>
                       </ChipTooltip>
                     )}
                     {testimonyState === 'submitted' && (
                       <ChipTooltip content={testifiedTitle}>
-                        <span className={cn(STAMP, "border-transparent bg-kalo-100 text-kalo")}>
-                          <Check className="h-2.5 w-2.5" />
-                          Testified
-                        </span>
+                        <span className={cn(FACT, 'text-kalo')}>Testified</span>
                       </ChipTooltip>
                     )}
                     {testimonyState === 'draft' && !testimonyCta && (
                       <ChipTooltip content="You have a testimony draft for this bill">
-                        <span className={cn(STAMP, "border-transparent bg-ulu-100 text-ulu")}>
-                          <PenLine className="h-2.5 w-2.5" />
-                          Draft
-                        </span>
+                        <span className={cn(FACT, 'text-ulu')}>Draft started</span>
                       </ChipTooltip>
                     )}
                     {teamChip && testimonyState !== 'submitted' && (
                       <ChipTooltip content={teamChip.tooltip}>
-                        <span
-                          className={cn(
-                            STAMP,
-                            teamChip.kind === 'submitted'
-                              ? 'border-primary/30 bg-primary/10 text-primary'
-                              : 'border-border bg-secondary text-secondary-foreground',
-                          )}
-                        >
-                          <Users className="h-2.5 w-2.5" />
-                          {teamChip.label}
-                        </span>
+                        <span className={cn(FACT, teamChip.kind === 'submitted' ? 'text-kalo' : 'text-ulu')}>{teamChip.label}</span>
                       </ChipTooltip>
                     )}
                     {/* The CTA below carries the countdown when it shows. */}
                     {testimonyDue && !testimonyCta && (
                       <ChipTooltip content={testimonyChipTitle}>
-                        <span className={cn(STAMP, "border-transparent bg-alaea-100 text-alaea-800")}>
-                          <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
-                            <span className="absolute inline-flex h-full w-full rounded-full bg-alaea-800 opacity-75 motion-safe:animate-ping" />
-                            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-alaea-800" />
-                          </span>
-                          <PenLine className="h-2.5 w-2.5" />
+                        <span className={cn(FACT, 'text-alaea-800')}>
                           {countdownLabel ? `Testimony ${countdownLabel}` : 'Testimony due'}
                         </span>
                       </ChipTooltip>
                     )}
                     {testimonyClosed && (
                       <ChipTooltip content={testimonyClosedTitle}>
-                        <span className={cn(STAMP, "border-rule bg-paper-raised text-muted-foreground")}>
-                          <History className="h-2.5 w-2.5" />
-                          Testimony closed
-                        </span>
+                        <span className={cn(FACT, 'font-medium text-muted-foreground')}>Testimony closed</span>
                       </ChipTooltip>
                     )}
                     {contactCovered && contactStage && (
                       <ChipTooltip
                         content={`${contactedBy ? `Contacted by ${contactedBy}` : 'Your team logged a contact'} for this stage (${CONTACT_STAGE_ACTIONS[contactStage].toLowerCase()})`}
                       >
-                        <span className={cn(STAMP, "border-transparent bg-kalo-100 text-kalo")}>
-                          <Check className="h-2.5 w-2.5" />
-                          Contacted
+                        <span className={cn(FACT, 'text-kalo')}>Contacted</span>
+                      </ChipTooltip>
+                    )}
+                    {/* The button below carries the hearing deadline when it shows. A bill
+                        with a hearing set has that date to go by instead. */}
+                    {nextDeadline && deadlineDaysAway !== null && !contactCta && !hearingAt && (
+                      <ChipTooltip content={formatDeadlineStanding(nextDeadline, deadlineDaysAway, showDeadlineCountdown)}>
+                        <span
+                          className={cn(
+                            FACT,
+                            deadlineTier === 'urgent' ? 'text-lehua' : deadlineTier === 'warning' ? 'text-alaea-800' : 'text-muted-foreground',
+                          )}
+                        >
+                          {showDeadlineCountdown ? 'Needs a hearing' : 'Deadline'}: {deadlineShort(nextDeadline.date, deadlineDaysAway)}
                         </span>
                       </ChipTooltip>
                     )}
-                    {/* <Badge variant="outline" className="text-xs h-5 px-2 text-muted-foreground rounded-full">
-                      {formatBillStatusName(bill.current_bill_status)}
-                    </Badge> */}
-                    {vis.showTrackedCount && canSeeTracking && (
-                      <div className="flex items-center gap-0.5 text-xs text-muted-foreground">
-                        <Users className="h-2.5 w-2.5" />
-                        <span>{trackedCount}</span>
-                      </div>
+                    {trackers && (
+                      <ChipTooltip content={formatNames(trackedBy.map((t) => t.username || t.email || 'Unknown'), 6) || trackers}>
+                        <span className={cn(FACT, 'font-medium text-muted-foreground')}>{trackers}</span>
+                      </ChipTooltip>
                     )}
-                  </div>
-
-                  {/* Outside the dimmed group, so it stays readable on a failed card.
-                      A movingOn card names its companion in the yellow chip instead. */}
-                  {!movingOn && (
-                    <CompanionBadge
-                      bill={bill}
-                      linkOutHref={companionHref && bill.companion ? companionHref(bill.companion.id) : undefined}
-                      onOpenCompanion={openCompanion}
-                    />
-                  )}
-
-                  {/* Bottom-right: tiered deadline countdown for any bill with an
-                      upcoming deadline — Failed takes over the corner when the
-                      bill dies. Waiting-stage bills get the committee-chair
-                      framing in the tooltip; later stages a neutral one. */}
-                  <div className="flex items-center gap-2 ml-auto">
-                    {movingOn ? (
-                      <CompanionChip
+                    {!movingOn && (
+                      <CompanionBadge
                         bill={bill}
                         linkOutHref={companionHref && bill.companion ? companionHref(bill.companion.id) : undefined}
                         onOpenCompanion={openCompanion}
-                        onShowWhy={() => onCardClick(bill)}
-                        onTrack={onTrackCompanion && !companionOnBoard ? () => onTrackCompanion(bill) : undefined}
                       />
-                    ) : showAsFailed ? (
-                      <FailedWhyPill
-                        companion={bill.companion}
-                        onOpenCompanion={openCompanion}
-                        companionHref={companionHref && bill.companion ? companionHref(bill.companion.id) : undefined}
-                        billNumber={bill.bill_number}
-                        year={bill.year}
-                        billStatus={bill.current_bill_status}
-                        billUrl={bill.bill_url}
-                        committeeAssignment={bill.committee_assignment}
-                        latestUpdate={bill.latest_update}
-                        removeSlot={canRemoveFromBoard ? (
-                          <RemoveFromBoardDialog
-                            bill={bill}
-                            trigger={
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="w-full h-8 text-xs border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                onClick={(e) => e.stopPropagation()}
-                                aria-label={`Remove ${bill.bill_number} from the board`}
-                              >
-                                <X className="h-3.5 w-3.5 mr-1.5" />
-                                Remove from board
-                              </Button>
-                            }
-                          />
-                        ) : undefined}
-                      />
-                    ) : nextDeadline && deadlineDaysAway !== null && (
-                      /* Original concise tooltip, deliberately NOT a glossary
-                         term: appending the deadline-jargon definition here
-                         turned a glance-able pill into a paragraph. The jargon
-                         is explained in the bill breakdown instead. */
-                      <ChipTooltip
-                        content={formatDeadlineStanding(nextDeadline, deadlineDaysAway, showDeadlineCountdown)}
-                      >
-                        <span
-                          className={cn(
-                            STAMP,
-                            deadlineTier === 'urgent' && 'border-transparent bg-lehua-100 text-lehua',
-                            deadlineTier === 'warning' && 'border-transparent bg-alaea-100 text-alaea-800',
-                            deadlineTier === 'safe' && 'border-rule bg-paper-raised text-muted-foreground'
-                          )}
-                        >
-                          {deadlineTier === 'urgent' ? (
-                            <AlarmClock className="h-2.5 w-2.5" />
-                          ) : (
-                            <Hourglass className="h-2.5 w-2.5" />
-                          )}
-                          {new Date(nextDeadline.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                          {' · '}
-                          {deadlineDaysAway <= 0 ? 'Today' : `${deadlineDaysAway}d`}
-                        </span>
-                      </ChipTooltip>
                     )}
-                  </div>
+                </div>
                 </div>
             </div>
 
-            <div className={showAsFailed ? cn("flex flex-col", deadDim) : "contents"}>
-            {/* Call-to-action strip: what this bill needs from you now. */}
+            <div className="contents">
+            {/* What this bill needs from you now: one Salmon button, with the time left. */}
             {(testimonyCta || contactCta) && (
-              <div className={cn('grid gap-1.5 px-3 pb-3 pt-2 border-t border-border', testimonyCta && contactCta ? 'grid-cols-2' : 'grid-cols-1')}>
+              <div className="grid gap-1.5 px-3 pb-3">
                 {testimonyCta && (
                   <ChipTooltip content={testimonyChipTitle}>
                     <Button
                       size="xs"
-                      className="w-full min-w-0 justify-between gap-1.5"
+                      variant="act"
+                      className={CARD_CTA}
                       disabled={navigatingTo !== null}
                       onClick={(e) => goTo(e, 'testimony')}
                       aria-label={`${testimonyState === 'draft' ? 'Finish testimony draft' : 'Write testimony'} for ${bill.bill_number}`}
                     >
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        {navigatingTo === 'testimony'
-                          ? <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
-                          : <PenLine className="h-3 w-3 shrink-0" />}
-                        <span className="truncate">{testimonyState === 'draft' ? 'Finish draft' : 'Write testimony'}</span>
-                      </span>
-                      {countdownLabel && (
-                        <span className="shrink-0 rounded-sm bg-white/20 px-1 text-[11px] font-semibold tabular-nums">
-                          {countdownLabel}
-                        </span>
-                      )}
+                      <span className="truncate">{testimonyState === 'draft' ? 'Finish your draft' : 'Write testimony'}</span>
+                      {navigatingTo === 'testimony'
+                        ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                        : countdownLabel && <span className="shrink-0 font-medium tabular-nums">{countdownLabel}</span>}
                     </Button>
                   </ChipTooltip>
                 )}
                 {contactCta && contactStage && (
                   <Button
                     size="xs"
-                    variant="outline"
-                    className="w-full min-w-0 justify-between gap-1.5 border-ochre/40 bg-ochre-soft text-foreground hover:bg-ochre/20 hover:text-foreground"
+                    variant="act"
+                    className={CARD_CTA}
                     disabled={navigatingTo !== null}
                     onClick={(e) => goTo(e, 'contact')}
+                    title={showDeadlineCountdown && nextDeadline && deadlineDaysAway !== null ? formatDeadlineStanding(nextDeadline, deadlineDaysAway, true) : undefined}
                     aria-label={`${CONTACT_STAGE_ACTIONS[contactStage]} for ${bill.bill_number}`}
                   >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      {navigatingTo === 'contact'
-                        ? <Loader2 className="h-3 w-3 shrink-0 animate-spin" />
-                        : <Landmark className="h-3 w-3 shrink-0 text-ochre" />}
-                      <span className="truncate">{CONTACT_STAGE_ACTIONS[contactStage]}</span>
-                    </span>
-                    <ArrowRight className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{CONTACT_STAGE_ACTIONS[contactStage]}</span>
+                    {navigatingTo === 'contact'
+                      ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
+                      : showDeadlineCountdown && nextDeadline && deadlineDaysAway !== null && (
+                        <span className="shrink-0 font-medium tabular-nums">{deadlineShort(nextDeadline.date, deadlineDaysAway)}</span>
+                      )}
                   </Button>
                 )}
               </div>
@@ -813,23 +735,20 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                   size="xs" variant="outline" onClick={handleAccept} disabled={isProcessing}
                   className="flex-1 bg-olive-soft border-olive/60 text-foreground hover:bg-olive/30"
                 >
-                  <Check className="h-3 w-3 mr-1" /> Accept
+                  Accept
                 </Button>
                 <Button
                   size="xs" variant="outline" onClick={handleReject} disabled={isProcessing}
                   className="flex-1 bg-destructive/10 border-destructive/30 text-destructive hover:bg-destructive/20"
                 >
-                  <X className="h-3 w-3 mr-1" /> Reject
+                  Reject
                 </Button>
               </div>
             )}
 
             {bill.llm_processing && (
               <div className="px-3 pb-3 pt-2 border-t border-border">
-                <div className="flex items-center justify-center text-xs text-primary gap-1">
-                  <Sparkles className="h-3 w-3 animate-pulse" />
-                  <span className="animate-pulse">AI Processing...</span>
-                </div>
+                <p className="text-center text-[13px] font-medium text-primary motion-safe:animate-pulse">Checking its status…</p>
               </div>
             )}
 
@@ -844,7 +763,6 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     aria-label={`You already track ${bill.bill_number}`}
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <Check className="h-3 w-3" />
                     Tracked
                   </button>
                 ) : (

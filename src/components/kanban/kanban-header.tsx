@@ -18,7 +18,7 @@ import { TagFilterList } from '../tags/tag-filter-list';
 import { TagsDialog } from '../tags/tags-dialog';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
-import { Globe, Search, Tags, UserPlus } from 'lucide-react';
+import { Search, UserPlus } from 'lucide-react';
 import { getTagsAction } from '@/app/actions/tags';
 import type { Tag } from '@/types/legislation';
 
@@ -220,7 +220,7 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
       <Input
         ref={ref}
         type="search"
-        placeholder={desktop ? 'Search bills by number, title, or keyword...' : 'Bill number, title, or keyword'}
+        placeholder={desktop ? 'Search bills by number, title or keyword' : 'Bill number, title or keyword'}
         className={desktop ? 'pl-9 pr-16' : 'pl-9'}
         value={searchQuery}
         onChange={handleSearchChange}
@@ -235,7 +235,7 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
   );
 
   return (
-    <div className="border-b bg-white shadow-md">
+    <div className="border-b border-rule bg-paper-raised">
       {/* Mobile: one Trello-style toolbar row — phase jump pills, then
           Filters pinned right (search lives inside its panel). Tracking lives
           in each column's footer; spreadsheet and calendar have no columns
@@ -260,7 +260,6 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
         {!isActiveBoards &&
           (isPublic ? (
             <div className="flex items-center gap-2 shrink-0">
-              <Globe className="h-4 w-4 text-muted-foreground" />
               <div className="leading-tight">
                 <h2 className="text-sm font-semibold">Public View</h2>
                 <p className="text-xs text-muted-foreground">All Food+ Tracked Bills</p>
@@ -286,10 +285,10 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
             {canManageTags && (
               <Button
                 onClick={() => setTagsDialogOpen(true)}
-                className="shrink-0 gap-1 [&_svg]:size-[18px] bg-olive-dark text-white hover:bg-olive-dark/90 hover:text-white"
+                variant="outline"
+                className="shrink-0"
               >
-                <Tags className='mr-1 h-12 w-12' />
-                Tags
+                Manage tags
               </Button>
             )}
           </div>

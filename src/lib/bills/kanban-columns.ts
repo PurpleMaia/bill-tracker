@@ -89,7 +89,7 @@ const PHASE_BG: Record<LegislativePhase, string> = {
   conference: 'bg-uala-100',
   governor: 'bg-alaea-100',
   enacted: 'bg-kalo-100',
-  vetoed: 'bg-lehua-100',
+  vetoed: 'bg-veto-100',
 };
 
 /**

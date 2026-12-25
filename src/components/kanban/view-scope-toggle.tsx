@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Building2, Loader2, User } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
@@ -26,8 +26,8 @@ export function ViewScopeToggle({ className }: { className?: string }) {
   if (!activeTenant) return null;
 
   const segments = [
-    { mode: 'my-bills' as const, label: 'My Bills', Icon: User },
-    { mode: 'all-bills' as const, label: activeTenant.name, Icon: Building2 },
+    { mode: 'my-bills' as const, label: 'My bills' },
+    { mode: 'all-bills' as const, label: activeTenant.name },
   ];
 
   return (
@@ -36,7 +36,7 @@ export function ViewScopeToggle({ className }: { className?: string }) {
       aria-label="Bill view scope"
       className={cn('inline-flex items-center gap-0.5 rounded-lg bg-muted p-1', className)}
     >
-      {segments.map(({ mode, label, Icon }) => {
+      {segments.map(({ mode, label }) => {
         const active = viewMode === mode;
         const pending = pendingMode === mode && loadingBills;
         return (
@@ -59,12 +59,8 @@ export function ViewScopeToggle({ className }: { className?: string }) {
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
-            {pending ? (
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
-            ) : (
-              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            )}
-            <span className="max-w-[140px] truncate">{label}</span>
+            {pending && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />}
+            <span className="max-w-[220px] truncate">{label}</span>
           </button>
         );
       })}

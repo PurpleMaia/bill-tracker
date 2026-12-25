@@ -1,13 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ArrowRightLeft, ExternalLink, Info, Loader2, Plus } from 'lucide-react';
+import { ArrowRightLeft, ExternalLink, Loader2 } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/core/utils';
-import { COMPANION_EXPLAINER, companionHeadline, hasLiveCompanion } from '@/lib/bills/companions';
+import { COMPANION_EXPLAINER, companionHeadline, hasLiveCompanion, plainNumber } from '@/lib/bills/companions';
 import { stageLabel } from '@/lib/bills/stage-labels';
 import type { Bill, BillCompanion } from '@/types/legislation';
 
@@ -33,14 +33,14 @@ export function CompanionNote({
   const number = spacedBillNumber(companion.bill_number);
   return (
     <div className="space-y-2 rounded-md border bg-muted/40 px-3.5 py-3">
-      <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Companion bill</p>
+      <p className="text-[13px] font-semibold text-muted-foreground">Companion bill</p>
       <p className="text-sm leading-relaxed text-foreground">{COMPANION_EXPLAINER}</p>
       {linkOutHref ? (
         <a
           href={linkOutHref}
           target="_blank"
           rel="noopener"
-          className="inline-flex items-center gap-1 text-sm font-semibold text-teal-700 hover:text-teal-900 hover:underline"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
           onClick={(e) => e.stopPropagation()}
         >
           View {number} <ExternalLink className="h-3 w-3" />
@@ -48,13 +48,13 @@ export function CompanionNote({
       ) : onOpenCompanion ? (
         <button
           type="button"
-          className="inline-flex items-center gap-1 text-sm font-semibold text-teal-700 hover:text-teal-900 hover:underline"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
           onClick={(e) => {
             e.stopPropagation();
             onOpenCompanion();
           }}
         >
-          View {number} <ArrowRightLeft className="h-3 w-3" />
+          View {number}
         </button>
       ) : null}
     </div>
@@ -104,9 +104,6 @@ export function CompanionInfoPopover({
   const content = (
     <>
       <div className={cn('flex items-center gap-2.5 rounded-t-lg border-b px-4 pb-3 pt-4', movingOn ? 'border-ochre/20 bg-ochre-soft/60' : 'bg-muted/40', isMobile && 'pr-10')}>
-        <div className={cn('flex h-7 w-7 items-center justify-center rounded-full', movingOn ? 'bg-ochre-soft text-ochre' : 'bg-secondary text-secondary-foreground')}>
-          {movingOn ? <Info className="h-4 w-4" /> : <ArrowRightLeft className="h-4 w-4" />}
-        </div>
         <Heading className={cn('text-[15px] font-semibold', movingOn && 'text-ochre')}>
           {movingOn ? 'Its companion is still active' : 'This bill has a companion'}
         </Heading>
@@ -144,7 +141,7 @@ export function CompanionInfoPopover({
                   }
                 }}
               >
-                {tracking ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1.5 h-3.5 w-3.5" />}
+                {tracking ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
                 Track {number}
               </Button>
             )}
@@ -158,7 +155,7 @@ export function CompanionInfoPopover({
                   onShowWhy();
                 }}
               >
-                <Info className="mr-1.5 h-3.5 w-3.5" /> Why did {billNumber} stop?
+                Why did {billNumber} stop?
               </Button>
             )}
           </div>
@@ -273,7 +270,8 @@ export function CompanionBadge({ bill, onOpenCompanion, linkOutHref, className }
       <button
         type="button"
         className={cn(
-          'inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-border bg-secondary/60 px-2 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          // The look of the Companion badge on Find Bills (BillBadges).
+          'inline-flex h-6 shrink-0 items-center rounded-sm border border-ochre bg-ochre-50 px-2 text-[13px] font-semibold text-alaea-800 transition-colors duration-100 hover:bg-alaea-800 hover:text-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           className,
         )}
         onClick={(e) => e.stopPropagation()}
@@ -281,8 +279,7 @@ export function CompanionBadge({ bill, onOpenCompanion, linkOutHref, className }
         onKeyDown={(e) => e.stopPropagation()}
         aria-label={`Companion bill: ${number}. More info.`}
       >
-        <ArrowRightLeft className="h-3 w-3 shrink-0" aria-hidden />
-        Companion: {number}
+        Companion {plainNumber(companion.bill_number)}
       </button>
     </CompanionInfoPopover>
   );

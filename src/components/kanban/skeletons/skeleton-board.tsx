@@ -1,4 +1,4 @@
-import { SIMPLIFIED_COLUMNS } from "@/lib/bills/kanban-columns";
+import { SIMPLIFIED_COLUMNS, getColumnPhaseBg } from "@/lib/bills/kanban-columns";
 import { cn } from '@/lib/core/utils';
 
 /**
@@ -7,15 +7,12 @@ import { cn } from '@/lib/core/utils';
  * and card proportions.
  */
 
-/** Echo getColumnPhaseBg's phase tints without per-column logic. */
-const PHASE_BGS = ['bg-ulu-100', 'bg-sand', 'bg-uala-100', 'bg-alaea-100'];
-
 export const KanbanColumnSkeleton = ({ index = 0 }: { index?: number }) => {
     return (
     <div
     className={cn(
-        "flex h-full shrink-0 flex-col rounded-lg animate-pulse",
-        PHASE_BGS[index % PHASE_BGS.length],
+        "flex h-full shrink-0 flex-col rounded-[18px] animate-pulse",
+        getColumnPhaseBg(SIMPLIFIED_COLUMNS[index % SIMPLIFIED_COLUMNS.length].id),
         "w-[calc(100vw-3.5rem)] sm:w-[calc((100vw-1.5rem)/2)] md:w-[calc((100vw-3rem)/2)]",
         "lg:w-[calc((100vw-4rem)/3)] xl:w-[calc((100vw-5rem)/4)] 2xl:w-[calc((100vw-6rem)/5)]",
     )}

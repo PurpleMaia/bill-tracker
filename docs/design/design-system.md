@@ -44,7 +44,8 @@ Food+ palette.
 | `alaea`, `alaea-700` | Salmon deepened to #c24b31 (white text 4.8:1; pure #ed6b4d is only 3.1:1), #a63a22 | The `act` button fill and its hover |
 | `alaea-100`, `alaea-800` | warm amber #fae0b4 (warmer than crossover's yellow), ochre #7a561f (5.2:1) | Time-sensitive / governor tint; urgency text |
 | `kalo`, `kalo-100` | #1e4620, #d6e8d4 | Passed / enacted; signed-into-law tint |
-| `lehua`, `lehua-100` | #b41d1d, #f8d7d2 | Failed / vetoed / destructive; vetoed tint |
+| `lehua`, `lehua-100` | #b41d1d, #f8d7d2 | Failed / destructive; failed tint |
+| `veto-100` | #e8d4d7 | The Vetoed column |
 | `sand` | Food+ yellow #f7efde (text: `alaea-800` ochre) | Crossover / waiting tint |
 | `uala`, `uala-100` | Purple #49304d, Purple tint #ede6ee | Conference text and tint; Find Bills card titles |
 
@@ -66,25 +67,25 @@ the air (dragged card, menus, dialogs).
 | Pattern | Where |
 |---|---|
 | Button variants: `act` (solid teal, bold), `default` (teal), `outline`/`secondary`/`ghost` (quiet), `destructive` (lehua outline), `link` (underlined) | `src/components/ui/button.tsx` |
-| Status pill: Badge variants `hearing`, `info`, `passed`, `failed`; the card's `STAMP` class. Rounded, borderless tint, sentence case | `src/components/ui/badge.tsx`, `src/components/kanban/kanban-card.tsx` |
+| Status pill: Badge variants `hearing`, `info`, `passed`, `failed`. Rounded, borderless tint, sentence case | `src/components/ui/badge.tsx` |
 | Tabs: text on a hairline with a 3px ulu underline | `src/components/ui/tabs.tsx` |
 | Inputs: white with a 2px bottom border | `src/components/ui/input.tsx`, `textarea.tsx` |
-| Board column: phase tint, phase label in a white pill, bold Franklin step name, count in a white circle | `src/components/kanban/kanban-column.tsx`; phases from `getLegislativePhase`, `PHASE_LABELS`, `COLUMN_STEP_NAMES` in `src/lib/bills/kanban-columns.ts` |
-| Bill card: bill number in a teal pill, bold Franklin headline, status pills | `src/components/kanban/kanban-card.tsx` |
+| Board column: phase tint, phase in plain words, bold Franklin step name, count in a white circle. Its "?" only explains the stage, never repeats the name | `src/components/kanban/kanban-column.tsx`; phases from `getLegislativePhase`, `PHASE_LABELS`, `COLUMN_STEP_NAMES` in `src/lib/bills/kanban-columns.ts` |
+| Bill card: bill number, bold Franklin headline, one line of news (`lib/bills/card-facts.ts`), team activity as coloured words, one Salmon button. A stopped bill opens with a red or brown band | `src/components/kanban/kanban-card.tsx` |
 | `.docket`, `.eyebrow` utility classes | `src/app/globals.css` |
 
 Board phase tints: first chamber `ulu-100`, crossover `sand`, conference
 `uala-100`, governor `alaea-100`, signed into law (and law without
-signature) `kalo-100`, vetoed `lehua-100`. Search and
+signature) `kalo-100`, vetoed `veto-100` (dusty rose; red stays for failed bills). Search and
 recommendation status chips use the same phases
 (`src/components/search/status-chip-classes.ts`).
 
-Find Bills and the bill dialog follow a stricter set of rules, to be applied to
+Find Bills, the bill dialog and the board follow a stricter set of rules, to be applied to
 the other pages as they are redesigned:
 
 - Say each thing once. Icons go on action buttons and in the search box only, plus
   one round picture per recommendation topic (`TopicName`).
-- One filled Salmon (`act`) button per view. Summarize is white with a Salmon
+- One filled Salmon (`act`) button per view (on the board, one per card, with the time left on its right). Summarize is white with a Salmon
   outline and the sparkle icon, and asks first ("Summarize this report?").
 - Records are told apart by a tinted status area (`billTone`, `TONE_CLASS` in
   `src/lib/bills/bill-status-line.ts`), not by borders, shadows or stripes. A

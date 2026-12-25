@@ -64,7 +64,7 @@ const TRACKER_TOUR: PageTour = {
     {
       target: 'column-info',
       title: 'What each stage means',
-      body: 'Press the **?** on any column to see where that stage sits in the legislative cycle.',
+      body: 'Press the **?** on any column to read what that stage means.',
     },
     {
       target: 'phase-jump',

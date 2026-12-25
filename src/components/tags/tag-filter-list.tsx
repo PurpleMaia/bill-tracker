@@ -148,10 +148,7 @@ export function TagFilterList({
             aria-label={panelTitle}
             className={cn(
               'shrink-0 gap-1 [&_svg]:size-[18px]',
-              // Phones: the one settings button for filters + tags, solid like a primary action.
-              merged
-                ? 'border-olive-dark bg-olive-dark text-white hover:bg-olive-dark/90 hover:text-white'
-                : 'bg-white text-foreground hover:bg-secondary hover:text-foreground',
+              'bg-paper-raised text-foreground hover:bg-secondary hover:text-foreground',
               triggerClassName
             )}
           >

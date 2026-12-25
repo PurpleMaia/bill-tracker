@@ -58,7 +58,7 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
                 compact ? 'px-2' : 'px-3',
               )}
             >
-              <Icon className={cn(compact ? 'h-5 w-5' : 'mr-2 h-4 w-4')} />
+              {compact && <Icon className="h-5 w-5" />}
               {!compact && label}
               {!compact && beta && (
                 <span className="ml-1.5 rounded-full border border-current px-1.5 text-[10px] font-semibold uppercase leading-4 tracking-wide opacity-80">

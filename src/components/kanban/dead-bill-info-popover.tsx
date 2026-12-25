@@ -1,5 +1,5 @@
 import React from 'react';
-import { Info, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import {
   Popover,
   PopoverContent,
@@ -73,15 +73,12 @@ export function DeadBillInfoPopover({
         {/* Header */}
         <div
           className={cn(
-            'flex items-center gap-2.5 px-4 pt-4 pb-3 border-b border-red-100 bg-red-50/50 rounded-t-lg',
+            'flex items-center gap-2.5 px-4 pt-4 pb-3 border-b border-ink/10 bg-lehua-100 rounded-t-lg',
             // Clear the dialog's corner close button.
             isMobile && 'pr-10',
           )}
         >
-          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-red-100">
-            <Info className="h-4 w-4 text-red-700" />
-          </div>
-          <Heading className={cn('font-semibold text-[15px] text-red-800', isMobile && 'leading-snug')}>
+          <Heading className={cn('font-semibold text-[15px] text-lehua', isMobile && 'leading-snug')}>
             {heading}
           </Heading>
         </div>
@@ -95,10 +92,10 @@ export function DeadBillInfoPopover({
               deadline, not a committee action. */}
           {missedDeadline && (
             <div className="rounded-md border bg-muted/40 px-3.5 py-3">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-0.5">
-                Missed Deadline
+              <p className="mb-0.5 text-[13px] font-semibold text-muted-foreground">
+                Missed deadline
               </p>
-              <p className="text-sm font-semibold text-teal-700">{missedDeadline.name}</p>
+              <p className="text-sm font-semibold text-foreground">{missedDeadline.name}</p>
               <p className="text-xs text-muted-foreground mt-0.5">{missedDeadline.date}</p>
             </div>
           )}
@@ -135,7 +132,7 @@ export function DeadBillInfoPopover({
               href={toPublicCapitolUrl(billUrl)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
               onClick={(e) => e.stopPropagation()}
             >
               Read full bill <ExternalLink className="h-3 w-3" />
@@ -146,7 +143,7 @@ export function DeadBillInfoPopover({
               href={`https://www.capitol.hawaii.gov/sessions/session${year ?? SESSION_DEADLINES.session}/bills/${billNumber}.htm`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:text-teal-900 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
               onClick={(e) => e.stopPropagation()}
             >
               Read full bill <ExternalLink className="h-3 w-3" />

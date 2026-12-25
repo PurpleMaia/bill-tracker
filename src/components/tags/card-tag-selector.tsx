@@ -8,7 +8,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { Plus, X } from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { cn } from '@/lib/core/utils';
 import { getTagsAction, getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
 import type { Tag } from '@/types/legislation';
 import { canApplyTags } from '@/lib/auth/permissions';
@@ -16,7 +17,25 @@ import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
 
-interface CardTagSelectorProps {
+/** A bill's tags on its card. Renders nothing without any. */
+export function CardTags({ tags, className }: { tags?: Tag[]; className?: string }) {
+  if (!tags?.length) return null;
+  return (
+    <div className={cn('flex flex-wrap gap-1', className)}>
+      {tags.map((tag) => (
+        <span
+          key={tag.id}
+          className="rounded-sm px-1.5 py-0.5 text-[13px] font-semibold leading-[18px] text-white"
+          style={{ backgroundColor: tag.color || '#3b82f6' }}
+        >
+          {tag.name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+interface AddTagButtonProps {
   billId: string;
   billTags?: Tag[];
   onTagsChange?: (tags: Tag[]) => void;
@@ -28,7 +47,8 @@ interface CardTagSelectorProps {
   readOnly?: boolean;
 }
 
-export function CardTagSelector({ billId, billTags = [], onTagsChange, readOnly = false }: CardTagSelectorProps) {
+/** Opens the list of the org's tags to put on, or take off, a bill. */
+export function AddTagButton({ billId, billTags = [], onTagsChange, readOnly = false }: AddTagButtonProps) {
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -104,80 +124,27 @@ export function CardTagSelector({ billId, billTags = [], onTagsChange, readOnly 
     }
   };
 
-  // Display only: another org's board, or a viewer with no org.
-  if (!canManageTags) {
-    if (displayTags.length === 0) {
-      return null;
-    }
-    return (
-      <div className="flex flex-wrap gap-1">
-        {displayTags.map((tag) => (
-          <Badge
-            key={tag.id}
-            variant="outline"
-            style={{
-              backgroundColor: tag.color || '#3b82f6',
-              color: 'white',
-              padding: '2px 6px',
-            }}
-            className="text-xs rounded-md"
-          >
-            {tag.name}
-          </Badge>
-        ))}
-      </div>
-    );
-  }
+  if (!canManageTags) return null;
 
-  // Org member on their own org's board: apply/remove tags
   return (
-    <div className="flex align-middle items-center gap-1">
-      {/* Display existing tags */}
-      {displayTags.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {displayTags.map((tag) => (
-            <Badge
-              key={tag.id}
-              variant="outline"
-              style={{
-                backgroundColor: tag.color || '#3b82f6',
-                color: 'white',
-                padding: '2px 6px',
-              }}
-              className="text-xs rounded-md"
-            >
-              {tag.name}
-              <X
-                className="h-2.5 w-2.5 ml-1 cursor-pointer hover:bg-white/20 rounded"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleToggleTag(tag);
-                }}
-              />
-            </Badge>
-          ))}
-        </div>
-      )}
-
-      {/* Add tag button */}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button            
+          <Button
             variant="ghost"
-            className="h-5 border px-2 py-0.5 text-xs rounded-md "
+            className="h-7 gap-1 rounded-sm px-1.5 text-[13px] font-semibold text-ink/75 hover:bg-paper-sunk hover:text-primary [&_svg]:size-3.5"
             onClick={(e) => e.stopPropagation()}
           >
-            <Plus className="h-1 w-1" />
-            { displayTags.length === 0 ? 'Add Tag' : '' }
+            <Plus />
+            {displayTags.length === 0 ? 'Add tag' : 'Edit tags'}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-64 p-3" onClick={(e) => e.stopPropagation()}>
           <div className="space-y-2">
-            <p className="text-xs font-semibold mb-2">Select Tags</p>
+            <p className="mb-2 text-sm font-semibold">Tags</p>
             {loading ? (
               <p className="text-xs text-muted-foreground">Loading...</p>
             ) : allTags.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No tags available</p>
+              <p className="text-xs text-muted-foreground">No tags yet</p>
             ) : (
               <div className="flex flex-wrap gap-1">
                 {allTags.map((tag) => {
@@ -205,7 +172,6 @@ export function CardTagSelector({ billId, billTags = [], onTagsChange, readOnly 
           </div>
         </PopoverContent>
       </Popover>
-    </div>
   );
 }
 

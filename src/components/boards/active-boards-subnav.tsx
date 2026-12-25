@@ -67,7 +67,7 @@ export function ActiveBoardsSubNav({
                 : 'text-secondary-foreground hover:bg-white/50',
             )}
           >
-            <Icon className={cn(compact ? 'h-5 w-5' : 'h-4 w-4 mr-2')} />
+            {compact && <Icon className="h-5 w-5" />}
             {!compact && label}
           </Link>
         );
