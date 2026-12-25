@@ -99,6 +99,8 @@ the other pages as they are redesigned:
   never scrolls itself: it shows up to four cards, as many as fit
   (`lib/recommendations/fit-cards.ts`), and Refresh shows the next ones. Phones
   swipe the row sideways instead. Hidden, they come back from a filled button above the list.
+- Content that changes in place cross-fades and never moves (Refresh, picking a
+  topic); only things that open over the page (menus, sheets) slide as they fade.
 - A change that rearranges the page (hiding recommendations) runs in `crossFade`
   (`lib/core/motion.ts`), so the old layout fades into the new one.
 - On phones, bill details and the filters open in `SwipeSheet`: swipe the header

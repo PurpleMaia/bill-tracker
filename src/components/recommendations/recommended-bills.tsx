@@ -17,7 +17,7 @@ import { billStatusPhrase, billTone, TONE_CLASS } from '@/lib/bills/bill-status-
 import { RECOMMENDATION_TOPICS } from '@/lib/bills/recommendation-topics';
 import { plainNumber } from '@/lib/bills/companions';
 import { cn, formatBillHeadline } from '@/lib/core/utils';
-import { APPEAR } from '@/lib/core/motion';
+import { APPEAR, crossFade } from '@/lib/core/motion';
 import { columnHeight, fitColumn, fitRow, MAX_CARDS, nextPage, pageStart } from '@/lib/recommendations/fit-cards';
 import type { RecommendedBill } from '@/types/legislation';
 
@@ -110,16 +110,28 @@ function RecommendationSkeleton({ short }: { short: boolean }) {
   );
 }
 
+interface CardPagesProps {
+  bills: RecommendedBill[];
+  loading: boolean;
+  topic: string | null;
+  offset: number;
+  onOffset: (offset: number) => void;
+  onOpenBill: (bill: RecommendedBill) => void;
+}
+
 /**
  * The cards, as many as fit, and Refresh for the rest. The column is as tall as
  * four cards and gives way when the screen is lower, so its height never
  * depends on what is in it and measuring settles at once.
  */
-function CardPages({ bills, loading, topic, onOpenBill }: { bills: RecommendedBill[]; loading: boolean; topic: string | null; onOpenBill: (bill: RecommendedBill) => void }) {
+function CardPages({ bills, loading, topic, offset, onOffset, onOpenBill }: CardPagesProps) {
   const box = useRef<HTMLDivElement>(null);
   const total = loading ? MAX_CARDS : bills.length;
   const [{ count, short }, setFit] = useState({ count: Math.min(MAX_CARDS, total), short: false });
-  const [offset, setOffset] = useState(0);
+  const [presses, setPresses] = useState(0);
+  // The cards Refresh replaced: they fade out on top of the new ones, which are
+  // already in place, so the panel never blinks empty.
+  const [leaving, setLeaving] = useState<RecommendedBill[] | null>(null);
 
   useLayoutEffect(() => {
     const el = box.current;
@@ -138,11 +150,22 @@ function CardPages({ bills, loading, topic, onOpenBill }: { bills: RecommendedBi
 
   const start = pageStart(offset, count, total);
   const shown = bills.slice(start, start + count);
+  const refresh = () => {
+    setLeaving(shown);
+    setPresses((n) => n + 1);
+    onOffset(nextPage(offset, count, total));
+  };
+  const cards = (page: RecommendedBill[]) =>
+    page.map((bill) => (
+      <li key={bill.id} className="min-w-0 snap-start">
+        <RecommendationCard bill={bill} topic={topic} short={short} onOpenBill={onOpenBill} />
+      </li>
+    ));
   return (
     <>
       <div
         ref={box}
-        className="min-h-0 min-[1240px]:h-[var(--column)]"
+        className="relative min-h-0 min-[1240px]:h-[var(--column)]"
         style={{ '--column': `${columnHeight(total)}px`, '--n': count } as CSSProperties}
       >
         {loading ? (
@@ -152,12 +175,17 @@ function CardPages({ bills, loading, topic, onOpenBill }: { bills: RecommendedBi
             ))}
           </div>
         ) : (
-          <ul key={start} className={cn(LIST, APPEAR)}>
-            {shown.map((bill) => (
-              <li key={bill.id} className="min-w-0 snap-start">
-                <RecommendationCard bill={bill} topic={topic} short={short} onOpenBill={onOpenBill} />
-              </li>
-            ))}
+          <ul className={cn(LIST, APPEAR)}>{cards(shown)}</ul>
+        )}
+        {leaving && (
+          <ul
+            key={presses}
+            aria-hidden="true"
+            inert
+            onAnimationEnd={(e) => e.target === e.currentTarget && setLeaving(null)}
+            className={cn(LIST, 'pointer-events-none absolute inset-0 z-20 animate-swap-out motion-reduce:hidden')}
+          >
+            {cards(leaving)}
           </ul>
         )}
       </div>
@@ -166,8 +194,12 @@ function CardPages({ bills, loading, topic, onOpenBill }: { bills: RecommendedBi
           <p className="text-sm text-ink-muted" aria-live="polite">
             {start + 1}&ndash;{start + shown.length} of {total}
           </p>
-          <Button variant="outline" size="sm" onClick={() => setOffset(nextPage(offset, count, total))}>
-            <RefreshCw aria-hidden="true" />
+          <Button variant="outline" size="sm" onClick={refresh}>
+            <RefreshCw
+              aria-hidden="true"
+              className="transition-transform duration-500 ease-out motion-reduce:transition-none"
+              style={{ transform: `rotate(${presses * 360}deg)` }}
+            />
             Refresh
           </Button>
         </div>
@@ -232,6 +264,7 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
   const [pickerOpen, setPickerOpen] = useState(false);
   const [allTopics, setAllTopics] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
   // A picked topic can be removed in the picker; the panel then shows everything.
   const topic = picked && names.includes(picked) ? picked : null;
   const matching = topic ? items.filter((bill) => bill.matched.includes(topic)) : items;
@@ -299,7 +332,12 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
             type="button"
             aria-pressed={topic === name}
             className={TOPIC_CHIP}
-            onClick={() => setPicked(topic === name ? null : name)}
+            onClick={() =>
+              crossFade(() => {
+                setPicked(topic === name ? null : name);
+                setOffset(0);
+              })
+            }
           >
             <TopicName label={name} />
           </button>
@@ -319,7 +357,7 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
       {!loading && matching.length === 0 ? (
         <p className="text-sm text-ink-muted">No bills for this topic right now.</p>
       ) : (
-        <CardPages key={topic} bills={matching} loading={loading} topic={topic} onOpenBill={onOpenBill} />
+        <CardPages bills={matching} loading={loading} topic={topic} offset={offset} onOffset={setOffset} onOpenBill={onOpenBill} />
       )}
       {picker}
     </section>

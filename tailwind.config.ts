@@ -244,6 +244,8 @@ export default {
   			// at once, so nothing on the page moves.
   			'appear': 'fade-in 200ms ease-out backwards',
   			'vanish': 'fade-out 150ms ease-in forwards',
+  			// Content replaced in place, fading off the top of what replaced it.
+  			'swap-out': 'fade-out 220ms ease-in-out forwards',
   			// Skeletons wait before showing, so a fast load shows none.
   			'bone-in': 'fade-in 200ms ease-out 150ms backwards'
   		}
