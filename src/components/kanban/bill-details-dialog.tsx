@@ -16,6 +16,7 @@ import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { useBillComments } from '@/hooks/use-bill-comments';
+import { BoneText } from '@/components/ui/bone';
 import { useHeldLoading } from '@/hooks/use-held-loading';
 import { useTrack } from '@/hooks/use-track';
 import { useTrackedBills } from '@/hooks/use-tracked-bills';
@@ -141,6 +142,9 @@ export function BillDetailsDialog({
   const loaded = details?.id === shownId ? details : null;
   const bill: Bill | null = contextBill ?? loaded ?? (seed?.id === shownId ? seed : null);
   const loading = useHeldLoading(!loaded && !failed);
+  const countingComments = useHeldLoading(!!user && comments.loading);
+  // Opened from a link, the header has nothing to show until the details do.
+  const headerBill = loading && bill === loaded ? null : bill;
 
   useEffect(() => {
     if (isOpen && billID) track('bill_opened', { billId: billID, section: sectionForPath(pathname) });
@@ -216,10 +220,10 @@ export function BillDetailsDialog({
   const removeClass = cn(LINK, 'text-lehua');
   const officialUrl = loaded?.bill_url || bill?.bill_url;
 
-  const tabs: { id: TabId; label: string; count: number }[] = [
+  const tabs: { id: TabId; label: string; count: number; counting?: boolean }[] = [
     { id: 'overview', label: 'Overview', count: 0 },
-    { id: 'versions', label: 'Versions and reports', count: (loaded?.versions?.length ?? 0) + (loaded?.reports?.length ?? 0) },
-    { id: 'comments', label: 'Comments', count: user ? comments.comments.length : 0 },
+    { id: 'versions', label: 'Versions and reports', count: (loaded?.versions?.length ?? 0) + (loaded?.reports?.length ?? 0), counting: loading },
+    { id: 'comments', label: 'Comments', count: user ? comments.comments.length : 0, counting: countingComments },
   ];
   const panelClass = 'min-h-0 flex-1 overflow-y-auto focus-visible:outline-none md:overflow-hidden';
 
@@ -231,8 +235,9 @@ export function BillDetailsDialog({
       label={bill ? undefined : 'Bill details'}
       header={
         <DialogHeader
-          bill={bill}
-          when={view?.when ?? { lead: '', rest: '' }}
+          bill={headerBill}
+          when={{ lead: view?.when.lead ?? '', rest: bill?.dead && failed && !loaded ? '' : view?.when.rest ?? '' }}
+          loading={loading}
           committeeAssignment={loaded?.committee_assignment ?? bill?.committee_assignment}
           helpButton={
             bill && <BillBreakdownButton bill={panelBill(bill, loaded)} currentStatus={view!.status} deadlineName={view!.deadlineName} />
@@ -252,15 +257,15 @@ export function BillDetailsDialog({
           aria-label="Bill views"
           className="flex shrink-0 gap-5 overflow-x-auto border-b border-rule px-4 [scrollbar-width:none] md:gap-6 md:px-6 [&::-webkit-scrollbar]:hidden"
         >
-          {tabs.map(({ id, label, count }) => (
+          {tabs.map(({ id, label, count, counting }) => (
             <TabsPrimitive.Trigger
               key={id}
               value={id}
               className="group/tab grid whitespace-nowrap border-b-[3px] border-transparent pb-[9px] pt-3 text-left text-sm text-ink-muted hover:text-ink focus-visible:outline-none data-[state=active]:border-ulu data-[state=active]:font-bold data-[state=active]:text-ink"
             >
               {/* The bold width is always reserved, so choosing a tab moves nothing. */}
-              <span className="col-start-1 row-start-1 rounded-sm outline-offset-4 outline-ring group-focus-visible/tab:outline group-focus-visible/tab:outline-2">{label}{count > 0 && ` (${count})`}</span>
-              <span aria-hidden="true" className="invisible col-start-1 row-start-1 h-0 font-bold">{label}{count > 0 && ` (${count})`}</span>
+              <span className="col-start-1 row-start-1 rounded-sm outline-offset-4 outline-ring group-focus-visible/tab:outline group-focus-visible/tab:outline-2">{label}<TabCount count={count} counting={counting} /></span>
+              <span aria-hidden="true" className="invisible col-start-1 row-start-1 h-0 font-bold">{label}<TabCount count={count} counting={counting} /></span>
             </TabsPrimitive.Trigger>
           ))}
         </TabsPrimitive.List>
@@ -387,6 +392,12 @@ function panelBill(bill: Bill, details: BillDetails | null): BillDetails {
 }
 
 /** Everything the dialog says about where the bill stands and what to do next. */
+function TabCount({ count, counting }: { count: number; counting?: boolean }) {
+  // Two spans, not one restyled, so the number gets its own fade-in.
+  if (counting) return <> <BoneText key="bone">(0)</BoneText></>;
+  return count > 0 ? <> <span key="count" className={APPEAR}>({count})</span></> : null;
+}
+
 function describe(
   bill: Bill,
   details: BillDetails | null,
@@ -411,8 +422,10 @@ function describe(
   const tone = billTone(line);
   const facts = deriveBriefingFacts(full, today);
 
-  const stopped = bill.dead && details
-    ? explainDeadBill({ billNumber: bill.bill_number, billStatus: status, committeeAssignment: committees }, updates, deadlines, today)
+  // Before the details arrive this is a guess from the latest update; the header
+  // shows it only as a skeleton of the right length.
+  const stopped = bill.dead
+    ? explainDeadBill({ billNumber: bill.bill_number, billStatus: status, committeeAssignment: committees }, updates, deadlines, today, !details)
     : null;
   const deadline = !bill.dead && committees
     ? getNextDeadline(bill.bill_number, status as DBBillStatus, committees, deadlines, today)

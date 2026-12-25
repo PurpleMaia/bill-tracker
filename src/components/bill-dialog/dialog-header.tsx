@@ -4,8 +4,9 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { ArrowLeft, X } from 'lucide-react';
 import { BillBadges } from '@/components/bills/bill-badges';
-import { Bone, Bones } from '@/components/ui/bone';
+import { Bone, Bones, BoneText } from '@/components/ui/bone';
 import { spacedNumber, billTone, TONE_CLASS, type LeadSentence } from '@/lib/bills/bill-status-line';
+import { APPEAR } from '@/lib/core/motion';
 import { cn, formatBillHeadline } from '@/lib/core/utils';
 import type { Bill } from '@/types/legislation';
 import { LINK } from './parts';
@@ -56,6 +57,7 @@ function BillTitle({ title }: { title: string }) {
 export function DialogHeader({
   bill,
   when,
+  loading,
   committeeAssignment,
   helpButton,
   backTo,
@@ -65,6 +67,8 @@ export function DialogHeader({
   /** Null while a bill opened from a link is still loading. */
   bill: Bill | null;
   when: LeadSentence;
+  /** The bill's details are on their way: they say why it stopped, or its Act number. */
+  loading: boolean;
   committeeAssignment: string | null | undefined;
   helpButton: React.ReactNode;
   /** Number of the bill whose Companion badge led here. */
@@ -73,6 +77,9 @@ export function DialogHeader({
   onOpenCompanion: () => void;
 }) {
   const tone = bill && TONE_CLASS[billTone({ status: bill.current_bill_status, dead: bill.dead, companion: bill.companion }, bill.latest_update?.statustext)];
+  // Everything else the line says is known from the list and shows at once.
+  const settles = tone === TONE_CLASS.failed || tone === TONE_CLASS.law;
+  const unsure = loading && settles ? when.rest.replace(/^[.\s]+/, '') || (tone === TONE_CLASS.law ? 'as Act 000' : '') : '';
   return (
     <>
       {backTo && (
@@ -105,9 +112,13 @@ export function DialogHeader({
                 <X className="h-5 w-5" aria-hidden="true" />
               </DialogPrimitive.Close>
             </div>
-            <p className="col-span-full text-[15px] leading-[23px]">
+            <p aria-busy={!!unsure || undefined} className="col-span-full text-[15px] leading-[23px]">
               <b className={cn('font-bold', tone.text)}>{when.lead}</b>
-              {when.rest}
+              {unsure ? (
+                <> <BoneText key="bone">{unsure}</BoneText></>
+              ) : (
+                <span key="rest" className={cn(settles && APPEAR)}>{when.rest}</span>
+              )}
             </p>
             <BillBadges
               year={bill.year}
