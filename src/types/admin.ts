@@ -55,6 +55,8 @@ export interface Intern {
   email: Selectable<User>['email'];
   username: Selectable<User>['username'];
   adopted_at: Selectable<User>['created_at'];  
+  /** False when they track the bill for an organization they have left. */
+  is_member?: boolean;
 }
 export interface SupervisorWithInterns {
   supervisor_id: Selectable<User>['id'];
@@ -67,6 +69,11 @@ export interface BillWithInterns {
   bill_id: Selectable<Bills>['id'];
   bill_number: Selectable<Bills>['bill_number'];
   bill_title: Selectable<Bills>['bill_title'];
+  nickname: Selectable<Bills>['nickname'];
+  dead: boolean;
   current_status: Selectable<Bills>['bill_status'];
   tracked_by: Intern[];
 }
+
+/** What the assign dialog needs to list a bill. */
+export type AssignableBill = Pick<Selectable<Bills>, 'id' | 'bill_number' | 'bill_title' | 'nickname'>;

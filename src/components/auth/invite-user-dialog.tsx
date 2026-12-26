@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +20,7 @@ export function InviteUserPanel({ onInvited }: InviteUserPanelProps) {
   const [isLoading, setIsLoading] = useState(false);
   const { activeTenant } = useAuth();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,11 +35,12 @@ export function InviteUserPanel({ onInvited }: InviteUserPanelProps) {
       });
 
       const data = await response.json();
+      if (response.ok) queryClient.invalidateQueries({ queryKey: ['admin', 'invites'] });
 
       if (response.ok && data.emailSent === false) {
         toast({
           title: 'Invite created, but the email failed to send',
-          description: `${data.emailError} Copy the invite link for ${email.trim()} from the Pending Invites section of the Admin dashboard and share it directly.`,
+          description: `${data.emailError} Copy the invite link for ${email.trim()} under Admin, People, and share it yourself.`,
           variant: 'destructive',
         });
         setEmail('');
@@ -45,7 +48,7 @@ export function InviteUserPanel({ onInvited }: InviteUserPanelProps) {
       } else if (response.ok) {
         toast({
           title: 'Invite sent',
-          description: `An invitation has been sent to ${email.trim()}. You can manage and copy invite links in the Pending Invites section of the Admin dashboard.`,
+          description: `${email.trim()} has two days to accept. Their link is under Admin, People.`,
         });
         setEmail('');
         onInvited();
@@ -70,7 +73,7 @@ export function InviteUserPanel({ onInvited }: InviteUserPanelProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Send an invite to join {activeTenant?.name}. They&apos;ll receive an email with a registration link.
+        Send an invite to join {activeTenant?.name}. They&apos;ll get an email with a link that works for two days, and join as a worker.
       </p>
       <div className="space-y-2">
         <Label htmlFor="invite-email">Email address</Label>
@@ -86,7 +89,7 @@ export function InviteUserPanel({ onInvited }: InviteUserPanelProps) {
 
       <Button type="submit" className="w-full" disabled={isLoading}>
         <UserPlus className="mr-2 h-4 w-4" />
-        {isLoading ? 'Sending invite...' : 'Send Invite'}
+        {isLoading ? 'Sending invite…' : 'Send invite'}
       </Button>
     </form>
   );

@@ -70,6 +70,8 @@ export interface BillsContextType {
   // Data Operations
   resetBills: () => Promise<void>;
   refreshBills: () => Promise<void>;
+  /** Status changes waiting for an admin, read again. Null when that failed. */
+  refreshProposals: () => Promise<TempBill[] | null>;
 
   // Testimony progress (current user): billId -> 'draft' | 'submitted'
   testimonyStatuses: Record<string, 'draft' | 'submitted'>;
@@ -407,6 +409,7 @@ export function BillsProvider({ children }: { children: ReactNode }) {
       // Data Operations
       resetBills,
       refreshBills,
+      refreshProposals: reloadProposalsFromServer,
 
       // Testimony progress
       testimonyStatuses,
@@ -443,6 +446,7 @@ export function BillsProvider({ children }: { children: ReactNode }) {
       removeBill,
       resetBills,
       refreshBills,
+      reloadProposalsFromServer,
       testimonyStatuses,
       teamTestimony,
       refreshTestimonyStatuses,

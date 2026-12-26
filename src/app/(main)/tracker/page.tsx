@@ -10,7 +10,9 @@ import KanbanBoardSkeleton from '@/components/kanban/skeletons/skeleton-board';
 
 export default function YourBills() {
   const { view } = useKanbanBoard();
-  const { user, loading } = useAuth();
+  const { user, loading, activeTenant } = useAuth();
+  // Switching to an organization you don't run leaves this view for the board.
+  const showAdmin = view === 'admin' && activeTenant?.orgRole === 'admin';
 
   // Never paint a blank frame while the session resolves — the default view
   // is the board, so its skeleton is the closest guess at the final layout
@@ -26,8 +28,8 @@ export default function YourBills() {
   // the board and dashboards already make the context visually obvious).
   const title = !user
     ? 'Your Tracker'
-    : view === 'admin'
-      ? 'Admin dashboard'
+    : showAdmin
+      ? 'Admin'
       : view === 'supervisor'
         ? 'Supervisor dashboard'
         : 'Your Tracker';
@@ -37,7 +39,7 @@ export default function YourBills() {
       <h1 className="sr-only">{title}</h1>
       {!user ? (
         <LoginWall />
-      ) : view === 'admin' ? (
+      ) : showAdmin ? (
         <AdminDashboard />
       ) : view === 'supervisor' ? (
         <SupervisorDashboard />

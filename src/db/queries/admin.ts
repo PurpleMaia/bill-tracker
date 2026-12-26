@@ -1,5 +1,5 @@
 import { db } from '@/db/kysely/client';
-import { BillWithInterns, InternWithBills, PendingProposal, PendingUser, SupervisorWithInterns } from '@/types/admin';
+import type { AssignableBill, BillWithInterns, InternWithBills, PendingProposal, PendingUser, SupervisorWithInterns } from '@/types/admin';
 
 // ==============================================
 // ADMIN DASHBOARD — DATA ACCESS
@@ -27,13 +27,14 @@ export async function selectAllAccounts(tenantId?: string): Promise<PendingUser[
     return db.selectFrom('user')
       .innerJoin('members', 'user.id', 'members.user_id')
       .select([
-        'user.id', 'user.email', 'user.username', 'user.created_at',
+        'user.id', 'user.email', 'user.username',
+        'members.created_at', // when they joined this organization
         'user.requested_admin', 'user.requested_supervisor', 'user.account_status',
         'members.org_role as role'
       ])
       .where('members.tenant_id', '=', tenantId)
       .where('user.account_status', '=', 'active')
-      .orderBy('user.created_at', 'desc')
+      .orderBy('user.username', 'asc')
       .execute();
   }
 
@@ -252,47 +253,38 @@ export async function selectAllSupervisors(tenantId?: string): Promise<Superviso
   return [...supervisorMap.values()];
 }
 
-/** All bills with the interns tracking them, aggregated. */
+/**
+ * Every tracked bill with the people tracking it. With a tenant: that
+ * organization's board (past sessions left out), at its own statuses, and
+ * `is_member` is false for a tracker who has since left it.
+ */
 export async function selectAllInternBills(tenantId?: string): Promise<BillWithInterns[]> {
-  let rows;
-  if (tenantId) {
-    // Tenant-scoped: filter user_bills by tenant_id
-    rows = await db
-      .selectFrom('bills')
-      .innerJoin('user_bills', 'bills.id', 'user_bills.bill_id')
-      .leftJoin('user', 'user_bills.user_id', 'user.id')
-      .select([
-        'bills.id as bill_id',
-        'bills.bill_number',
-        'bills.bill_title',
-        'bills.bill_status',
-        'user.id as intern_id',
-        'user.email as intern_email',
-        'user.username as intern_username',
-        'user_bills.adopted_at'
-      ])
-      .where('user_bills.tenant_id', '=', tenantId)
-      .orderBy('bills.bill_number', 'asc')
-      .execute();
-  } else {
-    // Legacy: all user_bills
-    rows = await db
-      .selectFrom('bills')
-      .innerJoin('user_bills', 'bills.id', 'user_bills.bill_id')
-      .leftJoin('user', 'user_bills.user_id', 'user.id')
-      .select([
-        'bills.id as bill_id',
-        'bills.bill_number',
-        'bills.bill_title',
-        'bills.bill_status',
-        'user.id as intern_id',
-        'user.email as intern_email',
-        'user.username as intern_username',
-        'user_bills.adopted_at'
-      ])
-      .orderBy('bills.bill_number', 'asc')
-      .execute();
-  }
+  const rows = await db
+    .selectFrom('bills')
+    .innerJoin('user_bills', 'bills.id', 'user_bills.bill_id')
+    .leftJoin('user', 'user_bills.user_id', 'user.id')
+    .leftJoin('org_bills', (join) =>
+      join.onRef('org_bills.bill_id', '=', 'bills.id').on('org_bills.tenant_id', '=', tenantId ?? null))
+    .leftJoin('members', (join) =>
+      join.onRef('members.user_id', '=', 'user.id').on('members.tenant_id', '=', tenantId ?? null))
+    .select([
+      'bills.id as bill_id',
+      'bills.bill_number',
+      'bills.bill_title',
+      'bills.nickname',
+      'bills.dead',
+      'bills.bill_status',
+      'org_bills.bill_status as org_status',
+      'user.id as intern_id',
+      'user.email as intern_email',
+      'user.username as intern_username',
+      'user.account_status as intern_account_status',
+      'members.id as member_id',
+      'user_bills.adopted_at',
+    ])
+    .$if(!!tenantId, (q) => q.where('user_bills.tenant_id', '=', tenantId!).where('bills.archived', '=', false))
+    .orderBy('bills.bill_number', 'asc')
+    .execute();
 
   // Aggregate into nested structure
   const billMap = new Map<string, BillWithInterns>();
@@ -303,7 +295,9 @@ export async function selectAllInternBills(tenantId?: string): Promise<BillWithI
         bill_id: row.bill_id,
         bill_number: row.bill_number,
         bill_title: row.bill_title,
-        current_status: row.bill_status,
+        nickname: row.nickname,
+        dead: !!row.dead,
+        current_status: row.org_status ?? row.bill_status,
         tracked_by: []
       });
     }
@@ -313,7 +307,8 @@ export async function selectAllInternBills(tenantId?: string): Promise<BillWithI
         id: row.intern_id,
         email: row.intern_email!,
         username: row.intern_username!,
-        adopted_at: row.adopted_at!
+        adopted_at: row.adopted_at!,
+        is_member: !tenantId || (row.member_id !== null && row.intern_account_status === 'active'),
       });
     }
   }
@@ -449,13 +444,30 @@ export async function archiveUser(userId: string): Promise<void> {
     .executeTakeFirst();
 }
 
-/** Verifies a set of bills exist and are food-related. Returns the matching rows. */
-export async function selectFoodRelatedBills(billIds: string[]) {
+/** Live food-related bills of the current session, to choose from. */
+export async function selectAssignableBillList(): Promise<AssignableBill[]> {
   return db
     .selectFrom('bills')
-    .select(['id', 'bill_number', 'food_related'])
-    .where('id', 'in', billIds)
+    .select(['id', 'bill_number', 'bill_title', 'nickname'])
     .where('food_related', '=', true)
+    .where('archived', '=', false)
+    .where('dead', 'is not', true)
+    .execute();
+}
+
+/** The bills among `billIds` that can be assigned: food-related, or already on the organization's board. */
+export async function selectAssignableBills(billIds: string[], tenantId?: string) {
+  return db
+    .selectFrom('bills')
+    .select('id')
+    .where('id', 'in', billIds)
+    .where((eb) =>
+      tenantId
+        ? eb.or([
+            eb('food_related', '=', true),
+            eb('id', 'in', eb.selectFrom('user_bills').select('bill_id').where('tenant_id', '=', tenantId).where('bill_id', 'is not', null).$castTo<{ bill_id: string }>()),
+          ])
+        : eb('food_related', '=', true))
     .execute();
 }
 

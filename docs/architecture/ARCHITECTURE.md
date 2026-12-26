@@ -220,7 +220,7 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | URL | What it is |
 |---|---|
 | `/` and `/find-bills` | Find Bills: search, filters, recommendations. `/` re-exports the same page |
-| `/tracker` | Your Tracker: the board, with spreadsheet and calendar views, plus the admin and supervisor dashboards |
+| `/tracker` | Your Tracker: the board, with spreadsheet and calendar views, plus the Admin page (To review, People, Bills) and the supervisor dashboard |
 | `/take-action` | Take Action landing |
 | `/take-action/testimony`, `/hearings`, `/drafts`, `/submitted` | Testimony lists (Drafts and Submitted include teammates' testimony for the active org) |
 | `/take-action/contact` | Contact Legislators and the outreach log |
@@ -449,7 +449,7 @@ There are three role systems. The first two are current.
 |---|---|---|
 | `user.system_role` | `sysadmin`, `user` | Platform-wide. Sysadmins see `/analytics` |
 | `members.org_role` | `admin`, `worker` | Per organization. Admins commit statuses, manage members, assign bills |
-| `user.role` (legacy) | `admin`, `supervisor`, `intern`, `user` | From before multi-tenancy. Still read by `requireAdmin` without a tenant, by `permissions.ts`, and by the admin and supervisor dashboards |
+| `user.role` (legacy) | `admin`, `supervisor`, `intern`, `user` | From before multi-tenancy. Still read by `requireAdmin` without a tenant, by `permissions.ts`, and by the supervisor dashboard |
 
 [`docs/logic/board-population/role-views.md`](../logic/board-population/role-views.md)
 lists what each kind of user can see and do.
@@ -769,7 +769,7 @@ calls to the query file.
 | Tags | `components/tags/` | | `tags.ts` |
 | Companion bills | `components/kanban/companion-chip.tsx` | `lib/bills/companions.ts` | `companions.ts` |
 | Proposals | `hooks/bills/use-human-proposals.ts`, `components/kanban/temp-card.tsx` | `lib/auth/permissions.ts` | `proposals.ts` |
-| Org admin and assignment | `components/admin/`, `components/supervisor/` | `lib/auth/permissions.ts` | `admin.ts`, `bill-assignment.ts`, `access.ts` |
+| Org admin and assignment | `components/admin/`, `components/supervisor/` | `lib/auth/permissions.ts`, `lib/tenants/org-people.ts` | `admin.ts`, `bill-assignment.ts`, `access.ts` |
 | Navigation (tabs, header, mobile bar) | `components/main/`, section subnavs | `lib/take-action/routes.ts`, `lib/boards/board-routes.ts` | |
 | Auth, profile, settings | `components/auth/`, `components/settings/` | `lib/auth/` | `users.ts`, `password-reset.ts`, `user-preferences.ts` |
 | Onboarding tours and guide | `components/tour/`, `app/(main)/guide/`, `components/learn/` | `lib/tour/` | |

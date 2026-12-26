@@ -140,6 +140,8 @@ export interface BillTracker {
 
 export interface TempBill {
   id: string;
+  /** The saved request; none for a suggestion that lives only in the browser. */
+  proposalId?: string;
   bill_id?: string;
   bill_number?: string | null;
   bill_title: string | null;

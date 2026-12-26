@@ -66,6 +66,20 @@ Notes on the matrix:
 - **Community → an organization's board:** that organization's tracked bills
   and statuses, read-only, if the organization set `public_board`.
 
+## The Admin page
+
+Org admins only: the Admin tab in the tracker's view switcher. A member who is
+not an admin of the active organization gets the board instead.
+
+- **To review:** the organization's pending proposals, each with Approve and
+  Reject. The page opens here when something is waiting, otherwise on People.
+- **People:** members, their role and how many bills they track, then the
+  newest invite per email address that is waiting, expired or declined.
+- **Bills:** the bills "All Bills" shows, at the organization's own status,
+  with who has each. Bills still moving that no current member tracks come
+  first. That happens when someone is removed: their tracking rows stay, so
+  the bill stays on the board. Unticking the last person takes it off.
+
 ## Status changes
 
 The intended rule: only an org admin commits a status (`canCommitStatus` in
@@ -95,7 +109,8 @@ Before organizations existed, a single `user.role` column held `admin`,
 - `requireAdmin` with no tenant id falls back to `user.role === 'admin'`.
 - `canAssignBills`, `canTrackOwnBills` and `getAssignableRoles` in
   `permissions.ts`, and the role check inside the bill-assignment query.
-- The admin and supervisor dashboards in the tracker, and the
+- The supervisor dashboard in the tracker, the site-wide account actions in
+  `actions/admin.ts` (no page calls the ones that approve accounts), and the
   `supervisor_users` table.
 - Proposals with no tenant: any signed-in user can create one, and a legacy
   `admin` or `supervisor` can approve it. Approval with no tenant writes the

@@ -1,12 +1,11 @@
 'use server';
 
-import { BillWithInterns, InternWithBills, PendingProposal, PendingUser, SupervisorWithInterns } from '@/types/admin';
+import type { AssignableBill, BillWithInterns, InternWithBills, PendingProposal, PendingUser, SupervisorWithInterns } from '@/types/admin';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/auth/auth-guards';
 import * as adminQueries from '@/db/queries/admin';
 import { removeMember, validateMembership } from '@/db/queries/tenants';
-import { getAllFoodRelatedBills } from '@/db/queries/bills-read';
-import type { Bill } from '@/types/legislation';
+import { seedOrgBills } from '@/db/queries/org-bills';
 
 interface ActionResult<T = void> {
   success: boolean;
@@ -160,12 +159,11 @@ export async function denyUser(userId: string): Promise<ActionResult> {
   }
 }
 
-// Food-related bills to pick from in the assign-multiple dialog
-export async function getAssignableBills(tenantId?: string): Promise<ActionResult<Bill[]>> {
+// Food-related bills to pick from in the Assign bills dialog
+export async function getAssignableBills(tenantId?: string): Promise<ActionResult<AssignableBill[]>> {
   try {
     await verifyAdminAccess(tenantId);
-    const bills = await getAllFoodRelatedBills(false, false);
-    return { success: true, data: bills };
+    return { success: true, data: await adminQueries.selectAssignableBillList() };
   } catch (error) {
     console.error('❌ [ASSIGNABLE BILLS] Error fetching bills:', error);
     return { success: false, error: 'Failed to fetch bills' };
@@ -299,10 +297,10 @@ export async function assignMultipleBillsToUsers(
       return { success: false, error: 'At least one user ID is required' };
     }
 
-    // Verify all bills exist and are food-related
-    const bills = await adminQueries.selectFoodRelatedBills(billIds);
+    // Verify all bills exist, and are food-related or already on the board
+    const bills = await adminQueries.selectAssignableBills(billIds, tenantId);
     if (bills.length !== billIds.length) {
-      return { success: false, error: 'Some bills not found or are not food-related' };
+      return { success: false, error: 'Some of these bills cannot be assigned: they are not food-related' };
     }
 
     // Verify all users are active, and members of this organization
@@ -334,6 +332,7 @@ export async function assignMultipleBillsToUsers(
 
     // Batch insert new assignments
     await adminQueries.insertAssignments(newAssignments);
+    if (tenantId) await seedOrgBills(tenantId, billIds);
     const assignmentsCreated = newAssignments.length;
 
     revalidatePath('/admin');

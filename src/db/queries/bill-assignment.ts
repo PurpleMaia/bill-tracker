@@ -1,6 +1,6 @@
 import type { Bill } from '@/types/legislation';
 import { db } from '@/db/kysely/client';
-import { BillStatus } from '@/db/types';
+import { seedOrgBills } from '@/db/queries/org-bills';
 
 /**
  * The fields the assign dialog needs. Selected explicitly so secrets on the
@@ -90,12 +90,14 @@ export async function assignBill(assignerId: string, targetUserId: string, bill:
   try {
     await validateAssignmentScope(assignerId, targetUserId, tenantId);
 
-    // Check if already tracked by target user
+    // Already tracked by the target user here? Tracking it for another
+    // organization, or on their own, is separate.
     const alreadyTracked = await db
       .selectFrom('user_bills')
-      .selectAll()
+      .select('id')
       .where('user_id', '=', targetUserId)
       .where('bill_id', '=', bill.id)
+      .where('tenant_id', tenantId ? '=' : 'is', tenantId ?? null)
       .execute();
 
     if (alreadyTracked && alreadyTracked.length > 0) {
@@ -117,28 +119,8 @@ export async function assignBill(assignerId: string, targetUserId: string, bill:
       throw new Error('Failed to assign bill to user');
     }
 
-    // Create org_bills row if this is the first adoption in this org
-    if (tenantId) {
-      const existingOrgBill = await db
-        .selectFrom('org_bills')
-        .select('bill_id')
-        .where('tenant_id', '=', tenantId)
-        .where('bill_id', '=', bill.id)
-        .executeTakeFirst();
-
-      if (!existingOrgBill) {
-        const billData = await db.selectFrom('bills')
-          .select('ai_status')
-          .where('id', '=', bill.id)
-          .executeTakeFirst();
-
-        await db.insertInto('org_bills').values({
-          tenant_id: tenantId,
-          bill_id: bill.id,
-          bill_status: (billData?.ai_status as BillStatus) ?? 'unassigned',
-        }).execute();
-      }
-    }
+    // The organization's own status, if this is its first person on the bill
+    if (tenantId) await seedOrgBills(tenantId, [bill.id]);
 
     // Get user info for tracker object
     const trackerUser = await db

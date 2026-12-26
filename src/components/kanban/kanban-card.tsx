@@ -439,9 +439,9 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                           bill={bill}
                           trigger={
                             <CardTool
-                              tip="Assign to a user"
+                              tip="Assign to someone"
                               onClick={(e) => e.stopPropagation()}
-                              aria-label={`Assign ${bill.bill_number} to a user`}
+                              aria-label={`Assign ${bill.bill_number} to someone`}
                             >
                               <UserPlus />
                             </CardTool>

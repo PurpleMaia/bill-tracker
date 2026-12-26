@@ -80,7 +80,7 @@ export function CardMenu({
         {canAssign && (
           <DropdownMenuItem className={ITEM} onSelect={() => { next.current = 'assign'; }}>
             <UserPlus />
-            Assign to a user
+            Assign to someone
           </DropdownMenuItem>
         )}
         {canRemove && (

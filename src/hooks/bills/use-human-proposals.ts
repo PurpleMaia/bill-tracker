@@ -3,6 +3,7 @@
 import { useCallback, Dispatch, SetStateAction } from 'react';
 import type { Bill, BillStatus, TempBill } from '@/types/legislation';
 import { toast } from '@/hooks/use-toast';
+import { stageLabel } from '@/lib/bills/kanban-columns';
 import { canCommitStatus } from '@/lib/auth/permissions';
 import { data } from '@/lib/data-client';
 
@@ -121,7 +122,7 @@ export function useHumanProposals({
 
       toast({
         title: 'Change Proposed',
-        description: `Pending: ${bill.bill_number} → ${proposed_status}`,
+        description: `Pending: ${bill.bill_number} → ${stageLabel(proposed_status)}`,
         variant: 'default',
       });
     } catch (error) {
@@ -152,7 +153,7 @@ export function useHumanProposals({
     }
 
     // Check if this is an LLM suggestion
-    const proposalId = (tb as any).proposalId;
+    const proposalId = tb.proposalId;
     const bill = bills.find((b) => b.id === billId);
     const isLLMSuggestion = !proposalId || tb.source === 'llm' || bill?.llm_suggested;
 
@@ -187,7 +188,7 @@ export function useHumanProposals({
 
       toast({
         title: 'Proposal Approved',
-        description: `Bill updated to ${tb.proposed_status}`,
+        description: `Now at ${stageLabel(tb.proposed_status)}`,
         variant: 'default',
       });
     } catch (e) {
@@ -217,7 +218,7 @@ export function useHumanProposals({
     }
 
     // Check if this is an LLM suggestion
-    const proposalId = (tb as any).proposalId;
+    const proposalId = tb.proposalId;
     const bill = bills.find((b) => b.id === billId);
     const isLLMSuggestion = !proposalId || tb.source === 'llm' || bill?.llm_suggested;
 
@@ -247,7 +248,7 @@ export function useHumanProposals({
 
       toast({
         title: 'Proposal Rejected',
-        description: `Bill reverted to ${tb.current_status}`,
+        description: `Back at ${stageLabel(tb.current_status)}`,
         variant: 'default',
       });
     } catch (e) {
@@ -333,7 +334,7 @@ export function useHumanProposals({
 
       toast({
         title: 'Proposal Undone',
-        description: `Bill reverted to ${tb.current_status}`,
+        description: `Back at ${stageLabel(tb.current_status)}`,
         variant: 'default',
       });
     } catch (error) {

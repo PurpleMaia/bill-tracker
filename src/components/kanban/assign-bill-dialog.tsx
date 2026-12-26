@@ -4,14 +4,17 @@ import React, { useMemo, useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Bone, Bones } from '@/components/ui/bone';
+import { PersonCheck } from '@/components/admin/admin-parts';
+import { plainNumber } from '@/lib/bills/companions';
+import { cn, formatBillHeadline } from '@/lib/core/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useTrackedBills } from '@/hooks/use-tracked-bills';
@@ -108,69 +111,39 @@ export function AssignBillDialog({ bill, trigger, open, onOpenChange }: AssignBi
           )}
         </DialogTrigger>
       )}
-      <DialogContent className="md:max-w-[500px]">
+      <DialogContent className="md:max-w-md">
         <DialogHeader>
-          <DialogTitle>Assign Bill to User</DialogTitle>
-          <DialogDescription className="text-muted-foreground text-sm">
-            {bill.bill_number
-              ? `Assign ${bill.bill_number} to a user.`
-              : 'Assign this bill to a user.'}
-          </DialogDescription>
+          <DialogTitle>Who has {plainNumber(bill.bill_number)}?</DialogTitle>
+          <DialogDescription className="line-clamp-2">{formatBillHeadline(bill)}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="user-select">Select Users</Label>
-            {isFetchingUsers ? (
-              <div className="text-sm text-muted-foreground">Loading users...</div>
-            ) : assignableUsers.length === 0 ? (
-              <div className="text-sm text-muted-foreground">
-                No users available to assign bills to.
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-72 overflow-y-auto border rounded-md p-2">
-                {assignableUsers.map((assignableUser) => {
-                  const isChecked = assignedUserIds.has(assignableUser.id);
-                  const isPending = pendingUserIds.has(assignableUser.id);
-                  return (
-                    <label
-                      key={assignableUser.id}
-                      className="flex items-center gap-3 rounded-md border px-3 py-2 text-sm hover:bg-muted/30"
-                    >
-                      <Checkbox
-                        checked={isChecked}
-                        onCheckedChange={(checked) => handleToggleAssignment(assignableUser.id, Boolean(checked))}
-                        disabled={isPending || isFetchingUsers}
-                      />
-                      <div className="flex flex-col">
-                        <span className="font-medium">
-                          {assignableUser.username || assignableUser.email || 'Unknown user'}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {assignableUser.role === 'admin' ? 'Admin' : assignableUser.role === 'worker' ? 'User' : assignableUser.role === 'supervisor' ? 'Supervisor' : 'User'}
-                        </span>
-                      </div>
-                      {isPending && (
-                        <span className="ml-auto text-xs text-muted-foreground">
-                          Updating...
-                        </span>
-                      )}
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          <div className="flex justify-end space-x-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setIsOpen(false);
-              }}
-            >
-              Close
-            </Button>
-          </div>
+        <div aria-busy={isFetchingUsers}>
+          {isFetchingUsers ? (
+            <Bones>
+              {['w-24', 'w-32', 'w-20'].map((width) => (
+                <div key={width} className="flex h-11 items-center gap-3"><Bone className="h-4 w-4" /><Bone className={cn('h-4', width)} /></div>
+              ))}
+            </Bones>
+          ) : assignableUsers.length === 0 ? (
+            <p className="text-sm text-ink-muted">There is no one to assign bills to yet.</p>
+          ) : (
+            assignableUsers.map((person) => {
+              const isChecked = assignedUserIds.has(person.id);
+              return (
+                <PersonCheck
+                  key={person.id}
+                  name={person.username || person.email || 'Unknown'}
+                  detail={person.role === 'admin' ? 'Admin' : person.role === 'supervisor' ? 'Supervisor' : 'Worker'}
+                  checked={isChecked}
+                  disabled={pendingUserIds.has(person.id)}
+                  onToggle={() => handleToggleAssignment(person.id, !isChecked)}
+                />
+              );
+            })
+          )}
         </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setIsOpen(false)}>Done</Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -66,6 +66,7 @@ export function BoardBillsBridge({
     // Data Operations
     resetBills: asyncNoop,
     refreshBills: asyncNoop,
+    refreshProposals: async () => null,
 
     // Testimony progress (current user)
     testimonyStatuses: {},

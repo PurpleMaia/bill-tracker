@@ -4,9 +4,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Bone, Bones } from '@/components/ui/bone';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Choice } from '@/components/ui/choice';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { ClipboardList, ListChecks, Search, type LucideIcon } from 'lucide-react';
+import { ClipboardList, ListChecks, Search } from 'lucide-react';
 import { bulkUpdateBillTagsAction, getTagsAction } from '@/app/actions/tags';
 import { searchBillsLocal } from '@/lib/bills/bill-search';
 import { matchBillNumberList } from '@/lib/bills/bill-number-list';
@@ -29,37 +30,6 @@ interface BulkTagPanelProps {
 type Mode = 'add' | 'remove';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-/** Two or more options side by side, one of them on. */
-function Choice<T extends string>({ label, value, options, onChange, className }: {
-  label: string;
-  value: T;
-  /** `danger` turns red when on: the choice takes something away. */
-  options: { value: T; label: string; icon?: LucideIcon; danger?: boolean }[];
-  onChange: (value: T) => void;
-  className?: string;
-}) {
-  return (
-    <div role="group" aria-label={label} className={cn('inline-flex overflow-hidden rounded-md border border-rule-strong', className)}>
-      {options.map(({ value: option, label: text, icon: Icon, danger }) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={value === option}
-          onClick={() => { if (value !== option) onChange(option); }}
-          className={cn(
-            'flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap border-l border-rule-strong px-3.5 text-sm first:border-l-0 md:h-9',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-            value !== option ? 'font-medium hover:bg-paper-sunk' : danger ? 'bg-lehua-100 font-bold text-lehua' : 'bg-ulu-100 font-bold text-ulu',
-          )}
-        >
-          {Icon && <Icon className="h-4 w-4 shrink-0 max-[359px]:hidden" aria-hidden="true" />}
-          {text}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /**
  * Org-admin panel for adding or removing tags on many bills at once. Bills

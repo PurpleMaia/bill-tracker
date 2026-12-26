@@ -88,7 +88,7 @@ export async function POST(
     const orgName = tenant?.name ?? 'an organization';
 
     // Awaited so the admin learns when delivery fails. The invite itself is
-    // still valid either way — its link can be copied from Pending Invites —
+    // still valid either way — its link can be copied from the Admin page —
     // so a failed send is reported alongside a 201, not as an error status.
     const sendResult = await sendInviteEmail(email, orgName, token);
     if (!sendResult.success) {

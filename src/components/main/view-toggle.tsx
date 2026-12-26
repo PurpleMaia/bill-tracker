@@ -33,7 +33,7 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
 
   return (
     <Tabs
-      value={currentView}
+      value={views.some((v) => v === currentView) ? currentView : 'kanban'}
       onValueChange={(v) => {
         setView(v as ViewId | 'supervisor');
         track('tracker_view_changed', { view: v });
