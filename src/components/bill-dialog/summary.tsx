@@ -89,12 +89,12 @@ export function Summary({
         {children}
         {canAsk && (
           <Button
-            variant="outline"
+            variant="act-outline"
             size="xs"
             aria-haspopup="dialog"
             disabled={written.isFetching}
             onClick={() => setAsking(true)}
-            className="border-alaea px-3 text-sm text-alaea hover:bg-alaea-100 hover:text-alaea-700"
+            className="px-3 text-sm"
           >
             <Sparkles aria-hidden="true" />
             {copy.button}

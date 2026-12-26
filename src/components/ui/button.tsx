@@ -13,6 +13,8 @@ const buttonVariants = cva(
         // The one civic action in view (Testify, Contact, Submit): solid
         // `alaea` fill (deep teal), bold white text, no glow or gradient.
         act: "border-alaea bg-alaea font-bold text-paper-raised hover:border-alaea-700 hover:bg-alaea-700 active:translate-y-px",
+        // The same kind of action when it isn't urgent: white with a Salmon outline.
+        "act-outline": "border-alaea bg-paper-raised text-alaea hover:bg-alaea-100 hover:text-alaea-700",
         destructive:
           "border-lehua bg-paper-raised text-lehua hover:bg-lehua-100",
         outline:

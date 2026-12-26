@@ -95,7 +95,7 @@ function WhyButton({ tone, ...props }: { tone: 'failed' | 'vetoed' } & Omit<Reac
 const CARD_CTA = 'h-9 w-full min-w-0 justify-between gap-2 px-3 text-sm max-md:h-11';
 
 /** What has been done, or can't be: words in the colour of their meaning, no badge. */
-/** A contact this close to its deadline gets the Salmon button. */
+/** A contact this close to its deadline gets the filled Salmon button. */
 const DUE_SOON_DAYS = 2;
 const FACT = 'text-[13px] font-semibold leading-[18px]';
 
@@ -353,8 +353,8 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const contactCovered =
       !!contactStage && coversCurrentStage(billContacts, contactStage, bill.latest_update?.date);
     const contactCta = !!contactStage && contacts.items !== null && !contactCovered;
-    // Salmon is only for what is due in the next two days (testimony uses the same
-    // window: getTestimonyDeadline().urgent). Everything else is an outlined button.
+    // The filled Salmon button is only for what is due in the next two days (testimony uses the same
+    // window: getTestimonyDeadline().urgent). Everything else is white with a Salmon outline.
     const contactSoon = showDeadlineCountdown && deadlineDaysAway !== null && deadlineDaysAway <= DUE_SOON_DAYS;
     // Who logged the contacts that cover this stage (same rule as the chip).
     const contactedBy =
@@ -702,14 +702,14 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
             </div>
 
             <div className="contents">
-            {/* What this bill needs from you, with the time left. Salmon only when it is due soon. */}
+            {/* What this bill needs from you, with the time left. Filled only when it is due soon. */}
             {(testimonyCta || contactCta) && (
               <div className="grid gap-1.5 px-3 pb-3">
                 {testimonyCta && (
                   <ChipTooltip content={testimonyChipTitle}>
                     <Button
                       size="xs"
-                      variant={testimonyDeadline?.urgent ? 'act' : 'outline'}
+                      variant={testimonyDeadline?.urgent ? 'act' : 'act-outline'}
                       className={CARD_CTA}
                       disabled={navigatingTo !== null}
                       onClick={(e) => goTo(e, 'testimony')}
@@ -728,7 +728,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 {contactCta && contactStage && (
                   <Button
                     size="xs"
-                    variant={contactSoon ? 'act' : 'outline'}
+                    variant={contactSoon ? 'act' : 'act-outline'}
                     className={CARD_CTA}
                     disabled={navigatingTo !== null}
                     onClick={(e) => goTo(e, 'contact')}

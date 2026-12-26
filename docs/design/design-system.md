@@ -66,12 +66,12 @@ the air (dragged card, menus, dialogs).
 
 | Pattern | Where |
 |---|---|
-| Button variants: `act` (solid teal, bold), `default` (teal), `outline`/`secondary`/`ghost` (quiet), `destructive` (lehua outline), `link` (underlined) | `src/components/ui/button.tsx` |
+| Button variants: `act` (solid Salmon, bold), `act-outline` (white, Salmon outline and words), `default` (teal), `outline`/`secondary`/`ghost` (quiet), `destructive` (lehua outline), `link` (underlined) | `src/components/ui/button.tsx` |
 | Status pill: Badge variants `hearing`, `info`, `passed`, `failed`. Rounded, borderless tint, sentence case | `src/components/ui/badge.tsx` |
 | Tabs: text on a hairline with a 3px ulu underline | `src/components/ui/tabs.tsx` |
 | Inputs: white with a 2px bottom border | `src/components/ui/input.tsx`, `textarea.tsx` |
 | Board column: phase tint, phase in plain words, bold Franklin step name, count in a white circle. Its "?" only explains the stage, never repeats the name. The column is one tinted shape: cards fade out above the "Track bills at this stage" button over a short 12px strip, and the button's bottom corners follow the column's | `src/components/kanban/kanban-column.tsx`; phases from `getLegislativePhase`, `PHASE_LABELS`, `COLUMN_STEP_NAMES` in `src/lib/bills/kanban-columns.ts` |
-| Bill card: bill number, bold Franklin headline, one line of news in its own soft panel (`lib/bills/card-facts.ts`), team activity as coloured words, one action button with an icon (pen to write, envelope to contact): Salmon when it is due within two days, outlined otherwise. Committees are named in full, with codes in the tooltip. Its small tools (tags, assign, remove) are icon only and named on hover (`card-tool.tsx`). A stopped card is tinted whole (`lehua-50`, or `ochre-50` when its companion is moving) with "Why?", or an ⓘ for the companion, at the lower right | `src/components/kanban/kanban-card.tsx` |
+| Bill card: bill number, bold Franklin headline, one line of news in its own soft panel (`lib/bills/card-facts.ts`), team activity as coloured words, one action button with an icon (pen to write, envelope to contact): filled Salmon when it is due within two days, white with a Salmon outline (`act-outline`) otherwise. Committees are named in full, with codes in the tooltip. Its small tools (tags, assign, remove) are icon only and named on hover (`card-tool.tsx`). A stopped card is tinted whole (`lehua-50`, or `ochre-50` when its companion is moving) with "Why?", or an ⓘ for the companion, at the lower right | `src/components/kanban/kanban-card.tsx` |
 | `.docket`, `.eyebrow` utility classes | `src/app/globals.css` |
 
 Board phase tints: first chamber `ulu-100`, crossover `sand`, conference
