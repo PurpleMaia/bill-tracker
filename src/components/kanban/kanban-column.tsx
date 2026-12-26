@@ -170,7 +170,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
         <ScrollArea className="flex-1 px-2 pt-2 [&_[data-radix-scroll-area-viewport]>div]:!block">
           <div
             // Room for the last card to clear the fade below.
-            className={cn('flex flex-col gap-2', (bills.length > 0 || pendingCount > 0) && 'pb-8')}
+            className={cn('flex flex-col gap-2', (bills.length > 0 || pendingCount > 0) && 'pb-4')}
             ref={(el) => {
               // Get the viewport element (parent of this div) and store it in the shared map
               if (el && el.parentElement && columnScrollViewportRefs && columnIndex !== undefined) {
@@ -268,7 +268,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
         <div className="relative shrink-0 bg-inherit">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-full h-8 bg-inherit [mask-image:linear-gradient(to_top,black,transparent)]"
+            className="pointer-events-none absolute inset-x-0 bottom-full h-3 bg-inherit [mask-image:linear-gradient(to_top,black,transparent)]"
           />
           {/* Outside the scroll area, so it is always in reach. Own board, signed
               in: tracking works without an org (it then lands in the user's own
@@ -279,8 +279,9 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
               <Link
                 href={columnTrackSearchHref(columnId)}
                 // Soft: there is one in every column, and the filled buttons on
-                // the cards above are what need doing.
-                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md bg-paper-raised/60 px-2.5 text-sm font-semibold text-primary transition-colors hover:bg-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-10"
+                // the cards above are what need doing. The bottom corners follow
+                // the column's: 18px, less the 8px between them.
+                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-b-[10px] rounded-t-md bg-paper-raised/60 px-2.5 text-sm font-semibold text-primary transition-colors hover:bg-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-10"
               >
                 <Plus className="h-4 w-4" />
                 Track bills at this stage
