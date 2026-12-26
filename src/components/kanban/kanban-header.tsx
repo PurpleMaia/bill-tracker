@@ -294,7 +294,7 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
                 className="shrink-0 border-transparent bg-ulu-100 text-ulu hover:bg-ulu/20"
               >
                 <Tags aria-hidden="true" />
-                Manage tags
+                Tags
               </Button>
             )}
           </div>
