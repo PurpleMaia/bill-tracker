@@ -459,14 +459,21 @@ export async function selectFoodRelatedBills(billIds: string[]) {
     .execute();
 }
 
-/** Verifies a set of users exist and are active. Returns the matching rows. */
-export async function selectActiveUsersByIds(userIds: string[]) {
-  return db
+/** The active users among `userIds`; with a tenant, only that organization's members. */
+export async function selectActiveUsersByIds(userIds: string[], tenantId?: string) {
+  let query = db
     .selectFrom('user')
     .select(['id', 'username', 'account_status', 'role'])
     .where('id', 'in', userIds)
-    .where('account_status', '=', 'active')
-    .execute();
+    .where('account_status', '=', 'active');
+
+  if (tenantId) {
+    query = query.where('id', 'in', (eb) =>
+      eb.selectFrom('members').select('user_id').where('tenant_id', '=', tenantId)
+    );
+  }
+
+  return query.execute();
 }
 
 /** Existing user_bills assignments for the given bills+users (to skip duplicates). */
@@ -550,17 +557,6 @@ export async function deleteSupervisorForIntern(internId: string): Promise<void>
   await db
     .deleteFrom('supervisor_users')
     .where('user_id', '=', internId)
-    .executeTakeFirst();
-}
-
-/** Looks up an active intern by id (used before removing a bill). */
-export async function selectActiveInternById(internId: string) {
-  return db
-    .selectFrom('user')
-    .select(['id', 'role'])
-    .where('id', '=', internId)
-    .where('role', '=', 'user')
-    .where('account_status', '=', 'active')
     .executeTakeFirst();
 }
 

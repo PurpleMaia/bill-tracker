@@ -104,7 +104,7 @@ export function useAdminDashboard() {
 
   const approveUserMutation = useMutation({
     mutationFn: async ({ userId, role }: { userId: string; role: string }) => {
-      const result = await approveUser(userId, role, tenantId);
+      const result = await approveUser(userId, role);
       if (!result.success) throw new Error(result.error);
       return result;
     },
@@ -141,7 +141,7 @@ export function useAdminDashboard() {
 
   const denyUserMutation = useMutation({
     mutationFn: async (userId: string) => {
-      const result = await denyUser(userId, tenantId);
+      const result = await denyUser(userId);
       if (!result.success) throw new Error(result.error);
       return result;
     },
@@ -175,7 +175,7 @@ export function useAdminDashboard() {
 
   const assignSupervisorMutation = useMutation({
     mutationFn: async ({ supervisorId, internIds }: { supervisorId: string; internIds: string[] }) => {
-      const result = await assignSupervisorToIntern(supervisorId, internIds, tenantId);
+      const result = await assignSupervisorToIntern(supervisorId, internIds);
       if (!result.success) throw new Error(result.error);
       return result;
     },
@@ -201,7 +201,7 @@ export function useAdminDashboard() {
 
   const unassignInternMutation = useMutation({
     mutationFn: async (internId: string) => {
-      const result = await unassignInternFromSupervisor(internId, tenantId);
+      const result = await unassignInternFromSupervisor(internId);
       if (!result.success) throw new Error(result.error);
       return result;
     },

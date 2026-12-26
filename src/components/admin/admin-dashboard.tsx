@@ -8,8 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs,TabsContent } from '@/components/ui/tabs';
-import { ArrowRight, ChevronDown, X, Archive, Trash2 } from 'lucide-react';
-import { Switch } from '@/components/ui/switch';
+import { ArrowRight, ChevronDown, X, Trash2, UserMinus } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import {
@@ -24,6 +23,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import AdminHeader from './admin-header';
 import { useAdminDashboard } from '@/hooks/use-query-admin';
+import { useBills } from '@/hooks/contexts/bills-context';
+import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { formatBillStatusName } from '@/lib/core/utils';
 import { BillWithInterns, InternWithBills, PendingProposal, PendingUser, SupervisorWithInterns } from '@/types/admin';
@@ -85,6 +86,7 @@ function AccountsTab(
   }
 ) {
   const { isLoading, isApproving, isRejecting } = useAdminDashboard();
+  const { activeTenant } = useAuth();
 
   if (isLoading) {
     return (
@@ -103,7 +105,8 @@ function AccountsTab(
           {/* All Accounts Section */}
           <AllAccountsSection allAccounts={allAccounts} />
           
-          {/* Pending Account Requests */}
+          {/* Account requests are site-wide; an organization brings people in by invite. */}
+          {!activeTenant && (
           <div>
             <h2 className="text-2xl font-bold mb-1">Pending Account Requests</h2>
             <h2 className="text-sm mb-6 text-muted-foreground">Review and manage user account requests</h2>
@@ -158,6 +161,7 @@ function AccountsTab(
               )}
             </div>
           </div>
+          )}
 
           {/* Pending Invites */}
           <PendingInvitesSection />
@@ -168,17 +172,18 @@ function AccountsTab(
 }
 
 function AllAccountsSection({ allAccounts }: { allAccounts: PendingUser[] }) {
-  const { activeTenant } = useAuth();
+  const { activeTenant, user: me } = useAuth();
+  const { toast } = useToast();
+  const { refetch } = useAdminDashboard();
   const isTenantScoped = !!activeTenant;
 
   const [activeUsers, setActiveUsers] = useState<PendingUser[]>(allAccounts);
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
   const [selectedRoles, setSelectedRoles] = useState<Record<string, string>>({});
-  const [archivingUserId, setArchivingUserId] = useState<string | null>(null);
-  const [archiveDialogUserId, setArchiveDialogUserId] = useState<string | null>(null);
+  const [removingUser, setRemovingUser] = useState<PendingUser | null>(null);
+  const [isRemoving, setIsRemoving] = useState(false);
 
   // Filter state
-  const [showArchived, setShowArchived] = useState(false);
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [usernameSearch, setUsernameSearch] = useState('');
 
@@ -221,27 +226,26 @@ function AllAccountsSection({ allAccounts }: { allAccounts: PendingUser[] }) {
     }
   };
 
-  const handleArchiveAccount = async (userId: string) => {
-    setArchivingUserId(userId);
+  // In an organization this ends the membership only. Without one (legacy
+  // platform admins) it archives the account itself.
+  const handleRemove = async () => {
+    if (!removingUser) return;
+    setIsRemoving(true);
     try {
-      const { archiveAccount } = await import('@/app/actions/admin');
-      const result = await archiveAccount(userId, activeTenant?.tenantId);
+      const { archiveAccount, removeMemberFromOrg } = await import('@/app/actions/admin');
+      const result = activeTenant
+        ? await removeMemberFromOrg(removingUser.id, activeTenant.tenantId)
+        : await archiveAccount(removingUser.id);
+      if (!result.success) throw new Error(result.error);
 
-      if (result.success) {
-        // Update local state
-        setActiveUsers(prev =>
-          prev.map(user =>
-            user.id === userId ? { ...user, account_status: 'archived' } : user
-          )
-        );
-      } else {
-        alert(result.error || 'Failed to archive account');
-      }
+      setActiveUsers(prev => prev.filter(user => user.id !== removingUser.id));
+      refetch.all();
+      toast({ title: activeTenant ? `${removingUser.username} is no longer in ${activeTenant.name}` : `${removingUser.username}'s account is archived` });
+      setRemovingUser(null);
     } catch (error) {
-      console.error('Error archiving account:', error);
-      alert('Failed to archive account');
+      toast({ variant: 'destructive', title: `Could not remove ${removingUser.username}`, description: error instanceof Error ? error.message : undefined });
     } finally {
-      setArchivingUserId(null);
+      setIsRemoving(false);
     }
   };
 
@@ -274,11 +278,6 @@ function AllAccountsSection({ allAccounts }: { allAccounts: PendingUser[] }) {
   // Filter users based on filters
   const filteredUsers = React.useMemo(() => {
     return activeUsers.filter(user => {
-      // Filter by archived status
-      if (!showArchived && user.account_status === 'archived') {
-        return false;
-      }
-
       // Filter by role
       if (roleFilter !== 'all' && user.role !== roleFilter) {
         return false;
@@ -291,28 +290,16 @@ function AllAccountsSection({ allAccounts }: { allAccounts: PendingUser[] }) {
 
       return true;
     });
-  }, [activeUsers, showArchived, roleFilter, usernameSearch]);
+  }, [activeUsers, roleFilter, usernameSearch]);
 
   return (
     <div>
       <h2 className="text-2xl font-bold mb-1">All Accounts</h2>
-      <h2 className="text-sm mb-6 text-muted-foreground">Manage user roles and archive accounts</h2>
+      <h2 className="text-sm mb-6 text-muted-foreground">{isTenantScoped ? 'Change roles, or remove people from your organization' : 'Manage user roles and archive accounts'}</h2>
 
       {/* Filter Controls */}
       <div className="mb-6 p-4 bg-gray-50 rounded-lg space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 sm:flex-wrap">
-          {/* Show Archived Toggle */}
-          <div className="flex items-center gap-2">
-            <Switch
-              id="show-archived"
-              checked={showArchived}
-              onCheckedChange={setShowArchived}
-            />
-            <Label htmlFor="show-archived" className="cursor-pointer">
-              Show Archived
-            </Label>
-          </div>
-
           {/* Role Filter */}
           <div className="flex items-center gap-2">
             <Label htmlFor="role-filter">Role:</Label>
@@ -369,29 +356,25 @@ function AllAccountsSection({ allAccounts }: { allAccounts: PendingUser[] }) {
           filteredUsers.map((user) => {
             const currentRole = selectedRoles[user.id] || user.role || 'user';
             const hasChanged = currentRole !== user.role;
-            const isArchived = user.account_status === 'archived';
+            const isMe = user.id === me?.id;
 
             return (
               <React.Fragment key={user.id}>
-                <Card className={`p-4 sm:p-6 shadow-md ${isArchived ? 'bg-gray-100 opacity-75' : 'bg-white'}`}>
+                <Card className="p-4 sm:p-6 shadow-md bg-white">
                   <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                     <div className="space-y-2 flex-1 min-w-0">
-                      <h3 className="font-semibold">{user.username}</h3>
+                      <h3 className="font-semibold">{user.username}{isMe && <span className="font-normal text-muted-foreground"> (you)</span>}</h3>
                       <p className="text-sm text-muted-foreground break-all">{user.email}</p>
                       <div className="flex gap-2 text-sm text-muted-foreground items-center flex-wrap">
                         Joined: <span className='text-foreground'>{user.created_at ? user.created_at.toLocaleDateString() : 'Unknown'}</span>
                         <Badge variant="secondary" className={getRoleBadgeColor(user.role || 'user')}>
                           {getRoleDisplayName(user.role || 'user')}
                         </Badge>
-                        {isArchived && (
-                          <Badge variant="secondary" className="bg-gray-300 text-gray-700">
-                            Archived
-                          </Badge>
-                        )}
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {!isArchived && (
+                      {/* Nobody can change their own role or remove themselves. */}
+                      {!isMe && (
                         <>
                           <select
                             value={currentRole}
@@ -422,47 +405,51 @@ function AllAccountsSection({ allAccounts }: { allAccounts: PendingUser[] }) {
                             </Button>
                           )}
                           <Button
-                            onClick={() => setArchiveDialogUserId(user.id)}
-                            disabled={archivingUserId === user.id}
+                            onClick={() => setRemovingUser(user)}
                             size="sm"
                             variant="outline"
                           >
-                            <Archive className="h-4 w-4 mr-2" />
-                            Archive
+                            <UserMinus aria-hidden="true" />
+                            {isTenantScoped ? 'Remove' : 'Archive'}
                           </Button>
                         </>
                       )}
                     </div>
                   </div>
                 </Card>
-
-                {/* Archive Confirmation Dialog */}
-                <AlertDialog open={archiveDialogUserId === user.id} onOpenChange={(open) => !open && setArchiveDialogUserId(null)}>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Archive Account</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Are you sure you want to archive <strong>{user.username}</strong>? This will deactivate their account and they will no longer be able to access the system.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction
-                        onClick={() => {
-                          handleArchiveAccount(user.id);
-                          setArchiveDialogUserId(null);
-                        }}
-                      >
-                        Archive
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
               </React.Fragment>
             );
           })
         )}
       </div>
+
+      <AlertDialog open={!!removingUser} onOpenChange={(open) => !open && !isRemoving && setRemovingUser(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {activeTenant ? `Remove ${removingUser?.username} from ${activeTenant.name}?` : `Archive ${removingUser?.username}'s account?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {activeTenant
+                ? 'They lose access to this organization’s board. They keep their account, and the bills they tracked stay on your board. You can invite them again.'
+                : 'They will not be able to sign in, in any organization.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isRemoving}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isRemoving}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(e) => {
+                e.preventDefault(); // stays open until the server answers
+                handleRemove();
+              }}
+            >
+              {isRemoving ? 'Removing…' : activeTenant ? 'Remove' : 'Archive'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -831,7 +818,8 @@ function AllInternBillsTab(
     bills?: BillWithInterns[];
   }
 ) {
-  const { isLoadingBills } = useAdminDashboard();
+  const { isLoadingBills, refetch } = useAdminDashboard();
+  const { refreshBills } = useBills();
   const { activeTenant } = useAuth();
   const [removingBill, setRemovingBill] = useState<{ internId: string; billId: string; billNumber: string; internName: string } | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -885,8 +873,8 @@ function AllInternBillsTab(
               </Button>
             }
             onSuccess={() => {
-              // Refresh the bills data after successful assignment
-              window.location.reload();
+              refetch.all();
+              void refreshBills(); // the board
             }}
           />
         </div>

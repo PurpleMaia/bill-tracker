@@ -4,6 +4,7 @@ import { BillWithInterns, InternWithBills, PendingProposal, PendingUser, Supervi
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/auth/auth-guards';
 import * as adminQueries from '@/db/queries/admin';
+import { removeMember, validateMembership } from '@/db/queries/tenants';
 import { getAllFoodRelatedBills } from '@/db/queries/bills-read';
 import type { Bill } from '@/types/legislation';
 
@@ -19,6 +20,16 @@ interface ActionResult<T = void> {
 async function verifyAdminAccess(tenantId?: string): Promise<{ userId: string; tenantId?: string }> {
   const { user } = await requireAdmin.fromAction(tenantId);
   return { userId: user.id, tenantId };
+}
+
+/**
+ * For actions that change an account itself (its status, its site-wide role, its
+ * supervisor), not one organization's data. Being an org admin is never enough:
+ * anyone can create an organization and become its admin.
+ */
+async function verifyPlatformAdmin(): Promise<{ userId: string }> {
+  const { user } = await requireAdmin.fromAction();
+  return { userId: user.id };
 }
 
 // ============================================
@@ -107,9 +118,9 @@ export async function getAllInternBills(tenantId?: string): Promise<ActionResult
 // MUTATION ACTIONS
 // ============================================
 
-export async function approveUser(userId: string, role: string, tenantId?: string): Promise<ActionResult> {
+export async function approveUser(userId: string, role: string): Promise<ActionResult> {
   try {
-    await verifyAdminAccess(tenantId);
+    await verifyPlatformAdmin();
 
     if (!userId) {
       return { success: false, error: 'User ID is required' };
@@ -131,9 +142,9 @@ export async function approveUser(userId: string, role: string, tenantId?: strin
   }
 }
 
-export async function denyUser(userId: string, tenantId?: string): Promise<ActionResult> {
+export async function denyUser(userId: string): Promise<ActionResult> {
   try {
-    await verifyAdminAccess(tenantId);
+    await verifyPlatformAdmin();
 
     if (!userId) {
       return { success: false, error: 'User ID is required' };
@@ -219,10 +230,35 @@ export async function updateUserRole(userId: string, newRole: string, tenantId?:
   }
 }
 
-// Archive user account (admin only)
-export async function archiveAccount(userId: string, tenantId?: string): Promise<ActionResult> {
+/**
+ * Takes a member out of one organization. Their account, their other
+ * organizations and the bills they tracked here are left alone.
+ */
+export async function removeMemberFromOrg(userId: string, tenantId: string): Promise<ActionResult> {
   try {
+    if (!tenantId) return { success: false, error: 'Organization is required' };
     const admin = await verifyAdminAccess(tenantId);
+
+    // Also keeps at least one admin: the person asking is one.
+    if (userId === admin.userId) {
+      return { success: false, error: 'You cannot remove yourself' };
+    }
+    await validateMembership(userId, tenantId); // throws unless they are a member
+
+    await removeMember(tenantId, userId, { skipAuth: true });
+
+    revalidatePath('/admin');
+    return { success: true };
+  } catch (error) {
+    console.error('❌ [REMOVE MEMBER] Error removing member:', error);
+    return { success: false, error: 'Failed to remove this person' };
+  }
+}
+
+// Archive an account across the whole site (platform admin only)
+export async function archiveAccount(userId: string): Promise<ActionResult> {
+  try {
+    const admin = await verifyPlatformAdmin();
 
     // Prevent admin from archiving their own account
     if (userId === admin.userId) {
@@ -269,10 +305,10 @@ export async function assignMultipleBillsToUsers(
       return { success: false, error: 'Some bills not found or are not food-related' };
     }
 
-    // Verify all users exist and are active
-    const users = await adminQueries.selectActiveUsersByIds(userIds);
+    // Verify all users are active, and members of this organization
+    const users = await adminQueries.selectActiveUsersByIds(userIds, tenantId);
     if (users.length !== userIds.length) {
-      return { success: false, error: 'Some users not found or are not active' };
+      return { success: false, error: 'Some people are not active members of your organization' };
     }
 
     // Get existing assignments to avoid duplicates
@@ -310,11 +346,10 @@ export async function assignMultipleBillsToUsers(
 
 export async function assignSupervisorToIntern(
   supervisorId: string,
-  internIds: string[],
-  tenantId?: string
+  internIds: string[]
 ): Promise<ActionResult> {
   try {
-    await verifyAdminAccess(tenantId);
+    await verifyPlatformAdmin();
 
     if (!supervisorId) {
       return { success: false, error: 'Supervisor ID is required' };
@@ -349,9 +384,9 @@ export async function assignSupervisorToIntern(
   }
 }
 
-export async function unassignInternFromSupervisor(internId: string, tenantId?: string): Promise<ActionResult> {
+export async function unassignInternFromSupervisor(internId: string): Promise<ActionResult> {
   try {
-    await verifyAdminAccess(tenantId);
+    await verifyPlatformAdmin();
 
     if (!internId) {
       return { success: false, error: 'Intern ID is required' };
@@ -388,12 +423,6 @@ export async function removeBillFromIntern(
 
     if (!billId) {
       return { success: false, error: 'Bill ID is required' };
-    }
-
-    // Verify intern exists
-    const intern = await adminQueries.selectActiveInternById(internId);
-    if (!intern) {
-      return { success: false, error: 'Invalid intern ID or intern not active' };
     }
 
     // Verify bill exists

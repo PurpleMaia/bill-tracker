@@ -37,8 +37,9 @@ organization is `activeTenant` in `AuthContext`.
 | Commit a bill's status for the organization | | | UI: creates a proposal instead | ✓ | **UI only.** The server accepts any member (`actions/bills.ts`, `api/bills/[id]`) |
 | Approve or reject a proposal | | | | ✓ | Server: `orgRole === 'admin'` in `actions/proposals.ts` |
 | Create, rename, delete tags; bulk-tag bills | | | | ✓ | Server: `requireAdmin` in `actions/tags.ts`. UI: the Tags dialog, shown to admins only (`kanban-header.tsx`) |
-| Assign bills to members | | | | ✓ | Server, inside the query (`db/queries/bill-assignment.ts`), not in a guard. Legacy admins and supervisors also pass |
-| Invite and manage members | | | | ✓ | Server: `requireAdmin` |
+| Assign bills to members | | | | ✓ | Server, inside the query (`db/queries/bill-assignment.ts`), not in a guard. Legacy admins and supervisors also pass. The Admin page's bulk assign uses `assignMultipleBillsToUsers`: `requireAdmin`, and every person must be a member |
+| Invite members, change their role, remove them from the organization | | | | ✓ | Server: `requireAdmin`; removal also checks they are a member (`removeMemberFromOrg` in `actions/admin.ts`). Their account and the bills they tracked are kept |
+| Archive an account, approve or deny an account request, set a supervisor | | | | | Server: site-wide admin only (`verifyPlatformAdmin` in `actions/admin.ts`). An org admin role is never enough, because anyone can create an organization |
 | Make the board public, edit the description | | | | ✓ | Server: `requireAdmin` |
 | Remove a bill from the organization's board | | | | ✓ | Server: `requireAdmin` |
 | View `/analytics` | | | | | Server: sysadmin only (`requireSysadmin`, and a 404 page for everyone else) |

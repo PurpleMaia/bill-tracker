@@ -12,6 +12,8 @@ import { Check, X } from 'lucide-react';
 import { Bill } from '@/types/legislation';
 import { formatBillStatusName } from '@/lib/core/utils';
 import { assignMultipleBillsToUsers } from '@/app/actions/admin';
+import { useAuth } from '@/hooks/contexts/auth-context';
+import { useToast } from '@/hooks/use-toast';
 
 interface User {
   id: string;
@@ -26,7 +28,11 @@ interface AssignMultipleBillsDialogProps {
 }
 
 export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultipleBillsDialogProps) {
+  const { activeTenant } = useAuth();
+  const tenantId = activeTenant?.tenantId;
+  const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [isLoadingBills, setIsLoadingBills] = useState(false);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
   const [isAssigning, setIsAssigning] = useState(false);
@@ -43,6 +49,7 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
   // Fetch bills when dialog opens
   useEffect(() => {
     if (isOpen) {
+      setLoadFailed(false);
       fetchBills();
       fetchUsers();
     } else {
@@ -73,13 +80,13 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
     setIsLoadingBills(true);
     try {
       const { getAssignableBills } = await import('@/app/actions/admin');
-      const result = await getAssignableBills();
-      if (result.success && result.data) {
-        setAllBills(result.data);
-        setFilteredBills(result.data);
-      }
+      const result = await getAssignableBills(tenantId);
+      if (!result.success || !result.data) throw new Error(result.error);
+      setAllBills(result.data);
+      setFilteredBills(result.data);
     } catch (error) {
       console.error('Error fetching bills:', error);
+      setLoadFailed(true);
     } finally {
       setIsLoadingBills(false);
     }
@@ -88,17 +95,13 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
   const fetchUsers = async () => {
     setIsLoadingUsers(true);
     try {
-      const { getAllActiveUsers } = await import('@/app/actions/admin');
-      const result = await getAllActiveUsers();
-      if (result.success && result.data) {
-        // Filter to only show interns and supervisors
-        const usersToShow = result.data.filter(user =>
-          user.role === 'user' || user.role === 'supervisor'
-        );
-        setAllUsers(usersToShow as User[]);
-      }
+      const { getAllAccounts } = await import('@/app/actions/admin');
+      const result = await getAllAccounts(tenantId);
+      if (!result.success || !result.data) throw new Error(result.error);
+      setAllUsers(result.data.map((u) => ({ ...u, role: u.role ?? 'user' })));
     } catch (error) {
       console.error('Error fetching users:', error);
+      setLoadFailed(true);
     } finally {
       setIsLoadingUsers(false);
     }
@@ -126,7 +129,6 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
 
   const handleAssign = async () => {
     if (selectedBillIds.size === 0 || selectedUserIds.size === 0) {
-      alert('Please select at least one bill and one user');
       return;
     }
 
@@ -134,41 +136,25 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
     try {
       const result = await assignMultipleBillsToUsers(
         Array.from(selectedBillIds),
-        Array.from(selectedUserIds)
+        Array.from(selectedUserIds),
+        tenantId
       );
 
       if (result.success) {
-        alert(`Successfully created ${result.data?.assignmentsCreated} new assignments!`);
+        const added = result.data?.assignmentsCreated ?? 0;
+        toast({ title: added === 0 ? 'They already track those bills' : `${added} ${added === 1 ? 'assignment' : 'assignments'} added` });
         setIsOpen(false);
         if (onSuccess) {
           onSuccess();
         }
       } else {
-        alert(result.error || 'Failed to assign bills');
+        toast({ variant: 'destructive', title: 'Bills not assigned', description: result.error });
       }
     } catch (error) {
       console.error('Error assigning bills:', error);
-      alert('Failed to assign bills');
+      toast({ variant: 'destructive', title: 'Bills not assigned', description: 'Please try again.' });
     } finally {
       setIsAssigning(false);
-    }
-  };
-
-  const getRoleBadgeColor = (role: string) => {
-    switch (role) {
-      case 'supervisor':
-        return 'bg-yellow-100 text-yellow-800';
-      default:
-        return 'bg-blue-100 text-blue-800';
-    }
-  };
-
-  const getRoleDisplayName = (role: string) => {
-    switch (role) {
-      case 'supervisor':
-        return 'Supervisor';
-      default:
-        return 'Intern';
     }
   };
 
@@ -185,7 +171,7 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
         <DialogHeader>
           <DialogTitle>Assign Bills to Users</DialogTitle>
           <DialogDescription>
-            Search and select bills to assign to interns or supervisors
+            Choose bills, then who should track them
           </DialogDescription>
         </DialogHeader>
 
@@ -260,7 +246,7 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
                   <div className="space-y-2">
                     {allUsers.length === 0 ? (
                       <p className="text-center text-sm text-muted-foreground py-8">
-                        No users found
+                        {loadFailed ? 'Could not load people. Close this and try again.' : 'No one to assign to yet.'}
                       </p>
                     ) : (
                       allUsers.map((user) => (
@@ -277,8 +263,8 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
                           <div className="flex-1 space-y-1">
                             <div className="flex items-center gap-2">
                               <span className="font-semibold text-sm">{user.username}</span>
-                              <Badge variant="secondary" className={getRoleBadgeColor(user.role)}>
-                                {getRoleDisplayName(user.role)}
+                              <Badge variant="secondary" className="capitalize">
+                                {user.role}
                               </Badge>
                             </div>
                             <p className="text-xs text-muted-foreground">{user.email}</p>
