@@ -13,7 +13,7 @@ import { matchBillNumberList } from '@/lib/bills/bill-number-list';
 import { BULK_TAG_MAX_BILLS } from '@/lib/auth/validators';
 import { plainNumber } from '@/lib/bills/companions';
 import { cn, formatBillHeadline } from '@/lib/core/utils';
-import { APPEAR, crossFade } from '@/lib/core/motion';
+import { APPEAR } from '@/lib/core/motion';
 import type { Tag } from '@/types/legislation';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -34,13 +34,14 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 function Choice<T extends string>({ label, value, options, onChange, className }: {
   label: string;
   value: T;
-  options: { value: T; label: string; icon?: LucideIcon }[];
+  /** `danger` turns red when on: the choice takes something away. */
+  options: { value: T; label: string; icon?: LucideIcon; danger?: boolean }[];
   onChange: (value: T) => void;
   className?: string;
 }) {
   return (
     <div role="group" aria-label={label} className={cn('inline-flex overflow-hidden rounded-md border border-rule-strong', className)}>
-      {options.map(({ value: option, label: text, icon: Icon }) => (
+      {options.map(({ value: option, label: text, icon: Icon, danger }) => (
         <button
           key={option}
           type="button"
@@ -49,7 +50,7 @@ function Choice<T extends string>({ label, value, options, onChange, className }
           className={cn(
             'flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap border-l border-rule-strong px-3.5 text-sm first:border-l-0 md:h-9',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-            value === option ? 'bg-ulu-100 font-bold text-ulu' : 'font-medium hover:bg-paper-sunk',
+            value !== option ? 'font-medium hover:bg-paper-sunk' : danger ? 'bg-lehua-100 font-bold text-lehua' : 'bg-ulu-100 font-bold text-ulu',
           )}
         >
           {Icon && <Icon className="h-4 w-4 shrink-0 max-[359px]:hidden" aria-hidden="true" />}
@@ -184,7 +185,7 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
               label="Add or remove"
               value={mode}
               onChange={setMode}
-              options={[{ value: 'add', label: 'Add' }, { value: 'remove', label: 'Remove' }]}
+              options={[{ value: 'add', label: 'Add' }, { value: 'remove', label: 'Remove', danger: true }]}
             />
           </div>
           {showBones ? (
@@ -208,7 +209,7 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
             label="How to choose bills"
             className="flex"
             value={source}
-            onChange={(next) => crossFade(() => setSource(next))}
+            onChange={setSource}
             options={[
               { value: 'board', label: 'Pick from the board', icon: ListChecks },
               { value: 'paste', label: 'Paste a list', icon: ClipboardList },
@@ -216,7 +217,7 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
           />
 
           {source === 'paste' ? (
-            <div className="space-y-3 pb-6 pt-3">
+            <div key="paste" className={cn('space-y-3 pb-6 pt-3', APPEAR)}>
               <Textarea
                 value={pasted}
                 onChange={(e) => { setPasted(e.target.value); setPasteResult(null); }}
@@ -242,7 +243,7 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
               )}
             </div>
           ) : (
-            <div className="pt-1">
+            <div key="board" className={cn('pt-1', APPEAR)}>
               <div className="sticky top-0 z-[1] flex items-center gap-3 border-b border-rule bg-paper-raised py-2">
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
