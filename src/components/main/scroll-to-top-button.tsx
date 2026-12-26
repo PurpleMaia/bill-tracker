@@ -29,8 +29,9 @@ function findScrollParent(node: HTMLElement | null): HTMLElement | null {
 
 /**
  * Floating "back to top" button for long scrolling pages. Appears once the
- * page has scrolled past `threshold`. `fixed`, so it pins to the viewport's
- * bottom-right corner, clear of the iOS home indicator, under header chrome in
+ * page has scrolled past `threshold`. `fixed`, so it pins to the bottom of the
+ * viewport: the corner on wide screens, the middle on narrower ones, where the
+ * corner is where cards keep their buttons. Always clear of the iOS home indicator, under header chrome in
  * stacking order (z-floating).
  */
 export function ScrollToTopButton({ scrollRef, label, threshold = 400 }: ScrollToTopButtonProps) {
@@ -44,7 +45,15 @@ export function ScrollToTopButton({ scrollRef, label, threshold = 400 }: ScrollT
 
   useEffect(() => {
     if (!target) return;
-    const onScroll = () => setShow(target.scrollTop > threshold);
+    let last = target.scrollTop;
+    const onScroll = () => {
+      const top = target.scrollTop;
+      const up = top < last;
+      last = top;
+      // Phones have no spare corner, so there it only comes with a scroll up:
+      // it would sit on what is being read. Elsewhere it stays.
+      setShow(top > threshold && (up || window.innerWidth >= 768));
+    };
     target.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
     return () => target.removeEventListener('scroll', onScroll);
@@ -61,7 +70,7 @@ export function ScrollToTopButton({ scrollRef, label, threshold = 400 }: ScrollT
           onClick={() => target?.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label={label}
           // Light teal to match the Bill info helper; see BillInfoFab.
-          className="fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] right-4 z-floating h-11 w-11 rounded-full border border-primary/20 shadow-lg hover:bg-secondary hover:brightness-95 md:bottom-6 md:right-6"
+          className="fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] left-1/2 z-floating -translate-x-1/2 h-11 w-11 rounded-full border border-primary/20 shadow-lg hover:bg-secondary hover:brightness-95 md:bottom-6 min-[1400px]:left-auto min-[1400px]:right-6 min-[1400px]:translate-x-0"
         >
           <ArrowUp className="h-5 w-5" aria-hidden="true" />
         </Button>

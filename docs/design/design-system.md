@@ -71,7 +71,7 @@ the air (dragged card, menus, dialogs).
 | Tabs: text on a hairline with a 3px ulu underline | `src/components/ui/tabs.tsx` |
 | Inputs: white with a 2px bottom border | `src/components/ui/input.tsx`, `textarea.tsx` |
 | Board column: phase tint, phase in plain words, bold Franklin step name, count in a white circle. Its "?" only explains the stage, never repeats the name. The column is one tinted shape: cards fade out above the "Track bills at this stage" button over a short 12px strip, and the button's bottom corners follow the column's | `src/components/kanban/kanban-column.tsx`; phases from `getLegislativePhase`, `PHASE_LABELS`, `COLUMN_STEP_NAMES` in `src/lib/bills/kanban-columns.ts` |
-| Bill card: bill number, bold Franklin headline, one line of news in its own soft panel (`lib/bills/card-facts.ts`), team activity as coloured words, one action button with an icon (pen to write, envelope to contact): filled Salmon when it is due within two days, white with a Salmon outline (`act-outline`) otherwise. Committees are named in full, with codes in the tooltip. Its small tools (tags, assign, remove) are icon only and named on hover (`card-tool.tsx`). A stopped card is tinted whole (`lehua-50`, or `ochre-50` when its companion is moving) with "Why?", or an ⓘ for the companion, at the lower right | `src/components/kanban/kanban-card.tsx` |
+| Bill card: bill number with its drafts ("HB 1427 HD1", the last one is current), bold Franklin headline, one line of news in its own soft panel (`lib/bills/card-facts.ts`), team activity as coloured words, one action button with an icon (pen to write, envelope to contact): filled Salmon when it is due within two days, white with a Salmon outline (`act-outline`) otherwise. Committees are named in full, with codes in the tooltip. Its small tools (tags, assign, remove) are icon only and named on hover (`card-tool.tsx`). A stopped card is tinted whole (`lehua-50`, or `ochre-50` when its companion is moving) with "Why?", or an ⓘ for the companion, at the lower right | `src/components/kanban/kanban-card.tsx` |
 | `.docket`, `.eyebrow` utility classes | `src/app/globals.css` |
 
 Board phase tints: first chamber `ulu-100`, crossover `sand`, conference
@@ -107,6 +107,15 @@ the other pages as they are redesigned:
 - A bill's path has four phase names everywhere (`PHASE_LABELS`): First chamber, Crossover, Conference, Governor. Signing and
   vetoes are steps of Governor. With no column header around it, a stage is named in full by `stageLabel` ("Crossover: 1st hearing set").
 - The "Veto list" column holds bills that were vetoed and bills that may be; each card says which.
+- A card's news panel carries the bright teal "New" tag (`<NewTag solid />`: `news`, white text) when the bill has had an update since you last opened it. The card also gets a thin bright ring (`news-bright`). Opening it clears both.
+- The phase bar gives a column with unopened updates a bright segment and says "· 2 new" (a second line on phones).
+- The "New" filter (`useNewBills`): a "4 new" button beside Filters on laptops, a switch in the filter sheet on phones. Bills opened while it is on stay listed until it is turned off. It is not saved between visits.
+- On touch screens a card has one "More" button (`CardMenu`) with its tools as a named list, never small icons side by side.
+- A search or filter that hides every card says "No bills match …" with a way to clear it. An empty column says "No matches here." while filtered, "No bills here yet." otherwise.
+- The board waits for logged contacts (2 seconds at most) so cards never grow a button after they show.
+- The back-to-top button never sits over a Track button: bottom middle below 1400px, and on phones only after scrolling up.
+- The avatar's dot is Salmon for something unread, pale blue for an unfinished profile.
+- Find Bills shows a bill's year only when the list mixes sessions.
 - Never show sample data as if it were real. Leave the section out until it has some.
 - The bar under the board (`phase-bar.tsx`) is a track cut into one segment per column,
   grouped by phase: segments on screen are filled and the phase you are at is bold.

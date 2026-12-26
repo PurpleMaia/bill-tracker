@@ -33,6 +33,7 @@ import {
   DEFAULT_FILTERS,
   parseSearchParams,
   resolveSortMode,
+  SORT_MODES,
   activeFilterCount,
   type SearchFilters,
   type SortMode,
@@ -183,6 +184,7 @@ export function BillSearchView() {
   // newest change) is simply the most recently updated first.
   const sortLabels: Record<SortMode, string> = {
     relevance: filters.q.trim() ? 'Best match' : 'Recently updated',
+    hearing: 'Soonest hearing',
     title: 'Title A to Z',
   };
   // The dialog takes only a bill id; the Track control needs the bill number for
@@ -286,7 +288,7 @@ export function BillSearchView() {
                 <SelectValue>{sortLabels[sort]}</SelectValue>
               </SelectTrigger>
               <SelectContent align="end">
-                {(['relevance', 'title'] as const).map((mode) => (
+                {SORT_MODES.map((mode) => (
                   <SelectItem key={mode} value={mode}>
                     {sortLabels[mode]}
                   </SelectItem>
@@ -328,7 +330,7 @@ export function BillSearchView() {
           <ul key={resultSetKey} className={cn('grid gap-3', APPEAR)}>
             {bills.map((bill) => (
               <li key={bill.id}>
-                <BillSearchCard bill={bill} query={debouncedQuery} onCardClick={handleCardClick} />
+                <BillSearchCard bill={bill} query={debouncedQuery} onCardClick={handleCardClick} showYear={filters.years.length !== 1} />
               </li>
             ))}
           </ul>

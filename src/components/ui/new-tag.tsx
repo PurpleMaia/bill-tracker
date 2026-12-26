@@ -1,4 +1,18 @@
-/** Marks a feature that has just arrived. Sits beside its name, on white or on a filled button. */
-export function NewTag() {
-  return <span className="shrink-0 rounded bg-olive-soft px-1.5 text-[13px] font-semibold leading-[18px] text-olive-dark">New</span>;
+import { cn } from '@/lib/core/utils';
+
+/**
+ * Marks a feature that has just arrived, beside its name, or a bill's news you
+ * have not opened yet. `solid` is for the news: it has to stand out on the tan panel.
+ */
+export function NewTag({ solid = false }: { solid?: boolean }) {
+  return (
+    <span
+      className={cn(
+        'shrink-0 rounded px-1.5 text-[13px] font-semibold leading-[18px]',
+        solid ? 'bg-news text-white' : 'bg-olive-soft text-olive-dark',
+      )}
+    >
+      New
+    </span>
+  );
 }

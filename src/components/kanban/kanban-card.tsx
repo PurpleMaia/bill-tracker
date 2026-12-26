@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { cn, formatBillHeadline, parseLocalDate, todayHawaii } from '@/lib/core/utils';
-import { canAssignBills } from '@/lib/auth/permissions';
+import { canApplyTags, canAssignBills } from '@/lib/auth/permissions';
 import { parseCommittees } from '@/lib/bills/dead-bill';
 import { isAwaitingHearing } from '@/lib/bills/kanban-columns';
 import { committeeFullName, committeePlainName, hasJointReferral, JOINT_REFERRAL_NOTE } from '@/lib/testimony/committees';
@@ -30,6 +30,9 @@ import { hasLiveCompanion } from '@/lib/bills/companions';
 import { CompanionBadge, CompanionInfoPopover } from './companion-chip';
 import { billStatusPhrase, billTone, TONE_CLASS } from '@/lib/bills/bill-status-line';
 import { cardUpdate, deadlineShort, spellOutCountdown, trackerLabel } from '@/lib/bills/card-facts';
+import { hasNewUpdate } from '@/lib/bills/bill-views';
+import { NewTag } from '@/components/ui/new-tag';
+import { currentDraftHint } from '@/lib/versions/bill-versions';
 import { draftSuffix, plainNumber } from '@/lib/bills/companions';
 import { formatNames } from '@/lib/bills/team-activity';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
@@ -44,6 +47,7 @@ import { DeadBillInfoPopover } from './dead-bill-info-popover';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { CardMenu } from './card-menu';
 import { CardTool } from './card-tool';
 import { AssignBillDialog } from './assign-bill-dialog';
 import { RemoveFromBoardDialog } from './remove-from-board-dialog';
@@ -144,7 +148,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const [isProcessing, setIsProcessing] = useState(false);
     const [isTracking, setIsTracking] = useState(false);
     const [showTrackDialog, setShowTrackDialog] = useState(false);
-    const { acceptLLMChange, rejectLLMChange, testimonyStatuses, teamTestimony, showArchived } = useBills();
+    const { acceptLLMChange, rejectLLMChange, testimonyStatuses, teamTestimony, showArchived, seenUpdates } = useBills();
     const { user, activeTenant } = useAuth();
     const committeeNames = useCommitteeNames();
     const router = useRouter();
@@ -220,7 +224,9 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const update = bill.latest_update
       ? cardUpdate(bill.latest_update, { status: bill.current_bill_status, committeeAssignment: bill.committee_assignment }, now)
       : null;
-    const drafts = draftSuffix(bill.bill_number);
+    // Only on your own board: what you have seen says nothing on someone else's.
+    const isNew = boardMode === 'own' && hasNewUpdate(bill.update_count, seenUpdates?.[bill.id]);
+    const drafts = bill.drafts || draftSuffix(bill.bill_number);
     const today = todayHawaii();
     const nextDeadline = !bill.dead && bill.committee_assignment && bill.current_bill_status
       ? getNextDeadline(
@@ -402,6 +408,9 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                   "border-primary motion-safe:animate-focus-pulse motion-reduce:shadow-[0_0_0_3px_hsl(var(--primary)/0.35)]",
                 tone === 'failed' && 'border-lehua/30 bg-lehua-50',
                 tone === 'moving' && 'border-ochre/50 bg-ochre-50',
+                // News you have not opened: the ring goes when you open it. Drawn
+                // inside the edge, since the column would clip it outside.
+                isNew && !isHighlighted && 'border-news-bright shadow-[inset_0_0_0_1px_hsl(var(--news-bright))] hover:border-news-bright',
                 className
             )}
             style={style}
@@ -458,7 +467,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 }
             }}
             role="button"
-            aria-label={`View details for ${bill.bill_number}: ${bill.bill_title}`}
+            aria-label={`View details for ${bill.bill_number}: ${bill.bill_title}${isNew ? '. New update' : ''}`}
             tabIndex={0}
         >
             <div className="flex flex-col">
@@ -470,21 +479,30 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                   <div className="flex min-h-6 items-center gap-2">
                     <span className={cn('docket shrink-0 text-[15px]', tone ? TONE_CLASS[tone].text : 'text-ulu')}>
                       {plainNumber(bill.bill_number)}
-                      {drafts && <span className="ml-1.5 text-[13px] font-medium opacity-80">{drafts}</span>}
+                      {drafts && <span title={currentDraftHint(drafts)} className="ml-1.5 text-[13px] font-medium opacity-80">{drafts}</span>}
                     </span>
                     {/* A past-session bill is always flagged; a live-session year is
                         only shown when archived bills are mixed into the board. */}
                     {(showArchived || isPastSessionYear(bill.year)) && (
                       <SessionYearChip year={bill.year} />
                     )}
+                    {/* Touch screens have no hover, and small icons side by side are
+                        easy to mis-tap: one menu instead. */}
+                    <CardMenu
+                      bill={bill}
+                      canTag={!showAsFailed && boardMode !== 'active-boards' && canApplyTags(activeTenant?.orgRole)}
+                      canAssign={!showAsFailed && canAssign}
+                      canRemove={canRemoveFromBoard}
+                      onUntrack={canUntrack ? () => onUnadopt?.(bill.id) : undefined}
+                      className="-my-2 -mr-2.5 ml-auto hidden shrink-0 [@media(hover:none)]:block"
+                    />
                     {/* Shown on hover on a laptop, but also while a control inside has
-                        keyboard focus or its menu is open, always on touch screens
-                        (no hover), and always on a failed card. */}
+                        keyboard focus or its menu is open, and always on a failed card. */}
                     <div
                       className={cn(
-                        'ml-auto flex shrink-0 items-center gap-0.5 transition-opacity',
+                        'ml-auto flex shrink-0 items-center gap-0.5 transition-opacity [@media(hover:none)]:hidden',
                         !showAsFailed &&
-                          'opacity-0 focus-within:opacity-100 group-hover:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100',
+                          'opacity-0 focus-within:opacity-100 group-hover:opacity-100 has-[[data-state=open]]:opacity-100',
                       )}
                     >
                       {!showAsFailed && (
@@ -564,14 +582,16 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                           {parseLocalDate(bill.latest_update.date)?.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
                         </p>
                         <p>{bill.latest_update.statustext}</p>
+                        {isNew && <p className="mt-1 font-medium">New since you last opened this bill</p>}
                       </>
                     }
                   >
-                    <div className={cn('mt-2.5 rounded-md px-2.5 py-2 text-[13px] leading-[18px]', tone === 'failed' || tone === 'moving' ? 'bg-paper-raised/80' : 'bg-paper-sunk')}>
+                    <div className={cn('mt-2.5 flex items-start justify-between gap-2 rounded-md px-2.5 py-2 text-[13px] leading-[18px]', tone === 'failed' || tone === 'moving' ? 'bg-paper-raised/80' : 'bg-paper-sunk')}>
                       <p className="line-clamp-2">
                         <span className="font-bold">{update.lead}</span>
                         {update.rest && <> {update.rest}</>}
                       </p>
+                      {isNew && <NewTag solid />}
                     </div>
                   </ChipTooltip>
                 )}
@@ -871,6 +891,8 @@ const arePropsEqual = (prevProps: KanbanCardProps, nextProps: KanbanCardProps): 
   const next = nextProps.bill;
 
   if (prev.bill_number !== next.bill_number) return false;
+  if (prev.drafts !== next.drafts) return false;
+  if (prev.update_count !== next.update_count) return false;
   if (prev.year !== next.year) return false;
   if (prev.nickname !== next.nickname) return false;
   if (prev.bill_title !== next.bill_title) return false;

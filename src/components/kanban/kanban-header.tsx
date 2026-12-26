@@ -10,6 +10,7 @@ import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { ViewScopeToggle } from './view-scope-toggle';
 import { FilterChipsRow } from './filter-chips-row';
 import { useBills } from '@/hooks/contexts/bills-context';
+import { useNewBills } from '@/hooks/bills/use-new-bills';
 import { useTrack } from '@/hooks/use-track';
 import { searchBillsLocal } from '@/lib/bills/bill-search';
 import { TrackBillDialog } from './track-bill-dialog';
@@ -17,7 +18,8 @@ import { TagFilterList } from '../tags/tag-filter-list';
 import { TagsDialog } from '../tags/tags-dialog';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
-import { Search, Tags, UserPlus } from 'lucide-react';
+import { Search, Tags, UserPlus, X } from 'lucide-react';
+import { cn } from '@/lib/core/utils';
 import { getTagsAction } from '@/app/actions/tags';
 import type { Tag } from '@/types/legislation';
 
@@ -35,7 +37,8 @@ interface KanbanHeaderProps {
 export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
   const { user, activeTenant } = useAuth();
   const { showArchived, toggleShowArchived, bills } = useBills();
-  const { view, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, deadFilter, setDeadFilter, searchQuery, setSearchQuery } = useKanbanBoard();
+  const { view, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, deadFilter, setDeadFilter, searchQuery, setSearchQuery, setNewOnlyIds } = useKanbanBoard();
+  const { newIds, newOnly, toggleNewOnly } = useNewBills();
 
   const isActiveBoards = variant === 'active-boards';
   // Active Boards is a read-only view of another org's board: no public branch,
@@ -161,6 +164,7 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
     setSelectedTagIds([]);
     setSelectedYears([]);
     setDeadFilter('all');
+    setNewOnlyIds(null);
   };
 
   // Chips-row variant also resets archived (the popover handles that itself)
@@ -276,6 +280,22 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
         <div className="flex items-center gap-2 flex-1">
           {renderSearchInput(desktopSearchRef, true)}
           {renderFilterControls(false)}
+          {(newIds.size > 0 || newOnly) && (
+            <Button
+              variant="outline"
+              aria-pressed={newOnly}
+              onClick={toggleNewOnly}
+              title={newOnly ? 'Show every bill again' : 'Show only bills with updates you have not opened'}
+              className={cn(
+                'shrink-0 border-news',
+                newOnly
+                  ? 'bg-news text-white hover:bg-news/90 hover:text-white'
+                  : 'bg-paper-raised text-news hover:bg-news/10 hover:text-news',
+              )}
+            >
+              {newOnly ? <>New updates only <X aria-hidden="true" /></> : `${newIds.size} new`}
+            </Button>
+          )}
         </div>
 
         {/* Action group, pinned right. Tags changes the org's data rather than
@@ -318,6 +338,8 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
         onDeadFilterChange={setDeadFilter}
         showArchived={!isActiveBoards && !isPublic && showArchived}
         onShowArchivedChange={toggleShowArchived}
+        newOnly={newOnly}
+        onNewOnlyChange={toggleNewOnly}
         onClearAll={clearAllFilters}
       />
 

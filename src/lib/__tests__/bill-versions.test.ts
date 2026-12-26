@@ -4,6 +4,8 @@ import {
   groupReportsByVersion,
   sortVersions,
   latestReport,
+  currentDrafts,
+  currentDraftHint,
   resolveComparisonOrder,
 } from '../versions/bill-versions';
 import type { BillVersion, CommitteeReport } from '@/types/legislation';
@@ -233,5 +235,21 @@ describe('latestReport', () => {
   it('orders base before drafts and conference last', () => {
     const r = latestReport([rep('HB1_CD1_CCR50-26'), rep('HB1_HSCR10'), rep('HB1_HD1_HSCR65')]);
     expect(r?.label).toBe('HB1_CD1_CCR50-26');
+  });
+});
+
+describe('currentDrafts', () => {
+  it('names the bill the way the Legislature does, newest draft last', () => {
+    expect(currentDrafts(['HB1_SD1', 'HB1', 'HB1_HD2', 'HB1_HD1'])).toBe('HD2 SD1');
+    expect(currentDrafts(['SB1_HD1', 'SB1_SD2', 'SB1_CD1'])).toBe('SD2 HD1 CD1');
+  });
+  it('leaves out proposed drafts, floor amendments and the introduced text', () => {
+    expect(currentDrafts(['SB1', 'SB1_SD1', 'SB1_SD2_PROPOSED_', 'SB1_CD1_HFA4'])).toBe('SD1');
+    expect(currentDrafts(['SB1'])).toBe('');
+    expect(currentDrafts([])).toBe('');
+  });
+  it('spells out the current one', () => {
+    expect(currentDraftHint('HD1 SD2')).toBe('Current draft: Senate Draft 2');
+    expect(currentDraftHint('')).toBe('');
   });
 });

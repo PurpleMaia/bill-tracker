@@ -32,7 +32,7 @@ gen_random_uuid()`, `DEFAULT now()`), so inserts may omit them.
 - [Bill versions & reports](#bill-versions--reports): `bill_versions`, `committee_reports`
 - [Legislators & committees](#legislators--committees): `legislators`, `committees`, `committee_chairs`, `bill_introducers`, `legislator_contacts`
 - [Testimony](#testimony): `testimonies`
-- [Comments & notifications](#comments--notifications): `bill_comments`, `notifications`
+- [Comments & notifications](#comments--notifications): `bill_comments`, `bill_views`, `notifications`
 - [Operational](#operational): `usage_events`, `scraping_stats`, `archived_current_committee_backup`, `schema_migrations`
 - [Foreign keys summary](#foreign-keys-summary)
 - [Enumerated types](#enumerated-types)
@@ -500,6 +500,20 @@ delete their own; an org admin may delete any comment in their org.
 | created_at | timestamptz (Generated) | default `now()`                                        |
 
 ---
+
+### bill_views
+What each person has seen of a bill (000047), for the "New" mark on their board's
+cards. `seen_updates` is how many `status_updates` rows the bill had when they
+last opened it, or when it first showed on their board; more than that now means
+something new. Personal, not per org. Until the migration is run the app simply
+shows no marks.
+
+| Column       | Type                    | Notes                              |
+| ------------ | ----------------------- | ---------------------------------- |
+| user_id      | uuid PK, FK             | → `user.id` (CASCADE)              |
+| bill_id      | uuid PK, FK             | → `bills.id` (CASCADE)             |
+| seen_updates | integer                 | CHECK ≥ 0                          |
+| seen_at      | timestamptz (Generated) |                                    |
 
 ### notifications
 In-app notifications, listed in the avatar (account) menu; one row per

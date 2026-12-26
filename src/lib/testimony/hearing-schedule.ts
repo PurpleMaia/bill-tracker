@@ -59,15 +59,15 @@ export function parseHearingDatetime(statusText: string): Date | null {
 
 /**
  * Countdown label for the testimony deadline (hearing minus 24 hours):
- * 'due in Nh' (or 'due in Nd' beyond 48h), 'due now' inside the 24-hour
- * window, and null once the hearing has started or passed.
+ * 'due in Nh' (or 'due in Nd' beyond 48h), 'late, send it now' inside the last
+ * 24 hours (the deadline has passed but the hearing hasn't started), and null once the hearing has started or passed.
  */
 export function getTestimonyCountdownLabel(hearingAt: Date, now: Date): string | null {
   const nowMs = now.getTime();
   if (nowMs >= hearingAt.getTime()) return null;
 
   const msUntilDeadline = hearingAt.getTime() - TESTIMONY_WINDOW_MS - nowMs;
-  if (msUntilDeadline <= 0) return 'due now';
+  if (msUntilDeadline <= 0) return 'late, send it now';
 
   const hours = Math.ceil(msUntilDeadline / HOUR_MS);
   if (hours > 48) return `due in ${Math.ceil(hours / 24)}d`;
@@ -78,7 +78,7 @@ export function getTestimonyCountdownLabel(hearingAt: Date, now: Date): string |
 export interface TestimonyDeadline {
   /** Hearing datetime parsed from the notice; null when none is scheduled/parseable. */
   hearingAt: Date | null;
-  /** 'due now' / 'due in 36h' / 'due in 3d' — null when no countdown applies. */
+  /** 'late, send it now' / 'due in 36h' / 'due in 3d' — null when no countdown applies. */
   countdown: string | null;
   /** Deadline (hearing minus 24h) is now or within 48 hours. */
   urgent: boolean;

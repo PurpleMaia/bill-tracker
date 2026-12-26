@@ -12,13 +12,12 @@
  * No DB access — safe for src/lib. Mirrors board-filter-storage.ts.
  */
 
-import { isUuid, parseCommitteeList } from '@/lib/bills/search-params';
+import { isUuid, parseCommitteeList, parseSortChoice } from '@/lib/bills/search-params';
 import type {
   SearchFilters,
   Chamber,
   DeadFilter,
   TrackedFilter,
-  SortChoice,
 } from '@/lib/bills/search-params';
 
 const STORAGE_KEY = 'billSearchFilters';
@@ -62,8 +61,7 @@ export function loadSearchFilters(): SearchFilters | null {
       const raw = Array.isArray(list) ? list : typeof legacy === 'string' ? [legacy] : [];
       return [...new Set(raw.filter((v): v is string => typeof v === 'string' && isUuid(v)))];
     };
-    const sort: SortChoice =
-      value.sort === 'relevance' || value.sort === 'title' ? value.sort : 'auto';
+    const sort = parseSortChoice(value.sort);
 
     return {
       q,

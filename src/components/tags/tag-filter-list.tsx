@@ -14,6 +14,7 @@ import { OptionToggle, TagToggle } from './tag-chip';
 import { cn } from '@/lib/core/utils';
 import type { Tag } from '@/types/legislation';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { useNewBills } from '@/hooks/bills/use-new-bills';
 import { useBills } from '@/hooks/contexts/bills-context';
 
 const LINK = 'text-sm font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2';
@@ -75,7 +76,8 @@ export function TagFilterList({
   const [popoverOpen, setPopoverOpen] = useState(false);
   const { activeTenant } = useAuth();
   const { bills } = useBills();
-  const { searchQuery } = useKanbanBoard();
+  const { searchQuery, newOnlyIds } = useKanbanBoard();
+  const { newIds, newOnly, toggleNewOnly } = useNewBills();
 
   const canManageTags = activeTenant?.orgRole === 'admin' && !!onManageTags;
 
@@ -100,10 +102,12 @@ export function TagFilterList({
     selectedYears.length +
     (showStatusFilter && deadFilter !== 'all' ? 1 : 0) +
     (archivedActive ? 1 : 0) +
-    (searchActive ? 1 : 0);
+    (searchActive ? 1 : 0) +
+    // Laptops have a button of its own for it, which shows when it is on.
+    (merged && newOnly ? 1 : 0);
 
   const shown = popoverOpen && merged
-    ? filterBills(bills, { searchQuery, selectedTagIds, selectedYears, deadFilter: showStatusFilter ? deadFilter : 'all' }).length
+    ? filterBills(bills, { searchQuery, selectedTagIds, selectedYears, deadFilter: showStatusFilter ? deadFilter : 'all', newOnlyIds }).length
     : 0;
 
   const handleClearAll = () => {
@@ -133,6 +137,13 @@ export function TagFilterList({
   const body = (
     <div className="space-y-5 md:space-y-4">
       {searchSlot}
+
+      {merged && (newIds.size > 0 || newOnly) && (
+        <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-bold">
+          Only bills with new updates{newIds.size > 0 && ` (${newIds.size})`}
+          <Switch checked={newOnly} onCheckedChange={toggleNewOnly} />
+        </label>
+      )}
 
       {showStatusFilter && (
         <Segments

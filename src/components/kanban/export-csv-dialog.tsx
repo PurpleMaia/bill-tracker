@@ -56,7 +56,7 @@ export function ExportCsvDialog({ children, open, onOpenChange, applyFiltersByDe
   const { activeTenant, memberships } = useAuth();
   const track = useTrack();
   const { viewMode, showArchived } = useBills();
-  const { searchQuery, selectedTagIds, selectedYears, deadFilter, view } = useKanbanBoard();
+  const { searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds, view } = useKanbanBoard();
   const { toast } = useToast();
   const belongsToOrg = memberships.length > 0;
 
@@ -67,6 +67,7 @@ export function ExportCsvDialog({ children, open, onOpenChange, applyFiltersByDe
     // The failed/active filter is only exposed (and only applied) in the
     // spreadsheet view — don't let a stale value narrow a kanban export.
     deadFilter: view === 'spreadsheet' ? deadFilter : ('all' as const),
+    newOnlyIds,
   };
   const filtersActive = hasActiveFilters(boardFilters);
 

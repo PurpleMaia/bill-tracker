@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
@@ -39,14 +40,20 @@ interface AddTagButtonProps {
    * no say over them.
    */
   readOnly?: boolean;
+  /** Shown in place of the button, with the list opened by `open` (the card menu on phones). */
+  anchor?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** Opens the list of the org's tags to put on, or take off, a bill. */
-export function AddTagButton({ billId, billTags = [], onTagsChange, readOnly = false }: AddTagButtonProps) {
+export function AddTagButton({ billId, billTags = [], onTagsChange, readOnly = false, anchor, open: openProp, onOpenChange }: AddTagButtonProps) {
   const [allTags, setAllTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const { activeTenant } = useAuth();
   const { updateBill } = useBills();
 
@@ -122,18 +129,22 @@ export function AddTagButton({ billId, billTags = [], onTagsChange, readOnly = f
 
   return (
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <CardTool
-            tip={displayTags.length === 0 ? 'Add tags' : 'Edit tags'}
-            aria-label={displayTags.length === 0 ? 'Add tags' : 'Edit tags'}
-            className="w-auto gap-0.5 px-1.5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Plus className="!size-3" />
-            <Tags />
-          </CardTool>
-        </PopoverTrigger>
-        <PopoverContent className="w-64 p-3" onClick={(e) => e.stopPropagation()}>
+        {anchor ? (
+          <PopoverAnchor asChild><div>{anchor}</div></PopoverAnchor>
+        ) : (
+          <PopoverTrigger asChild>
+            <CardTool
+              tip={displayTags.length === 0 ? 'Add tags' : 'Edit tags'}
+              aria-label={displayTags.length === 0 ? 'Add tags' : 'Edit tags'}
+              className="w-auto gap-0.5 px-1.5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Plus className="!size-3" />
+              <Tags />
+            </CardTool>
+          </PopoverTrigger>
+        )}
+        <PopoverContent align={anchor ? 'end' : 'center'} className="w-64 p-3" onClick={(e) => e.stopPropagation()}>
           <div className="space-y-2">
             <p className="mb-2 text-sm font-bold">Tags</p>
             {loading ? (

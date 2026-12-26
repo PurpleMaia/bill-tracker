@@ -79,7 +79,7 @@ interface DecoratedTestimony {
   isDraft: boolean;
   /** Hearing datetime parsed from the latest status update, if one is scheduled. */
   hearingAt: Date | null;
-  /** 'due now' / 'due in 36h' / 'due in 3d' — null when no hearing countdown applies. */
+  /** 'late, send it now' / 'due in 36h' / 'due in 3d' — null when no hearing countdown applies. */
   countdown: string | null;
   /** Deadline (hearing minus 24h) is now or within 48 hours. */
   urgent: boolean;

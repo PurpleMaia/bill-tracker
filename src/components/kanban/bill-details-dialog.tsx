@@ -19,6 +19,8 @@ import { useBillComments } from '@/hooks/use-bill-comments';
 import { BoneText } from '@/components/ui/bone';
 import { useHeldLoading } from '@/hooks/use-held-loading';
 import { useTrack } from '@/hooks/use-track';
+import { draftSuffix } from '@/lib/bills/companions';
+import { currentDrafts } from '@/lib/versions/bill-versions';
 import { useTrackedBills } from '@/hooks/use-tracked-bills';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import { sectionForPath } from '@/lib/analytics/paths';
@@ -91,7 +93,7 @@ export function BillDetailsDialog({
   allowBoardRemoval = false,
   initialTab,
 }: BillDetailsDialogProps) {
-  const { bills, updateBill, viewMode } = useBills();
+  const { bills, updateBill, viewMode, markBillSeen } = useBills();
   const { user, activeTenant } = useAuth();
   const { untrackBill } = useTrackedBills();
   const router = useRouter();
@@ -179,6 +181,13 @@ export function BillDetailsDialog({
     return () => clearTimeout(timer);
   }, [isOpen]);
 
+  // Opening a bill, or checking it for updates, clears its "New" mark.
+  const seenId = isOpen ? loaded?.id : undefined;
+  const seenCount = loaded?.updates.length ?? 0;
+  useEffect(() => {
+    if (seenId) markBillSeen(seenId, seenCount);
+  }, [seenId, seenCount, markBillSeen]);
+
   // A link asked for a specific tab: switch to it when that bill opens.
   useEffect(() => {
     if (isOpen && initialTab) setActiveTab(initialTab);
@@ -245,6 +254,7 @@ export function BillDetailsDialog({
           backTo={backTo}
           onBack={() => router.back()}
           onOpenCompanion={openCompanion}
+          drafts={bill ? bill.drafts || currentDrafts(loaded?.versions.map((v) => v.label) ?? []) || draftSuffix(bill.bill_number) : ''}
         />
       }
     >

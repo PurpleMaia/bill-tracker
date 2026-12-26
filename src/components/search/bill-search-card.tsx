@@ -6,6 +6,7 @@ import { BillBadges } from '@/components/bills/bill-badges';
 import { MiniTrack } from '@/components/bills/mini-track';
 import { Bone, Bones } from '@/components/ui/bone';
 import { billStatusPhrase, billTone, companionNote, TONE_CLASS } from '@/lib/bills/bill-status-line';
+import { currentDraftHint } from '@/lib/versions/bill-versions';
 import { draftSuffix, plainNumber } from '@/lib/bills/companions';
 import { cn, formatBillHeadline } from '@/lib/core/utils';
 import type { BillSearchResult } from '@/types/legislation';
@@ -44,13 +45,15 @@ interface BillSearchCardProps {
   bill: BillSearchResult;
   query: string;
   onCardClick: (billId: string) => void;
+  /** Say which session the bill is from. Not when the list is all one session. */
+  showYear?: boolean;
 }
 
 /**
  * One bill in Find Bills. The tinted block says where it stands, in its phase
  * colour; the rest says what it is. Clicking anywhere opens the details.
  */
-function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardProps) {
+function BillSearchCardComponent({ bill, query, onCardClick, showYear = true }: BillSearchCardProps) {
   const headline = formatBillHeadline(bill) ?? bill.bill_title;
   // The official title only when a nickname hides it: it is searchable, so a
   // match there would otherwise look like no match at all.
@@ -59,7 +62,7 @@ function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardPro
   const kind = billTone(where);
   const tone = TONE_CLASS[kind];
   const note = companionNote(where);
-  const drafts = draftSuffix(bill.bill_number);
+  const drafts = bill.drafts || draftSuffix(bill.bill_number);
 
   return (
     <article
@@ -71,7 +74,7 @@ function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardPro
       <div className={cn(AT, tone.bg)}>
         <p className="docket truncate text-[15px] leading-5">
           {highlight(plainNumber(bill.bill_number), query)}
-          {drafts && <span className="ml-1.5 text-[13px] tracking-normal">{drafts}</span>}
+          {drafts && <span title={currentDraftHint(drafts)} className="ml-1.5 text-[13px] tracking-normal">{drafts}</span>}
         </p>
         <p className={cn('mt-0.5 truncate text-sm font-bold', tone.text)}>
           {billStatusPhrase(where, bill.latest_update?.statustext, new Date())}
@@ -93,7 +96,7 @@ function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardPro
             </button>
           </h3>
           <BillBadges
-            year={bill.year}
+            year={showYear ? bill.year : null}
             committeeAssignment={bill.committee_assignment}
             companion={bill.companion}
             onOpenCompanion={onCardClick}

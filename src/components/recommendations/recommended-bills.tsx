@@ -295,11 +295,11 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
           {isError ? (
             <Button variant="outline" onClick={() => void refetch()}>Try again</Button>
           ) : signedIn ? (
-            <Button variant={noMatch ? 'outline' : 'act'} onClick={() => setPickerOpen(true)}>
+            <Button variant={noMatch ? 'outline' : 'default'} onClick={() => setPickerOpen(true)}>
               {noMatch ? 'Change topics' : 'Choose topics'}
             </Button>
           ) : (
-            <Button asChild variant="act">
+            <Button asChild>
               <LoginLink>Log in to choose topics</LoginLink>
             </Button>
           )}

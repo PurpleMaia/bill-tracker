@@ -29,7 +29,7 @@ export function BillBadges({
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-wrap items-center gap-1.5', className)}>
+    <div className={cn('flex flex-wrap items-center gap-1.5 empty:hidden', className)}>
       {year != null && (
         <span className={cn(BADGE, 'border-rule-strong bg-paper-raised text-ink')}>{session ? `${year} session` : year}</span>
       )}

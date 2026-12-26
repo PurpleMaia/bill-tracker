@@ -7,6 +7,7 @@
 // and is invisible to callers. See define-client.ts for the contract.
 
 import { authClient } from './auth.client';
+import { billViewsClient } from './bill-views.client';
 import { billsClient } from './bills.client';
 import { proposalsClient } from './proposals.client';
 import { accessClient } from './access.client';
@@ -27,6 +28,7 @@ import { analyticsClient } from './analytics.client';
 export const data = {
   auth: authClient,
   bills: billsClient,
+  billViews: billViewsClient,
   proposals: proposalsClient,
   access: accessClient,
   preferences: preferencesClient,
