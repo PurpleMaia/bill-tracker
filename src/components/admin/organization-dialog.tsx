@@ -1,18 +1,17 @@
 'use client';
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { SheetHeading, SwipeSheet } from '@/components/ui/swipe-sheet';
+import { FADE_IN } from '@/lib/core/motion';
+import { cn } from '@/lib/core/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { InviteUserPanel } from '@/components/auth/invite-user-dialog';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { OrgSettingsPanel } from './org-settings-dialog';
 
 export type OrganizationTab = 'settings' | 'invite';
+
+/** Each tab scrolls on its own, so the tabs themselves stay in reach. */
+const PANEL = cn('mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 data-[state=inactive]:hidden md:px-6', FADE_IN);
 
 interface OrganizationDialogProps {
   /** The open tab, or null when the dialog is closed. */
@@ -29,29 +28,20 @@ export function OrganizationDialog({ tab, onTabChange }: OrganizationDialogProps
   const close = () => onTabChange(null);
 
   return (
-    <Dialog open={tab !== null} onOpenChange={(open) => !open && close()}>
-      {/* minmax(0,1fr): the dialog is a grid, and without it the long public
-          URL in Settings widens the column past a phone's screen instead of
-          truncating. The height cap scrolls it on short screens. */}
-      <DialogContent className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Organization</DialogTitle>
-          <DialogDescription>Manage {activeTenant?.name}.</DialogDescription>
-        </DialogHeader>
-        <Tabs value={tab ?? 'settings'} onValueChange={(v) => onTabChange(v as OrganizationTab)}>
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="settings">Settings</TabsTrigger>
-            <TabsTrigger value="invite">Invite</TabsTrigger>
-          </TabsList>
-          {/* forceMount + hidden: switching tabs keeps a half-typed invite email. */}
-          <TabsContent value="settings" forceMount className="mt-2 data-[state=inactive]:hidden">
-            <OrgSettingsPanel />
-          </TabsContent>
-          <TabsContent value="invite" forceMount className="mt-4 data-[state=inactive]:hidden">
-            <InviteUserPanel onInvited={close} />
-          </TabsContent>
-        </Tabs>
-      </DialogContent>
-    </Dialog>
+    <SwipeSheet open={tab !== null} onClose={close} size="narrow" header={<SheetHeading>{activeTenant?.name ?? 'Organization'}</SheetHeading>}>
+      <Tabs value={tab ?? 'settings'} onValueChange={(v) => onTabChange(v as OrganizationTab)} className="flex min-h-0 flex-1 flex-col">
+        <TabsList className="h-11 shrink-0 gap-5 px-4 md:px-6">
+          <TabsTrigger value="settings" className="px-0">Settings</TabsTrigger>
+          <TabsTrigger value="invite" className="px-0">Invite</TabsTrigger>
+        </TabsList>
+        {/* forceMount + hidden: switching tabs keeps a half-typed invite email. */}
+        <TabsContent value="settings" forceMount className={PANEL}>
+          <OrgSettingsPanel />
+        </TabsContent>
+        <TabsContent value="invite" forceMount className={PANEL}>
+          <InviteUserPanel onInvited={close} />
+        </TabsContent>
+      </Tabs>
+    </SwipeSheet>
   );
 }

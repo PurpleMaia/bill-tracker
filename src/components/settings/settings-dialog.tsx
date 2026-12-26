@@ -4,13 +4,9 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { toast } from '@/hooks/use-toast';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '@/components/ui/dialog';
+import { SheetHeading, SwipeSheet } from '@/components/ui/swipe-sheet';
+import { FADE_IN } from '@/lib/core/motion';
+import { cn } from '@/lib/core/utils';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import {
@@ -28,6 +24,9 @@ import { normalizeInterests } from '@/lib/bills/recommendation-topics';
 import type { PreferencesPatch } from '@/types/preferences';
 
 export type SettingsTab = 'preferences' | 'profile';
+
+/** Each tab scrolls on its own, so the tabs themselves stay in reach. */
+const PANEL = cn('mt-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 data-[state=inactive]:hidden md:px-6', FADE_IN);
 
 interface SettingsDialogProps {
   /** The open tab, or null when the dialog is closed. */
@@ -236,34 +235,28 @@ export function SettingsDialog({ tab, onTabChange }: SettingsDialogProps) {
   const close = () => onTabChange(null);
 
   return (
-    <Dialog open={tab !== null} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Settings</DialogTitle>
-          <DialogDescription>Manage your profile, board view, and AI features.</DialogDescription>
-        </DialogHeader>
-        <Tabs value={tab ?? 'preferences'} onValueChange={(v) => onTabChange(v as SettingsTab)}>
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="preferences">Preferences</TabsTrigger>
-            <TabsTrigger value="profile" className="gap-1.5">
-              Profile
-              {isProfileIncomplete(user) && (
-                <>
-                  <span aria-hidden className="h-2 w-2 rounded-full bg-yellow-400" />
-                  <span className="sr-only">(incomplete)</span>
-                </>
-              )}
-            </TabsTrigger>
-          </TabsList>
-          {/* forceMount + hidden: switching tabs keeps an unsaved name draft. */}
-          <TabsContent value="preferences" forceMount className="mt-2 data-[state=inactive]:hidden">
-            <PreferencesPanel />
-          </TabsContent>
-          <TabsContent value="profile" forceMount className="mt-4 data-[state=inactive]:hidden">
-            <EditProfilePanel onSaved={close} />
-          </TabsContent>
-        </Tabs>
-      </DialogContent>
-    </Dialog>
+    <SwipeSheet open={tab !== null} onClose={close} size="narrow" header={<SheetHeading>Settings</SheetHeading>}>
+      <Tabs value={tab ?? 'preferences'} onValueChange={(v) => onTabChange(v as SettingsTab)} className="flex min-h-0 flex-1 flex-col">
+        <TabsList className="h-11 shrink-0 gap-5 px-4 md:px-6">
+          <TabsTrigger value="preferences" className="px-0">Preferences</TabsTrigger>
+          <TabsTrigger value="profile" className="gap-1.5 px-0">
+            Profile
+            {isProfileIncomplete(user) && (
+              <>
+                <span aria-hidden className="h-2 w-2 rounded-full bg-yellow-400" />
+                <span className="sr-only">(incomplete)</span>
+              </>
+            )}
+          </TabsTrigger>
+        </TabsList>
+        {/* forceMount + hidden: switching tabs keeps an unsaved name draft. */}
+        <TabsContent value="preferences" forceMount className={PANEL}>
+          <PreferencesPanel />
+        </TabsContent>
+        <TabsContent value="profile" forceMount className={PANEL}>
+          <EditProfilePanel onSaved={close} />
+        </TabsContent>
+      </Tabs>
+    </SwipeSheet>
   );
 }

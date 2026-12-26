@@ -123,7 +123,7 @@ export function LogContactDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="md:max-w-md">
         <DialogHeader>
           <DialogTitle>Mark as contacted — {billNumber}</DialogTitle>
           <DialogDescription>

@@ -125,9 +125,9 @@ export function NewBillDialog({ isOpen, onClose }: NewBillDialogProps) {
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
-          <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0"> {/* Larger, full height, flex-col ensures footer is at bottom */}
+          <DialogContent className="h-full md:h-[85dvh] md:max-w-4xl" bodyClassName="flex flex-1 flex-col gap-0 overflow-hidden p-0 md:p-0">
             {/* Header */}
-            <DialogHeader className="p-4 border-b sticky top-0 bg-background z-10">
+            <DialogHeader className="border-b px-4 pb-4 md:pt-4">
                 <div className="flex justify-between items-start">
                     <div>
                         <DialogTitle className="text-lg font-semibold">Manually Manage Bill Cards</DialogTitle>

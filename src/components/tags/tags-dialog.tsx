@@ -1,9 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Close, Title } from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
-import { SwipeSheet } from '@/components/ui/swipe-sheet';
+import { SheetHeading, SwipeSheet } from '@/components/ui/swipe-sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/core/utils';
 import { FADE_IN } from '@/lib/core/motion';
@@ -34,17 +32,7 @@ export function TagsDialog({ isOpen, onClose, defaultTab = 'manage' }: TagsDialo
       open={isOpen}
       onClose={onClose}
       size="narrow"
-      header={
-        <div className="flex items-center justify-between px-4 pb-1 pt-7 md:px-6 md:pt-4">
-          <Title className="font-display text-xl font-extrabold leading-[26px] tracking-[-0.01em]">Tags</Title>
-          <Close
-            aria-label="Close"
-            className="-mr-2.5 hidden h-10 w-10 items-center justify-center rounded-md hover:bg-ink/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:flex"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </Close>
-        </div>
-      }
+      header={<SheetHeading>Tags</SheetHeading>}
     >
       <Tabs value={tab} onValueChange={(v) => setTab(v as TagsDialogTab)} className="flex min-h-0 flex-1 flex-col">
         <TabsList className="h-11 shrink-0 gap-5 px-4 md:px-6">

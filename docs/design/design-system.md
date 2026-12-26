@@ -112,6 +112,12 @@ the other pages as they are redesigned:
 - "Tracked by" shows only to members of an org. Everyone else gets the search box there.
 - Tags use one component (`tags/tag-chip.tsx`): `TagChip` to show one, `TagToggle` to
   switch one on or off. Offered colors and readable text come from `lib/tags/tag-colors.ts`.
+- Every dialog is a bottom sheet on phones (swipe down, tap the handle or tap outside
+  to close) and centered on laptops, never taller than the screen; the content
+  scrolls. `DialogContent` and `AlertDialogContent` do this on their own: size
+  them with `md:max-w-*` and lay out the inside with `bodyClassName`. Dialogs with
+  tabs use `SwipeSheet` with `SheetHeading`, so the tabs stay put while a tab
+  scrolls. Confirmations have no handle: they need an answer.
 - Manage tags is solid Olive Green (`olive-deep`) with white text.
 - Header tabs show the same icons on laptops (beside the label) as on phones (alone).
 - On phones, bill details, Tags and the filters open in `SwipeSheet`: swipe the header

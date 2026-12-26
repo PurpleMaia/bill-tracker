@@ -1,12 +1,11 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useQuery } from '@tanstack/react-query';
 import { Sparkles } from 'lucide-react';
 import { Bone, Bones } from '@/components/ui/bone';
 import { Button } from '@/components/ui/button';
-import { DialogOverlay } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { APPEAR } from '@/lib/core/motion';
 import { cn } from '@/lib/core/utils';
@@ -103,38 +102,35 @@ export function Summary({
         )}
       </div>
 
-      <DialogPrimitive.Root open={asking} onOpenChange={setAsking}>
-        <DialogPrimitive.Portal>
-          <DialogOverlay className="bg-ink/50 !duration-200 motion-reduce:!animate-none" />
-          <DialogPrimitive.Content
-            onOpenAutoFocus={(e) => {
-              e.preventDefault();
-              cancel.current?.focus();
-            }}
-            className="fixed inset-0 z-overlay m-auto h-fit w-[min(440px,calc(100vw-32px))] rounded-lg bg-paper-raised p-6 text-ink shadow-lift data-[state=open]:animate-appear data-[state=closed]:animate-vanish motion-reduce:!animate-none"
-          >
-            <DialogPrimitive.Title className="font-display text-lg font-extrabold leading-6 tracking-[-0.01em]">
-              {copy.title}
-            </DialogPrimitive.Title>
-            <DialogPrimitive.Description className="mt-2 text-[15px] leading-[23px]">{copy.text}</DialogPrimitive.Description>
-            <div className="mt-6 flex justify-end gap-3">
-              <DialogPrimitive.Close asChild>
-                <Button ref={cancel} variant="outline">Cancel</Button>
-              </DialogPrimitive.Close>
-              <Button
-                variant="act"
-                onClick={() => {
-                  setAsking(false);
-                  void written.refetch();
-                }}
-              >
-                <Sparkles aria-hidden="true" />
-                Summarize
-              </Button>
-            </div>
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent
+          className="md:max-w-[440px]"
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            cancel.current?.focus();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{copy.title}</DialogTitle>
+            <DialogDescription className="text-[15px] leading-[23px]">{copy.text}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button ref={cancel} variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button
+              variant="act"
+              onClick={() => {
+                setAsking(false);
+                void written.refetch();
+              }}
+            >
+              <Sparkles aria-hidden="true" />
+              Summarize
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

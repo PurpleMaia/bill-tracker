@@ -154,7 +154,7 @@ export function DeadBillInfoPopover({
     </>
   );
 
-  // Phones: a centered dialog. Anchored to the pill, the 340px popover opens
+  // Phones: a bottom sheet. Anchored to the pill, the 340px popover opens
   // off the right edge of a narrow screen.
   if (isMobile) {
     return (
@@ -167,7 +167,7 @@ export function DeadBillInfoPopover({
         <Dialog>
           <DialogTrigger asChild>{children}</DialogTrigger>
           <DialogContent
-            className="flex max-h-[85dvh] w-[calc(100vw-2rem)] max-w-[340px] flex-col gap-0 overflow-y-auto rounded-lg p-0"
+            bodyClassName="flex flex-col gap-0 p-0"
             aria-describedby={undefined}
           >
             {content}

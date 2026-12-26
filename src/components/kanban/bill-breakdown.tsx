@@ -307,9 +307,9 @@ export function BillBreakdownButton({
           overflow-hidden clips the ScrollArea's scrollbar to the rounded
           corners — without it the bar draws over the container edge.
           grid-rows-[auto_minmax(0,1fr)_auto] lets the middle row shrink, which
-          a plain 1fr will not do inside a max-h grid. */}
-      <DialogContent className="grid max-h-[85vh] max-w-lg grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0">
-        <DialogHeader className="border-b px-5 py-4 text-left">
+          a plain 1fr will not do. */}
+      <DialogContent bodyClassName="grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 md:p-0">
+        <DialogHeader className="border-b px-5 pb-4 md:pt-4">
           <DialogTitle className="text-base">How to read this bill</DialogTitle>
           <DialogDescription className="text-xs">
             Step through every part of {bill.bill_number}, in plain language.

@@ -101,7 +101,7 @@ export function AssignBillDialog({ bill, trigger }: AssignBillDialogProps) {
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="md:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>Assign Bill to User</DialogTitle>
           <DialogDescription className="text-muted-foreground text-sm">

@@ -181,7 +181,7 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-4xl max-h-[80vh]">
+      <DialogContent className="md:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Assign Bills to Users</DialogTitle>
           <DialogDescription>
@@ -189,7 +189,7 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-2 gap-4 mt-4">
+        <div className="grid gap-4 md:grid-cols-2">
           {/* Left Column: Bills Selection */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
@@ -211,7 +211,7 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
                 <CommandList>
                   <CommandEmpty>No bills found.</CommandEmpty>
                   <CommandGroup>
-                    <ScrollArea className="h-[400px]">
+                    <ScrollArea className="h-56 md:h-[400px]">
                       {filteredBills.map((bill) => (
                         <CommandItem
                           key={bill.id}
@@ -256,7 +256,7 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
               <Skeleton className="h-[400px] w-full" />
             ) : (
               <div className="border rounded-lg">
-                <ScrollArea className="h-[450px] p-2">
+                <ScrollArea className="h-56 p-2 md:h-[450px]">
                   <div className="space-y-2">
                     {allUsers.length === 0 ? (
                       <p className="text-center text-sm text-muted-foreground py-8">
@@ -294,7 +294,7 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
         </div>
 
         {/* Action Buttons */}
-        <div className="flex justify-between items-center mt-4 pt-4 border-t">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
           <div className="text-sm text-muted-foreground">
             {selectedBillIds.size > 0 && selectedUserIds.size > 0 && (
               <span>

@@ -164,7 +164,7 @@ export function CompanionInfoPopover({
     </>
   );
 
-  // Phones: a centered dialog (an anchored popover opens off a narrow screen),
+  // Phones: a bottom sheet (an anchored popover opens off a narrow screen),
   // same as the Failed popover. The wrapper stops clicks reaching the card.
   if (isMobile) {
     return (
@@ -172,7 +172,7 @@ export function CompanionInfoPopover({
         <Dialog>
           <DialogTrigger asChild>{children}</DialogTrigger>
           <DialogContent
-            className="flex max-h-[85dvh] w-[calc(100vw-2rem)] max-w-[340px] flex-col gap-0 overflow-y-auto rounded-lg p-0"
+            bodyClassName="flex flex-col gap-0 p-0"
             aria-describedby={undefined}
           >
             {content}

@@ -121,7 +121,7 @@ export function InterestPickerDialog({ open, onOpenChange }: InterestPickerDialo
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-lg">
+      <DialogContent bodyClassName="flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle>What do you care about?</DialogTitle>
           <DialogDescription>
