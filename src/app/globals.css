@@ -75,7 +75,7 @@
     --chart-4: var(--lehua);
     --chart-5: var(--ulu-600);
 
-    --radius: 0.5rem; /* 8px controls; cards and dialogs use 10px (rounded-xl) */
+    --radius: 0.25rem; /* 4px controls, so they read as crisp against the softer cards and dialogs (10px, rounded-xl) */
 
     /* Food+ brand accent tokens (original values) */
     --olive: 66 38% 55.3%; /* #b0b862 brand Green — fills and borders only, never text */

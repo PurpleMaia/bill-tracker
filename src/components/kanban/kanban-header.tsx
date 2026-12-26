@@ -204,7 +204,7 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
       onClearFilters={mobile ? clearMobileFilters : clearPopoverFilters}
       searchSlot={mobile && scopeToggle ? renderSearchInput(mobileSearchRef, false) : undefined}
       searchActive={mobile && scopeToggle && searchQuery.trim() !== ''}
-      triggerClassName={mobile ? 'h-11 px-3' : undefined}
+      triggerClassName={mobile ? 'h-11 px-2.5' : undefined}
     />
   );
 
@@ -238,11 +238,11 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
           column's footer; spreadsheet and calendar have no columns, so Track
           Bill takes a row of its own there. Export is in the avatar menu. */}
       <div className="space-y-2 px-3 py-2 md:hidden">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {scopeToggle ? (
             <>
               <span className="shrink-0 text-sm font-bold" aria-hidden="true">Tracked by</span>
-              <ViewScopeToggle className="min-w-0 flex-1 [&>button]:min-w-0 [&>button]:justify-center [&>button]:px-3 [&>button:last-child]:flex-1" />
+              <ViewScopeToggle className="min-w-0 flex-1 [&>button]:min-w-0 [&>button]:justify-center [&>button]:px-2.5 [&>button:last-child]:flex-1" />
             </>
           ) : (
             // No choice of whose bills to show (no org, signed out, or another

@@ -4,7 +4,7 @@ The UI uses the Food+ brand palette: Dark Blue #285d6c, Light Blue #c0d6df,
 Green #b0b862, Salmon #ed6b4d and Purple #49304d, plus lightened tints of each,
 on a warm cream ground. The brand font is Faktum (not wired in yet: the app needs
 licensed font files). The components are restyled the components so they feel calm and approachable rather than
-like a stock UI kit: soft 8–10px corners, white cards with a faint shadow,
+like a stock UI kit: crisp 4px controls on softer 10px cards, white cards with a faint shadow,
 pill status chips and pill column heads. The
 component reference, with live previews, is the Design System artifact at
 https://claude.ai/artifact/91Pry4m3geBtCG91Vdc5tB. This page records the rules
@@ -13,7 +13,7 @@ and where each one lives in the code.
 ## Principles
 
 1. **Light and calm, not bubbly.** White cards with a hairline and a faint
-   1px shadow, 8–10px corners. No gradients, blur or glow.
+   1px shadow, 10px corners; controls 4px. No gradients, blur or glow.
 2. **Three voices of type.** Libre Franklin (`font-display`, bold) for page
    titles, dialog titles, column step names and bill headlines; Atkinson
    Hyperlegible Next (`font-sans`, the default) for the interface; IBM Plex
@@ -56,7 +56,7 @@ The shadcn roles (`primary`, `secondary`, `muted`, `accent`, `destructive`,
 ochre and yellow, `coral` = Salmon (decorative only); `teal-light` is unchanged. Tailwind's own
 greys are untouched.
 
-Radius: 8px for controls (`rounded`, `-md`, `-lg`); 10px for cards and dialogs
+Radius: 4px for controls (`rounded`, `-md`, `-lg`), so not everything has the same curve; 10px for cards and dialogs
 (`rounded-xl`; `-2xl`/`-3xl` collapse onto it); 18px for board columns;
 `rounded-full` for status pills, the bill-number pill, avatars and counts.
 Shadow: cards carry a faint 1px shadow; `shadow-lift` is only for something in
@@ -104,9 +104,10 @@ the other pages as they are redesigned:
   topic); only things that open over the page (menus, sheets) slide as they fade.
 - A change that rearranges the page (hiding recommendations) runs in `crossFade`
   (`lib/core/motion.ts`), so the old layout fades into the new one.
-- The bar under the board (`phase-bar.tsx`) is both the phase buttons and the page
-  dots: a dot per column, filled when that column is on screen, and the phase you are
-  at is tinted. Laptops add how many bills each phase has.
+- The bar under the board (`phase-bar.tsx`) is a track cut into one segment per column,
+  grouped by phase: segments on screen are filled and the phase you are at is bold.
+  Laptops add how many bills each phase has.
+- On phones, Filters is a solid Dark Blue button with a word, not an icon.
 - Cards in a column go nearest deadline first (`lib/bills/board-order.ts`), stopped bills last.
 - "Tracked by" shows only to members of an org. Everyone else gets the search box there.
 - On phones, bill details and the filters open in `SwipeSheet`: swipe the header

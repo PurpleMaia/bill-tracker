@@ -136,7 +136,7 @@ export default {
   			'spotlight-card': '71', // the step card above the spotlight
   			toast: '100' // toasts sit above everything
   		},
-  		// Soft but not bubbly: 8px controls (--radius), 10px cards and
+  		// Crisp controls (4px, --radius) against softer 10px cards and
   		// dialogs, capped there so older 2xl/3xl "pillow" classes follow the
   		// system without a sweep. rounded-full stays for avatars and pills.
   		borderRadius: {
@@ -145,7 +145,7 @@ export default {
   			xl: '10px',
   			lg: 'var(--radius)',
   			md: 'var(--radius)',
-  			sm: '4px'
+  			sm: '2px'
   		},
   		fontFamily: {
   			sans: ['var(--font-atkinson)', 'Helvetica Neue', 'Arial', 'sans-serif'],

@@ -139,7 +139,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
           </div>
 
           <span className="flex shrink-0 items-center gap-1.5">
-            <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-paper-raised px-1.5 text-[13px] font-semibold text-foreground" aria-label={`${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}`}>
+            <span className="font-display text-lg font-extrabold leading-7 tabular-nums text-foreground" aria-label={`${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}`}>
               {bills.length}
             </span>
             {/* What this stage means. The column already shows its name, so the
@@ -280,7 +280,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
                 href={columnTrackSearchHref(columnId)}
                 // Soft: there is one in every column, and the filled buttons on
                 // the cards above are what need doing.
-                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-paper-raised/60 px-2.5 text-sm font-semibold text-primary transition-colors hover:bg-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-10"
+                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md bg-paper-raised/60 px-2.5 text-sm font-semibold text-primary transition-colors hover:bg-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-10"
               >
                 <Plus className="h-4 w-4" />
                 Track bills at this stage

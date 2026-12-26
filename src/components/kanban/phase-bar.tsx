@@ -12,7 +12,7 @@ export interface PhaseStop {
   bills: number;
 }
 
-/** The columns on screen, and the one the board is "at" (its phase is tinted). */
+/** The columns on screen, and the one the board is "at" (its phase is bold). */
 export interface ColumnsInView {
   first: number;
   last: number;
@@ -20,24 +20,23 @@ export interface ColumnsInView {
 }
 
 /**
- * The bar under the board. One button per phase, with a dot for each of its
- * columns; dots of columns on screen are filled and the phase you are at is
- * tinted. So one control says where you are and jumps you somewhere else. Phones
- * show one column at a time and leave out the bill counts, which don't fit.
+ * The bar under the board: a track cut into one segment per column, grouped by
+ * phase. Segments of columns on screen are filled and the phase you are at is
+ * bold; pressing a phase scrolls to it. Phones show one column at a time and
+ * leave out the bill counts, which don't fit.
  */
 export function PhaseBar({ stops, inView, onJump }: {
   stops: PhaseStop[];
   inView: ColumnsInView;
   onJump: (columnIndex: number) => void;
 }) {
-  const single = inView.first === inView.last;
   return (
     <nav
       aria-label="Jump to a phase"
       data-page-tour="phase-jump"
-      className="shrink-0 border-t border-rule bg-paper-raised px-2 pb-[calc(0.375rem+env(safe-area-inset-bottom))] pt-1.5"
+      className="shrink-0 bg-paper-raised px-3 pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="mx-auto grid max-w-2xl grid-cols-4 gap-1 md:gap-2">
+      <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1.5 md:gap-3">
         {stops.map(({ label, start, columns, bills }) => {
           const active = inView.current >= start && inView.current < start + columns;
           return (
@@ -47,28 +46,28 @@ export function PhaseBar({ stops, inView, onJump }: {
               aria-current={active ? 'true' : undefined}
               aria-label={`${label}, ${bills} ${bills === 1 ? 'bill' : 'bills'}`}
               onClick={() => onJump(start)}
-              className={cn(
-                'flex h-12 min-w-0 flex-col items-center justify-center gap-1.5 rounded-md text-[13px] leading-none tracking-[-0.01em] transition-colors md:text-sm md:leading-none',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                active ? 'bg-ulu-100 font-bold text-ulu' : 'font-medium text-foreground md:hover:bg-paper-sunk',
-              )}
+              className="group h-14 min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
-              <span className="flex h-1.5 items-center gap-1" aria-hidden="true">
+              <span className="flex h-1.5 items-start gap-0.5" aria-hidden="true">
                 {Array.from({ length: columns }, (_, i) => {
                   const shown = start + i >= inView.first && start + i <= inView.last;
                   return (
                     <span
                       key={i}
                       className={cn(
-                        'h-1.5 rounded-full transition-all duration-200 motion-reduce:transition-none',
-                        shown && single ? 'w-4' : 'w-1.5',
-                        shown ? 'bg-ulu' : active ? 'bg-ulu/35' : 'bg-ink/25',
+                        'flex-1 transition-all duration-200 motion-reduce:transition-none',
+                        shown ? 'h-1.5 bg-ulu' : 'h-1 bg-ink/20',
                       )}
                     />
                   );
                 })}
               </span>
-              <span>
+              <span
+                className={cn(
+                  'mt-2.5 block truncate text-[13px] leading-5 tracking-[-0.01em] md:text-[15px]',
+                  active ? 'font-bold text-ulu' : 'text-ink-muted group-hover:text-ink',
+                )}
+              >
                 {label}
                 <span className="ml-1.5 hidden font-medium tabular-nums opacity-75 md:inline">{bills}</span>
               </span>

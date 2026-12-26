@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { X, Filter, Check, Archive, SlidersHorizontal, Tags, Settings } from 'lucide-react';
+import { X, Filter, Check, Archive, Tags, Settings } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
 import type { Tag } from '@/types/legislation';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -141,21 +141,14 @@ export function TagFilterList({
       <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
         <PopoverTrigger asChild>
           <Button
-            variant="outline"
-            aria-label={panelTitle}
-            className={cn(
-              'shrink-0 gap-1 [&_svg]:size-[18px]',
-              'bg-paper-raised text-foreground hover:bg-secondary hover:text-foreground',
-              triggerClassName
-            )}
+            // Phones: solid, and a word instead of an icon to decode.
+            variant={merged ? 'default' : 'outline'}
+            aria-label={totalFiltersCount > 0 ? `${panelTitle}, ${totalFiltersCount} on` : panelTitle}
+            className={cn('shrink-0 gap-1.5 [&_svg]:size-[18px]', !merged && 'gap-2 bg-paper-raised', triggerClassName)}
           >
-            {merged ? <SlidersHorizontal className="sm:mr-1" /> : <Filter className="sm:mr-1" />}
-            <span className="hidden sm:inline">Filters</span>
-            {totalFiltersCount > 0 && (
-              <Badge variant="secondary" className="ml-1.5 sm:ml-2 h-5 px-1.5">
-                {totalFiltersCount}
-              </Badge>
-            )}
+            {!merged && <Filter />}
+            Filters
+            {totalFiltersCount > 0 && <span className="font-bold tabular-nums">({totalFiltersCount})</span>}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-80 p-0" align="end">
