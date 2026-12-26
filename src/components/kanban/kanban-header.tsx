@@ -288,10 +288,10 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
             {canManageTags && (
               <Button
                 onClick={() => setTagsDialogOpen(true)}
-                // Tinted, not outlined: it changes the org's tags, while the
-                // white controls beside it only change what the board shows.
+                // Solid Olive Green: it changes the org's tags, while the white
+                // controls beside it only change what the board shows.
                 variant="secondary"
-                className="shrink-0 border-transparent bg-ulu-100 text-ulu hover:bg-ulu/20"
+                className="shrink-0 border-transparent bg-olive-deep text-white hover:bg-olive-dark hover:text-white"
               >
                 <Tags aria-hidden="true" />
                 Tags
