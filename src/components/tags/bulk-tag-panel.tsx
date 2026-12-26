@@ -6,14 +6,14 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Search } from 'lucide-react';
+import { ClipboardList, ListChecks, Search, type LucideIcon } from 'lucide-react';
 import { bulkUpdateBillTagsAction, getTagsAction } from '@/app/actions/tags';
 import { searchBillsLocal } from '@/lib/bills/bill-search';
 import { matchBillNumberList } from '@/lib/bills/bill-number-list';
 import { BULK_TAG_MAX_BILLS } from '@/lib/auth/validators';
 import { plainNumber } from '@/lib/bills/companions';
 import { cn, formatBillHeadline } from '@/lib/core/utils';
-import { APPEAR, FADE_IN } from '@/lib/core/motion';
+import { APPEAR, crossFade } from '@/lib/core/motion';
 import type { Tag } from '@/types/legislation';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -29,6 +29,36 @@ interface BulkTagPanelProps {
 type Mode = 'add' | 'remove';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** Two or more options side by side, one of them on. */
+function Choice<T extends string>({ label, value, options, onChange, className }: {
+  label: string;
+  value: T;
+  options: { value: T; label: string; icon?: LucideIcon }[];
+  onChange: (value: T) => void;
+  className?: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className={cn('inline-flex overflow-hidden rounded-md border border-rule-strong', className)}>
+      {options.map(({ value: option, label: text, icon: Icon }) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={value === option}
+          onClick={() => { if (value !== option) onChange(option); }}
+          className={cn(
+            'flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap border-l border-rule-strong px-3.5 text-sm first:border-l-0 md:h-9',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+            value === option ? 'bg-ulu-100 font-bold text-ulu' : 'font-medium hover:bg-paper-sunk',
+          )}
+        >
+          {Icon && <Icon className="h-4 w-4 shrink-0 max-[359px]:hidden" aria-hidden="true" />}
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /**
  * Org-admin panel for adding or removing tags on many bills at once. Bills
@@ -50,7 +80,7 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
   const [query, setQuery] = useState('');
   const [pasted, setPasted] = useState('');
   const [pasteResult, setPasteResult] = useState<{ matched: number; unmatched: string[] } | null>(null);
-  const [pasting, setPasting] = useState(false);
+  const [source, setSource] = useState<'board' | 'paste'>('board');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -150,23 +180,12 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
         <section aria-busy={loadingTags} className="space-y-3 border-b border-rule py-4 md:py-5">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-sm font-bold">1. Choose tags</h3>
-            <div role="group" aria-label="Add or remove" className="inline-flex overflow-hidden rounded-md border border-rule-strong">
-              {(['add', 'remove'] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={mode === value}
-                  onClick={() => setMode(value)}
-                  className={cn(
-                    'h-9 px-3.5 text-sm transition-colors last:border-l last:border-rule-strong md:h-8',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                    mode === value ? 'bg-ulu-100 font-bold text-ulu' : 'font-medium hover:bg-paper-sunk',
-                  )}
-                >
-                  {value === 'add' ? 'Add' : 'Remove'}
-                </button>
-              ))}
-            </div>
+            <Choice
+              label="Add or remove"
+              value={mode}
+              onChange={setMode}
+              options={[{ value: 'add', label: 'Add' }, { value: 'remove', label: 'Remove' }]}
+            />
           </div>
           {showBones ? (
             <Bones className="flex flex-wrap gap-1.5">
@@ -184,15 +203,20 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
         </section>
 
         <section className="pt-4 md:pt-5">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-bold">2. Choose bills</h3>
-            <button type="button" className={textButton} onClick={() => setPasting((p) => !p)}>
-              {pasting ? 'Pick from the board' : 'Paste a list'}
-            </button>
-          </div>
+          <h3 className="mb-2.5 text-sm font-bold">2. Choose bills</h3>
+          <Choice
+            label="How to choose bills"
+            className="flex"
+            value={source}
+            onChange={(next) => crossFade(() => setSource(next))}
+            options={[
+              { value: 'board', label: 'Pick from the board', icon: ListChecks },
+              { value: 'paste', label: 'Paste a list', icon: ClipboardList },
+            ]}
+          />
 
-          {pasting ? (
-            <div className={cn('space-y-3 pb-6 pt-2', FADE_IN)}>
+          {source === 'paste' ? (
+            <div className="space-y-3 pb-6 pt-3">
               <Textarea
                 value={pasted}
                 onChange={(e) => { setPasted(e.target.value); setPasteResult(null); }}
@@ -218,7 +242,7 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
               )}
             </div>
           ) : (
-            <div className={FADE_IN}>
+            <div className="pt-1">
               <div className="sticky top-0 z-[1] flex items-center gap-3 border-b border-rule bg-paper-raised py-2">
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

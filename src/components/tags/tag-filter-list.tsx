@@ -185,7 +185,7 @@ export function TagFilterList({
 
       {showArchivedFilter && (
         <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-rule pt-4 text-sm font-bold md:pt-3">
-          Include archived bills
+          Include archived bills and past sessions
           <Switch checked={showArchived} onCheckedChange={onShowArchivedChange} />
         </label>
       )}
@@ -220,7 +220,7 @@ export function TagFilterList({
   return (
     <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent className="w-80 p-4" align="start">
+      <PopoverContent className="w-[23rem] p-4" align="start">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-display text-[17px] font-extrabold leading-6 tracking-[-0.01em]">Filter bills</h3>
           {clear}

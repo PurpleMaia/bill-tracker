@@ -232,7 +232,7 @@ export function ExportCsvDialog({ children, open, onOpenChange, applyFiltersByDe
                 onCheckedChange={(checked) => setIncludeArchived(checked === true)}
               />
               <Label htmlFor="export-archived" className="text-sm font-normal leading-tight">
-                Include archived bills
+                Include archived bills and past sessions
               </Label>
             </div>
           </div>

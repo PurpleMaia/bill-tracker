@@ -120,10 +120,10 @@ export function FilterChipsRow({
           {showArchived && (
             <Chip
               onRemove={onShowArchivedChange}
-              removeLabel="Stop including archived bills"
+              removeLabel="Stop including archived bills and past sessions"
               className="bg-secondary text-secondary-foreground"
             >
-              Archived included
+              Past sessions included
             </Chip>
           )}
 
