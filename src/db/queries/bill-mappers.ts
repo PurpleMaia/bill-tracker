@@ -181,6 +181,7 @@ export async function convertDataToBillShape(
     year: bill.year ?? null,
 
     latest_update: updates[0] || null,
+    update_count: updates.length,
     final_veto: hasFinalVeto(updates),
 
     tags: billTags,

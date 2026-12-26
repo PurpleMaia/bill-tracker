@@ -91,7 +91,7 @@ export function BillDetailsDialog({
   allowBoardRemoval = false,
   initialTab,
 }: BillDetailsDialogProps) {
-  const { bills, updateBill, viewMode } = useBills();
+  const { bills, updateBill, viewMode, markBillSeen } = useBills();
   const { user, activeTenant } = useAuth();
   const { untrackBill } = useTrackedBills();
   const router = useRouter();
@@ -178,6 +178,13 @@ export function BillDetailsDialog({
     }, CLOSE_RESET_MS);
     return () => clearTimeout(timer);
   }, [isOpen]);
+
+  // Opening a bill, or checking it for updates, clears its "New" mark.
+  const seenId = isOpen ? loaded?.id : undefined;
+  const seenCount = loaded?.updates.length ?? 0;
+  useEffect(() => {
+    if (seenId) markBillSeen(seenId, seenCount);
+  }, [seenId, seenCount, markBillSeen]);
 
   // A link asked for a specific tab: switch to it when that bill opens.
   useEffect(() => {

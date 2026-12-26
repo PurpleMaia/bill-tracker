@@ -71,6 +71,8 @@ export function BoardBillsBridge({
     testimonyStatuses: {},
     teamTestimony: {},
     refreshTestimonyStatuses: asyncNoop,
+    seenUpdates: null,
+    markBillSeen: () => {},
   };
 
   return <BillsContext.Provider value={value}>{children}</BillsContext.Provider>;

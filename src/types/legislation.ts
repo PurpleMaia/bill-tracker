@@ -90,6 +90,8 @@ export interface Bill {
 
   // client side attributes
   latest_update: StatusUpdate | null;
+  /** How many status updates the bill has had, for the "New" mark. */
+  update_count?: number;
   /** Any status line is the Governor's final veto (latest_update alone can miss it). */
   final_veto?: boolean;
   previous_status?: BillStatus;

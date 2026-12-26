@@ -13,6 +13,7 @@ import React, {
 } from 'react';
 import { usePathname } from 'next/navigation';
 import type { Bill, BillStatus, TempBill } from '@/types/legislation';
+import type { SeenUpdates } from '@/lib/bills/bill-views';
 import type { TeamTestimonyStatus } from '@/types/testimony';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { data } from '@/lib/data-client';
@@ -20,6 +21,7 @@ import { takeJoinedOrgNote } from '@/lib/tenants/join-org';
 import { toast } from '@/hooks/use-toast';
 import { useBillCrud } from '@/hooks/bills/use-bill-crud';
 import { useLlmSuggestions } from '@/hooks/bills/use-llm-suggestions';
+import { useBillViews } from '@/hooks/bills/use-bill-views';
 import { useHumanProposals } from '@/hooks/bills/use-human-proposals';
 
 export interface BillsContextType {
@@ -74,6 +76,10 @@ export interface BillsContextType {
   // Teammates' testimony in the active org: billId -> who submitted / is drafting
   teamTestimony: Record<string, TeamTestimonyStatus>;
   refreshTestimonyStatuses: () => Promise<void>;
+
+  // How many updates the user has seen of each bill (the "New" mark); null when unknown
+  seenUpdates: SeenUpdates | null;
+  markBillSeen: (billId: string, updates: number) => void;
 }
 
 /** Pages that render bill cards with testimony chips. */
@@ -145,6 +151,8 @@ export function BillsProvider({ children }: { children: ReactNode }) {
   // proposals depend on both plus reloadProposalsFromServer.
 
   const { addBill, updateBill, removeBill } = useBillCrud({ setBills });
+
+  const { seenUpdates, markBillSeen } = useBillViews({ userId: user?.id, bills, setBills });
 
   const {
     acceptLLMChange,
@@ -404,6 +412,10 @@ export function BillsProvider({ children }: { children: ReactNode }) {
       testimonyStatuses,
       teamTestimony,
       refreshTestimonyStatuses,
+
+      // "New" marks
+      seenUpdates,
+      markBillSeen,
     }),
     [
       bills,
@@ -434,6 +446,8 @@ export function BillsProvider({ children }: { children: ReactNode }) {
       testimonyStatuses,
       teamTestimony,
       refreshTestimonyStatuses,
+      seenUpdates,
+      markBillSeen,
     ]
   );
 

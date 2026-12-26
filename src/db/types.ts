@@ -106,6 +106,13 @@ export interface BillVersions {
   updated_at: Generated<Timestamp | null>;
 }
 
+export interface BillViews {
+  bill_id: string;
+  seen_at: Generated<Timestamp>;
+  seen_updates: number;
+  user_id: string;
+}
+
 export interface CommitteeChairs {
   committee_id: string;
   created_at: Generated<Timestamp | null>;
@@ -382,6 +389,7 @@ export interface DB {
   bill_introducers: BillIntroducers;
   bill_tags: BillTags;
   bill_versions: BillVersions;
+  bill_views: BillViews;
   bills: Bills;
   committee_chairs: CommitteeChairs;
   committee_reports: CommitteeReports;

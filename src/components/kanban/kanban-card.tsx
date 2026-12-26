@@ -30,6 +30,8 @@ import { hasLiveCompanion } from '@/lib/bills/companions';
 import { CompanionBadge, CompanionInfoPopover } from './companion-chip';
 import { billStatusPhrase, billTone, TONE_CLASS } from '@/lib/bills/bill-status-line';
 import { cardUpdate, deadlineShort, spellOutCountdown, trackerLabel } from '@/lib/bills/card-facts';
+import { hasNewUpdate } from '@/lib/bills/bill-views';
+import { NewTag } from '@/components/ui/new-tag';
 import { currentDraftHint } from '@/lib/versions/bill-versions';
 import { draftSuffix, plainNumber } from '@/lib/bills/companions';
 import { formatNames } from '@/lib/bills/team-activity';
@@ -145,7 +147,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const [isProcessing, setIsProcessing] = useState(false);
     const [isTracking, setIsTracking] = useState(false);
     const [showTrackDialog, setShowTrackDialog] = useState(false);
-    const { acceptLLMChange, rejectLLMChange, testimonyStatuses, teamTestimony, showArchived } = useBills();
+    const { acceptLLMChange, rejectLLMChange, testimonyStatuses, teamTestimony, showArchived, seenUpdates } = useBills();
     const { user, activeTenant } = useAuth();
     const committeeNames = useCommitteeNames();
     const router = useRouter();
@@ -221,6 +223,8 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const update = bill.latest_update
       ? cardUpdate(bill.latest_update, { status: bill.current_bill_status, committeeAssignment: bill.committee_assignment }, now)
       : null;
+    // Only on your own board: what you have seen says nothing on someone else's.
+    const isNew = boardMode === 'own' && hasNewUpdate(bill.update_count, seenUpdates?.[bill.id]);
     const drafts = bill.drafts || draftSuffix(bill.bill_number);
     const today = todayHawaii();
     const nextDeadline = !bill.dead && bill.committee_assignment && bill.current_bill_status
@@ -459,7 +463,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 }
             }}
             role="button"
-            aria-label={`View details for ${bill.bill_number}: ${bill.bill_title}`}
+            aria-label={`View details for ${bill.bill_number}: ${bill.bill_title}${isNew ? '. New update' : ''}`}
             tabIndex={0}
         >
             <div className="flex flex-col">
@@ -565,14 +569,16 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                           {parseLocalDate(bill.latest_update.date)?.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
                         </p>
                         <p>{bill.latest_update.statustext}</p>
+                        {isNew && <p className="mt-1 font-medium">New since you last opened this bill</p>}
                       </>
                     }
                   >
-                    <div className={cn('mt-2.5 rounded-md px-2.5 py-2 text-[13px] leading-[18px]', tone === 'failed' || tone === 'moving' ? 'bg-paper-raised/80' : 'bg-paper-sunk')}>
+                    <div className={cn('mt-2.5 flex items-start justify-between gap-2 rounded-md px-2.5 py-2 text-[13px] leading-[18px]', tone === 'failed' || tone === 'moving' ? 'bg-paper-raised/80' : 'bg-paper-sunk')}>
                       <p className="line-clamp-2">
                         <span className="font-bold">{update.lead}</span>
                         {update.rest && <> {update.rest}</>}
                       </p>
+                      {isNew && <NewTag />}
                     </div>
                   </ChipTooltip>
                 )}
@@ -873,6 +879,7 @@ const arePropsEqual = (prevProps: KanbanCardProps, nextProps: KanbanCardProps): 
 
   if (prev.bill_number !== next.bill_number) return false;
   if (prev.drafts !== next.drafts) return false;
+  if (prev.update_count !== next.update_count) return false;
   if (prev.year !== next.year) return false;
   if (prev.nickname !== next.nickname) return false;
   if (prev.bill_title !== next.bill_title) return false;
