@@ -202,7 +202,7 @@ export function AssignMultipleBillsDialog({ trigger, onSuccess }: AssignMultiple
             {isLoadingBills ? (
               <Skeleton className="h-[400px] w-full" />
             ) : (
-              <Command className="border rounded-lg">
+              <Command className="h-auto rounded-lg border">
                 <CommandInput
                   placeholder="Search by bill number, title..."
                   value={searchQuery}
