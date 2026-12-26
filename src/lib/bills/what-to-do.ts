@@ -29,7 +29,7 @@ export function testimonyDueLine(hearingAt: Date, now: Date): string {
     return `${day} at ${time}`;
   };
   const left = due.getTime() - now.getTime();
-  if (left <= 0) return `Due now. The hearing is ${when(hearingAt)}`;
+  if (left <= 0) return `Late, so send it now. The hearing is ${when(hearingAt)}`;
   const hours = Math.ceil(left / (60 * 60 * 1000));
   const away = hours <= 48 ? `${hours} hour${hours === 1 ? '' : 's'}` : `${Math.ceil(hours / 24)} days`;
   return `Due ${when(due)}, ${away} from now`;

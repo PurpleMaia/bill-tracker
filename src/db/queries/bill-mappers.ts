@@ -21,6 +21,7 @@ export interface AdditionalBillData {
   updates?: StatusUpdate[]; // For getBillDetails - direct updates array
   orgBillStatuses?: Record<string, string>; // org-scoped bill statuses keyed by bill_id
   companions?: Record<string, BillCompanion>; // each bill's companion, keyed by the bill's id
+  drafts?: Record<string, string>; // current drafts ("HD1 SD2"), keyed by bill_id
   versions?: BillVersion[]; // For getBillDetails - direct versions array
   reports?: CommitteeReport[]; // For getBillDetails - direct reports array
 }
@@ -69,7 +70,7 @@ interface BillData {
  */
 export async function mapBillDataToBillClient(billData: BillData): Promise<Map<string, Bill>> {
   const { bills, additionalData } = billData;
-  const { statusUpdates, tags, trackedBy, trackedCount, companions } = additionalData;
+  const { statusUpdates, tags, trackedBy, trackedCount, companions, drafts } = additionalData;
 
   const billObjects = new Map<string, Bill>();
 
@@ -83,6 +84,7 @@ export async function mapBillDataToBillClient(billData: BillData): Promise<Map<s
         trackedBy,
         trackedCount,
         companions,
+        drafts,
       });
       billObjects.set(row.id, bill);
     }
@@ -175,6 +177,7 @@ export async function convertDataToBillShape(
       dead: bill.dead ?? false,
     }),
     introducer: bill.introducer ?? '',
+    drafts: additionalData?.drafts?.[bill.id],
     year: bill.year ?? null,
 
     latest_update: updates[0] || null,

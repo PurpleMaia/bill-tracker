@@ -6,6 +6,7 @@ import { BillBadges } from '@/components/bills/bill-badges';
 import { MiniTrack } from '@/components/bills/mini-track';
 import { Bone, Bones } from '@/components/ui/bone';
 import { billStatusPhrase, billTone, companionNote, TONE_CLASS } from '@/lib/bills/bill-status-line';
+import { currentDraftHint } from '@/lib/versions/bill-versions';
 import { draftSuffix, plainNumber } from '@/lib/bills/companions';
 import { cn, formatBillHeadline } from '@/lib/core/utils';
 import type { BillSearchResult } from '@/types/legislation';
@@ -59,7 +60,7 @@ function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardPro
   const kind = billTone(where);
   const tone = TONE_CLASS[kind];
   const note = companionNote(where);
-  const drafts = draftSuffix(bill.bill_number);
+  const drafts = bill.drafts || draftSuffix(bill.bill_number);
 
   return (
     <article
@@ -71,7 +72,7 @@ function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardPro
       <div className={cn(AT, tone.bg)}>
         <p className="docket truncate text-[15px] leading-5">
           {highlight(plainNumber(bill.bill_number), query)}
-          {drafts && <span className="ml-1.5 text-[13px] tracking-normal">{drafts}</span>}
+          {drafts && <span title={currentDraftHint(drafts)} className="ml-1.5 text-[13px] tracking-normal">{drafts}</span>}
         </p>
         <p className={cn('mt-0.5 truncate text-sm font-bold', tone.text)}>
           {billStatusPhrase(where, bill.latest_update?.statustext, new Date())}

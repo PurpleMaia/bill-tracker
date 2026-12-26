@@ -85,6 +85,8 @@ export interface Bill {
    */
   committee_step?: string[] | null;
   introducer?: string;
+  /** Drafts on file, newest last ("HD1 SD2"); absent when no versions were loaded. */
+  drafts?: string;
 
   // client side attributes
   latest_update: StatusUpdate | null;
@@ -205,6 +207,8 @@ export interface BillSearchResult {
   bill_url: string;
   updated_at: string | null;
   /** Board-style headline source — formatBillHeadline prefers this over the title. */
+  /** Drafts on file, newest last ("HD1 SD2"). */
+  drafts?: string;
   nickname: string | null;
   /** Committee referral codes, for the card's committee chip. */
   committee_assignment: string | null;

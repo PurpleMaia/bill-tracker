@@ -52,8 +52,8 @@ describe('getTestimonyCountdownLabel', () => {
     expect(getTestimonyCountdownLabel(hearing, new Date('2026-07-01T04:00:00-10:00'))).toBe('due in 3d');
   });
 
-  it('says due now inside the 24-hour window', () => {
-    expect(getTestimonyCountdownLabel(hearing, new Date('2026-07-03T12:00:00-10:00'))).toBe('due now');
+  it('says it is late inside the 24-hour window', () => {
+    expect(getTestimonyCountdownLabel(hearing, new Date('2026-07-03T12:00:00-10:00'))).toBe('late, send it now');
   });
 
   it('returns null once the hearing has started or passed', () => {

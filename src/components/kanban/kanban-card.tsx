@@ -30,6 +30,7 @@ import { hasLiveCompanion } from '@/lib/bills/companions';
 import { CompanionBadge, CompanionInfoPopover } from './companion-chip';
 import { billStatusPhrase, billTone, TONE_CLASS } from '@/lib/bills/bill-status-line';
 import { cardUpdate, deadlineShort, spellOutCountdown, trackerLabel } from '@/lib/bills/card-facts';
+import { currentDraftHint } from '@/lib/versions/bill-versions';
 import { draftSuffix, plainNumber } from '@/lib/bills/companions';
 import { formatNames } from '@/lib/bills/team-activity';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
@@ -220,7 +221,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const update = bill.latest_update
       ? cardUpdate(bill.latest_update, { status: bill.current_bill_status, committeeAssignment: bill.committee_assignment }, now)
       : null;
-    const drafts = draftSuffix(bill.bill_number);
+    const drafts = bill.drafts || draftSuffix(bill.bill_number);
     const today = todayHawaii();
     const nextDeadline = !bill.dead && bill.committee_assignment && bill.current_bill_status
       ? getNextDeadline(
@@ -470,7 +471,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                   <div className="flex min-h-6 items-center gap-2">
                     <span className={cn('docket shrink-0 text-[15px]', tone ? TONE_CLASS[tone].text : 'text-ulu')}>
                       {plainNumber(bill.bill_number)}
-                      {drafts && <span className="ml-1.5 text-[13px] font-medium opacity-80">{drafts}</span>}
+                      {drafts && <span title={currentDraftHint(drafts)} className="ml-1.5 text-[13px] font-medium opacity-80">{drafts}</span>}
                     </span>
                     {/* A past-session bill is always flagged; a live-session year is
                         only shown when archived bills are mixed into the board. */}
@@ -871,6 +872,7 @@ const arePropsEqual = (prevProps: KanbanCardProps, nextProps: KanbanCardProps): 
   const next = nextProps.bill;
 
   if (prev.bill_number !== next.bill_number) return false;
+  if (prev.drafts !== next.drafts) return false;
   if (prev.year !== next.year) return false;
   if (prev.nickname !== next.nickname) return false;
   if (prev.bill_title !== next.bill_title) return false;

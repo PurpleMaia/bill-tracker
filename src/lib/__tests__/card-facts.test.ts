@@ -42,7 +42,7 @@ describe('countdowns', () => {
   it('spells out the unit', () => {
     expect(spellOutCountdown('due in 8d')).toBe('due in 8 days');
     expect(spellOutCountdown('due in 1h')).toBe('due in 1 hour');
-    expect(spellOutCountdown('due now')).toBe('due now');
+    expect(spellOutCountdown('late, send it now')).toBe('late, send it now');
   });
   it('counts days only when a deadline is close', () => {
     expect(deadlineShort('2027-02-19', 9)).toBe('9 days left');

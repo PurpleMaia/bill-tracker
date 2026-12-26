@@ -17,8 +17,14 @@ export const LIVE_SESSION_YEARS: number[] = [2027];
 export const PAST_SESSION_YEARS: number[] = [2026, 2025];
 
 /** What the user picked; 'auto' is resolved to a SortMode by resolveSortMode. */
-export type SortChoice = 'auto' | 'relevance' | 'title';
-export type SortMode = 'relevance' | 'title';
+export const SORT_MODES = ['relevance', 'hearing', 'title'] as const;
+export type SortMode = (typeof SORT_MODES)[number];
+export type SortChoice = 'auto' | SortMode;
+
+/** A stored or typed sort value, or 'auto' when it isn't one. */
+export function parseSortChoice(raw: unknown): SortChoice {
+  return SORT_MODES.find((mode) => mode === raw) ?? 'auto';
+}
 
 export interface SearchFilters {
   q: string;
@@ -108,7 +114,8 @@ export function parseUuidList(raw: string | null): string[] {
 export function resolveSortMode(
   f: Pick<SearchFilters, 'q' | 'introducerIds' | 'committees' | 'sort'>,
 ): SortMode {
-  if (f.sort === 'title' || f.sort === 'relevance') return f.sort;
+  const picked = parseSortChoice(f.sort);
+  if (picked !== 'auto') return picked;
   const hasBrowseFilter = f.introducerIds.length > 0 || f.committees.length > 0;
   return hasBrowseFilter && f.q.trim() === '' ? 'title' : 'relevance';
 }
@@ -196,27 +203,37 @@ export function activeFilterCount(filters: SearchFilters): number {
 
 export type SearchCursor =
   | { mode: 'relevance'; rank: number; updatedAt: string; id: string }
+  | { mode: 'hearing'; key: number; updatedAt: string; id: string }
   | { mode: 'title'; key: string; id: string };
 
 /**
  * Keyset cursor. Base64 keeps it opaque and URL-safe. Relevance keeps the
  * original [rank, updatedAt, id] tuple so old bookmarked cursors still decode;
- * title is ['t', key, id].
+ * title is ['t', key, id] and hearing is ['h', key, updatedAt, id].
  */
 export function encodeCursor(cursor: SearchCursor): string {
   const json =
     cursor.mode === 'title'
       ? JSON.stringify(['t', cursor.key, cursor.id])
-      : JSON.stringify([cursor.rank, cursor.updatedAt, cursor.id]);
+      : cursor.mode === 'hearing'
+        ? JSON.stringify(['h', cursor.key, cursor.updatedAt, cursor.id])
+        : JSON.stringify([cursor.rank, cursor.updatedAt, cursor.id]);
   return Buffer.from(json, 'utf8').toString('base64url');
 }
 
-/** Returns null when the cursor is malformed or belongs to the other sort mode. */
+/** Returns null when the cursor is malformed or belongs to another sort mode. */
 export function decodeCursor(raw: string, mode: SortMode): SearchCursor | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
-    if (!Array.isArray(parsed) || parsed.length !== 3) return null;
+    if (!Array.isArray(parsed)) return null;
+    if (mode === 'hearing') {
+      const [tag, key, updatedAt, id] = parsed;
+      if (tag !== 'h' || !Number.isSafeInteger(key)) return null;
+      if (typeof updatedAt !== 'string' || Number.isNaN(new Date(updatedAt).getTime())) return null;
+      return typeof id === 'string' && isUuid(id) ? { mode, key, updatedAt, id } : null;
+    }
+    if (parsed.length !== 3) return null;
     const [a, b, id] = parsed;
     if (typeof id !== 'string' || !isUuid(id)) return null;
     if (mode === 'title') {
@@ -278,6 +295,6 @@ export function parseSearchParams(params: URLSearchParams): SearchFilters {
     committees: parseCommitteeList(params.get('committee')),
     companionOnly: params.get('companion') === '1',
     fiscalOnly: params.get('fiscal') === '1',
-    sort: sort === 'relevance' || sort === 'title' ? sort : 'auto',
+    sort: parseSortChoice(sort),
   };
 }

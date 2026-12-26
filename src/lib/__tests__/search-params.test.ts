@@ -236,6 +236,22 @@ describe('LIVE_SESSION_YEARS', () => {
   });
 });
 
+describe('hearing sort', () => {
+  const c = { mode: 'hearing' as const, key: -1802458800000, updatedAt: '2027-01-01T00:00:00.000Z', id: '11111111-1111-1111-1111-111111111111' };
+  it('round-trips its cursor and rejects it in the other modes', () => {
+    const enc = encodeCursor(c);
+    expect(decodeCursor(enc, 'hearing')).toEqual(c);
+    expect(decodeCursor(enc, 'title')).toBeNull();
+    expect(decodeCursor(enc, 'relevance')).toBeNull();
+    expect(decodeCursor(encodeCursor({ mode: 'title', key: 'k', id: c.id }), 'hearing')).toBeNull();
+  });
+  it('is kept in the URL, and an unknown sort is not', () => {
+    const qs = filtersToQueryString({ ...DEFAULT_FILTERS, sort: 'hearing' });
+    expect(parseSearchParams(new URLSearchParams(qs)).sort).toBe('hearing');
+    expect(parseSearchParams(new URLSearchParams('sort=bogus')).sort).toBe('auto');
+  });
+});
+
 describe('resolveSortMode', () => {
   const base = { q: '', introducerIds: [] as string[], committees: [] as string[], sort: 'auto' as const };
   it('explicit choice always wins', () => {

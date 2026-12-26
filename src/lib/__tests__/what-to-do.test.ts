@@ -22,8 +22,8 @@ describe('testimonyDueLine', () => {
   it('counts down to a day before the hearing, in Hawaii time', () => {
     expect(testimonyDueLine(HEARING, NOW)).toBe('Due Thursday, Feb 11 at 9:00 AM, 24 hours from now');
   });
-  it('says due now inside the last day', () => {
-    expect(testimonyDueLine(HEARING, new Date('2027-02-12T00:00:00Z'))).toBe('Due now. The hearing is Friday, Feb 12 at 9:00 AM');
+  it('says it is late inside the last day', () => {
+    expect(testimonyDueLine(HEARING, new Date('2027-02-12T00:00:00Z'))).toBe('Late, so send it now. The hearing is Friday, Feb 12 at 9:00 AM');
   });
 });
 

@@ -114,6 +114,32 @@ export function sortVersions(versions: BillVersion[]): BillVersion[] {
 }
 
 /**
+ * The drafts that name a bill's current text, as the Legislature writes them
+ * after its number: "HD1 SD2" for a House bill now in its second Senate draft.
+ * The last one is the current draft. Proposed drafts and floor amendments are
+ * not adopted text, so they don't count. '' when only the introduced text exists.
+ */
+export function currentDrafts(labels: readonly string[]): string {
+  const latest = new Map<string, string>();
+  for (const { label } of sortVersions(
+    // Some labels are stored with a trailing underscore ("HB1_HD1_").
+    labels.map((label) => ({ label: label.trim().replace(/_+$/, '') }) as BillVersion),
+  )) {
+    const { draftKind, draftNum, proposed, amendment } = parseVersionLabel(label);
+    if (draftKind === 'base' || proposed || amendment) continue;
+    latest.set(draftKind, `${draftKind}${draftNum}`);
+  }
+  return [...latest.values()].join(' ');
+}
+
+/** "HD1 SD2" → "Current draft: Senate Draft 2", for a tooltip. */
+export function currentDraftHint(drafts: string): string {
+  const [, kind, num] = /([HSC])D(\d+)$/.exec(drafts) ?? [];
+  const chamber = { H: 'House', S: 'Senate', C: 'Conference' }[kind];
+  return chamber ? `Current draft: ${chamber} Draft ${num}` : '';
+}
+
+/**
  * Extracts the numeric portion of a report code (e.g. "SSCR830" → 830) for
  * ordering reports chronologically within a version. Report numbers increase
  * over the course of a session.

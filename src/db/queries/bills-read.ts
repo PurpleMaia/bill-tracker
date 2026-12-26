@@ -10,6 +10,9 @@ import {
   parseCommitteeList,
   SEARCH_PAGE_SIZE,
 } from '@/lib/bills/search-params';
+import { scheduledHearing } from '@/lib/bills/bill-status-line';
+import { SCHEDULED_STATUSES } from '@/lib/testimony/testimony-eligibility';
+import { currentDrafts } from '@/lib/versions/bill-versions';
 import { expandStagesToStatuses } from '@/lib/bills/detailed-stages';
 import { db } from '@/db/kysely/client';
 import { StatusUpdates } from '@/db/types';
@@ -215,7 +218,7 @@ export async function getUserTrackedBills(userId: string, showArchived: boolean 
 
     const billIds = bills.map(bill => bill.id);
     console.log(`[BILLS FETCH (USER)] Fetching status updates & tags for ${billIds.length} bills...`);
-    const { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses, companions } = await getAdditionalBillData(billIds, includeTrackedBy, tenantId);
+    const { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses, companions, drafts } = await getAdditionalBillData(billIds, includeTrackedBy, tenantId);
 
     const billObjects = await mapBillDataToBillClient({
       bills,
@@ -226,6 +229,7 @@ export async function getUserTrackedBills(userId: string, showArchived: boolean 
         trackedCount,
         orgBillStatuses,
         companions,
+        drafts,
       }
     });
 
@@ -268,10 +272,28 @@ export async function getAdditionalBillData(billIds: string[], includeTrackedBy:
     }
   }
 
-  // Each bill's companion (public data, so not gated on includeTrackedBy).
-  const companions = await getCompanions(billIds, tenantId);
+  // Each bill's companion and drafts (public data, so not gated on includeTrackedBy).
+  const [companions, drafts] = await Promise.all([getCompanions(billIds, tenantId), getBatchDrafts(billIds)]);
 
-  return { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses, companions };
+  return { statusUpdates, tags, trackedBy, trackedCount, orgBillStatuses, companions, drafts };
+}
+
+/** The drafts naming each bill's current text ("HD1 SD2"), in one query. Bills with none are left out. */
+async function getBatchDrafts(billIds: string[]): Promise<Record<string, string>> {
+  if (billIds.length === 0) return {};
+  const rows = await db
+    .selectFrom('bill_versions')
+    .select(['bill_id', 'label'])
+    .where('bill_id', 'in', billIds)
+    .execute();
+  const labels: Record<string, string[]> = {};
+  for (const row of rows) (labels[row.bill_id] ??= []).push(row.label);
+  return Object.fromEntries(
+    Object.entries(labels).flatMap(([id, l]) => {
+      const drafts = currentDrafts(l);
+      return drafts ? [[id, drafts]] : [];
+    }),
+  );
 }
 
 /**
@@ -611,6 +633,9 @@ export async function getLatestStatusUpdates(
   );
 }
 
+/** Sorts after every real hearing key (a negated time in ms). */
+const NO_HEARING_KEY = Number.MIN_SAFE_INTEGER;
+
 /**
  * Searches the FULL bills table — the only bill query with no user_bills join,
  * so it can surface bills nobody tracks yet.
@@ -772,7 +797,9 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
   // updated_at is nullable in the schema. A NULL in the keyset row-comparison
   // makes the whole predicate NULL (dropping rows silently), so sort on a
   // coalesced stamp instead and use the identical expression in the cursor.
-  const sortStamp = sql<Date>`coalesce(updated_at, 'epoch'::timestamptz)`;
+  // Cut to milliseconds, all a cursor (a JS date) can carry: with the full
+  // precision, bills saved in the same moment as the last row were skipped.
+  const sortStamp = sql<Date>`date_trunc('milliseconds', coalesce(updated_at, 'epoch'::timestamptz))`;
 
   const sortMode = resolveSortMode({ q: trimmed, introducerIds, committees, sort: params.sort });
 
@@ -806,6 +833,29 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
     .executeTakeFirst();
   const totalCount = Number(countRow?.count ?? 0);
 
+  // Hearing dates live in the text of each bill's latest status line, so they are
+  // read by the same parser the cards use and handed to the query as a list. The
+  // key is negated so soonest-first is descending, like the tie-breakers; bills
+  // with no hearing ahead come last, newest change first.
+  let hearingKey = sql<string>`${NO_HEARING_KEY}::bigint`;
+  if (sortMode === 'hearing') {
+    const scheduled = await base
+      .select(['id', 'bill_status'])
+      .where('dead', '=', false)
+      .where('bill_status', 'in', SCHEDULED_STATUSES)
+      .execute();
+    const latest = await getLatestStatusUpdates(scheduled.map((r) => r.id));
+    const now = new Date();
+    const upcoming = scheduled.flatMap((r) => {
+      const at = scheduledHearing(r.bill_status, latest.get(r.id)?.statustext);
+      return at && at > now ? [{ id: r.id, key: -at.getTime() }] : [];
+    });
+    hearingKey = sql<string>`coalesce((
+      select h.key from unnest(${upcoming.map((h) => h.id)}::uuid[], ${upcoming.map((h) => h.key)}::bigint[]) as h(id, key)
+      where h.id = bills.id
+    ), ${NO_HEARING_KEY}::bigint)`;
+  }
+
   let rowsQuery = base
     .select([
       'id',
@@ -824,23 +874,30 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
     .select(sortStamp.as('sort_stamp'))
     .select(isTrackedExpr.as('is_tracked'))
     .select(titleKey.as('title_key'))
+    .select(hearingKey.as('hearing_key'))
     .limit(limit + 1); // one extra row tells us whether another page exists
 
   rowsQuery =
     sortMode === 'title'
       ? rowsQuery.orderBy(titleKey, 'asc').orderBy('id', 'asc')
       : rowsQuery
-          .orderBy(sql`rank`, 'desc')
+          .orderBy(sortMode === 'hearing' ? sql`hearing_key` : sql`rank`, 'desc')
           .orderBy(sql`sort_stamp`, 'desc')
           .orderBy('id', 'desc');
 
   // A cursor for the other mode (or malformed) decodes to null: start at page 1.
   const decodedCursor = cursor ? decodeCursor(cursor, sortMode) : null;
   const decoded = decodedCursor?.mode === 'relevance' ? decodedCursor : null;
+  const decodedHearing = decodedCursor?.mode === 'hearing' ? decodedCursor : null;
   const decodedTitle = decodedCursor?.mode === 'title' ? decodedCursor : null;
   if (decodedTitle) {
     rowsQuery = rowsQuery.where(
       sql<boolean>`(${titleKey}, id) > (${decodedTitle.key}::text collate "C", ${decodedTitle.id}::uuid)`,
+    );
+  }
+  if (decodedHearing) {
+    rowsQuery = rowsQuery.where(
+      sql<boolean>`(${hearingKey}, ${sortStamp}, id) < (${decodedHearing.key}::bigint, ${decodedHearing.updatedAt}::timestamptz, ${decodedHearing.id}::uuid)`,
     );
   }
   if (decoded) {
@@ -857,15 +914,17 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
 
   // Latest status update per bill, for the card's activity line (one batched query).
   const pageIds = page.map((r: any) => r.id);
-  const [updateByBillId, companions] = await Promise.all([
+  const [updateByBillId, companions, drafts] = await Promise.all([
     getLatestStatusUpdates(pageIds),
     // Each bill's companion (one batched lookup), for the card's companion chip.
     getCompanions(pageIds),
+    getBatchDrafts(pageIds),
   ]);
 
   const items: BillSearchResult[] = page.map((r: any) => ({
     ...toBillSearchResult(r, updateByBillId.get(r.id), Boolean(r.is_tracked)),
     companion: companions[r.id] ?? null,
+    drafts: drafts[r.id],
   }));
 
   const last: any = page[page.length - 1];
@@ -874,8 +933,9 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
       ? sortMode === 'title'
         ? encodeCursor({ mode: 'title', key: String(last.title_key), id: last.id })
         : encodeCursor({
-            mode: 'relevance',
-            rank: Number(last.rank),
+            ...(sortMode === 'hearing'
+              ? { mode: 'hearing' as const, key: Number(last.hearing_key) }
+              : { mode: 'relevance' as const, rank: Number(last.rank) }),
             // sort_stamp, not updated_at — the cursor must carry the same value
             // the ORDER BY used, or the next page starts from the wrong place.
             updatedAt: new Date(last.sort_stamp).toISOString(),

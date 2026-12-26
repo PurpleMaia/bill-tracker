@@ -182,6 +182,9 @@ function WhatToDo({
 }: OverviewTabProps) {
   const current = documents.entries.find((e) => e.kind === 'draft');
 
+  // Reading an old draft is never urgent, so on a bill that is law or has
+  // stopped, where it is all that is left, it gets no highlight.
+  const leads = !(todo.length === 1 && todo[0].kind === 'compare');
   const button = (item: TodoItem, first: boolean) => {
     const look = { variant: first ? 'act' : 'outline', size: first ? 'default' : 'xs', className: first ? undefined : 'px-3 text-sm' } as const;
     if (item.kind === 'compare') {
@@ -231,25 +234,27 @@ function WhatToDo({
     <div className={APPEAR}>
       {todo.length > 0 && (
         <ol>
-          {todo.map((item, i) => (
+          {todo.map((item, i) => {
+            const lead = leads && i === 0;
+            return (
             <li
               key={`${item.kind}-${item.title}`}
               className={cn(
                 'grid grid-cols-[28px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[28px_minmax(0,1fr)_auto]',
-                i === 0 ? 'rounded-lg bg-sand p-4' : 'px-4 py-3',
+                lead ? 'rounded-lg bg-sand p-4' : 'px-4 py-3',
                 i > 1 && 'border-t border-rule',
               )}
             >
               <span
                 aria-hidden="true"
-                className={cn('text-center font-display text-2xl font-extrabold leading-7', i === 0 ? 'text-alaea' : 'text-ink-muted')}
+                className={cn('text-center font-display text-2xl font-extrabold leading-7', lead ? 'text-alaea' : 'text-ink-muted')}
               >
                 {i + 1}
               </span>
               <div className="min-w-0">
-                <h4 className={cn('font-bold', i === 0 ? 'font-display text-base leading-[22px]' : 'text-sm')}>{item.title}</h4>
+                <h4 className={cn('font-bold', lead ? 'font-display text-base leading-[22px]' : 'text-sm')}>{item.title}</h4>
                 {item.detail && (
-                  <p className={cn('text-sm', item.due ? 'font-semibold text-alaea-800' : i === 0 ? 'text-ink' : 'text-[13px] leading-[18px] text-ink-muted')}>
+                  <p className={cn('text-sm', item.due ? 'font-semibold text-alaea-800' : lead ? 'text-ink' : 'text-[13px] leading-[18px] text-ink-muted')}>
                     {item.detail}
                   </p>
                 )}
@@ -267,9 +272,10 @@ function WhatToDo({
                   </p>
                 )}
               </div>
-              <div className="col-start-2 justify-self-start sm:col-start-3">{button(item, i === 0)}</div>
+              <div className="col-start-2 justify-self-start sm:col-start-3">{button(item, lead)}</div>
             </li>
-          ))}
+            );
+          })}
         </ol>
       )}
       {todoNote && <p className={cn('text-[15px] leading-[23px]', todo.length > 0 && 'mt-3 text-ink-muted')}>{todoNote}</p>}
