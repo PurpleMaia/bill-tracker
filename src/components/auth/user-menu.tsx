@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Bell, Building2, CircleHelp, FileSpreadsheet, Loader2, LogOut, MailPlus, MessageSquare, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus, X } from 'lucide-react';
+import { BarChart3, Bell, Building2, CircleHelp, FileSpreadsheet, Heart, Loader2, LogOut, MailPlus, MessageSquare, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus, X } from 'lucide-react';
 import { FEEDBACK_FORM_URL } from '@/lib/core/feedback';
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useState, useCallback } from 'react';
@@ -295,6 +295,10 @@ export function UserMenu() {
               <DropdownMenuItem onSelect={() => openSettings('preferences')} className='cursor-pointer'>
                 <ToggleRight className="mr-2 h-4 w-4" />
                 <span>Preferences</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => openSettings('interests')} className='cursor-pointer'>
+                <Heart className="mr-2 h-4 w-4" />
+                <span>Interests</span>
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => openSettings('profile')} className='cursor-pointer'>
                 <UserPen className="mr-2 h-4 w-4" />
