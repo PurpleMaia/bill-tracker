@@ -232,6 +232,8 @@ export function PageTours() {
         aria-label="Page tour"
         className={cn(
           'fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-floating flex justify-center px-4 md:inset-x-auto md:right-6 md:bottom-6',
+          // Clear of the phase bar under the board.
+          offer.id === 'tracker' && 'max-md:bottom-[calc(5rem+env(safe-area-inset-bottom))]',
           RISE_IN,
         )}
       >

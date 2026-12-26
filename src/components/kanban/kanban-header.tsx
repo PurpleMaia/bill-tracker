@@ -7,7 +7,6 @@ import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 // certain types of bills to an org's liking. We are not implementing this
 // feature further; left commented out rather than deleted.
 // import NewBillButton from './new-bill/new-bill-button';
-import { KanbanPillStrip } from './kanban-pill-strip';
 import { ViewScopeToggle } from './view-scope-toggle';
 import { FilterChipsRow } from './filter-chips-row';
 import { useBills } from '@/hooks/contexts/bills-context';
@@ -36,7 +35,7 @@ interface KanbanHeaderProps {
 export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
   const { user, activeTenant } = useAuth();
   const { showArchived, toggleShowArchived, bills } = useBills();
-  const { view, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, deadFilter, setDeadFilter, searchQuery, setSearchQuery, scrollToPhase, phaseScrollAvailable } = useKanbanBoard();
+  const { view, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, deadFilter, setDeadFilter, searchQuery, setSearchQuery } = useKanbanBoard();
 
   const isActiveBoards = variant === 'active-boards';
   // Active Boards is a read-only view of another org's board: no public branch,
@@ -183,6 +182,9 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
     setSearchQuery('');
   };
 
+  // Members of an org choose whose bills they see.
+  const scopeToggle = !isActiveBoards && !isPublic && !!activeTenant;
+
   const renderFilterControls = (mobile: boolean) => (
     <TagFilterList
       tags={effectiveTags}
@@ -202,7 +204,8 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
       onClearFilters={mobile ? clearMobileFilters : clearPopoverFilters}
       searchSlot={mobile ? renderSearchInput(mobileSearchRef, false) : undefined}
       searchActive={mobile && searchQuery.trim() !== ''}
-      triggerClassName={mobile ? 'h-8 px-2.5' : undefined}
+      triggerClassName={mobile ? (scopeToggle ? 'h-11 px-3' : 'h-11 flex-1') : undefined}
+      triggerLabel={mobile && !scopeToggle ? 'Search and filter' : undefined}
     />
   );
 
@@ -230,30 +233,27 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
 
   return (
     <div className="border-b border-rule bg-paper-raised">
-      {/* Phones: whose bills, on its own row since it changes the whole board. */}
-      {!isActiveBoards && !isPublic && activeTenant && (
-        <div className="flex items-center gap-2.5 px-3 pt-2 md:hidden">
-          <span className="shrink-0 text-sm font-bold" aria-hidden="true">Tracked by</span>
-          <ViewScopeToggle className="min-w-0 flex-1 [&>button]:min-w-0 [&>button]:justify-center [&>button:last-child]:flex-1" />
-        </div>
-      )}
-      {/* Mobile: one Trello-style toolbar row — phase jump pills, then
-          Filters pinned right (search lives inside its panel). Tracking lives
-          in each column's footer; spreadsheet and calendar have no columns
-          (and no pills), so Track Bill takes that slot there. Export is in
-          the avatar menu. */}
-      <div className="md:hidden flex items-center gap-2 px-3 py-2">
-        <div className="min-w-0 flex-1">
-          {phaseScrollAvailable && <KanbanPillStrip onScrollTo={scrollToPhase} />}
-          {showHeaderTrack && (
-            <TrackBillDialog>
-              <Button size="sm" className="h-8 px-2.5">
-                <UserPlus /> Track Bill
-              </Button>
-            </TrackBillDialog>
+      {/* Phones: whose bills, then Filters (search lives inside its panel).
+          Phase jumping is in the bar under the board. Tracking lives in each
+          column's footer; spreadsheet and calendar have no columns, so Track
+          Bill takes a row of its own there. Export is in the avatar menu. */}
+      <div className="space-y-2 px-3 py-2 md:hidden">
+        <div className="flex items-center gap-2.5">
+          {scopeToggle && (
+            <>
+              <span className="shrink-0 text-sm font-bold" aria-hidden="true">Tracked by</span>
+              <ViewScopeToggle className="min-w-0 flex-1 [&>button]:min-w-0 [&>button]:justify-center [&>button]:px-3 [&>button:last-child]:flex-1" />
+            </>
           )}
+          {renderFilterControls(true)}
         </div>
-        {renderFilterControls(true)}
+        {showHeaderTrack && (
+          <TrackBillDialog>
+            <Button className="w-full">
+              <UserPlus /> Track Bill
+            </Button>
+          </TrackBillDialog>
+        )}
       </div>
 
       {/* Desktop */}

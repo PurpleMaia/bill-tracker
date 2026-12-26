@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { useBills } from '@/hooks/contexts/bills-context';
 import KanbanBoardSkeleton from './skeletons/skeleton-board';
 import { KanbanColumn } from './kanban-column';
+import { PhaseBar, type PhaseStop } from './phase-bar';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { canApplyTags } from '@/lib/auth/permissions';
 import { getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
@@ -42,7 +43,7 @@ interface KanbanBoardProps {
 }
 
 export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, boardMode = 'own', orgTestimonyBillIds, trackedBillIds, onTrackForSelf, companionHref, onCardClick }: KanbanBoardProps) {
-  const { searchQuery, setSearchQuery, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, columnView, registerPhaseScroll } = useKanbanBoard();
+  const { searchQuery, setSearchQuery, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, columnView } = useKanbanBoard();
   const { toast } = useToast();
   const { user, activeTenant } = useAuth();
   // Status changes are org-scoped; users with no org can't move cards.
@@ -260,16 +261,19 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     }
   }, []);
 
-  // The phone phase pills render in KanbanHeader (beside Filters); hand them
-  // this board's scroller. Re-registered when the column set changes.
-  useEffect(() => {
-    const phaseIdx = { introduced: introducedIdx, crossover: crossoverIdx, conference: conferenceIdx, governor: governorIdx };
-    registerPhaseScroll((phase) => scrollToColumnByIndex(phaseIdx[phase]));
-    return () => registerPhaseScroll(null);
-  }, [registerPhaseScroll, scrollToColumnByIndex, introducedIdx, crossoverIdx, conferenceIdx, governorIdx]);
+  const phaseStarts = [
+    { label: 'Introduced', start: introducedIdx },
+    { label: 'Crossover', start: crossoverIdx },
+    { label: 'Conference', start: conferenceIdx },
+    { label: 'Governor', start: governorIdx }, // through to law
+  ];
+  const phaseStops: PhaseStop[] = phaseStarts.map((phase, i) => ({
+    ...phase,
+    count: (phaseStarts[i + 1]?.start ?? activeColumns.length) - phase.start,
+  }));
 
-  // ----- Phone page dots -----
-  // Which column sits nearest the viewport's center, for the dot indicator.
+  // ----- Phone phase bar -----
+  // Which column sits nearest the viewport's center, for the bar's dots.
   // Measured at most once per frame while scrolling.
   const [activeColumnIdx, setActiveColumnIdx] = useState(0);
   const scrollRafRef = useRef<number | null>(null);
@@ -641,7 +645,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
             {loading ? (
               <KanbanBoardSkeleton columns={activeColumns.length} />
             ) : (
-              <div className="flex h-full space-x-2 md:space-x-4 pb-4 max-sm:px-5">
+              <div className="flex h-full space-x-2 md:space-x-4 pb-1 md:pb-4 max-sm:px-5">
                 {activeColumns.map((column, idx) => (
                   <div
                     key={column.id}
@@ -686,7 +690,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
               </div>
             )}
           </ScrollAreaPrimitive.Viewport>
-          {/* Phones swipe and follow the page dots instead of a scrollbar. */}
+          {/* Phones swipe and follow the phase bar's dots instead of a scrollbar. */}
           <ScrollBar orientation="horizontal" className="max-sm:hidden" />
         </ScrollAreaPrimitive.Root>
       ) : (
@@ -701,7 +705,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
               {loading ? (
                 <KanbanBoardSkeleton columns={activeColumns.length} />
               ) : (
-                <div className="flex h-full space-x-2 md:space-x-4 pb-4 max-sm:px-5">
+                <div className="flex h-full space-x-2 md:space-x-4 pb-1 md:pb-4 max-sm:px-5">
                   {activeColumns.map((column, idx) => (
                     <div
                       key={column.id}
@@ -758,28 +762,13 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                 </div>
               )}
             </ScrollAreaPrimitive.Viewport>
-            {/* Phones swipe and follow the page dots instead of a scrollbar. */}
+            {/* Phones swipe and follow the phase bar's dots instead of a scrollbar. */}
             <ScrollBar orientation="horizontal" className="max-sm:hidden" />
           </ScrollAreaPrimitive.Root>
         </DragDropContext>
       )}
 
-      {/* Phone page dots: one per column, the centered one filled and widened,
-          so it's clear more columns sit off-screen and where you are among
-          them. Decorative — the columns themselves are the navigation. */}
-      {!loading && activeColumns.length > 1 && (
-        <div className="flex shrink-0 justify-center gap-1.5 py-2 sm:hidden" aria-hidden="true">
-          {activeColumns.map((column, idx) => (
-            <span
-              key={column.id}
-              className={cn(
-                'h-1.5 rounded-full transition-all duration-200 motion-reduce:transition-none',
-                idx === activeColumnIdx ? 'w-4 bg-primary' : 'w-1.5 bg-foreground/20',
-              )}
-            />
-          ))}
-        </div>
-      )}
+      <PhaseBar stops={phaseStops} activeColumn={activeColumnIdx} onJump={scrollToColumnByIndex} />
 
       {/* Bottom scroll bar */}
       <div className="hidden md:flex w-full shrink-0 justify-center gap-4 bg-background/90 p-2 z-20 border-t" data-page-tour="phase-jump">

@@ -42,8 +42,10 @@ interface TagFilterListProps {
   searchSlot?: React.ReactNode;
   /** A search is active — counted in the badge, since the box is tucked away. */
   searchActive?: boolean;
-  /** Extra classes for the Filters trigger (the phone toolbar slims it to pill height). */
+  /** Extra classes for the Filters trigger. */
   triggerClassName?: string;
+  /** Spells out the trigger on phones, where it is otherwise an icon. */
+  triggerLabel?: string;
 }
 
 /** Keyboard-operable option row used for the status, year, and tag lists. */
@@ -95,6 +97,7 @@ export function TagFilterList({
   searchSlot,
   searchActive = false,
   triggerClassName,
+  triggerLabel,
 }: TagFilterListProps) {
   const [popoverOpen, setPopoverOpen] = useState(false);
   const { activeTenant } = useAuth();
@@ -150,7 +153,7 @@ export function TagFilterList({
             )}
           >
             {merged ? <SlidersHorizontal className="sm:mr-1" /> : <Filter className="sm:mr-1" />}
-            <span className="hidden sm:inline">Filters</span>
+            {triggerLabel ? <span className="ml-1">{triggerLabel}</span> : <span className="hidden sm:inline">Filters</span>}
             {totalFiltersCount > 0 && (
               <Badge variant="secondary" className="ml-1.5 sm:ml-2 h-5 px-1.5">
                 {totalFiltersCount}

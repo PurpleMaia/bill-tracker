@@ -59,7 +59,7 @@ const TRACKER_TOUR: PageTour = {
     {
       target: 'board-columns',
       title: 'Scroll for more stages',
-      body: 'Each column is a stage in the session, from introduction to the Governor. Scroll sideways to see the rest (on a phone, swipe; the dots below show where you are).',
+      body: 'Each column is a stage in the session, from introduction to the Governor. Scroll sideways to see the rest (on a phone, swipe; the bar below shows where you are).',
     },
     {
       target: 'column-info',

@@ -66,7 +66,7 @@ export default function KanbanBoardSkeleton({ columns = SIMPLIFIED_COLUMNS.lengt
     // Spacing mirrors the real board's column wrapper so the swap to live
     // content doesn't shift anything.
     return (
-        <div className="flex h-full space-x-2 md:space-x-4 pb-4 overflow-hidden max-sm:px-5">
+        <div className="flex h-full space-x-2 md:space-x-4 pb-1 md:pb-4 overflow-hidden max-sm:px-5">
             {Array.from({ length: columns }).map((_, index) => (
                 <KanbanColumnSkeleton
                 key={`column-skeleton-${index}`}

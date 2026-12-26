@@ -169,7 +169,8 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
             area is vertical-only, so table shrink-wrap sizing isn't needed. */}
         <ScrollArea className="flex-1 px-2 pt-2 [&_[data-radix-scroll-area-viewport]>div]:!block">
           <div
-            className="flex flex-col gap-2 pb-8"
+            // Room for the last card to clear the fade below.
+            className={cn('flex flex-col gap-2', (bills.length > 0 || pendingCount > 0) && 'pb-8')}
             ref={(el) => {
               // Get the viewport element (parent of this div) and store it in the shared map
               if (el && el.parentElement && columnScrollViewportRefs && columnIndex !== undefined) {

@@ -694,7 +694,6 @@ for the tracker.
 view            'kanban' | 'spreadsheet' | 'calendar' | 'admin' | 'supervisor'
 columnView      'detailed' | 'simplified'
 searchQuery, selectedTagIds, selectedYears, deadFilter
-scrollToPhase   jump the board to introduced / crossover / conference / governor
 ```
 
 **ActiveBoardsContext** holds the organization board being viewed in Community.
