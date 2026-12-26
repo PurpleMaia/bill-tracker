@@ -139,7 +139,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
           </div>
 
           <span className="flex shrink-0 items-center gap-1.5">
-            <span className="font-display text-lg font-extrabold leading-7 tabular-nums text-foreground" aria-label={`${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}`}>
+            <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-paper-raised px-1.5 text-[13px] font-semibold tabular-nums text-foreground" aria-label={`${bills.length} ${bills.length === 1 ? 'bill' : 'bills'}`}>
               {bills.length}
             </span>
             {/* What this stage means. The column already shows its name, so the

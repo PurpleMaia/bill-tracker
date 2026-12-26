@@ -1,15 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { X } from 'lucide-react';
 import { getTagsAction, getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
 import type { Tag } from '@/types/legislation';
 import { canApplyTags } from '@/lib/auth/permissions';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
+import { TagChip, TagToggle } from './tag-chip';
 
 interface TagSelectorProps {
   billId: string;
@@ -113,51 +111,24 @@ export function TagSelector({ billId, onTagsChange, readOnly = false }: TagSelec
       );
     }
     return (
-      <div className="space-y-2">
-        <p className="text-xs text-muted-foreground mb-1">Tags:</p>
-        <div className="flex flex-wrap gap-2">
-          {selectedTags.map((tag) => (
-            <Badge
-              key={tag.id}
-              variant="outline"
-              style={{
-                backgroundColor: tag.color || '#3b82f6',
-                color: 'white',
-              }}
-            >
-              {tag.name}
-            </Badge>
-          ))}
-        </div>
+      <div className="flex flex-wrap gap-1.5">
+        {selectedTags.map((tag) => <TagChip key={tag.id} tag={tag} />)}
       </div>
     );
   }
 
   // Editable view for admin/supervisor
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
-        {allTags.map((tag) => {
-          const isSelected = selectedTags.some(t => t.id === tag.id);
-          return (
-            <Badge
-              key={tag.id}
-              variant={isSelected ? 'default' : 'outline'}
-              style={{
-                backgroundColor: isSelected ? (tag.color || '#3b82f6') : undefined,
-                color: isSelected ? 'white' : undefined,
-                cursor: saving ? 'not-allowed' : 'pointer',
-                opacity: saving ? 0.6 : 1,
-              }}
-              onClick={() => !saving && handleToggleTag(tag)}
-              className="cursor-pointer"
-            >
-              {tag.name}
-            </Badge>
-          );
-        })}
-      </div>      
+    <div className="flex flex-wrap gap-1.5">
+      {allTags.map((tag) => (
+        <TagToggle
+          key={tag.id}
+          tag={tag}
+          selected={selectedTags.some((t) => t.id === tag.id)}
+          disabled={saving}
+          onToggle={() => handleToggleTag(tag)}
+        />
+      ))}
     </div>
   );
 }
-

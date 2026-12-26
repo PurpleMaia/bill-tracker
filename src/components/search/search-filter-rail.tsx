@@ -439,7 +439,7 @@ function StageRow({
  * (pick any) or radios (pick one) underneath, so keyboards and screen readers
  * get what they expect.
  */
-function Segments({
+export function Segments({
   legend,
   name,
   options,
@@ -463,7 +463,7 @@ function Segments({
         {options.map(({ value, label }) => (
           <label
             key={value}
-            className="flex h-10 flex-1 cursor-pointer items-center justify-center whitespace-nowrap border-l border-rule px-2 text-[13px] first:rounded-l-[7px] first:border-l-0 last:rounded-r-[7px] hover:bg-paper-sunk has-[:checked]:bg-ulu-100 has-[:checked]:font-bold has-[:checked]:text-ulu has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring md:h-8"
+            className="flex h-10 flex-1 cursor-pointer items-center justify-center whitespace-nowrap border-l border-rule px-2 text-[13px] first:rounded-l-[3px] first:border-l-0 last:rounded-r-[3px] hover:bg-paper-sunk has-[:checked]:bg-ulu-100 has-[:checked]:font-bold has-[:checked]:text-ulu has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring md:h-8"
           >
             <input
               type={multiple ? 'checkbox' : 'radio'}

@@ -13,6 +13,7 @@ import { useBills } from '@/hooks/contexts/bills-context';
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
 import { UrlBillDetailsDialog } from './url-bill-details-dialog';
+import { tagStyle } from '@/lib/tags/tag-colors';
 import { cn, formatBillStatusName, todayHawaii } from '@/lib/core/utils';
 import { RISE_IN } from '@/lib/core/motion';
 import { Term } from '@/components/ui/term';
@@ -217,7 +218,7 @@ export function KanbanSpreadsheet() {
                   : null;
                 const isUrgent = deadlineDaysAway !== null && deadlineDaysAway <= 7;
                 const hasTags = bill.tags && bill.tags.length > 0;
-                const firstTagColor = hasTags ? (bill.tags![0].color || '#3b82f6') : null;
+                const firstTagColor = hasTags ? tagStyle(bill.tags![0].color).backgroundColor : null;
 
                 // Row tint precedence: failed (red) > deadline soon (yellow) > tag color.
                 // A failed or urgent bill gets a full-row status tint that overrides
@@ -244,8 +245,7 @@ export function KanbanSpreadsheet() {
                                 key={tag.id}
                                 variant="outline"
                                 style={{
-                                  backgroundColor: tag.color || '#3b82f6',
-                                  color: 'white',
+                                  ...tagStyle(tag.color),
                                   padding: '2px 6px',
                                 }}
                                 className="text-xs rounded-md"

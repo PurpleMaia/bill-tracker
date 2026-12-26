@@ -1,23 +1,23 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Search } from 'lucide-react';
 import { bulkUpdateBillTagsAction, getTagsAction } from '@/app/actions/tags';
 import { searchBillsLocal } from '@/lib/bills/bill-search';
 import { matchBillNumberList } from '@/lib/bills/bill-number-list';
 import { BULK_TAG_MAX_BILLS } from '@/lib/auth/validators';
-import { cn } from '@/lib/core/utils';
+import { plainNumber } from '@/lib/bills/companions';
+import { cn, formatBillHeadline } from '@/lib/core/utils';
 import { FADE_IN } from '@/lib/core/motion';
 import type { Tag } from '@/types/legislation';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
+import { TagChip, TagToggle } from './tag-chip';
 
 interface BulkTagPanelProps {
   /** Called after a successful apply (the Tags dialog closes itself). */
@@ -31,7 +31,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /**
  * Org-admin panel for adding or removing tags on many bills at once. Bills
  * come from the current board, picked from a searchable checklist or by
- * pasting a list of bill numbers. The Tags dialog's Bulk tag tab; it mounts
+ * pasting a list of bill numbers. The Tags dialog's "Tag many bills" tab; it mounts
  * fresh each time the tab opens, so a previous run's selection can't be
  * re-applied by accident.
  */
@@ -47,6 +47,7 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
   const [query, setQuery] = useState('');
   const [pasted, setPasted] = useState('');
   const [pasteResult, setPasteResult] = useState<{ matched: number; unmatched: string[] } | null>(null);
+  const [pasting, setPasting] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -130,193 +131,153 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
   const overLimit = selectedBillIds.size > BULK_TAG_MAX_BILLS;
   const canApply = selectedTagIds.length > 0 && selectedBillIds.size > 0 && !overLimit && !saving;
 
+  const applyLabel = saving
+    ? 'Saving…'
+    : selectedTagIds.length === 0
+      ? 'Choose a tag'
+      : selectedBillIds.size === 0
+        ? 'Choose bills'
+        : `${mode === 'add' ? 'Add' : 'Remove'} ${plural(selectedTagIds.length, 'tag')} ${mode === 'add' ? 'to' : 'from'} ${plural(selectedBillIds.size, 'bill')}`;
+  const textButton = 'text-sm font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2 disabled:opacity-50 max-md:py-2';
+
   return (
-    <div className="flex flex-1 min-h-0 flex-col gap-4">
-        {/* p-1 / -m-1: room for the 4px focus ring (ring + offset) so the
-            scroll container doesn't clip it, without shifting the layout. */}
-        <div className="flex flex-1 min-h-0 flex-col gap-5 overflow-y-auto -m-1 p-1">
-          {/* Step 1: what to do, and with which tags */}
-          <section className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">1. Choose tags</h3>
-              <div role="group" aria-label="Add or remove" className="inline-flex rounded-md border p-0.5">
-                {(['add', 'remove'] as const).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={mode === value}
-                    onClick={() => setMode(value)}
-                    className={cn(
-                      'rounded px-3 py-1 text-xs font-medium transition-colors',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      mode === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary'
-                    )}
-                  >
-                    {value === 'add' ? 'Add tags' : 'Remove tags'}
-                  </button>
-                ))}
-              </div>
+    <>
+      {/* One scroller for both steps; only the bill search stays put. */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 md:px-6">
+        <section className="space-y-3 border-b border-rule py-4 md:py-5">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-bold">1. Choose tags</h3>
+            <div role="group" aria-label="Add or remove" className="inline-flex overflow-hidden rounded-md border border-rule-strong">
+              {(['add', 'remove'] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={mode === value}
+                  onClick={() => setMode(value)}
+                  className={cn(
+                    'h-9 px-3.5 text-sm transition-colors last:border-l last:border-rule-strong md:h-8',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                    mode === value ? 'bg-ulu-100 font-bold text-ulu' : 'font-medium hover:bg-paper-sunk',
+                  )}
+                >
+                  {value === 'add' ? 'Add' : 'Remove'}
+                </button>
+              ))}
             </div>
-            {loadingTags ? (
-              <p className="text-sm text-muted-foreground">Loading tags...</p>
-            ) : tags.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No tags yet. Create some in the Manage Tags tab first.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {tags.map((tag) => {
-                  const selected = selectedTagIds.includes(tag.id);
-                  return (
-                    <button
-                      key={tag.id}
-                      type="button"
-                      role="checkbox"
-                      aria-checked={selected}
-                      onClick={() => toggleTag(tag.id)}
-                      className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Badge
-                        variant="outline"
-                        style={selected ? { backgroundColor: tag.color || '#3b82f6', borderColor: tag.color || '#3b82f6', color: 'white' } : undefined}
-                        className="text-xs cursor-pointer"
-                      >
-                        {tag.name}
-                      </Badge>
-                    </button>
-                  );
-                })}
+          </div>
+          {loadingTags ? (
+            <p className="text-sm text-muted-foreground">Loading tags…</p>
+          ) : tags.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No tags yet. Add one under “Your tags” first.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {tags.map((tag) => (
+                <TagToggle key={tag.id} tag={tag} selected={selectedTagIds.includes(tag.id)} onToggle={() => toggleTag(tag.id)} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="pt-4 md:pt-5">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-sm font-bold">2. Choose bills</h3>
+            <button type="button" className={textButton} onClick={() => setPasting((p) => !p)}>
+              {pasting ? 'Pick from the board' : 'Paste a list'}
+            </button>
+          </div>
+
+          {pasting ? (
+            <div className={cn('space-y-3 pb-6 pt-2', FADE_IN)}>
+              <Textarea
+                value={pasted}
+                onChange={(e) => { setPasted(e.target.value); setPasteResult(null); }}
+                placeholder={'HB1334, SB45\nHB 12 HD1'}
+                aria-label="Bill numbers"
+                rows={6}
+              />
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-[13px] leading-[18px] text-muted-foreground">
+                  Use commas, spaces or new lines. Only bills on this board can be tagged.
+                </p>
+                <Button variant="outline" size="sm" className="shrink-0 max-md:h-10" onClick={selectPasted} disabled={!pasted.trim()}>
+                  Select bills
+                </Button>
               </div>
-            )}
-          </section>
-
-          {/* Step 2: which bills */}
-          {/* Grows to fill the dialog so the bill list runs down to the footer. */}
-          <section className="flex flex-1 flex-col gap-2">
-            <h3 className="text-sm font-semibold">2. Choose bills</h3>
-            <Tabs defaultValue="pick" className="flex flex-1 flex-col">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="pick">Pick from board</TabsTrigger>
-                <TabsTrigger value="paste">Paste a list</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="pick" className={cn("flex flex-1 flex-col gap-2", FADE_IN)}>
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Search by number or title"
-                      aria-label="Search bills"
-                      className="pl-9"
-                    />
-                  </div>
-                  <Button variant="outline" size="sm" onClick={toggleAllShown} disabled={shownBills.length === 0}>
-                    {allShownSelected ? 'Clear shown' : 'Select shown'}
-                  </Button>
+              {pasteResult && (
+                <div className="rounded-md bg-paper-sunk px-3 py-2 text-sm" role="status">
+                  <p>Selected {plural(pasteResult.matched, 'bill')}.</p>
+                  {pasteResult.unmatched.length > 0 && (
+                    <p className="mt-0.5 text-destructive">Not on this board: {pasteResult.unmatched.join(', ')}</p>
+                  )}
                 </div>
-                <div className="min-h-[240px] flex-1 basis-0 overflow-y-auto rounded-md border divide-y">
-                  {shownBills.length === 0 ? (
-                    <p className="p-4 text-center text-sm text-muted-foreground">No bills match.</p>
-                  ) : (
-                    shownBills.map((bill) => (
-                      <label
-                        key={bill.id}
-                        className="flex cursor-pointer items-start gap-3 px-3 py-2 hover:bg-secondary/60"
-                      >
-                        <Checkbox
-                          checked={selectedBillIds.has(bill.id)}
-                          onCheckedChange={() => toggleBill(bill.id)}
-                          className="mt-0.5"
-                        />
+              )}
+            </div>
+          ) : (
+            <div className={FADE_IN}>
+              <div className="sticky top-0 z-[1] flex items-center gap-3 border-b border-rule bg-paper-raised py-2">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                  <Input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Bill number, title or keyword"
+                    aria-label="Search bills"
+                    className="pl-9 max-md:h-11"
+                  />
+                </div>
+                <button type="button" className={cn(textButton, 'shrink-0')} onClick={toggleAllShown} disabled={shownBills.length === 0}>
+                  {allShownSelected ? 'Clear all' : 'Select all'}
+                </button>
+              </div>
+              {shownBills.length === 0 ? (
+                <p className="py-6 text-sm text-muted-foreground">No bills match.</p>
+              ) : (
+                <ul className="divide-y divide-rule">
+                  {shownBills.map((bill) => (
+                    <li key={bill.id}>
+                      <label className="-mx-2 flex cursor-pointer items-start gap-3 rounded-md px-2 py-2.5 hover:bg-paper-sunk">
+                        <Checkbox checked={selectedBillIds.has(bill.id)} onCheckedChange={() => toggleBill(bill.id)} className="mt-0.5" />
                         <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-1.5">
-                            <span className="text-xs font-medium text-muted-foreground">{bill.bill_number}</span>
-                            {bill.year && <span className="text-xs text-muted-foreground">· {bill.year}</span>}
+                          <span className="flex min-w-0 gap-2.5 text-sm leading-5">
+                            <span className="w-[4.5rem] shrink-0 font-mono font-bold text-ulu">{plainNumber(bill.bill_number)}</span>
+                            <span className="truncate">{formatBillHeadline(bill) ?? bill.description}</span>
                           </span>
-                          <span className="block truncate text-sm">{bill.nickname || bill.bill_title}</span>
-                          {bill.tags && bill.tags.length > 0 && (
-                            <span className="mt-1 flex flex-wrap gap-1">
-                              {bill.tags.map((tag) => (
-                                <span
-                                  key={tag.id}
-                                  className="rounded px-1.5 text-[11px] leading-4 text-white"
-                                  style={{ backgroundColor: tag.color || '#3b82f6' }}
-                                >
-                                  {tag.name}
-                                </span>
-                              ))}
+                          {!!bill.tags?.length && (
+                            <span className="mt-1 flex flex-wrap gap-1 pl-[5.125rem]">
+                              {bill.tags.map((tag) => <TagChip key={tag.id} tag={tag} />)}
                             </span>
                           )}
                         </span>
                       </label>
-                    ))
-                  )}
-                </div>
-              </TabsContent>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
 
-              <TabsContent value="paste" className={cn("space-y-2", FADE_IN)}>
-                <Textarea
-                  value={pasted}
-                  onChange={(e) => { setPasted(e.target.value); setPasteResult(null); }}
-                  placeholder={'HB1334, SB45\nHB 12 HD1'}
-                  aria-label="Bill numbers"
-                  rows={6}
-                />
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-muted-foreground">
-                    Separate with commas, spaces, or new lines. Only bills on this board can be tagged.
-                  </p>
-                  <Button variant="outline" size="sm" onClick={selectPasted} disabled={!pasted.trim()}>
-                    Select these bills
-                  </Button>
-                </div>
-                {pasteResult && (
-                  <div className="rounded-md bg-secondary/60 p-2 text-xs" role="status">
-                    <p>Selected {plural(pasteResult.matched, 'bill')}.</p>
-                    {pasteResult.unmatched.length > 0 && (
-                      <p className="mt-1 text-destructive">
-                        Not on this board: {pasteResult.unmatched.join(', ')}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </TabsContent>
-            </Tabs>
-          </section>
-        </div>
-
-        <div className="flex flex-col-reverse gap-2 border-t pt-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className={cn('text-xs', overLimit ? 'text-destructive' : 'text-muted-foreground')} aria-live="polite">
-            {plural(selectedBillIds.size, 'bill')} selected
-            {overLimit && ` (max ${BULK_TAG_MAX_BILLS.toLocaleString()} at a time)`}
-            {selectedBillIds.size > 0 && (
-              <>
-                {' · '}
-                <button
-                  type="button"
-                  onClick={() => setSelectedBillIds(new Set())}
-                  className="underline underline-offset-2 hover:text-foreground"
-                >
-                  clear
-                </button>
-              </>
-            )}
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-rule px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 md:justify-end md:px-6">
+        {overLimit && (
+          <p className="text-sm text-destructive" role="status">
+            {BULK_TAG_MAX_BILLS.toLocaleString()} bills at most at a time.
           </p>
-          <div className="flex gap-2">
-            <Button
-              className="w-full sm:w-auto"
-              onClick={handleApply}
-              disabled={!canApply}
-              variant={mode === 'remove' ? 'destructive' : 'default'}
-            >
-              {saving
-                ? 'Saving...'
-                : `${mode === 'add' ? 'Add' : 'Remove'} ${plural(selectedTagIds.length, 'tag')} ${mode === 'add' ? 'to' : 'from'} ${plural(selectedBillIds.size, 'bill')}`}
-            </Button>
-          </div>
-        </div>
-    </div>
+        )}
+        {selectedBillIds.size > 0 && (
+          <button type="button" className={cn(textButton, 'shrink-0')} onClick={() => setSelectedBillIds(new Set())}>
+            Clear bills
+          </button>
+        )}
+        <Button
+          className="h-11 flex-1 md:h-10 md:flex-none"
+          onClick={handleApply}
+          disabled={!canApply}
+          variant={mode === 'remove' ? 'destructive' : 'default'}
+        >
+          {applyLabel}
+        </Button>
+      </div>
+    </>
   );
 }

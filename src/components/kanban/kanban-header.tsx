@@ -217,13 +217,13 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
         ref={ref}
         type="search"
         placeholder={desktop ? 'Search bills by number, title or keyword' : 'Bill number, title or keyword'}
-        className={desktop ? 'pl-9 pr-16' : 'pl-9'}
+        className={desktop ? 'pl-9 lg:pr-16' : 'pl-9'}
         value={searchQuery}
         onChange={handleSearchChange}
         aria-label="Search bills"
       />
       {desktop && (
-        <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+        <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border lg:block bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
           {shortcutHint}
         </kbd>
       )}
@@ -288,8 +288,10 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
             {canManageTags && (
               <Button
                 onClick={() => setTagsDialogOpen(true)}
-                variant="outline"
-                className="shrink-0"
+                // Tinted, not outlined: it changes the org's tags, while the
+                // white controls beside it only change what the board shows.
+                variant="secondary"
+                className="shrink-0 border-transparent bg-ulu-100 text-ulu hover:bg-ulu/20"
               >
                 <Tags aria-hidden="true" />
                 Manage tags

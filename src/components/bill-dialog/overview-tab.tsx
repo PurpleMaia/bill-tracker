@@ -5,8 +5,8 @@ import { LoginLink } from '@/components/auth/login-link';
 import { StageTrack } from '@/components/kanban/stage-track';
 import { CheckForUpdates } from '@/components/scraper/scrape-updates-button';
 import { TrackButton } from '@/components/search/track-button';
+import { TagChip } from '@/components/tags/tag-chip';
 import { TagSelector } from '@/components/tags/tag-selector';
-import { Badge } from '@/components/ui/badge';
 import { Bone, Bones } from '@/components/ui/bone';
 import { Button } from '@/components/ui/button';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
@@ -323,9 +323,7 @@ function BillFacts({ bill, details, conferees, tags, showTrackers }: OverviewTab
             <dt>Tags</dt>
             <dd className="flex flex-wrap gap-2">
               {bill.tags.map((tag) => (
-                <Badge key={tag.id} variant="outline" style={{ backgroundColor: tag.color || '#3b82f6', color: 'white' }}>
-                  {tag.name}
-                </Badge>
+                <TagChip key={tag.id} tag={tag} />
               ))}
             </dd>
           </>

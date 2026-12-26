@@ -55,10 +55,10 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
               className={cn(
                 'mb-0 rounded-sm border-b-0 py-1.5 font-medium text-secondary-foreground transition-all hover:bg-white/50',
                 'data-[state=active]:bg-primary data-[state=active]:font-medium data-[state=active]:text-white data-[state=active]:shadow-sm',
-                compact ? 'px-2' : 'px-3',
+                compact ? 'px-2' : 'px-2.5 lg:px-3',
               )}
             >
-              {compact && <Icon className="h-5 w-5" />}
+              <Icon className={compact ? 'h-5 w-5' : 'mr-1.5 h-4 w-4'} aria-hidden="true" />
               {!compact && label}
               {!compact && beta && (
                 <span className="ml-1.5 rounded-full border border-current px-1.5 text-[10px] font-semibold uppercase leading-4 tracking-wide opacity-80">

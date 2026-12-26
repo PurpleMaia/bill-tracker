@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Badge } from '@/components/ui/badge';
 import {
   Popover,
   PopoverContent,
@@ -16,6 +15,7 @@ import { canApplyTags } from '@/lib/auth/permissions';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
+import { TagChip, TagToggle } from './tag-chip';
 
 /** A bill's tags on its card. Renders nothing without any. */
 export function CardTags({ tags, className }: { tags?: Tag[]; className?: string }) {
@@ -23,13 +23,7 @@ export function CardTags({ tags, className }: { tags?: Tag[]; className?: string
   return (
     <div className={cn('flex flex-wrap gap-1', className)}>
       {tags.map((tag) => (
-        <span
-          key={tag.id}
-          className="rounded-sm px-1.5 py-0.5 text-[13px] font-semibold leading-[18px] text-white"
-          style={{ backgroundColor: tag.color || '#3b82f6' }}
-        >
-          {tag.name}
-        </span>
+        <TagChip key={tag.id} tag={tag} />
       ))}
     </div>
   );
@@ -141,33 +135,22 @@ export function AddTagButton({ billId, billTags = [], onTagsChange, readOnly = f
         </PopoverTrigger>
         <PopoverContent className="w-64 p-3" onClick={(e) => e.stopPropagation()}>
           <div className="space-y-2">
-            <p className="mb-2 text-sm font-semibold">Tags</p>
+            <p className="mb-2 text-sm font-bold">Tags</p>
             {loading ? (
               <p className="text-xs text-muted-foreground">Loading...</p>
             ) : allTags.length === 0 ? (
               <p className="text-xs text-muted-foreground">No tags yet</p>
             ) : (
-              <div className="flex flex-wrap gap-1">
-                {allTags.map((tag) => {
-                  const isSelected = displayTags.some(t => t.id === tag.id);
-                  return (
-                    <Badge
-                      key={tag.id}
-                      variant={isSelected ? 'default' : 'outline'}
-                      style={{
-                        backgroundColor: isSelected ? (tag.color || '#3b82f6') : undefined,
-                        color: isSelected ? 'white' : undefined,
-                        cursor: saving ? 'not-allowed' : 'pointer',
-                        opacity: saving ? 0.6 : 1,
-                        padding: '2px 6px',
-                      }}
-                      onClick={() => !saving && handleToggleTag(tag)}
-                      className="cursor-pointer text-xs"
-                    >
-                      {tag.name}
-                    </Badge>
-                  );
-                })}
+              <div className="flex flex-wrap gap-1.5">
+                {allTags.map((tag) => (
+                  <TagToggle
+                    key={tag.id}
+                    tag={tag}
+                    selected={displayTags.some((t) => t.id === tag.id)}
+                    disabled={saving}
+                    onToggle={() => handleToggleTag(tag)}
+                  />
+                ))}
               </div>
             )}
           </div>

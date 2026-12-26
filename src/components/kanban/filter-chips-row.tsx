@@ -1,9 +1,9 @@
 'use client';
 
-import { badgeVariants } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/core/utils';
-import { Archive, X } from 'lucide-react';
+import { tagStyle } from '@/lib/tags/tag-colors';
+import { X } from 'lucide-react';
 import type { Tag } from '@/types/legislation';
 
 interface FilterChipsRowProps {
@@ -38,7 +38,11 @@ function Chip({
       onClick={onRemove}
       aria-label={removeLabel}
       style={style}
-      className={cn(badgeVariants({ variant: 'default' }), 'cursor-pointer hover:opacity-80', className)}
+      className={cn(
+        'inline-flex h-8 items-center rounded-sm border border-transparent px-2 text-[13px] font-semibold hover:opacity-80 md:h-7',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        className,
+      )}
     >
       {children}
       <X className="h-3 w-3 ml-1" aria-hidden="true" />
@@ -77,7 +81,7 @@ export function FilterChipsRow({
     >
       <div className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-1.5 px-4 py-2 border-t bg-muted/50">
-          <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide mr-1">
+          <span className="mr-1 text-[13px] font-semibold text-muted-foreground">
             Filtered by
           </span>
 
@@ -86,7 +90,7 @@ export function FilterChipsRow({
               key={tag.id}
               onRemove={() => onTagToggle(tag.id)}
               removeLabel={`Remove ${tag.name} filter`}
-              style={{ backgroundColor: tag.color || '#3b82f6', color: 'white' }}
+              style={tagStyle(tag.color)}
             >
               {tag.name}
             </Chip>
@@ -97,7 +101,7 @@ export function FilterChipsRow({
               key={year}
               onRemove={() => onYearToggle(year)}
               removeLabel={`Remove ${year} filter`}
-              className="bg-secondary text-secondary-foreground hover:bg-secondary/80"
+              className="bg-secondary text-secondary-foreground"
             >
               {year}
             </Chip>
@@ -107,15 +111,8 @@ export function FilterChipsRow({
             <Chip
               onRemove={() => onDeadFilterChange('all')}
               removeLabel={`Remove ${deadFilter === 'dead' ? 'failed' : 'active'} bills filter`}
-              className="bg-transparent text-foreground"
+              className="bg-secondary text-secondary-foreground"
             >
-              <span
-                className={cn(
-                  'h-2 w-2 rounded-full inline-block mr-1',
-                  deadFilter === 'dead' ? 'bg-red-500' : 'bg-green-500'
-                )}
-                aria-hidden="true"
-              />
               {deadFilter === 'dead' ? 'Failed bills' : 'Active bills'}
             </Chip>
           )}
@@ -124,9 +121,8 @@ export function FilterChipsRow({
             <Chip
               onRemove={onShowArchivedChange}
               removeLabel="Stop including archived bills"
-              className="border-dashed border-input bg-transparent text-muted-foreground"
+              className="bg-secondary text-secondary-foreground"
             >
-              <Archive className="h-3 w-3 mr-1" aria-hidden="true" />
               Archived included
             </Chip>
           )}

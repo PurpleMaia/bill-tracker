@@ -1,15 +1,22 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { X, Filter, Check, Archive, SlidersHorizontal, Tags, Settings } from 'lucide-react';
+import { Title } from '@radix-ui/react-dialog';
+import { Filter, SlidersHorizontal } from 'lucide-react';
+import { Segments } from '@/components/search/search-filter-rail';
+import { SwipeSheet } from '@/components/ui/swipe-sheet';
+import { filterBills } from '@/lib/bills/bill-filters';
+import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
+import { OptionToggle, TagToggle } from './tag-chip';
 import { cn } from '@/lib/core/utils';
 import type { Tag } from '@/types/legislation';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
+
+const LINK = 'text-sm font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2';
 
 interface TagFilterListProps {
   tags: Tag[];
@@ -17,9 +24,8 @@ interface TagFilterListProps {
   /** Opens the Tags dialog (owned by the header). Org admins only. */
   onManageTags?: () => void;
   /**
-   * Phones: one "Filters & tags" settings button (sliders icon) instead of
-   * separate Filters and Tags buttons, so the Tags section gets its own
-   * "Settings" button. Desktop has the Tags button beside Filters.
+   * Phones: a sliders-icon button that opens a sheet. It also leads to Manage
+   * tags, which has its own toolbar button on laptops.
    */
   merged?: boolean;
   selectedTagIds: string[];
@@ -46,36 +52,6 @@ interface TagFilterListProps {
   triggerClassName?: string;
 }
 
-/** Keyboard-operable option row used for the status, year, and tag lists. */
-function FilterOptionRow({
-  selected,
-  onToggle,
-  multiSelect = true,
-  children,
-}: {
-  selected: boolean;
-  onToggle: () => void;
-  multiSelect?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      {...(multiSelect ? { role: 'checkbox', 'aria-checked': selected } : { 'aria-pressed': selected })}
-      className={cn(
-        'w-full flex items-center gap-2 p-2 rounded-md hover:bg-secondary cursor-pointer transition-colors text-left',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-      )}
-    >
-      <span className="flex items-center justify-center w-4 h-4 shrink-0">
-        {selected && <Check className="h-4 w-4 text-primary" aria-hidden="true" />}
-      </span>
-      {children}
-    </button>
-  );
-}
-
 export function TagFilterList({
   tags,
   loadingTags,
@@ -99,19 +75,16 @@ export function TagFilterList({
   const [popoverOpen, setPopoverOpen] = useState(false);
   const { activeTenant } = useAuth();
   const { bills } = useBills();
+  const { searchQuery } = useKanbanBoard();
 
   const canManageTags = activeTenant?.orgRole === 'admin' && !!onManageTags;
 
-  const panelTitle = merged && canManageTags ? 'Filters & tags' : 'Filters';
-
-  const openTags = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const openTags = () => {
     setPopoverOpen(false);
     onManageTags?.();
   };
-  // Tags are tenant-scoped; without a tenant the section is pure noise.
-  const showTagsSection = !!activeTenant;
+  // Tags belong to an org; one without any only matters to who can add them.
+  const showTagsSection = !!activeTenant && (loadingTags || tags.length > 0 || canManageTags);
 
   // Extract unique years from bills
   const availableYears = React.useMemo(() => {
@@ -129,6 +102,10 @@ export function TagFilterList({
     (archivedActive ? 1 : 0) +
     (searchActive ? 1 : 0);
 
+  const shown = popoverOpen && merged
+    ? filterBills(bills, { searchQuery, selectedTagIds, selectedYears, deadFilter: showStatusFilter ? deadFilter : 'all' }).length
+    : 0;
+
   const handleClearAll = () => {
     onClearFilters();
     if (archivedActive) {
@@ -136,182 +113,120 @@ export function TagFilterList({
     }
   };
 
-  return (
-    <>
-      <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            // Phones: a solid icon button, so the row has room for the org's name.
-            variant={merged ? 'default' : 'outline'}
-            aria-label={totalFiltersCount > 0 ? `${panelTitle}, ${totalFiltersCount} on` : panelTitle}
-            className={cn('shrink-0 gap-1.5 [&_svg]:size-[18px]', !merged && 'gap-2 bg-paper-raised', triggerClassName)}
-          >
-            {merged ? <SlidersHorizontal /> : <><Filter /> Filters</>}
-            {totalFiltersCount > 0 && <span className="font-bold tabular-nums">{merged ? totalFiltersCount : `(${totalFiltersCount})`}</span>}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-80 p-0" align="end">
-          <div className="p-3 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold">{panelTitle}</h3>
-              <div className="flex gap-1">
-                {totalFiltersCount > 0 && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleClearAll();
-                    }}
-                    className="h-7 text-xs"
-                  >
-                    <X className="h-3 w-3 mr-1" />
-                    Clear All
-                  </Button>
-                )}
-              </div>
-            </div>
+  const trigger = (
+    <Button
+      // Phones: a solid icon button, so the row has room for the org's name.
+      variant={merged ? 'default' : 'outline'}
+      aria-label={totalFiltersCount > 0 ? `Filters, ${totalFiltersCount} on` : 'Filters'}
+      className={cn('shrink-0 gap-1.5 [&_svg]:size-[18px]', !merged && 'gap-2 bg-paper-raised', triggerClassName)}
+      {...(merged && { 'aria-haspopup': 'dialog' as const, 'aria-expanded': popoverOpen, onClick: () => setPopoverOpen(true) })}
+    >
+      {merged ? <SlidersHorizontal /> : <><Filter /> Filters</>}
+      {totalFiltersCount > 0 && <span className="font-bold tabular-nums">{merged ? totalFiltersCount : `(${totalFiltersCount})`}</span>}
+    </Button>
+  );
 
-            {searchSlot}
+  const clear = totalFiltersCount > 0 && (
+    <button type="button" onClick={handleClearAll} className={cn(LINK, 'max-md:py-2')}>Clear all</button>
+  );
 
-            <div className="space-y-4">
-              {/* Archived Section (logged-in users only) */}
-              {showArchivedFilter && (
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-start gap-2">
-                    <Archive className="h-4 w-4 mt-0.5 text-muted-foreground" />
-                    <div>
-                      <p className="text-sm font-medium leading-tight">Include archived</p>
-                      <p className="text-xs text-muted-foreground">Show archived bills on the board</p>
-                    </div>
-                  </div>
-                  <Switch
-                    checked={showArchived}
-                    onCheckedChange={onShowArchivedChange}
-                    aria-label="Include archived bills"
-                  />
-                </div>
-              )}
+  const body = (
+    <div className="space-y-5 md:space-y-4">
+      {searchSlot}
 
-              {/* Dead/Alive Status Section (spreadsheet view only) */}
-              {showStatusFilter && (
-                <div className={showArchivedFilter ? 'pt-2 border-t' : ''}>
-                  <h4 className="text-xs font-medium text-muted-foreground mb-2">STATUS</h4>
-                  <div className="space-y-1">
-                    {(['all', 'alive', 'dead'] as const).map((value) => {
-                      const label = value === 'all' ? 'All Bills' : value === 'alive' ? 'Active' : 'Failed';
-                      return (
-                        <FilterOptionRow
-                          key={value}
-                          selected={deadFilter === value}
-                          onToggle={() => onDeadFilterChange(value)}
-                          multiSelect={false}
-                        >
-                          <span className="flex items-center gap-1.5">
-                            {value === 'dead' && <span className="h-2 w-2 rounded-full bg-red-500 inline-block" aria-hidden="true" />}
-                            {value === 'alive' && <span className="h-2 w-2 rounded-full bg-green-500 inline-block" aria-hidden="true" />}
-                            <span className="text-sm">{label}</span>
-                          </span>
-                        </FilterOptionRow>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+      {showStatusFilter && (
+        <Segments
+          legend="Status"
+          name="status"
+          options={[
+            { value: 'all', label: 'All' },
+            { value: 'alive', label: 'Active' },
+            { value: 'dead', label: 'Failed' },
+          ]}
+          selected={[deadFilter]}
+          onToggle={(value) => onDeadFilterChange(value as 'all' | 'dead' | 'alive')}
+        />
+      )}
 
-              {/* Years Section */}
-              {availableYears.length > 0 && (
-                <div className={showArchivedFilter || showStatusFilter ? 'pt-2 border-t' : ''}>
-                  <h4 className="text-xs font-medium text-muted-foreground mb-2">YEAR</h4>
-                  <div className="max-h-[150px] overflow-y-auto space-y-1">
-                    {availableYears.map((year) => (
-                      <FilterOptionRow
-                        key={year}
-                        selected={selectedYears.includes(year)}
-                        onToggle={() => onYearToggle(year)}
-                      >
-                        <span className="text-sm">{year}</span>
-                      </FilterOptionRow>
-                    ))}
-                  </div>
-                  {selectedYears.length > 0 && (
-                    <p className="text-xs text-muted-foreground pt-2">
-                      {selectedYears.length} year{selectedYears.length !== 1 ? 's' : ''} selected
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* Tags Section (tenant-scoped) */}
-              {showTagsSection && (
-                <div className={availableYears.length > 0 || showArchivedFilter || showStatusFilter ? 'pt-2 border-t' : ''}>
-                  <div className="flex items-center justify-between mb-2">
-                    <h4 className="text-xs font-medium text-muted-foreground">TAGS</h4>
-                    {canManageTags && merged && (
-                      <Button size="sm" variant="ghost" onClick={openTags} aria-label="Tags settings" className="h-7 -mr-2 text-xs">
-                        <Settings className="h-3.5 w-3.5" />
-                        Settings
-                      </Button>
-                    )}
-                  </div>
-                  {loadingTags ? (
-                    <p className="text-sm text-muted-foreground py-4 text-center">
-                      Loading tags...
-                    </p>
-                  ) : tags.length === 0 ? (
-                    <div className="py-4 space-y-2">
-                      <p className="text-sm text-muted-foreground text-center">
-                        No tags available.
-                      </p>
-                      {canManageTags && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={openTags}
-                          className="w-full"
-                        >
-                          <Tags className="h-4 w-4 mr-2" />
-                          Create Tags
-                        </Button>
-                      )}
-                    </div>
-                  ) : (
-                    <>
-                      <div className="max-h-[200px] overflow-y-auto space-y-1">
-                        {tags.map((tag) => (
-                          <FilterOptionRow
-                            key={tag.id}
-                            selected={selectedTagIds.includes(tag.id)}
-                            onToggle={() => onTagToggle(tag.id)}
-                          >
-                            <Badge
-                              variant="outline"
-                              style={{
-                                backgroundColor: tag.color || '#3b82f6',
-                                color: 'white',
-                                borderColor: tag.color || '#3b82f6',
-                              }}
-                              className="text-xs"
-                            >
-                              {tag.name}
-                            </Badge>
-                          </FilterOptionRow>
-                        ))}
-                      </div>
-                      {selectedTagIds.length > 0 && (
-                        <p className="text-xs text-muted-foreground pt-2">
-                          {selectedTagIds.length} tag{selectedTagIds.length !== 1 ? 's' : ''} selected
-                        </p>
-                      )}
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
+      {/* With every bill in one session there is nothing to choose. */}
+      {(availableYears.length > 1 || selectedYears.length > 0) && (
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-bold">Session</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {availableYears.map((year) => (
+              <OptionToggle key={year} selected={selectedYears.includes(year)} onToggle={() => onYearToggle(year)}>{year}</OptionToggle>
+            ))}
           </div>
-        </PopoverContent>
-      </Popover>
+        </fieldset>
+      )}
 
-    </>
+      {showTagsSection && (
+        <section aria-label="Tags">
+          <div className="mb-1.5 flex items-center justify-between">
+            <h4 className="text-sm font-bold">Tags</h4>
+            {/* Laptops have the button in the toolbar. */}
+            {canManageTags && (merged || tags.length === 0) && !loadingTags && (
+              <button type="button" onClick={openTags} className={cn(LINK, 'max-md:py-2')}>{tags.length === 0 ? 'Add tags' : 'Manage tags'}</button>
+            )}
+          </div>
+          {loadingTags ? (
+            <p className="text-sm text-muted-foreground">Loading tags…</p>
+          ) : tags.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No tags yet.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5 md:max-h-[200px] md:overflow-y-auto">
+              {tags.map((tag) => (
+                <TagToggle key={tag.id} tag={tag} selected={selectedTagIds.includes(tag.id)} onToggle={() => onTagToggle(tag.id)} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {showArchivedFilter && (
+        <label className="flex cursor-pointer items-center justify-between gap-3 border-t border-rule pt-4 text-sm font-bold md:pt-3">
+          Include archived bills
+          <Switch checked={showArchived} onCheckedChange={onShowArchivedChange} />
+        </label>
+      )}
+    </div>
+  );
+
+  // Phones: the same sheet as bill details and the Find Bills filters.
+  if (merged) {
+    const close = () => setPopoverOpen(false);
+    return (
+      <>
+        {trigger}
+        <SwipeSheet
+          open={popoverOpen}
+          onClose={close}
+          header={
+            <div className="flex items-center justify-between border-b border-rule px-4 pb-3 pt-7">
+              <Title className="font-display text-xl font-extrabold leading-[26px] tracking-[-0.01em]">Filter bills</Title>
+              {clear}
+            </div>
+          }
+        >
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-4">{body}</div>
+          <div className="border-t border-rule px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+            <Button className="h-11 w-full" onClick={close}>Show {shown} {shown === 1 ? 'bill' : 'bills'}</Button>
+          </div>
+        </SwipeSheet>
+      </>
+    );
+  }
+
+  return (
+    <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverContent className="w-80 p-4" align="start">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="font-display text-[17px] font-extrabold leading-6 tracking-[-0.01em]">Filter bills</h3>
+          {clear}
+        </div>
+        {body}
+      </PopoverContent>
+    </Popover>
   );
 }

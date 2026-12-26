@@ -16,7 +16,7 @@ const OVERLAY =
   'fixed inset-0 z-overlay bg-ink/70 data-[state=open]:animate-appear data-[state=closed]:animate-vanish motion-reduce:!animate-none';
 
 /**
- * The frame of bill details, and of the filters on phones. One size from the
+ * The frame of bill details and of the Tags dialog, and of the filters on phones. One size from the
  * first frame to the last, whatever is inside, and it only ever fades. On a phone it is a sheet that leaves a
  * strip of the page above it and closes with a downward swipe on its header, a
  * tap on the handle, or a tap on the page.
@@ -25,6 +25,7 @@ export function SwipeSheet({
   open,
   onClose,
   locked = false,
+  size = 'wide',
   label,
   header,
   children,
@@ -33,6 +34,8 @@ export function SwipeSheet({
   onClose: () => void;
   /** Ignore every way of closing (while leaving for another page). */
   locked?: boolean;
+  /** Laptops only: bill details need the width, settings don't. */
+  size?: 'wide' | 'narrow';
   /** Names the dialog until `header` renders its title. */
   label?: string;
   /** The part a swipe can start on. */
@@ -111,7 +114,8 @@ export function SwipeSheet({
           }}
           className={cn(
             'fixed inset-x-0 bottom-0 top-10 z-overlay flex flex-col overflow-hidden rounded-t-[16px] bg-paper-raised text-ink shadow-lift focus:outline-none',
-            'md:inset-0 md:m-auto md:h-[95vh] md:w-[min(1280px,calc(100vw-48px))] md:rounded-lg',
+            'md:inset-0 md:m-auto md:rounded-xl',
+            size === 'wide' ? 'md:h-[95vh] md:w-[min(1280px,calc(100vw-48px))]' : 'md:h-[min(720px,85vh)] md:w-[min(640px,calc(100vw-48px))]',
             'data-[state=open]:animate-appear data-[state=closed]:animate-vanish motion-reduce:!animate-none',
           )}
         >
