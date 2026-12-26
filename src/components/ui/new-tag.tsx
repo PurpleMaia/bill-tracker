@@ -9,7 +9,7 @@ export function NewTag({ solid = false }: { solid?: boolean }) {
     <span
       className={cn(
         'shrink-0 rounded px-1.5 text-[13px] font-semibold leading-[18px]',
-        solid ? 'bg-olive-dark text-white' : 'bg-olive-soft text-olive-dark',
+        solid ? 'bg-olive-bright text-foreground' : 'bg-olive-soft text-olive-dark',
       )}
     >
       New

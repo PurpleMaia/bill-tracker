@@ -107,7 +107,7 @@ the other pages as they are redesigned:
 - A bill's path has four phase names everywhere (`PHASE_LABELS`): First chamber, Crossover, Conference, Governor. Signing and
   vetoes are steps of Governor. With no column header around it, a stage is named in full by `stageLabel` ("Crossover: 1st hearing set").
 - The "Veto list" column holds bills that were vetoed and bills that may be; each card says which.
-- A card's news panel carries the solid olive "New" tag (`<NewTag solid />`) when the bill has had an update since you last opened it. Opening it clears the tag.
+- A card's news panel carries the bright green "New" tag (`olive-bright`, ink text) (`<NewTag solid />`) when the bill has had an update since you last opened it. Opening it clears the tag.
 - Never show sample data as if it were real. Leave the section out until it has some.
 - The bar under the board (`phase-bar.tsx`) is a track cut into one segment per column,
   grouped by phase: segments on screen are filled and the phase you are at is bold.
