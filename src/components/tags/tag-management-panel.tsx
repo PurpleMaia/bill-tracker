@@ -20,13 +20,19 @@ import type { Tag } from '@/types/legislation';
 import { toast } from '@/hooks/use-toast';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { useHeldLoading } from '@/hooks/use-held-loading';
+import { Bone, Bones } from '@/components/ui/bone';
+import { APPEAR } from '@/lib/core/motion';
+import { cn } from '@/lib/core/utils';
 import { TagChip } from './tag-chip';
 import { TagColorPicker } from './tag-color-picker';
 
 /** Create, rename, recolor and delete the org's tags. The Tags dialog's Manage tab. */
 export function TagManagementPanel() {
   const [tags, setTags] = useState<Tag[]>([]);
-  const [loading, setLoading] = useState(false);
+  // True from the first frame, so "No tags yet" never flashes by.
+  const [loading, setLoading] = useState(true);
+  const showBones = useHeldLoading(loading);
   const [editingTag, setEditingTag] = useState<Tag | null>(null);
   const [newTagName, setNewTagName] = useState('');
   /** Null until one is picked: a colour no other tag has is suggested. */
@@ -41,7 +47,6 @@ export function TagManagementPanel() {
   }, []);
 
   const loadTags = async () => {
-    setLoading(true);
     try {
       if (!activeTenant) return;
       const fetchedTags = await getTagsAction({ tenantId: activeTenant.tenantId });
@@ -72,7 +77,7 @@ export function TagManagementPanel() {
 
   const handleCreateTag = () => {
     const name = newTagName.trim();
-    if (!name) return;
+    if (!name || loading) return;
     return save(async () => {
       const color = newTagColor ?? nextTagColor(tags.map((t) => t.color));
       const newTag = await createTagAction({ name, color, tenantId: activeTenant!.tenantId });
@@ -103,7 +108,7 @@ export function TagManagementPanel() {
     }, 'Failed to delete tag');
 
   return (
-    <div className="px-4 pb-6 md:px-6">
+    <div className="px-4 pb-6 md:px-6" aria-busy={loading}>
       <form
         className="space-y-3 border-b border-rule py-4 md:py-5"
         onSubmit={(e) => { e.preventDefault(); void handleCreateTag(); }}
@@ -118,22 +123,32 @@ export function TagManagementPanel() {
             value={newTagName}
             onChange={(e) => setNewTagName(e.target.value)}
           />
-          <Button type="submit" className="shrink-0 max-md:h-11" disabled={!newTagName.trim() || saving}>
+          <Button type="submit" className="shrink-0 max-md:h-11" disabled={!newTagName.trim() || saving || loading}>
             <Plus aria-hidden="true" />
             Add tag
           </Button>
         </div>
-        <TagColorPicker value={newTagColor ?? nextTagColor(tags.map((t) => t.color))} onChange={setNewTagColor} />
+        <TagColorPicker value={newTagColor ?? (showBones ? null : nextTagColor(tags.map((t) => t.color)))} onChange={setNewTagColor} />
       </form>
 
-      {loading ? (
-        <p className="py-6 text-sm text-muted-foreground">Loading tags…</p>
+      {showBones ? (
+        <Bones className="divide-y divide-rule">
+          {['w-28', 'w-16', 'w-24', 'w-20'].map((width) => (
+            <div key={width} className="flex h-14 items-center justify-between md:h-12">
+              <Bone className={cn('h-6', width)} />
+              <span className="flex gap-6">
+                <Bone className="h-4 w-4" />
+                <Bone className="h-4 w-4" />
+              </span>
+            </div>
+          ))}
+        </Bones>
       ) : tags.length === 0 ? (
         <p className="py-6 text-sm leading-relaxed text-muted-foreground">
           No tags yet. Use them to group bills by topic, priority or who is following them.
         </p>
       ) : (
-        <ul className="divide-y divide-rule">
+        <ul className={cn('divide-y divide-rule', APPEAR)}>
           {tags.map((tag) =>
             editingTag?.id === tag.id ? (
               <li key={tag.id}>

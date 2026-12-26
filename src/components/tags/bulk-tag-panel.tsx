@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { Bone, Bones } from '@/components/ui/bone';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -12,10 +13,11 @@ import { matchBillNumberList } from '@/lib/bills/bill-number-list';
 import { BULK_TAG_MAX_BILLS } from '@/lib/auth/validators';
 import { plainNumber } from '@/lib/bills/companions';
 import { cn, formatBillHeadline } from '@/lib/core/utils';
-import { FADE_IN } from '@/lib/core/motion';
+import { APPEAR, FADE_IN } from '@/lib/core/motion';
 import type { Tag } from '@/types/legislation';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { useHeldLoading } from '@/hooks/use-held-loading';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { TagChip, TagToggle } from './tag-chip';
 
@@ -40,7 +42,8 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
   const tenantId = activeTenant?.tenantId;
   const { bills, updateBill } = useBills();
   const [tags, setTags] = useState<Tag[]>([]);
-  const [loadingTags, setLoadingTags] = useState(false);
+  const [loadingTags, setLoadingTags] = useState(!!tenantId);
+  const showBones = useHeldLoading(loadingTags);
   const [mode, setMode] = useState<Mode>('add');
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [selectedBillIds, setSelectedBillIds] = useState<Set<string>>(new Set());
@@ -144,7 +147,7 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
     <>
       {/* One scroller for both steps; only the bill search stays put. */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 md:px-6">
-        <section className="space-y-3 border-b border-rule py-4 md:py-5">
+        <section aria-busy={loadingTags} className="space-y-3 border-b border-rule py-4 md:py-5">
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-sm font-bold">1. Choose tags</h3>
             <div role="group" aria-label="Add or remove" className="inline-flex overflow-hidden rounded-md border border-rule-strong">
@@ -165,12 +168,14 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
               ))}
             </div>
           </div>
-          {loadingTags ? (
-            <p className="text-sm text-muted-foreground">Loading tags…</p>
+          {showBones ? (
+            <Bones className="flex flex-wrap gap-1.5">
+              {['w-32', 'w-24', 'w-28', 'w-20'].map((width) => <Bone key={width} className={cn('h-10 md:h-8', width)} />)}
+            </Bones>
           ) : tags.length === 0 ? (
             <p className="text-sm text-muted-foreground">No tags yet. Add one under “Your tags” first.</p>
           ) : (
-            <div className="flex flex-wrap gap-1.5">
+            <div className={cn('flex flex-wrap gap-1.5', APPEAR)}>
               {tags.map((tag) => (
                 <TagToggle key={tag.id} tag={tag} selected={selectedTagIds.includes(tag.id)} onToggle={() => toggleTag(tag.id)} />
               ))}
