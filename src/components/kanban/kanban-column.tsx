@@ -281,7 +281,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
                 // Soft: there is one in every column, and the filled buttons on
                 // the cards above are what need doing. The bottom corners follow
                 // the column's: 18px, less the 8px between them.
-                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-b-[10px] rounded-t-md bg-paper-raised/60 px-2.5 text-sm font-semibold text-primary transition-colors hover:bg-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-10"
+                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-b-[10px] rounded-t-md bg-white px-2.5 text-sm font-semibold text-primary transition-colors hover:bg-gray focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-10"
               >
                 <Plus className="h-4 w-4" />
                 Track bills at this stage
