@@ -118,7 +118,7 @@ the other pages as they are redesigned:
   them with `md:max-w-*` and lay out the inside with `bodyClassName`. Dialogs with
   tabs use `SwipeSheet` with `SheetHeading`, so the tabs stay put while a tab
   scrolls. Confirmations have no handle: they need an answer.
-- Manage tags is solid Olive Green (`olive-deep`) with white text.
+- The Tags button is solid Olive Green (`olive-deep`) with white text.
 - Header tabs show the same icons on laptops (beside the label) as on phones (alone).
 - On phones, bill details, Tags and the filters open in `SwipeSheet`: swipe the header
   down, tap the handle or tap the page above to close.
@@ -137,7 +137,7 @@ the other pages as they are redesigned:
 - Motion only fades (`APPEAR` in `src/lib/core/motion.ts`), so nothing jumps.
   Loading shows `Bones` in the place and size of what is coming; `useHeldLoading`
   skips them when the answer is quick and stops them flickering.
-- `olive-dark` is the help button's colour, and Manage tags on hover; nothing else's.
+- `olive-dark` is the help button's colour, and the Tags button on hover; nothing else's.
 
 Page sections share three patterns:
 
