@@ -169,7 +169,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
             area is vertical-only, so table shrink-wrap sizing isn't needed. */}
         <ScrollArea className="flex-1 px-2 pt-2 [&_[data-radix-scroll-area-viewport]>div]:!block">
           <div
-            className="flex flex-col gap-2 pb-3"
+            className="flex flex-col gap-2 pb-8"
             ref={(el) => {
               // Get the viewport element (parent of this div) and store it in the shared map
               if (el && el.parentElement && columnScrollViewportRefs && columnIndex !== undefined) {
@@ -260,26 +260,33 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
           )}
         </ScrollArea>
 
-        {/* Pinned footer: outside the scroll area, so "Track bills" sits at the
-            bottom of the column however long the card list runs, instead of
-            waiting at the end of it. Own board, signed in — tracking works
-            without an org (it then lands in the user's own bills), and phones
-            have no other in-board Track action. It links to the search page
-            pre-filtered to this stage. White with a top line, so a card
-            scrolling under it reads as going behind a bar, not as cut off. */}
-        {user && boardMode === 'own' && (
-          <div className="relative shrink-0 border-t border-rule-strong/40 bg-paper-raised p-1 shadow-[0_-4px_10px_hsl(var(--ink)/0.07)]">
-            <Link
-              href={columnTrackSearchHref(columnId)}
-              // Quiet text: there is one in every column, and the filled
-              // buttons on the cards above are what need doing.
-              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-semibold text-primary transition-colors hover:bg-paper-sunk focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-9"
-            >
-              <Plus className="h-4 w-4" />
-              Track bills at this stage
-            </Link>
-          </div>
-        )}
+        {/* Pinned foot of the column, in the column's own tint so the column stays
+            one shape. Cards fade out just above it instead of being cut by a
+            hard edge. (A strip over the list, not a mask on it: a mask would
+            also clip a card being dragged out of the column.) */}
+        <div className="relative shrink-0 bg-inherit">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-full h-8 bg-inherit [mask-image:linear-gradient(to_top,black,transparent)]"
+          />
+          {/* Outside the scroll area, so it is always in reach. Own board, signed
+              in: tracking works without an org (it then lands in the user's own
+              bills), and phones have no other in-board Track action. It links to
+              the search page pre-filtered to this stage. */}
+          {user && boardMode === 'own' && (
+            <div className="px-2 pb-2 pt-1">
+              <Link
+                href={columnTrackSearchHref(columnId)}
+                // Soft: there is one in every column, and the filled buttons on
+                // the cards above are what need doing.
+                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-paper-raised/60 px-2.5 text-sm font-semibold text-primary transition-colors hover:bg-paper-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:min-h-10"
+              >
+                <Plus className="h-4 w-4" />
+                Track bills at this stage
+              </Link>
+            </div>
+          )}
+        </div>
       </div>
     );
   }

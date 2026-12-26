@@ -201,12 +201,6 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
       onShowArchivedChange={toggleShowArchived}
       onClearFilters={mobile ? clearMobileFilters : clearPopoverFilters}
       searchSlot={mobile ? renderSearchInput(mobileSearchRef, false) : undefined}
-      scopeSlot={mobile && !isActiveBoards && activeTenant ? (
-        <div className="space-y-1.5">
-          <h4 className="text-sm font-bold">Tracked by</h4>
-          <ViewScopeToggle className="w-full [&>button]:min-w-0 [&>button]:flex-1 [&>button]:justify-center" />
-        </div>
-      ) : undefined}
       searchActive={mobile && searchQuery.trim() !== ''}
       triggerClassName={mobile ? 'h-8 px-2.5' : undefined}
     />
@@ -236,6 +230,13 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
 
   return (
     <div className="border-b border-rule bg-paper-raised">
+      {/* Phones: whose bills, on its own row since it changes the whole board. */}
+      {!isActiveBoards && !isPublic && activeTenant && (
+        <div className="flex items-center gap-2.5 px-3 pt-2 md:hidden">
+          <span className="shrink-0 text-sm font-bold" aria-hidden="true">Tracked by</span>
+          <ViewScopeToggle className="min-w-0 flex-1 [&>button]:min-w-0 [&>button]:justify-center [&>button:last-child]:flex-1" />
+        </div>
+      )}
       {/* Mobile: one Trello-style toolbar row — phase jump pills, then
           Filters pinned right (search lives inside its panel). Tracking lives
           in each column's footer; spreadsheet and calendar have no columns

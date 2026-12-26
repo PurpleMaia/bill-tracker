@@ -40,8 +40,6 @@ interface TagFilterListProps {
    * instead of in the header. Pass the input here.
    */
   searchSlot?: React.ReactNode;
-  /** Phones: the My Bills / org board toggle, under the search. */
-  scopeSlot?: React.ReactNode;
   /** A search is active — counted in the badge, since the box is tucked away. */
   searchActive?: boolean;
   /** Extra classes for the Filters trigger (the phone toolbar slims it to pill height). */
@@ -95,7 +93,6 @@ export function TagFilterList({
   showArchived,
   onShowArchivedChange,
   searchSlot,
-  scopeSlot,
   searchActive = false,
   triggerClassName,
 }: TagFilterListProps) {
@@ -184,7 +181,6 @@ export function TagFilterList({
             </div>
 
             {searchSlot}
-            {scopeSlot}
 
             <div className="space-y-4">
               {/* Archived Section (logged-in users only) */}
