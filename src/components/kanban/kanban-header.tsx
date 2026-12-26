@@ -202,10 +202,9 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
       showArchived={showArchived}
       onShowArchivedChange={toggleShowArchived}
       onClearFilters={mobile ? clearMobileFilters : clearPopoverFilters}
-      searchSlot={mobile ? renderSearchInput(mobileSearchRef, false) : undefined}
-      searchActive={mobile && searchQuery.trim() !== ''}
-      triggerClassName={mobile ? (scopeToggle ? 'h-11 px-3' : 'h-11 flex-1') : undefined}
-      triggerLabel={mobile && !scopeToggle ? 'Search and filter' : undefined}
+      searchSlot={mobile && scopeToggle ? renderSearchInput(mobileSearchRef, false) : undefined}
+      searchActive={mobile && scopeToggle && searchQuery.trim() !== ''}
+      triggerClassName={mobile ? 'h-11 px-3' : undefined}
     />
   );
 
@@ -233,17 +232,23 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
 
   return (
     <div className="border-b border-rule bg-paper-raised">
-      {/* Phones: whose bills, then Filters (search lives inside its panel).
+      {/* Phones: whose bills, or the search box when there is no choice,
+          then Filters.
           Phase jumping is in the bar under the board. Tracking lives in each
           column's footer; spreadsheet and calendar have no columns, so Track
           Bill takes a row of its own there. Export is in the avatar menu. */}
       <div className="space-y-2 px-3 py-2 md:hidden">
         <div className="flex items-center gap-2.5">
-          {scopeToggle && (
+          {scopeToggle ? (
             <>
               <span className="shrink-0 text-sm font-bold" aria-hidden="true">Tracked by</span>
               <ViewScopeToggle className="min-w-0 flex-1 [&>button]:min-w-0 [&>button]:justify-center [&>button]:px-3 [&>button:last-child]:flex-1" />
             </>
+          ) : (
+            // No choice of whose bills to show (no org, signed out, or another
+            // org's board): the search box takes its place instead of hiding
+            // in the Filters panel.
+            renderSearchInput(mobileSearchRef, false)
           )}
           {renderFilterControls(true)}
         </div>
@@ -258,20 +263,14 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
 
       {/* Desktop */}
       <div className="hidden md:flex items-center gap-4 p-2 px-4">
-        {!isActiveBoards &&
-          (isPublic ? (
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="leading-tight">
-                <h2 className="text-sm font-semibold">Public View</h2>
-                <p className="text-xs text-muted-foreground">All Food+ Tracked Bills</p>
-              </div>
-            </div>
-          ) : (
-            <div className="flex shrink-0 items-center gap-2.5">
-              <span className="text-sm font-bold" aria-hidden="true">Tracked by</span>
-              <ViewScopeToggle />
-            </div>
-          ))}
+        {isPublic && <h2 className="shrink-0 text-sm font-bold">All bills Food+ tracks</h2>}
+        {/* Without an org there is no choice to make, so search leads the row. */}
+        {scopeToggle && (
+          <div className="flex shrink-0 items-center gap-2.5">
+            <span className="text-sm font-bold" aria-hidden="true">Tracked by</span>
+            <ViewScopeToggle />
+          </div>
+        )}
 
         {/* Find group: search + filters narrow the same result set */}
         <div className="flex items-center gap-2 flex-1">

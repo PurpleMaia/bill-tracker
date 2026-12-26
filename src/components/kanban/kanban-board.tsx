@@ -1,28 +1,27 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { hasLiveCompanion } from '@/lib/bills/companions';
 import type { Bill, BillStatus, TempBill } from '@/types/legislation';
 import { KANBAN_COLUMNS, COLUMN_TITLES, SIMPLIFIED_COLUMNS, STATUS_TO_SIMPLIFIED } from '@/lib/bills/kanban-columns';
 import { ScrollBar } from '@/components/ui/scroll-area';
 import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area';
+import { orderByDeadline } from '@/lib/bills/board-order';
 import { searchBillsLocal } from '@/lib/bills/bill-search';
 import { cn } from '@/lib/core/utils';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { RISE_IN, riseDelay } from '@/lib/core/motion';
 import { filterBills } from '@/lib/bills/bill-filters';
 import { data as dataClient } from '@/lib/data-client';
-import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd';
+import { DragDropContext, Droppable, type DropResult } from '@hello-pangea/dnd';
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
 import { useToast } from '@/hooks/use-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { UrlBillDetailsDialog } from './url-bill-details-dialog';
-import { Button } from '@/components/ui/button';
 import { useBills } from '@/hooks/contexts/bills-context';
 import KanbanBoardSkeleton from './skeletons/skeleton-board';
 import { KanbanColumn } from './kanban-column';
-import { PhaseBar, type PhaseStop } from './phase-bar';
+import { PhaseBar, type ColumnsInView, type PhaseStop } from './phase-bar';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { canApplyTags } from '@/lib/auth/permissions';
 import { getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
@@ -221,11 +220,6 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   // Tear down listeners/rAF if a drag is interrupted by unmount.
   useEffect(() => stopAutoPan, [stopAutoPan]);
 
-  const scrollToIntroduced = () => scrollToColumnByIndex(introducedIdx);
-  const scrollToCrossover = () => scrollToColumnByIndex(crossoverIdx);
-  const scrollToConference = () => scrollToColumnByIndex(conferenceIdx);
-  const scrollToGovernor = () => scrollToColumnByIndex(governorIdx);
-
   const handleScrollTo = (ref: React.RefObject<HTMLDivElement>) => {
     if (ref.current && viewportRef.current) {
       const container = viewportRef.current;
@@ -261,21 +255,10 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     }
   }, []);
 
-  const phaseStarts = [
-    { label: 'Introduced', start: introducedIdx },
-    { label: 'Crossover', start: crossoverIdx },
-    { label: 'Conference', start: conferenceIdx },
-    { label: 'Governor', start: governorIdx }, // through to law
-  ];
-  const phaseStops: PhaseStop[] = phaseStarts.map((phase, i) => ({
-    ...phase,
-    count: (phaseStarts[i + 1]?.start ?? activeColumns.length) - phase.start,
-  }));
-
-  // ----- Phone phase bar -----
-  // Which column sits nearest the viewport's center, for the bar's dots.
+  // ----- Phase bar -----
+  // Which columns are on screen, for the bar's dots and its tinted phase.
   // Measured at most once per frame while scrolling.
-  const [activeColumnIdx, setActiveColumnIdx] = useState(0);
+  const [columnsInView, setColumnsInView] = useState<ColumnsInView>({ first: 0, last: 0, current: 0 });
   const scrollRafRef = useRef<number | null>(null);
   const handleViewportScroll = useCallback(() => {
     if (scrollRafRef.current !== null) return;
@@ -285,18 +268,29 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
       if (!viewport) return;
       const vr = viewport.getBoundingClientRect();
       const center = vr.left + vr.width / 2;
-      let best = 0;
-      let bestDist = Infinity;
+      const shown: number[] = [];
+      let nearest = 0;
+      let nearestDist = Infinity;
       columnRefs.current.forEach((el, i) => {
         if (!el) return;
         const r = el.getBoundingClientRect();
+        const overlap = Math.min(r.right, vr.right) - Math.max(r.left, vr.left);
+        if (overlap > r.width * 0.6) shown.push(i);
         const dist = Math.abs(r.left + r.width / 2 - center);
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = i;
+        if (dist < nearestDist) {
+          nearestDist = dist;
+          nearest = i;
         }
       });
-      setActiveColumnIdx((prev) => (prev === best ? prev : best));
+      const first = shown[0] ?? nearest;
+      const last = shown[shown.length - 1] ?? nearest;
+      // Jumping lines a phase up at the left edge, except the last phase, which
+      // stops at the board's end.
+      const atEnd = viewport.scrollLeft > 0 && viewport.scrollLeft + viewport.clientWidth >= viewport.scrollWidth - 2;
+      const current = atEnd ? last : first;
+      setColumnsInView((prev) =>
+        prev.first === first && prev.last === last && prev.current === current ? prev : { first, last, current },
+      );
     });
   }, []);
   useEffect(() => () => {
@@ -312,6 +306,8 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   // loading moves things without a scroll event, so re-measure then too.
   useEffect(() => {
     if (!loading) handleViewportScroll();
+    window.addEventListener('resize', handleViewportScroll);
+    return () => window.removeEventListener('resize', handleViewportScroll);
   }, [loading, activeColumns, handleViewportScroll]);
 
   // =======================================================
@@ -387,32 +383,27 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
       }
     }
 
-    // Sort each column's bills: alive bills first, dead ones sink to the bottom;
-    // within each group, most recent status update first.
-    Object.keys(grouped).forEach((status) => {
-      grouped[status].sort((a, b) => {
-        // Primary: alive above dead. A dead bill whose companion is still
-        // moving counts as alive (its card doesn't read as failed).
-        const aFailed = a.dead && !hasLiveCompanion(a);
-        const bFailed = b.dead && !hasLiveCompanion(b);
-        if (aFailed !== bFailed) return Number(aFailed) - Number(bFailed);
-
-        const getLatestUpdateDate = (bill: Bill): number => {
-          if (bill.latest_update && bill.latest_update.date) {
-            const date = new Date(bill.latest_update.date);
-            return date.getTime();
-          }
-          return 0;
-        };
-
-        const dateA = getLatestUpdateDate(a);
-        const dateB = getLatestUpdateDate(b);
-        return dateB - dateA;
-      });
-    });
+    const now = new Date();
+    for (const id of Object.keys(grouped)) grouped[id] = orderByDeadline(grouped[id], now);
 
     return grouped;
   }, [bills, filteredBills, searchQuery, selectedTagIds, selectedYears, activeColumns, isSimplified]);
+
+  const phaseStarts = [
+    { label: 'Introduced', start: introducedIdx },
+    { label: 'Crossover', start: crossoverIdx },
+    { label: 'Conference', start: conferenceIdx },
+    { label: 'Governor', start: governorIdx }, // through to law
+  ];
+  const phaseStops: PhaseStop[] = phaseStarts.map(({ label, start }, i) => {
+    const columns = activeColumns.slice(start, phaseStarts[i + 1]?.start);
+    return {
+      label,
+      start,
+      columns: columns.length,
+      bills: columns.reduce((n, column) => n + (billsByColumn[column.id]?.length ?? 0), 0),
+    };
+  });
 
   const billsToGroup: Bill[] = searchQuery.trim() && filteredBills ? filteredBills : bills;
 
@@ -768,23 +759,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
         </DragDropContext>
       )}
 
-      <PhaseBar stops={phaseStops} activeColumn={activeColumnIdx} onJump={scrollToColumnByIndex} />
-
-      {/* Bottom scroll bar */}
-      <div className="hidden md:flex w-full shrink-0 justify-center gap-4 bg-background/90 p-2 z-20 border-t" data-page-tour="phase-jump">
-        <Button variant="secondary" onClick={scrollToIntroduced}>
-          Introduced
-        </Button>
-        <Button variant="secondary" onClick={scrollToCrossover}>
-          Crossover
-        </Button>
-        <Button variant="secondary" onClick={scrollToConference}>
-          Conference
-        </Button>
-        <Button variant="secondary" onClick={scrollToGovernor}>
-          Governor
-        </Button>
-      </div>
+      <PhaseBar stops={phaseStops} inView={columnsInView} onJump={scrollToColumnByIndex} />
 
       {/* Details dialog */}
       <UrlBillDetailsDialog

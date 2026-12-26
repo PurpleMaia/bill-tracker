@@ -104,8 +104,11 @@ the other pages as they are redesigned:
   topic); only things that open over the page (menus, sheets) slide as they fade.
 - A change that rearranges the page (hiding recommendations) runs in `crossFade`
   (`lib/core/motion.ts`), so the old layout fades into the new one.
-- On phones, the bar under the board (`phase-bar.tsx`) is both the phase buttons and the
-  page dots: each phase holds a dot per column, and the one in view is tinted.
+- The bar under the board (`phase-bar.tsx`) is both the phase buttons and the page
+  dots: a dot per column, filled when that column is on screen, and the phase you are
+  at is tinted. Laptops add how many bills each phase has.
+- Cards in a column go nearest deadline first (`lib/bills/board-order.ts`), stopped bills last.
+- "Tracked by" shows only to members of an org. Everyone else gets the search box there.
 - On phones, bill details and the filters open in `SwipeSheet`: swipe the header
   down, tap the handle or tap the page above to close.
 - A companion is named without its draft suffixes ("HB 1427", `plainNumber`); a

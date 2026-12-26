@@ -44,7 +44,6 @@ export function ProtectedKanbanBoardOrSpreadsheet() {
 
   // If not authenticated, show read-only view of all bills
   if (!user) {
-    console.log('Rendering public view with', bills.length, 'bills');
     return (
       <div className="flex h-full min-h-0 flex-col">
         <KanbanHeader />
@@ -61,7 +60,7 @@ export function ProtectedKanbanBoardOrSpreadsheet() {
         <KanbanHeader />
         <div className="flex flex-col items-center justify-center h-full space-y-6 p-8">
           <div className="text-center space-y-4">
-            <h2 className="text-2xl font-semibold">No Tracked Bills Yet</h2>
+            <h2 className="text-2xl font-semibold">No tracked bills yet</h2>
             <p className="text-muted-foreground max-w-md">
               Search for bills in Find Bills and track them to build your board.
             </p>
