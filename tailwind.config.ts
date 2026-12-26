@@ -114,7 +114,10 @@ export default {
   				dark: 'hsl(var(--olive-dark))',
   				soft: 'hsl(var(--olive-soft))'
   			},
-  			news: 'hsl(var(--news))',
+  			news: {
+  				DEFAULT: 'hsl(var(--news))',
+  				bright: 'hsl(var(--news-bright))'
+  			},
   			'teal-light': 'hsl(var(--teal-light))',
   			coral: 'hsl(var(--coral))',
   			ochre: {

@@ -44,6 +44,7 @@ describe('hasActiveFilters', () => {
     { ...noFilters, selectedTagIds: ['t1'] },
     { ...noFilters, selectedYears: [2026] },
     { ...noFilters, deadFilter: 'dead' as const },
+    { ...noFilters, newOnlyIds: [] },
   ])('is true when any dimension is set', (filters) => {
     expect(hasActiveFilters(filters)).toBe(true);
   });
@@ -55,6 +56,12 @@ describe('filterBills', () => {
     bill({ id: 'b', bill_number: 'HB200', year: 2025, dead: true, tags: [tag('t2', 'Food')] }),
     bill({ id: 'c', bill_number: 'SB300', year: null, dead: false, tags: undefined }),
   ];
+
+  it('keeps only the listed bills while the New filter is on', () => {
+    expect(filterBills(bills, { ...noFilters, newOnlyIds: ['b'] }).map((b) => b.id)).toEqual(['b']);
+    expect(filterBills(bills, { ...noFilters, newOnlyIds: [] })).toEqual([]);
+    expect(filterBills(bills, { ...noFilters, newOnlyIds: null })).toHaveLength(3);
+  });
 
   it('returns everything untouched with no filters', () => {
     expect(filterBills(bills, noFilters)).toEqual(bills);

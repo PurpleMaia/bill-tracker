@@ -16,6 +16,9 @@ interface FilterChipsRowProps {
   onDeadFilterChange: (value: 'all' | 'dead' | 'alive') => void;
   showArchived: boolean;
   onShowArchivedChange: () => void;
+  /** The "New" filter is on. Phones only: laptops show it in its own button. */
+  newOnly: boolean;
+  onNewOnlyChange: () => void;
   onClearAll: () => void;
 }
 
@@ -65,18 +68,22 @@ export function FilterChipsRow({
   onDeadFilterChange,
   showArchived,
   onShowArchivedChange,
+  newOnly,
+  onNewOnlyChange,
   onClearAll,
 }: FilterChipsRowProps) {
   const selectedTags = tags.filter((tag) => selectedTagIds.includes(tag.id));
-  const hasFilters =
+  const others =
     selectedTags.length > 0 || selectedYears.length > 0 || deadFilter !== 'all' || showArchived;
+  const hasFilters = others || newOnly;
 
   return (
     <div
       aria-hidden={!hasFilters}
       className={cn(
         'grid transition-[grid-template-rows] duration-150 ease-out motion-reduce:transition-none',
-        hasFilters ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+        hasFilters ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+        !others && 'md:grid-rows-[0fr]',
       )}
     >
       <div className="overflow-hidden">
@@ -84,6 +91,12 @@ export function FilterChipsRow({
           <span className="mr-1 text-[13px] font-semibold text-muted-foreground">
             Filtered by
           </span>
+
+          {newOnly && (
+            <Chip onRemove={onNewOnlyChange} removeLabel="Stop showing only new updates" className="bg-news text-white md:hidden">
+              New updates
+            </Chip>
+          )}
 
           {selectedTags.map((tag) => (
             <Chip

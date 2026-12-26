@@ -83,6 +83,7 @@
     --olive-dark: 67 52% 24.3%; /* #575e1e — 6.9:1 on white, 5.7:1 on olive-soft */
     --olive-soft: 67 38% 86.7%; /* #e7ead0 */
     --news: 186 81% 30.4%; /* #0f7f8c — the "New" mark on cards: white text 4.7:1, 4.0:1 on the tan panel */
+    --news-bright: 186 85% 42%; /* #10b4c6 — the same news on the phase bar and a card's ring, beside Dark Blue; never text */
     --teal-light: 181 46% 33%; /* #2c7a7c */
     --coral: 11 82% 61.6%; /* #ed6b4d brand Salmon — decorative only (white text 3.1:1) */
     --ochre: 36 55% 35%; /* #8a6228 — urgency text/icons */

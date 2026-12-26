@@ -95,7 +95,7 @@ function MilestoneRow({
  */
 export function CalendarView() {
   const { bills, loadingBills } = useBills();
-  const { searchQuery, selectedTagIds, selectedYears } = useKanbanBoard();
+  const { searchQuery, selectedTagIds, selectedYears, newOnlyIds } = useKanbanBoard();
 
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
@@ -104,8 +104,8 @@ export function CalendarView() {
   const { open: openBill } = useBillDialogParam();
 
   const visibleBills = useMemo(
-    () => filterBills(bills, { searchQuery, selectedTagIds, selectedYears, deadFilter: 'all' }),
-    [bills, searchQuery, selectedTagIds, selectedYears],
+    () => filterBills(bills, { searchQuery, selectedTagIds, selectedYears, deadFilter: 'all', newOnlyIds }),
+    [bills, searchQuery, selectedTagIds, selectedYears, newOnlyIds],
   );
 
   const billIds = useMemo(() => visibleBills.map((b) => b.id).sort(), [visibleBills]);

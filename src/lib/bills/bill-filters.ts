@@ -14,6 +14,8 @@ export interface BillFilters {
   selectedTagIds: string[];
   selectedYears: number[];
   deadFilter: DeadFilter;
+  /** The "New" filter: only these bills. Null or absent when it is off. */
+  newOnlyIds?: string[] | null;
 }
 
 export function hasActiveFilters(filters: BillFilters): boolean {
@@ -21,7 +23,8 @@ export function hasActiveFilters(filters: BillFilters): boolean {
     filters.searchQuery.trim().length > 0 ||
     filters.selectedTagIds.length > 0 ||
     filters.selectedYears.length > 0 ||
-    filters.deadFilter !== 'all'
+    filters.deadFilter !== 'all' ||
+    !!filters.newOnlyIds
   );
 }
 
@@ -31,8 +34,13 @@ export function hasActiveFilters(filters: BillFilters): boolean {
  * bills with no tags are excluded by a tag filter.
  */
 export function filterBills(bills: Bill[], filters: BillFilters): Bill[] {
-  const { searchQuery, selectedTagIds, selectedYears, deadFilter } = filters;
+  const { searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds } = filters;
   let items = bills;
+
+  if (newOnlyIds) {
+    const only = new Set(newOnlyIds);
+    items = items.filter((bill) => only.has(bill.id));
+  }
 
   if (searchQuery.trim()) {
     items = searchBillsLocal(items, searchQuery);

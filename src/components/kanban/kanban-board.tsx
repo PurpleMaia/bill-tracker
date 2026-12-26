@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { UrlBillDetailsDialog } from './url-bill-details-dialog';
 import { useBills } from '@/hooks/contexts/bills-context';
+import { useNewBills } from '@/hooks/bills/use-new-bills';
 import { useContacts } from '@/hooks/use-contacts';
 import { Button } from '@/components/ui/button';
 import { APPEAR } from '@/lib/core/motion';
@@ -48,7 +49,8 @@ interface KanbanBoardProps {
 }
 
 export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, boardMode = 'own', orgTestimonyBillIds, trackedBillIds, onTrackForSelf, companionHref, onCardClick }: KanbanBoardProps) {
-  const { searchQuery, setSearchQuery, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, columnView } = useKanbanBoard();
+  const { searchQuery, setSearchQuery, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, newOnlyIds, setNewOnlyIds, columnView } = useKanbanBoard();
+  const { newIds } = useNewBills();
   const { toast } = useToast();
   const { user, activeTenant } = useAuth();
   // Status changes are org-scoped; users with no org can't move cards.
@@ -381,7 +383,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     // Search already ran in the filteredBills memo; apply the remaining
     // narrowing through the shared predicate (src/lib/bill-filters.ts).
     const base = (searchQuery.trim() && filteredBills) ? filteredBills : bills;
-    const items = filterBills(base, { searchQuery: '', selectedTagIds, selectedYears, deadFilter: 'all' });
+    const items = filterBills(base, { searchQuery: '', selectedTagIds, selectedYears, deadFilter: 'all', newOnlyIds });
 
     const fallbackId = activeColumns.find(c => c.id === 'unassigned')?.id
                      ?? activeColumns[0].id;
@@ -406,7 +408,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     for (const id of Object.keys(grouped)) grouped[id] = orderByDeadline(grouped[id], now);
 
     return grouped;
-  }, [bills, filteredBills, searchQuery, selectedTagIds, selectedYears, activeColumns, isSimplified]);
+  }, [bills, filteredBills, searchQuery, selectedTagIds, selectedYears, newOnlyIds, activeColumns, isSimplified]);
 
   const phaseStarts = [
     { label: PHASE_LABELS.first, start: introducedIdx },
@@ -416,10 +418,12 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   ];
   const phaseStops: PhaseStop[] = phaseStarts.map(({ label, start }, i) => {
     const columns = activeColumns.slice(start, phaseStarts[i + 1]?.start);
+    const news = columns.map((column) => billsByColumn[column.id]?.filter((b) => newIds.has(b.id)).length ?? 0);
     return {
       label,
       start,
       columns: columns.length,
+      news,
       bills: columns.reduce((n, column) => n + (billsByColumn[column.id]?.length ?? 0), 0),
     };
   });
@@ -452,7 +456,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   // A search or filter that hides every card: say so, rather than show a row of
   // empty columns that look as if the bills were gone.
   const query = searchQuery.trim();
-  const filteredBy = selectedTagIds.length > 0 || selectedYears.length > 0;
+  const filteredBy = selectedTagIds.length > 0 || selectedYears.length > 0 || newOnlyIds !== null;
   const narrowed = query !== '' || filteredBy;
   const noMatches =
     narrowed &&
@@ -629,11 +633,12 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
       // applies to the spreadsheet, so these three are what can hide it.
       // Only when a filter is actually on — resetting already-empty filters
       // would hand out fresh [] refs, re-run this effect, and loop.
-      const filtersActive = searchQuery.trim() !== '' || selectedTagIds.length > 0 || selectedYears.length > 0;
+      const filtersActive = searchQuery.trim() !== '' || selectedTagIds.length > 0 || selectedYears.length > 0 || newOnlyIds !== null;
       if (filtersActive && bills.some((b) => b.id === focusBillId)) {
         setSearchQuery('');
         setSelectedTagIds([]);
         setSelectedYears([]);
+        setNewOnlyIds(null);
         toast({ title: 'Board filters cleared', description: 'So the bill you tracked is visible.' });
         return;
       }
@@ -649,7 +654,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     // searchParams/router/pathname only feed dropParam; re-running on their
     // churn would re-scroll after the param is already gone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusBillId, loading, billsByColumn, bills, searchQuery, selectedTagIds, selectedYears, activeColumns, scrollToColumnByIndex, scrollCardIntoColumn]);
+  }, [focusBillId, loading, billsByColumn, bills, searchQuery, selectedTagIds, selectedYears, newOnlyIds, activeColumns, scrollToColumnByIndex, scrollCardIntoColumn]);
 
   // The highlight clears once its three pulses (3 × 1.6s) have played.
   useEffect(() => {
@@ -672,7 +677,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
           <div className="mt-4 flex flex-wrap justify-center gap-3">
             {query && <Button variant="outline" onClick={() => setSearchQuery('')}>Clear search</Button>}
             {filteredBy && (
-              <Button variant="outline" onClick={() => { setSelectedTagIds([]); setSelectedYears([]); }}>
+              <Button variant="outline" onClick={() => { setSelectedTagIds([]); setSelectedYears([]); setNewOnlyIds(null); }}>
                 Clear filters
               </Button>
             )}

@@ -408,6 +408,9 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                   "border-primary motion-safe:animate-focus-pulse motion-reduce:shadow-[0_0_0_3px_hsl(var(--primary)/0.35)]",
                 tone === 'failed' && 'border-lehua/30 bg-lehua-50',
                 tone === 'moving' && 'border-ochre/50 bg-ochre-50',
+                // News you have not opened: the ring goes when you open it. Drawn
+                // inside the edge, since the column would clip it outside.
+                isNew && !isHighlighted && 'border-news-bright shadow-[inset_0_0_0_1px_hsl(var(--news-bright))] hover:border-news-bright',
                 className
             )}
             style={style}

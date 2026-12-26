@@ -134,7 +134,7 @@ function SortHeader({ label, columnKey, className, sticky, sortKey, sortDirectio
 
 export function KanbanSpreadsheet() {
   const { bills, loadingBills } = useBills();
-  const { searchQuery, selectedTagIds, selectedYears, deadFilter } = useKanbanBoard();
+  const { searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds } = useKanbanBoard();
   const committeeNames = useCommitteeNames();
 
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
@@ -162,7 +162,7 @@ export function KanbanSpreadsheet() {
   }, [bills, today]);
 
   const displayBills = useMemo(() => {
-    let items = filterBills(bills, { searchQuery, selectedTagIds, selectedYears, deadFilter });
+    let items = filterBills(bills, { searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds });
 
     // Sort
     if (sortKey) {
@@ -170,7 +170,7 @@ export function KanbanSpreadsheet() {
     }
 
     return items;
-  }, [bills, searchQuery, selectedTagIds, selectedYears, deadFilter, sortKey, sortDirection, deadlineCache]);
+  }, [bills, searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds, sortKey, sortDirection, deadlineCache]);
 
   const totalColumns = 9;
 

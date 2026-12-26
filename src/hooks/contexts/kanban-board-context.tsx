@@ -17,6 +17,12 @@ interface KanbanBoardContextType {
   deadFilter: 'all' | 'dead' | 'alive';
   setDeadFilter: Dispatch<SetStateAction<'all' | 'dead' | 'alive'>>;
   /**
+   * The "New" filter: the bills it lets through, or null when off (see
+   * useNewBills). Not saved: what is new changes from one visit to the next.
+   */
+  newOnlyIds: string[] | null;
+  setNewOnlyIds: Dispatch<SetStateAction<string[] | null>>;
+  /**
    * Called by each board with a key naming whose board it is
    * (`own:<tenantId|personal>`, `org:<tenantId>`). The filters live in this one
    * app-wide provider, but tag ids belong to a single org, so a tag filter
@@ -35,6 +41,7 @@ export function KanbanBoardProvider({ children }: { children: ReactNode }) {
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [selectedYears, setSelectedYears] = useState<number[]>([]);
   const [deadFilter, setDeadFilter] = useState<'all' | 'dead' | 'alive'>('all');
+  const [newOnlyIds, setNewOnlyIds] = useState<string[] | null>(null);
   // Hydrate the filter fields from localStorage AFTER mount. It must run in an
   // effect, not a lazy useState initializer: this is a client component but
   // Next SSRs it with no `window`, and React does not re-run lazy initializers
@@ -81,6 +88,7 @@ export function KanbanBoardProvider({ children }: { children: ReactNode }) {
     setSelectedTagIds([]);
     setSelectedYears([]);
     setDeadFilter('all');
+    setNewOnlyIds(null);
     // Also write now: if the filters were already empty, no state changes, so
     // the persist effect wouldn't record the new scope.
     saveBoardFilters({ searchQuery: '', selectedTagIds: [], selectedYears: [], deadFilter: 'all', scope });
@@ -98,7 +106,7 @@ export function KanbanBoardProvider({ children }: { children: ReactNode }) {
   }, [searchQuery, selectedTagIds, selectedYears, deadFilter, scopeStamp]);
 
   return (
-    <KanbanBoardContext.Provider value={{ searchQuery, setSearchQuery, view, setView, columnView, setColumnView, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, deadFilter, setDeadFilter, setBoardScope }}>
+    <KanbanBoardContext.Provider value={{ searchQuery, setSearchQuery, view, setView, columnView, setColumnView, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, deadFilter, setDeadFilter, newOnlyIds, setNewOnlyIds, setBoardScope }}>
       {children}
     </KanbanBoardContext.Provider>
   );

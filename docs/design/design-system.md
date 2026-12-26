@@ -107,7 +107,9 @@ the other pages as they are redesigned:
 - A bill's path has four phase names everywhere (`PHASE_LABELS`): First chamber, Crossover, Conference, Governor. Signing and
   vetoes are steps of Governor. With no column header around it, a stage is named in full by `stageLabel` ("Crossover: 1st hearing set").
 - The "Veto list" column holds bills that were vetoed and bills that may be; each card says which.
-- A card's news panel carries the bright teal "New" tag (`<NewTag solid />`: `news`, white text) when the bill has had an update since you last opened it. Opening it clears the tag.
+- A card's news panel carries the bright teal "New" tag (`<NewTag solid />`: `news`, white text) when the bill has had an update since you last opened it. The card also gets a thin bright ring (`news-bright`). Opening it clears both.
+- The phase bar gives a column with unopened updates a bright segment and says "· 2 new" (a second line on phones).
+- The "New" filter (`useNewBills`): a "4 new" button beside Filters on laptops, a switch in the filter sheet on phones. Bills opened while it is on stay listed until it is turned off. It is not saved between visits.
 - On touch screens a card has one "More" button (`CardMenu`) with its tools as a named list, never small icons side by side.
 - A search or filter that hides every card says "No bills match …" with a way to clear it. An empty column says "No matches here." while filtered, "No bills here yet." otherwise.
 - The board waits for logged contacts (2 seconds at most) so cards never grow a button after they show.
