@@ -127,15 +127,20 @@ export function billStatusPhrase(
   latestText: string | null | undefined,
   now: Date,
 ): string {
+  const hearing = scheduledHearing(bill.status, latestText);
+  if (hearing && !bill.dead) {
+    const day = hawaiiDate(hearing, { weekday: 'short', month: 'short', day: 'numeric' });
+    return `${hearing > now ? 'Hearing' : 'Heard'} ${day}`;
+  }
+  return billStagePhrase(bill, latestText);
+}
+
+/** billStatusPhrase without the hearing's date, for a list that shows the date beside it. */
+export function billStagePhrase(bill: BillStatusInput, latestText: string | null | undefined): string {
   const { status, dead, companion } = bill;
   if (status && isEnacted(status as BillStatus)) return PLAIN_PHRASE[status];
   if (companion && hasLiveCompanion({ dead, companion })) return companionHeadline(companion);
   if (dead) return stoppedPhrase(status);
-  const hearing = scheduledHearing(status, latestText);
-  if (hearing) {
-    const day = hawaiiDate(hearing, { weekday: 'short', month: 'short', day: 'numeric' });
-    return `${hearing > now ? 'Hearing' : 'Heard'} ${day}`;
-  }
   if (mayBeVetoed(status, latestText)) return 'May be vetoed';
   if (status && /deferred/i.test(status)) return 'Deferred';
   return (status && PLAIN_PHRASE[status]) || 'No status yet';

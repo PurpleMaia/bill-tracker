@@ -741,8 +741,9 @@ Things to know before changing a card:
 - **The card is reused on read-only Community boards.** Controls are gated by
   `cardVisibility()` in `src/lib/bills/board-display.ts`.
 
-The same bills can be shown as a spreadsheet (`kanban-spreadsheet.tsx`) or a
-calendar of hearings and deadlines (`components/calendar/calendar-view.tsx`).
+The same bills can be shown as a spreadsheet (`kanban-spreadsheet.tsx`, sorted by
+`lib/bills/table-order.ts`; what each bill needs next comes from `lib/bills/next-step.ts`,
+which the cards use too) or a calendar of hearings and deadlines (`components/calendar/calendar-view.tsx`).
 
 ## Feature areas
 

@@ -1,408 +1,476 @@
-import React, { useMemo, useState, useCallback } from 'react';
+'use client';
+
+import React, { useCallback, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { ArrowDown, ArrowUp } from 'lucide-react';
 import type { Bill } from '@/types/legislation';
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
-import { useBills } from '@/hooks/contexts/bills-context';
-import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
-import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
-import { UrlBillDetailsDialog } from './url-bill-details-dialog';
-import { tagStyle } from '@/lib/tags/tag-colors';
-import { cn, formatBillStatusName, todayHawaii } from '@/lib/core/utils';
-import { RISE_IN } from '@/lib/core/motion';
+import { SessionYearChip } from '@/components/bills/session-year-chip';
+import { TagChip } from '@/components/tags/tag-chip';
+import { Bone, Bones } from '@/components/ui/bone';
+import { Button } from '@/components/ui/button';
+import { NewTag } from '@/components/ui/new-tag';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Term } from '@/components/ui/term';
-import { resolveStatusTerm, resolveCommitteeTerm } from '@/lib/glossary/resolvers';
+import { useAuth } from '@/hooks/contexts/auth-context';
+import { useBills } from '@/hooks/contexts/bills-context';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
-import { parseCommitteeCodes } from '@/lib/testimony/committees';
+import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
+import { useBoardLoading } from '@/hooks/bills/use-board-loading';
+import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
+import { useContacts } from '@/hooks/use-contacts';
+import { useHeldLoading } from '@/hooks/use-held-loading';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { billActionHref, stripBillParam } from '@/lib/bills/bill-dialog-url';
 import { filterBills } from '@/lib/bills/bill-filters';
-import { getNextDeadline } from '@/lib/bills/dead-bill';
-import { hasLiveCompanion } from '@/lib/bills/companions';
-import { CompanionBadge, CompanionChip } from './companion-chip';
-import type { SessionDeadlines, DeadlineEntry } from '@/lib/bills/dead-bill';
-import type { BillStatus as DBBillStatus } from '@/db/types';
-import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
-import { ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
+import { billStagePhrase, billTone, scheduledHearing, TONE_CLASS } from '@/lib/bills/bill-status-line';
+import { hasNewUpdate } from '@/lib/bills/bill-views';
+import { cardUpdate, deadlineShort, shortStatusText, spellOutCountdown } from '@/lib/bills/card-facts';
+import { draftSuffix, plainNumber } from '@/lib/bills/companions';
+import { parseCommittees } from '@/lib/bills/dead-bill';
+import { getLegislativePhase, PHASE_LABELS } from '@/lib/bills/kanban-columns';
+import { billNextStep } from '@/lib/bills/next-step';
+import { isPastSessionYear } from '@/lib/bills/session-years';
+import { FIRST_DIRECTION, orderTable, type SortDirection, type TableSortKey } from '@/lib/bills/table-order';
+import { APPEAR } from '@/lib/core/motion';
+import { cn, formatBillHeadline, formatRelativeDate } from '@/lib/core/utils';
+import { resolveStatusTerm } from '@/lib/glossary/resolvers';
+import { CONTACT_STAGE_ACTIONS } from '@/lib/legislators/contact-stage';
+import { committeePlainName } from '@/lib/testimony/committees';
+import { currentDraftHint } from '@/lib/versions/bill-versions';
+import { BoardNoMatches } from './board-no-matches';
+import { CompanionBadge } from './companion-chip';
+import { UrlBillDetailsDialog } from './url-bill-details-dialog';
 
-// ─── Sort Types ──────────────────────────────────────────────
-type SortKey = 'bill_number' | 'current_bill_status' | 'bill_title' | 'committee_assignment' | 'introducer' | 'year' | 'next_deadline';
-type SortDirection = 'asc' | 'desc';
+// ─── What a row says ─────────────────────────────────────────
 
-// ─── Helpers ─────────────────────────────────────────────────
+/** One bill in words, for the table row and the phone list. */
+interface RowFacts {
+  bill: Bill;
+  drafts: string;
+  headline: string;
+  stage: string;
+  phase: string;
+  tone: ReturnType<typeof billTone>;
+  isNew: boolean;
+  /** When something is next due: "Hearing Fri, Feb 12, 9:00 AM". */
+  when: string | null;
+  /** `when` is behind us, or only says that nothing is set. */
+  quietWhen: boolean;
+  /** What to do about it, with the time left. */
+  action: { kind: 'testimony' | 'contact'; label: string; left: string | null; soon: boolean } | null;
+  /** Said in place of an action that is done or too late. */
+  done: { label: string; good: boolean } | null;
+  update: { lead: string; rest: string } | null;
+}
 
-function computeDeadline(bill: Bill, today: string): DeadlineEntry | null {
-  if (bill.dead || !bill.committee_assignment || !bill.current_bill_status) return null;
-  return getNextDeadline(
-    bill.bill_number,
-    bill.current_bill_status as DBBillStatus,
-    bill.committee_assignment,
-    deadlinesForYear(bill.year),
-    today,
+function shortDate(iso: string): string {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function rowFacts(
+  bill: Bill,
+  { act, contacts, testimonyState, seen, now }: {
+    act: boolean;
+    contacts: Parameters<typeof billNextStep>[1]['contacts'];
+    testimonyState: 'draft' | 'submitted' | undefined;
+    seen: number | undefined;
+    now: Date;
+  },
+): RowFacts {
+  const text = bill.latest_update?.statustext ?? null;
+  const input = { bill_number: bill.bill_number, status: bill.current_bill_status, dead: bill.dead, companion: bill.companion };
+  const next = billNextStep(bill, { act, testimonyState, contacts, now });
+  const { nextDeadline, deadlineDaysAway, needsHearingBy, testimonyDeadline } = next;
+  const news = bill.latest_update
+    ? cardUpdate(bill.latest_update, { status: bill.current_bill_status, committeeAssignment: bill.committee_assignment }, now)
+    : null;
+  const hearing = bill.dead ? null : scheduledHearing(bill.current_bill_status, text);
+  const awaiting = !bill.dead && next.contactStage === 'hearing';
+
+  const when = hearing
+    ? news?.lead ?? null
+    : nextDeadline
+      ? `${needsHearingBy ? 'Needs a hearing' : 'Deadline'} by ${shortDate(nextDeadline.date)}`
+      : awaiting ? 'No hearing set' : null;
+
+  const left = next.action === 'testimony'
+    ? testimonyDeadline?.countdown ? spellOutCountdown(testimonyDeadline.countdown) : null
+    : needsHearingBy && nextDeadline && deadlineDaysAway !== null && deadlineDaysAway <= 14
+      ? deadlineShort(nextDeadline.date, deadlineDaysAway)
+      : null;
+
+  return {
+    bill,
+    drafts: bill.drafts || draftSuffix(bill.bill_number),
+    headline: formatBillHeadline(bill) ?? bill.description,
+    stage: billStagePhrase(input, text),
+    phase: PHASE_LABELS[getLegislativePhase(bill.current_bill_status)],
+    tone: billTone(input),
+    isNew: hasNewUpdate(bill.update_count, seen),
+    when,
+    quietWhen: hearing ? hearing <= now : !nextDeadline,
+    action: next.action && {
+      kind: next.action,
+      label: next.action === 'testimony'
+        ? testimonyState === 'draft' ? 'Finish your draft' : 'Write testimony'
+        : CONTACT_STAGE_ACTIONS[next.contactStage!],
+      left,
+      soon: next.soon,
+    },
+    done: next.action
+      ? null
+      : testimonyState === 'submitted'
+        ? { label: 'Testified', good: true }
+        : next.contactCovered
+          ? { label: 'Contacted', good: true }
+          : hearing && testimonyDeadline?.hearingPassed ? { label: 'Testimony closed', good: false } : null,
+    // A hearing's date is under "What's next": say here that the notice went out.
+    update: bill.latest_update && news && {
+      lead: formatRelativeDate(bill.latest_update.date, now),
+      rest: hearing ? `Hearing set${news.rest ? ` ${news.rest}` : ''}` : shortStatusText(bill.latest_update.statustext, bill.committee_assignment),
+    },
+  };
+}
+
+// ─── Shared pieces ───────────────────────────────────────────
+
+function DocketNumber({ row, showYear }: { row: RowFacts; showYear: boolean }) {
+  const { bill, drafts } = row;
+  return (
+    <>
+      <span className="docket shrink-0 text-[15px] text-ulu">
+        {plainNumber(bill.bill_number)}
+        {drafts && <span title={currentDraftHint(drafts)} className="ml-1.5 text-[13px] font-medium opacity-80">{drafts}</span>}
+      </span>
+      {(showYear || isPastSessionYear(bill.year)) && <SessionYearChip year={bill.year} />}
+    </>
   );
 }
 
-function compareBills(
-  a: Bill,
-  b: Bill,
-  key: SortKey,
-  direction: SortDirection,
-  deadlineCache: Map<string, DeadlineEntry | null>,
-): number {
-  let result: number;
+const STAGE_PILL = 'inline-block max-w-full truncate rounded-full px-2.5 py-0.5 text-[13px] font-semibold leading-[18px]';
 
-  switch (key) {
-    case 'bill_number': {
-      const prefixA = a.bill_number.replace(/\d/g, '');
-      const prefixB = b.bill_number.replace(/\d/g, '');
-      if (prefixA !== prefixB) {
-        result = prefixA.localeCompare(prefixB);
-      } else {
-        const numA = parseInt(a.bill_number.replace(/\D/g, ''), 10) || 0;
-        const numB = parseInt(b.bill_number.replace(/\D/g, ''), 10) || 0;
-        result = numA - numB;
-      }
-      break;
-    }
-    case 'year': {
-      const yA = a.year ?? (direction === 'asc' ? Infinity : -Infinity);
-      const yB = b.year ?? (direction === 'asc' ? Infinity : -Infinity);
-      result = (yA as number) - (yB as number);
-      break;
-    }
-    case 'next_deadline': {
-      const dA = deadlineCache.get(a.id)?.date ?? null;
-      const dB = deadlineCache.get(b.id)?.date ?? null;
-      if (dA === null && dB === null) result = 0;
-      else if (dA === null) result = 1; // nulls last
-      else if (dB === null) result = -1;
-      else result = dA.localeCompare(dB);
-      break;
-    }
-    default: {
-      const valA = (a[key] as string | null) ?? '';
-      const valB = (b[key] as string | null) ?? '';
-      result = valA.localeCompare(valB);
-      break;
-    }
-  }
-
-  return direction === 'asc' ? result : -result;
+function StagePill({ row, className }: { row: RowFacts; className?: string }) {
+  const { bg, text } = TONE_CLASS[row.tone];
+  return <span className={cn(STAGE_PILL, bg, text, className)}>{row.stage}</span>;
 }
 
-// ─── Sort Header ─────────────────────────────────────────────
+/** The same whole-row tint a stopped bill's card wears. */
+const ROW_TINT: Partial<Record<RowFacts['tone'], string>> = {
+  failed: 'bg-lehua-50 hover:bg-lehua-100/70',
+  moving: 'bg-ochre-50 hover:bg-ochre-100/70',
+};
+const PLAIN_ROW = 'bg-paper-raised hover:bg-paper-sunk/60';
 
-interface SortHeaderProps {
+// ─── Laptop: the table ───────────────────────────────────────
+
+const CELL = 'px-3 py-2.5 align-top text-sm leading-5 first:pl-4 last:pr-4';
+/** Columns that don't fit are dropped, never scrolled to: bill details has them. */
+const UPDATE_COL = 'hidden min-[1120px]:table-cell';
+const TAGS_COL = 'hidden xl:table-cell';
+const COMMITTEES_COL = 'hidden min-[1400px]:table-cell';
+
+function SortHeader({ label, sortKey, sort, onSort, className, name = label }: {
   label: string;
-  columnKey: SortKey;
+  sortKey: TableSortKey;
+  sort: { key: TableSortKey; direction: SortDirection };
+  onSort: (key: TableSortKey) => void;
   className?: string;
-  sticky?: boolean;
-  sortKey: SortKey | null;
-  sortDirection: SortDirection;
-  onSort: (key: SortKey) => void;
-}
-
-function SortHeader({ label, columnKey, className, sticky, sortKey, sortDirection, onSort }: SortHeaderProps) {
-  const isActive = sortKey === columnKey;
+  /** What it sorts by, where the label says something else. */
+  name?: string;
+}) {
+  const active = sort.key === sortKey;
+  const direction = active ? sort.direction : FIRST_DIRECTION[sortKey];
+  const Arrow = direction === 'asc' ? ArrowUp : ArrowDown;
   return (
-    <TableHead
-      aria-sort={isActive ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
-      className={`${className ?? ''} sticky top-0 bg-background ${sticky ? 'left-0 z-20' : 'z-10'} py-2 md:py-4 select-none`}
-    >
+    <th scope="col" aria-sort={active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'} className={cn(HEAD, className)}>
       <button
         type="button"
-        onClick={() => onSort(columnKey)}
-        className="flex items-center gap-1 rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={`Sort by ${label}`}
+        onClick={() => onSort(sortKey)}
+        aria-label={`${label}. Sort by ${name.toLowerCase()}`}
+        className={cn(
+          'group/sort -mx-1.5 inline-flex h-8 items-center gap-1 rounded px-1.5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          active && 'text-ink',
+        )}
       >
         {label}
-        {isActive ? (
-          sortDirection === 'asc' ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />
-        ) : (
-          <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground/50" />
-        )}
+        <Arrow className={cn('h-3.5 w-3.5', !active && 'opacity-0 group-hover/sort:opacity-60 group-focus-visible/sort:opacity-60')} aria-hidden="true" />
       </button>
-    </TableHead>
+    </th>
   );
 }
 
-// ─── Component ───────────────────────────────────────────────
+const HEAD =
+  'sticky top-0 z-10 bg-paper px-3 py-1 text-left text-[13px] font-bold text-ink-muted shadow-[inset_0_-1px_hsl(var(--rule))] first:pl-4 last:pr-4';
 
-export function KanbanSpreadsheet() {
-  const { bills, loadingBills } = useBills();
-  const { searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds } = useKanbanBoard();
-  const committeeNames = useCommitteeNames();
-
-  const [sortKey, setSortKey] = useState<SortKey | null>(null);
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
-  const { open: openBillDetails } = useBillDialogParam();
-
-  const handleSort = useCallback((key: SortKey) => {
-    if (sortKey === key) {
-      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortKey(key);
-      setSortDirection('asc');
-    }
-  }, [sortKey]);
-
-  const today = todayHawaii();
-
-  // Pre-compute deadlines for all bills so sorting can access them
-  const deadlineCache = useMemo(() => {
-    const cache = new Map<string, DeadlineEntry | null>();
-    for (const bill of bills) {
-      cache.set(bill.id, computeDeadline(bill, today));
-    }
-    return cache;
-  }, [bills, today]);
-
-  const displayBills = useMemo(() => {
-    let items = filterBills(bills, { searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds });
-
-    // Sort
-    if (sortKey) {
-      items = [...items].sort((a, b) => compareBills(a, b, sortKey, sortDirection, deadlineCache));
-    }
-
-    return items;
-  }, [bills, searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds, sortKey, sortDirection, deadlineCache]);
-
-  const totalColumns = 9;
+function TableRow({ row, showYear, showTags, onOpen, onOpenCompanion, onAct }: {
+  row: RowFacts;
+  showYear: boolean;
+  showTags: boolean;
+  onOpen: () => void;
+  onOpenCompanion: () => void;
+  onAct: (kind: 'testimony' | 'contact') => void;
+}) {
+  const names = useCommitteeNames();
+  const { bill, action, done, update } = row;
+  const committees = bill.committee_assignment ? parseCommittees(bill.committee_assignment) : [];
+  const stopped = bill.dead;
+  // The committee it waits on now, in a referral to several.
+  const here = !stopped && committees.length > 1 && bill.committee_step?.length ? bill.committee_step.join('/').toUpperCase() : null;
 
   return (
-    // Single scroll surface for BOTH axes: sticky top-0 headers and the
-    // sticky left-0 bill column both resolve against this container, and the
-    // horizontal scrollbar stays reachable without scrolling to the bottom.
-    <div className="min-h-0 w-full flex-1 overflow-auto">
-      {/* The table rises in as one block (per-row transforms fight the sticky
-          header and first column). Keyed on loading so it rises again when the
-          bills land, not just on the "Loading bills..." row. */}
-      <div key={loadingBills ? 'loading' : 'ready'} className={cn('min-w-max p-2 md:p-4', RISE_IN)}>
-        <Table className="min-w-max text-xs md:text-sm">
-          <TableHeader>
-            <TableRow>
-              <SortHeader label="Bill #" columnKey="bill_number" sticky className="w-[6rem] md:w-[8rem]" sortKey={sortKey} sortDirection={sortDirection} onSort={handleSort} />
-              <SortHeader label="Current Status" columnKey="current_bill_status" className="w-[8rem] md:w-[10rem]" sortKey={sortKey} sortDirection={sortDirection} onSort={handleSort} />
-              <SortHeader label="Next Deadline" columnKey="next_deadline" className="w-[8rem] md:w-[10rem]" sortKey={sortKey} sortDirection={sortDirection} onSort={handleSort} />
-              <SortHeader label="Bill Title" columnKey="bill_title" className="min-w-[12rem] md:min-w-[20rem] max-w-[15rem] md:max-w-[30rem] w-[15rem] md:w-[30rem]" sortKey={sortKey} sortDirection={sortDirection} onSort={handleSort} />
-              <TableHead className="sticky top-0 z-10 bg-background min-w-[10rem] md:min-w-[15rem] max-w-[15rem] md:max-w-[30rem] w-[15rem] md:w-[30rem] py-2 md:py-4">Policy Description</TableHead>
-              <SortHeader label="Committee" columnKey="committee_assignment" className="w-[8rem] md:w-[12rem]" sortKey={sortKey} sortDirection={sortDirection} onSort={handleSort} />
-              <SortHeader label="Introducer" columnKey="introducer" className="w-[8rem] md:w-[12rem]" sortKey={sortKey} sortDirection={sortDirection} onSort={handleSort} />
-              <SortHeader label="Year" columnKey="year" className="w-[5rem] md:w-[6rem]" sortKey={sortKey} sortDirection={sortDirection} onSort={handleSort} />
-              <TableHead className="sticky top-0 z-10 bg-background w-[10rem] md:w-[15rem] py-2 md:py-4">Tags</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loadingBills ? (
-              <TableRow>
-                <TableCell colSpan={totalColumns} className="text-center py-8 text-muted-foreground">
-                  Loading bills...
-                </TableCell>
-              </TableRow>
-            ) : displayBills.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={totalColumns} className="text-center py-8 text-muted-foreground">
-                  {searchQuery.trim() ? `No bills found matching "${searchQuery}"` : 'No bills available'}
-                </TableCell>
-              </TableRow>
+    // The whole row opens the bill with a mouse; the headline is the button for
+    // keyboards and screen readers, so the table keeps its own meaning.
+    <tr onClick={onOpen} className={cn('cursor-pointer border-b border-rule transition-colors duration-100', ROW_TINT[row.tone] ?? PLAIN_ROW)}>
+      <td className={CELL}>
+        <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
+          <DocketNumber row={row} showYear={showYear} />
+        </div>
+        {row.tone !== 'moving' && <CompanionBadge bill={bill} onOpenCompanion={onOpenCompanion} className="-ml-1.5 mt-1 whitespace-nowrap border-transparent bg-transparent px-1.5" />}
+      </td>
+
+      <th scope="row" className={cn(CELL, 'text-left font-normal')}>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onOpen(); }}
+          className={cn(
+            'line-clamp-2 rounded-sm text-left font-display text-base font-bold leading-[21px] tracking-[-0.01em] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            row.tone === 'failed' && 'text-ink-muted',
+          )}
+          aria-label={`View details for ${bill.bill_number}: ${row.headline}${row.isNew ? '. New update' : ''}`}
+        >
+          {row.headline}
+        </button>
+        {/* "Water" alone says little: the first line of what it does, all of it on hover. */}
+        {bill.description && bill.description !== row.headline && (
+          <p className="truncate text-[13px] leading-[19px] text-ink-muted" title={bill.description}>{bill.description}</p>
+        )}
+      </th>
+
+      <td className={CELL}>
+        <Term variant="chip" billId={bill.id} term={resolveStatusTerm(bill.current_bill_status)} className="max-w-full">
+          <StagePill row={row} />
+        </Term>
+        {/* The Governor's steps name themselves. */}
+        {PHASE_LABELS[getLegislativePhase(bill.current_bill_status)] !== 'Governor' && (
+          <p className="mt-0.5 pl-2.5 text-[13px] leading-[18px] text-ink-muted">{row.phase}</p>
+        )}
+      </td>
+
+      <td className={CELL}>
+        {row.when && <p className={cn(row.quietWhen ? 'text-ink-muted' : 'font-bold')}>{row.when}</p>}
+        {action && (
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2">
+            {action.soon ? (
+              // Filled only when it is due within two days, like the cards.
+              <Button
+                size="xs"
+                variant="act"
+                className="h-7 text-[13px]"
+                onClick={(e) => { e.stopPropagation(); onAct(action.kind); }}
+                aria-label={`${action.label} for ${bill.bill_number}`}
+              >
+                {action.label}
+              </Button>
             ) : (
-              displayBills.map((bill) => {
-                const deadline = deadlineCache.get(bill.id) ?? null;
-                const deadlineDaysAway = deadline
-                  ? Math.ceil((new Date(deadline.date + 'T00:00:00').getTime() - new Date(today + 'T00:00:00').getTime()) / (1000 * 60 * 60 * 24))
-                  : null;
-                const isUrgent = deadlineDaysAway !== null && deadlineDaysAway <= 7;
-                const hasTags = bill.tags && bill.tags.length > 0;
-                const firstTagColor = hasTags ? tagStyle(bill.tags![0].color).backgroundColor : null;
-
-                // Row tint precedence: failed (red) > deadline soon (yellow) > tag color.
-                // A failed or urgent bill gets a full-row status tint that overrides
-                // its tag tint, so the state reads at a glance across the whole row.
-                // A dead bill whose companion is still moving isn't shown as failed.
-                const movingOn = hasLiveCompanion(bill);
-                const tintColor = movingOn
-                  ? '#8A6228' // ochre — failed, but its companion lives on
-                  : bill.dead
-                  ? '#ef4444' // red-500 — failed
-                  : isUrgent
-                    ? '#eab308' // yellow-500 — deadline soon
-                    : firstTagColor;
-
-                return (
-                  <React.Fragment key={bill.id}>
-                    {/* Tag row — rendered above data row for bills with tags */}
-                    {hasTags && (
-                      <TableRow className="border-b-0 hover:bg-transparent">
-                        <TableCell colSpan={totalColumns} className="py-1 px-2 md:px-4">
-                          <div className="flex flex-wrap gap-1">
-                            {bill.tags!.map((tag) => (
-                              <Badge
-                                key={tag.id}
-                                variant="outline"
-                                style={{
-                                  ...tagStyle(tag.color),
-                                  padding: '2px 6px',
-                                }}
-                                className="text-xs rounded-md"
-                              >
-                                {tag.name}
-                              </Badge>
-                            ))}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )}
-
-                    {/* Data row — click or Enter/Space opens the bill details dialog.
-                        Tag tint lives in CSS vars (not inline background) so the
-                        hover state can deepen it; the sticky cell mirrors both via
-                        group-hover. */}
-                    <TableRow
-                      style={
-                        tintColor
-                          ? ({
-                              '--row-tint': `${tintColor}14`,
-                              '--row-tint-hover': `${tintColor}2e`,
-                              // Opaque equivalents for the sticky cell: same tint
-                              // composited over the page background, as plain
-                              // background-color so hover can transition (a
-                              // gradient layer can't animate).
-                              '--cell-tint': `color-mix(in srgb, ${tintColor} 8%, hsl(var(--background)))`,
-                              '--cell-tint-hover': `color-mix(in srgb, ${tintColor} 18%, hsl(var(--background)))`,
-                            } as React.CSSProperties)
-                          : undefined
-                      }
-                      className={cn(
-                        'group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-                        tintColor
-                          ? 'bg-[var(--row-tint)] hover:bg-[var(--row-tint-hover)]'
-                          : 'hover:bg-secondary'
-                      )}
-                      tabIndex={0}
-                      aria-label={`View details for ${bill.bill_number}: ${bill.bill_title}`}
-                      onClick={() => openBillDetails(bill.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          openBillDetails(bill.id);
-                        }
-                      }}
-                    >
-                      {/* Bill # with dead badge */}
-                      <TableCell
-                        className={cn(
-                          'sticky left-0 z-0 w-[6rem] md:w-[8rem] py-2 md:py-4',
-                          // Opaque backgrounds (mask scrolling content) that mirror
-                          // the row's tint/hover, with the same 150ms fade so the
-                          // whole row highlights as one unit.
-                          'transition-colors',
-                          tintColor
-                            ? 'bg-[var(--cell-tint)] group-hover:bg-[var(--cell-tint-hover)]'
-                            : 'bg-background group-hover:bg-secondary'
-                        )}
-                      >
-                        <div className="flex items-center gap-2">
-                          {bill.bill_number}
-                          {bill.dead && !movingOn && (
-                            <Badge variant="destructive" className="text-xs h-5 px-2 text-white rounded-full shrink-0">
-                              Failed
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-
-                      <TableCell className="w-[8rem] md:w-[10rem] py-2 md:py-4">
-                        {/* This surface had no tooltips at all before. */}
-                        <Term
-                          variant="chip"
-                          billId={bill.id}
-                          term={resolveStatusTerm(bill.current_bill_status)}
-                        >
-                          {formatBillStatusName(bill.current_bill_status)}
-                        </Term>
-                        {bill.companion && (
-                          <div className="mt-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                            {movingOn ? (
-                              <CompanionChip
-                                bill={bill}
-                                onOpenCompanion={() => bill.companion && openBillDetails(bill.companion.id)}
-                                onShowWhy={() => openBillDetails(bill.id)}
-                              />
-                            ) : (
-                              <CompanionBadge
-                                bill={bill}
-                                onOpenCompanion={() => bill.companion && openBillDetails(bill.companion.id)}
-                              />
-                            )}
-                          </div>
-                        )}
-                      </TableCell>
-
-                      {/* Next Deadline — placed right after Current Status */}
-                      <TableCell className="w-[8rem] md:w-[10rem] py-2 md:py-4">
-                        {deadline ? (
-                          <div className={`text-sm ${isUrgent ? 'text-ochre font-medium' : 'text-muted-foreground'}`}>
-                            <div>{new Date(deadline.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
-                            <div className="text-xs">{deadline.name}</div>
-                          </div>
-                        ) : (
-                          <span className="text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-
-                      <TableCell className="text-wrap min-w-[12rem] md:min-w-[20rem] max-w-[15rem] md:max-w-[30rem] w-[15rem] md:w-[30rem] py-2 md:py-4">
-                        {bill.bill_title}
-                      </TableCell>
-
-                      <TableCell className="text-wrap min-w-[10rem] md:min-w-[15rem] max-w-[15rem] md:max-w-[30rem] w-[15rem] md:w-[30rem] py-2 md:py-4">
-                        {bill.description}
-                      </TableCell>
-
-                      <TableCell className="text-wrap w-[8rem] md:w-[12rem] py-2 md:py-4">
-                        {bill.committee_assignment
-                          ? parseCommitteeCodes(bill.committee_assignment).map((code, i) => (
-                              <span key={code}>
-                                {i > 0 && ', '}
-                                <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(code, committeeNames)}>
-                                  {code}
-                                </Term>
-                              </span>
-                            ))
-                          : 'N/A'}
-                      </TableCell>
-
-                      <TableCell className="text-wrap w-[8rem] md:w-[12rem] py-2 md:py-4">
-                        {bill.introducer || 'N/A'}
-                      </TableCell>
-
-                      <TableCell className="w-[5rem] md:w-[6rem] py-2 md:py-4">
-                        {bill.year ?? 'N/A'}
-                      </TableCell>
-
-                      {/* Tags cell — shows "No tags" placeholder for bills without tags */}
-                      <TableCell className="w-[10rem] md:w-[15rem] py-2 md:py-4">
-                        {!hasTags && (
-                          <span className="text-muted-foreground text-sm">No tags</span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  </React.Fragment>
-                );
-              })
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onAct(action.kind); }}
+                className="rounded-sm font-semibold text-alaea-800 underline decoration-1 underline-offset-[3px] hover:decoration-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={`${action.label} for ${bill.bill_number}`}
+              >
+                {action.label}
+              </button>
             )}
-          </TableBody>
-        </Table>
-      </div>
+            {action.left && <span className="text-[13px] tabular-nums">{action.left}</span>}
+          </p>
+        )}
+        {done && <p className={cn('text-[13px] font-semibold', done.good ? 'text-kalo' : 'text-ink-muted')}>{done.label}</p>}
+      </td>
 
-      {/* Details dialog (portal — renders outside the scroll container) */}
-      <UrlBillDetailsDialog
-        allowBoardRemoval
-      />
-    </div>
+      <td className={cn(CELL, UPDATE_COL)}>
+        {update && (
+          <div className="flex items-start justify-between gap-2" title={bill.latest_update?.statustext}>
+            <p className="line-clamp-2"><span className="font-bold">{update.lead}</span> · {update.rest}</p>
+            {row.isNew && <NewTag solid />}
+          </div>
+        )}
+      </td>
+
+      <td className={cn(CELL, COMMITTEES_COL, 'text-[13px] text-ink-muted')}>
+        <span className="line-clamp-2" title={committees.map((code) => `${committeePlainName(code, names)} (${code})`).join(', ')}>
+          {committees.map((code, i) => (
+            <React.Fragment key={code}>
+              {i > 0 && ', '}
+              <span className={cn(code.toUpperCase() === here && 'font-bold text-ink')}>{committeePlainName(code, names)}</span>
+            </React.Fragment>
+          ))}
+        </span>
+      </td>
+
+      {showTags && (
+        <td className={cn(CELL, TAGS_COL)}>
+          <div className="flex flex-wrap gap-1">
+            {bill.tags?.map((tag) => <TagChip key={tag.id} tag={tag} />)}
+          </div>
+        </td>
+      )}
+    </tr>
+  );
+}
+
+// ─── Phones: the same facts as a list ────────────────────────
+
+function PhoneRow({ row, showYear, onOpen }: { row: RowFacts; showYear: boolean; onOpen: () => void }) {
+  const { action, done, update } = row;
+  return (
+    <li className="border-b border-rule">
+      <button
+        type="button"
+        onClick={onOpen}
+        className={cn('block w-full px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring', ROW_TINT[row.tone] ?? PLAIN_ROW)}
+      >
+        <span className="flex min-h-6 items-center gap-2">
+          <DocketNumber row={row} showYear={showYear} />
+          {row.isNew && <NewTag solid />}
+          <StagePill row={row} className="ml-auto min-w-0" />
+        </span>
+        <span className={cn('mt-0.5 line-clamp-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em]', row.tone === 'failed' && 'text-ink-muted')}>{row.headline}</span>
+        {/* News you haven't seen, or all there is to say when nothing is next. */}
+        {update && (row.isNew || !(row.when || action)) && (
+          <span className="mt-1 line-clamp-2 text-sm leading-5"><span className="font-bold">{update.lead}</span> · {update.rest}</span>
+        )}
+        {(row.when || action || done) && (
+          <span className="mt-1 block text-sm leading-5">
+            {row.when && <span className={cn('block', row.quietWhen ? 'text-ink-muted' : 'font-bold')}>{row.when}</span>}
+            {action && <span className="block text-alaea-800"><span className="font-semibold">{action.label}</span>{action.left && ` ${action.left}`}</span>}
+            {done && <span className={cn('block font-semibold', done.good ? 'text-kalo' : 'text-ink-muted')}>{done.label}</span>}
+          </span>
+        )}
+      </button>
+    </li>
+  );
+}
+
+const PHONE_SORTS: { key: TableSortKey; label: string }[] = [
+  { key: 'next', label: 'Nearest date' },
+  { key: 'update', label: 'Latest update' },
+  { key: 'stage', label: 'Stage' },
+  { key: 'number', label: 'Bill number' },
+];
+
+function RowBones() {
+  return (
+    <Bones>
+      {Array.from({ length: 9 }, (_, i) => (
+        <div key={i} className="flex items-start gap-6 border-b border-rule bg-paper-raised px-4 py-3">
+          <div className="flex-1 space-y-2"><Bone className="h-3.5 w-24" /><Bone className={cn('h-4', i % 2 ? 'w-3/4' : 'w-1/2')} /></div>
+          <Bone className="h-5 w-28 rounded-full" />
+          <div className="hidden w-52 space-y-2 md:block"><Bone className="h-3.5 w-44" /><Bone className="h-3.5 w-28" /></div>
+          <div className="hidden w-60 space-y-2 min-[1120px]:block"><Bone className="h-3.5" /><Bone className="h-3.5 w-1/2" /></div>
+        </div>
+      ))}
+    </Bones>
+  );
+}
+
+// ─── The view ────────────────────────────────────────────────
+
+/**
+ * Every tracked bill as one row: what it is, where it stands, what is next and
+ * what just happened. Nearest date first, like the board's columns.
+ */
+export function KanbanSpreadsheet() {
+  const { user } = useAuth();
+  const { bills, seenUpdates, testimonyStatuses, showArchived } = useBills();
+  const { searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds } = useKanbanBoard();
+  const contacts = useContacts();
+  const isPhone = useIsMobile();
+  const router = useRouter();
+  const { open: openBill } = useBillDialogParam();
+  const loading = useHeldLoading(useBoardLoading(true));
+
+  const [sort, setSort] = useState<{ key: TableSortKey; direction: SortDirection }>({ key: 'next', direction: 'asc' });
+  const handleSort = useCallback((key: TableSortKey) => {
+    setSort((s) => (s.key === key
+      ? { key, direction: s.direction === 'asc' ? 'desc' : 'asc' }
+      : { key, direction: FIRST_DIRECTION[key] }));
+  }, []);
+
+  const rows = useMemo(() => {
+    const now = new Date();
+    const shown = filterBills(bills, { searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds });
+    return orderTable(shown, sort.key, sort.direction, now).map((bill) =>
+      rowFacts(bill, {
+        act: !!user,
+        contacts: contacts.items,
+        testimonyState: testimonyStatuses[bill.id],
+        seen: seenUpdates?.[bill.id],
+        now,
+      }),
+    );
+  }, [bills, searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds, sort, user, contacts.items, testimonyStatuses, seenUpdates]);
+
+  const act = (billId: string, kind: 'testimony' | 'contact') =>
+    router.push(billActionHref(billId, kind, stripBillParam(window.location.pathname + window.location.search)));
+
+  const count = `${rows.length} bill${rows.length === 1 ? '' : 's'}`;
+  const showTags = rows.some(({ bill }) => (bill.tags?.length ?? 0) > 0);
+
+  return (
+    <>
+      {loading ? (
+        <div className="min-h-0 flex-1 overflow-hidden" aria-busy="true"><RowBones /></div>
+      ) : rows.length === 0 && bills.length > 0 ? (
+        <BoardNoMatches withStatus />
+      ) : rows.length === 0 ? (
+        <p className="px-6 py-16 text-center text-ink-muted">No bills yet.</p>
+      ) : isPhone ? (
+        <div className={cn('min-h-0 flex-1 overflow-y-auto', APPEAR)}>
+          <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-2">
+            <p className="text-sm font-bold">{count}</p>
+            <Select value={sort.key} onValueChange={(v) => setSort({ key: v as TableSortKey, direction: FIRST_DIRECTION[v as TableSortKey] })}>
+              <SelectTrigger aria-label="Sort by" className="h-10 w-auto gap-1.5 border-rule-strong bg-paper-raised px-3 text-sm font-semibold"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {PHONE_SORTS.map(({ key, label }) => <SelectItem key={key} value={key}>{label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <ul>
+            {rows.map((row) => <PhoneRow key={row.bill.id} row={row} showYear={showArchived} onOpen={() => openBill(row.bill.id)} />)}
+          </ul>
+        </div>
+      ) : (
+        <div className={cn('min-h-0 w-full flex-1 overflow-y-auto', APPEAR)}>
+          <table className="w-full table-fixed border-separate border-spacing-0 [&_tbody>tr>*]:border-b [&_tbody>tr>*]:border-rule">
+            <thead>
+              <tr>
+                <SortHeader label="Number" sortKey="number" sort={sort} onSort={handleSort} className="w-[168px]" />
+                <th scope="col" className={HEAD}>{count}</th>
+                <SortHeader label="Stage" sortKey="stage" sort={sort} onSort={handleSort} className="w-[186px]" />
+                <SortHeader label="What’s next" name="nearest date" sortKey="next" sort={sort} onSort={handleSort} className="w-[258px]" />
+                <SortHeader label="Latest update" sortKey="update" sort={sort} onSort={handleSort} className={cn('w-[230px]', UPDATE_COL)} />
+                <SortHeader label="Committees" sortKey="committee" sort={sort} onSort={handleSort} className={cn('w-[200px]', COMMITTEES_COL)} />
+                {showTags && <th scope="col" className={cn(HEAD, 'w-[132px]', TAGS_COL)}>Tags</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <TableRow
+                  key={row.bill.id}
+                  row={row}
+                  showYear={showArchived}
+                  showTags={showTags}
+                  onOpen={() => openBill(row.bill.id)}
+                  onOpenCompanion={() => row.bill.companion && openBill(row.bill.companion.id)}
+                  onAct={(kind) => act(row.bill.id, kind)}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <UrlBillDetailsDialog allowBoardRemoval />
+    </>
   );
 }

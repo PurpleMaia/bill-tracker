@@ -147,6 +147,13 @@ the other pages as they are redesigned:
   (`SectionTitle` in `src/components/bill-dialog/parts.tsx`); nothing is smaller than 13px.
 - Timelines (`Timeline`, same file) are white cards on `paper-sunk`, joined by a
   thin line of dots.
+- The tracker's spreadsheet (`kanban-spreadsheet.tsx`) answers four things per row: what
+  the bill is, its stage, what's next, and the latest update. Nearest date first. It never
+  scrolls sideways or squeezes the title: Committees drops out below 1400px, Tags below
+  1280px and Latest update below 1120px, and phones get the same facts as a list. The step to take is a text link, and
+  the filled Salmon button only when it is due within two days.
+- A card and a row get what a bill needs next from `billNextStep` (`lib/bills/next-step.ts`),
+  so they always agree.
 - Motion only fades (`APPEAR` in `src/lib/core/motion.ts`), so nothing jumps.
   Loading shows `Bones` in the place and size of what is coming; `useHeldLoading`
   skips them when the answer is quick and stops them flickering.

@@ -1,8 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { cn, formatBillHeadline, parseLocalDate, todayHawaii } from '@/lib/core/utils';
+import { cn, formatBillHeadline, parseLocalDate } from '@/lib/core/utils';
 import { canApplyTags, canAssignBills } from '@/lib/auth/permissions';
 import { parseCommittees } from '@/lib/bills/dead-bill';
-import { isAwaitingHearing } from '@/lib/bills/kanban-columns';
 import { committeeFullName, committeePlainName, hasJointReferral, JOINT_REFERRAL_NOTE } from '@/lib/testimony/committees';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -23,7 +22,7 @@ function ChipTooltip({ content, children }: { content: React.ReactNode; children
 import { X, UserPlus, Info, Loader2, Mail, PenLine, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useContacts } from '@/hooks/use-contacts';
-import { CONTACT_STAGE_ACTIONS, coversCurrentStage, getContactStage } from '@/lib/legislators/contact-stage';
+import { CONTACT_STAGE_ACTIONS, coversCurrentStage } from '@/lib/legislators/contact-stage';
 import { contactedByNames, teamTestimonyChip } from '@/lib/bills/team-activity';
 import { billActionHref, stripBillParam, withBillParam } from '@/lib/bills/bill-dialog-url';
 import { hasLiveCompanion } from '@/lib/bills/companions';
@@ -39,12 +38,9 @@ import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { isPastSessionYear } from '@/lib/bills/session-years';
 import { Button } from '@/components/ui/button';
 import { AddTagButton, CardTags } from '../tags/card-tag-selector';
-import { getNextDeadline, getDeadlineTier, formatDeadlineStanding } from '@/lib/bills/dead-bill';
-import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
-import { HAWAII_TIME_ZONE, getTestimonyDeadline } from '@/lib/testimony/hearing-schedule';
-import { getTestimonyEligibility, hasCommitteeRecommendation } from '@/lib/testimony/testimony-eligibility';
+import { getDeadlineTier, formatDeadlineStanding } from '@/lib/bills/dead-bill';
+import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 import { DeadBillInfoPopover } from './dead-bill-info-popover';
-import type { BillStatus as DBBillStatus } from '@/db/types';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { CardMenu } from './card-menu';
@@ -64,6 +60,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { billNextStep } from '@/lib/bills/next-step';
 import { cardVisibility } from '@/lib/bills/board-display';
 
 /** The button at a failed card's lower right that explains what happened. */
@@ -99,8 +96,6 @@ function WhyButton({ tone, ...props }: { tone: 'failed' | 'vetoed' } & Omit<Reac
 const CARD_CTA = 'h-9 w-full min-w-0 justify-between gap-2 px-3 text-sm max-md:h-11';
 
 /** What has been done, or can't be: words in the colour of their meaning, no badge. */
-/** A contact this close to its deadline gets the filled Salmon button. */
-const DUE_SOON_DAYS = 2;
 const FACT = 'text-[13px] font-semibold leading-[18px]';
 
 interface KanbanCardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -227,17 +222,6 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     // Only on your own board: what you have seen says nothing on someone else's.
     const isNew = boardMode === 'own' && hasNewUpdate(bill.update_count, seenUpdates?.[bill.id]);
     const drafts = bill.drafts || draftSuffix(bill.bill_number);
-    const today = todayHawaii();
-    const nextDeadline = !bill.dead && bill.committee_assignment && bill.current_bill_status
-      ? getNextDeadline(
-          bill.bill_number,
-          bill.current_bill_status as DBBillStatus,
-          bill.committee_assignment,
-          deadlinesForYear(bill.year),
-          today
-        )
-      : null;
-
     const handleCardClick = (e: React.MouseEvent<HTMLDivElement>) => {
       e.stopPropagation();
       onCardClick(bill);
@@ -275,50 +259,22 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
       }
     };
 
-    // Deadline urgency
-    const deadlineDaysAway = nextDeadline
-      ? Math.ceil((new Date(nextDeadline.date + 'T00:00:00').getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24))
-      : null;
-
     // Testimony progress: submitted > draft written > due (hearing scheduled) > closed (hearing passed)
     const testimonyState = boardMode === 'active-boards' ? orgTestimonyState : testimonyStatuses[bill.id]; // undefined | 'draft' | 'submitted'
-    // One derivation for hearing datetime → countdown / passed, shared with the
-    // dialog and testimonies view so the card can't drift from them.
-    // Don't pre-gate on isTestimonyUrgent here — getTestimonyDeadline also closes
-    // testimony for a bill whose committee already recommended (now a waiting/deferred
-    // status) once its hearing has passed, so the card's chip stays in sync with the
-    // dialog and testimonies view.
-    const testimonyDeadline = !bill.dead
-      ? getTestimonyDeadline({
-          billStatus: bill.current_bill_status as DBBillStatus,
-          latestStatusText: bill.latest_update?.statustext ?? null,
-          now: new Date(),
-        })
-      : null;
-    const hearingAt = testimonyDeadline?.hearingAt ?? null;
-    // A committee recommendation (PASSED/DEFERRED) in the latest text means the
-    // hearing is over even when the notice carries no parseable date — matches the
-    // dialog's closed Write action (getTestimonyEligibility).
-    const recommended =
-      !bill.dead && hasCommitteeRecommendation(bill.latest_update?.statustext ?? '');
-    // Same eligibility rules as the dialog and testimony page (closed in
-    // conference and later, and after the final hearing deadline), so the card
-    // never says testimony is due when it can't be given.
-    const testimonyOpen =
-      !recommended &&
-      !!testimonyDeadline &&
-      !testimonyDeadline.hearingPassed &&
-      !!hearingAt &&
-      getTestimonyEligibility({
-        dead: bill.dead,
-        billStatus: bill.current_bill_status as DBBillStatus,
-        committeeAssignment: bill.committee_assignment ?? null,
-        deadlines: deadlinesForYear(bill.year),
-        today,
-        hearingPassed: testimonyDeadline.hearingPassed,
-        latestStatusText: bill.latest_update?.statustext ?? null,
-        billYear: bill.year,
-      }).allowed;
+    // Buttons only on your own board while signed in: the testimony and contact flows
+    // need an account, and another org's board is read-only.
+    const next = billNextStep(bill, {
+      act: !!user && vis.showTestimonyAlert,
+      testimonyState,
+      contacts: contacts.items,
+      now,
+    });
+    const {
+      nextDeadline, deadlineDaysAway, needsHearingBy: showDeadlineCountdown,
+      testimonyDeadline, hearingAt, recommended, testimonyOpen,
+      contactStage, billContacts, contactCovered,
+      testimony: testimonyCta, contact: contactCta,
+    } = next;
     const testimonyDue = !testimonyState && testimonyOpen;
     // Hearing has passed (by date) or the committee has reported the bill out:
     // show a muted "Testimony closed" chip instead.
@@ -326,42 +282,12 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
       !testimonyState && (!!testimonyDeadline?.hearingPassed || recommended);
     const countdownLabel = testimonyDeadline?.countdown ? spellOutCountdown(testimonyDeadline.countdown) : null;
 
-    // Bottom-right fate countdown while the bill waits for a hearing: if the
-    // committee chair doesn't schedule it before the next deadline, it fails.
-    // Neutral framing — informative whether the viewer supports or opposes the
-    // bill. The Failed badge takes over the corner when the bill dies.
-    const showDeadlineCountdown =
-      !bill.dead &&
-      nextDeadline !== null &&
-      deadlineDaysAway !== null &&
-      isAwaitingHearing(bill.current_bill_status);
     const deadlineTier = deadlineDaysAway !== null ? getDeadlineTier(deadlineDaysAway) : null;
     const testimonyChipTitle = hearingAt
       ? `Hearing ${hearingAt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: HAWAII_TIME_ZONE })} — submit testimony at least 24 hours before the hearing`
       : 'Hearing scheduled — submit testimony at least 24 hours before the hearing';
-    // Call-to-action strip. Only on your own board while signed in: the
-    // testimony and contact flows need an account, and another org's board is
-    // read-only. Hearing still open and nothing submitted → testimony CTA.
-    // Somewhere a contact can move the bill and nobody on the team has
-    // contacted for this stage yet → contact CTA (same rule as Take Action's
-    // "Need to contact"). Hidden until contacts load so it doesn't flash.
-    const showActions = !!user && vis.showTestimonyAlert && !bill.dead;
-    const testimonyCta = showActions && testimonyOpen && testimonyState !== 'submitted';
-    const contactStage = showActions
-      ? getContactStage({
-          status: bill.current_bill_status,
-          dead: bill.dead,
-          latestStatusText: bill.latest_update?.statustext ?? null,
-          finalVeto: bill.final_veto,
-        })
-      : null;
-    const billContacts = contacts.items?.filter((c) => c.billId === bill.id) ?? [];
-    const contactCovered =
-      !!contactStage && coversCurrentStage(billContacts, contactStage, bill.latest_update?.date);
-    const contactCta = !!contactStage && contacts.items !== null && !contactCovered;
-    // The filled Salmon button is only for what is due in the next two days (testimony uses the same
-    // window: getTestimonyDeadline().urgent). Everything else is white with a Salmon outline.
-    const contactSoon = showDeadlineCountdown && deadlineDaysAway !== null && deadlineDaysAway <= DUE_SOON_DAYS;
+    // Filled Salmon only for what is due in the next two days.
+    const contactSoon = !testimonyCta && next.soon;
     // Who logged the contacts that cover this stage (same rule as the chip).
     const contactedBy =
       contactCovered && contactStage

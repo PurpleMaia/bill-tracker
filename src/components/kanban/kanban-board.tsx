@@ -19,10 +19,9 @@ import { useToast } from '@/hooks/use-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { UrlBillDetailsDialog } from './url-bill-details-dialog';
 import { useBills } from '@/hooks/contexts/bills-context';
+import { BoardNoMatches } from './board-no-matches';
+import { useBoardLoading } from '@/hooks/bills/use-board-loading';
 import { useNewBills } from '@/hooks/bills/use-new-bills';
-import { useContacts } from '@/hooks/use-contacts';
-import { Button } from '@/components/ui/button';
-import { APPEAR } from '@/lib/core/motion';
 import KanbanBoardSkeleton from './skeletons/skeleton-board';
 import { KanbanColumn } from './kanban-column';
 import { PhaseBar, type ColumnsInView, type PhaseStop } from './phase-bar';
@@ -30,9 +29,6 @@ import { useAuth } from '@/hooks/contexts/auth-context';
 import { canApplyTags } from '@/lib/auth/permissions';
 import { getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
 
-
-/** Longest the board waits for logged contacts once its bills are here. */
-const CONTACTS_WAIT_MS = 2000;
 
 interface KanbanBoardProps {
   readOnly: boolean;
@@ -57,7 +53,6 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   const isReadOnly = readOnly || !activeTenant;
 
   const {
-    loadingBills,
     bills,
     setBills,
     tempBills,
@@ -67,18 +62,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     undoProposal,
   } = useBills();
 
-  // Logged contacts decide whether a card gets a "Request a hearing" button. Wait
-  // for them, or every such card would grow a moment after it shows. Not for
-  // long, and not when they fail: the cards are what people came for.
-  const contacts = useContacts();
-  const [waitedEnough, setWaitedEnough] = useState(false);
-  useEffect(() => {
-    if (loadingBills) return;
-    const t = setTimeout(() => setWaitedEnough(true), CONTACTS_WAIT_MS);
-    return () => clearTimeout(t);
-  }, [loadingBills]);
-  const contactsPending = boardMode === 'own' && !!user && contacts.items === null && !contacts.error;
-  const loading = loadingBills || (contactsPending && !waitedEnough);
+  const loading = useBoardLoading(boardMode === 'own');
 
   const [, setError] = useState<string | null>(null);
   const [draggingBillId, setDraggingBillId] = useState<string | null>(null);
@@ -666,23 +650,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   return (
     <>
       {noMatches ? (
-        <div className={cn('flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-16 text-center', APPEAR)} role="status">
-          <h2 className="max-w-full break-words font-display text-xl font-bold leading-[26px]">
-            {query ? <>No bills match &ldquo;{query}&rdquo;</> : 'No bills match these filters'}
-          </h2>
-          <p className="mt-1 max-w-md text-[15px] leading-[23px]">
-            {query && filteredBy ? 'Your filters may also be hiding matches. ' : ''}
-            Your bills are all still on the board.
-          </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-3">
-            {query && <Button variant="outline" onClick={() => setSearchQuery('')}>Clear search</Button>}
-            {filteredBy && (
-              <Button variant="outline" onClick={() => { setSelectedTagIds([]); setSelectedYears([]); setNewOnlyIds(null); }}>
-                Clear filters
-              </Button>
-            )}
-          </div>
-        </div>
+        <BoardNoMatches />
       ) : (isReadOnly || isSimplified) ? (
         <ScrollAreaPrimitive.Root className="relative min-h-0 w-full flex-1 overflow-hidden p-2 md:p-4" data-page-tour="board-columns">
           <ScrollAreaPrimitive.Viewport
