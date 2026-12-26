@@ -578,7 +578,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                         <span className="font-bold">{update.lead}</span>
                         {update.rest && <> {update.rest}</>}
                       </p>
-                      {isNew && <NewTag />}
+                      {isNew && <NewTag solid />}
                     </div>
                   </ChipTooltip>
                 )}
