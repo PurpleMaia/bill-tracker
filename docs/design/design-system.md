@@ -107,7 +107,7 @@ the other pages as they are redesigned:
 - The bar under the board (`phase-bar.tsx`) is a track cut into one segment per column,
   grouped by phase: segments on screen are filled and the phase you are at is bold.
   Laptops add how many bills each phase has.
-- On phones, Filters is a solid Dark Blue button with a word, not an icon.
+- On phones, Filters is a solid Dark Blue button with the white sliders icon.
 - Cards in a column go nearest deadline first (`lib/bills/board-order.ts`), stopped bills last.
 - "Tracked by" shows only to members of an org. Everyone else gets the search box there.
 - On phones, bill details and the filters open in `SwipeSheet`: swipe the header

@@ -204,7 +204,7 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
       onClearFilters={mobile ? clearMobileFilters : clearPopoverFilters}
       searchSlot={mobile && scopeToggle ? renderSearchInput(mobileSearchRef, false) : undefined}
       searchActive={mobile && scopeToggle && searchQuery.trim() !== ''}
-      triggerClassName={mobile ? 'h-11 px-2.5' : undefined}
+      triggerClassName={mobile ? 'h-11 min-w-11 px-3' : undefined}
     />
   );
 
