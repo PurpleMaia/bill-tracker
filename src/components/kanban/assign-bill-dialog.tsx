@@ -23,11 +23,16 @@ type AssignableUser = Awaited<ReturnType<typeof getAssignableUsersAction>>[numbe
 
 interface AssignBillDialogProps {
   bill: Bill
+  /** Null for none: then `open` opens it. */
   trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
-export function AssignBillDialog({ bill, trigger }: AssignBillDialogProps) {
-  const [isOpen, setIsOpen] = useState(false);
+export function AssignBillDialog({ bill, trigger, open, onOpenChange }: AssignBillDialogProps) {
+  const [ownOpen, setOwnOpen] = useState(false);
+  const isOpen = open ?? ownOpen;
+  const setIsOpen = onOpenChange ?? setOwnOpen;
   const [assignableUsers, setAssignableUsers] = useState<AssignableUser[]>([]);
   const [isFetchingUsers, setIsFetchingUsers] = useState(false);
   const [pendingUserIds, setPendingUserIds] = useState<Set<string>>(new Set());
@@ -93,14 +98,16 @@ export function AssignBillDialog({ bill, trigger }: AssignBillDialogProps) {
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>
-        {trigger || (
-          <Button variant="outline" size="sm">
-            <UserPlus className="h-4 w-4" />
-            Assign
-          </Button>
-        )}
-      </DialogTrigger>
+      {trigger !== null && (
+        <DialogTrigger asChild>
+          {trigger || (
+            <Button variant="outline" size="sm">
+              <UserPlus className="h-4 w-4" />
+              Assign
+            </Button>
+          )}
+        </DialogTrigger>
+      )}
       <DialogContent className="md:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>Assign Bill to User</DialogTitle>

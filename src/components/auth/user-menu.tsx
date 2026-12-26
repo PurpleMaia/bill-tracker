@@ -120,12 +120,12 @@ export function UserMenu() {
             {hasInvites || hasUnread ? (
               <span
                 aria-hidden
-                className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-white"
+                className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-coral ring-2 ring-primary"
               />
             ) : profileIncomplete && (
               <span
                 aria-hidden
-                className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-yellow-400 ring-2 ring-white"
+                className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-sky ring-2 ring-primary"
               />
             )}
           </Button>

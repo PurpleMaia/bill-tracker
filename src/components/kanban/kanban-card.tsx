@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { cn, formatBillHeadline, parseLocalDate, todayHawaii } from '@/lib/core/utils';
-import { canAssignBills } from '@/lib/auth/permissions';
+import { canApplyTags, canAssignBills } from '@/lib/auth/permissions';
 import { parseCommittees } from '@/lib/bills/dead-bill';
 import { isAwaitingHearing } from '@/lib/bills/kanban-columns';
 import { committeeFullName, committeePlainName, hasJointReferral, JOINT_REFERRAL_NOTE } from '@/lib/testimony/committees';
@@ -47,6 +47,7 @@ import { DeadBillInfoPopover } from './dead-bill-info-popover';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { CardMenu } from './card-menu';
 import { CardTool } from './card-tool';
 import { AssignBillDialog } from './assign-bill-dialog';
 import { RemoveFromBoardDialog } from './remove-from-board-dialog';
@@ -482,14 +483,23 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     {(showArchived || isPastSessionYear(bill.year)) && (
                       <SessionYearChip year={bill.year} />
                     )}
+                    {/* Touch screens have no hover, and small icons side by side are
+                        easy to mis-tap: one menu instead. */}
+                    <CardMenu
+                      bill={bill}
+                      canTag={!showAsFailed && boardMode !== 'active-boards' && canApplyTags(activeTenant?.orgRole)}
+                      canAssign={!showAsFailed && canAssign}
+                      canRemove={canRemoveFromBoard}
+                      onUntrack={canUntrack ? () => onUnadopt?.(bill.id) : undefined}
+                      className="-my-2 -mr-2.5 ml-auto hidden shrink-0 [@media(hover:none)]:block"
+                    />
                     {/* Shown on hover on a laptop, but also while a control inside has
-                        keyboard focus or its menu is open, always on touch screens
-                        (no hover), and always on a failed card. */}
+                        keyboard focus or its menu is open, and always on a failed card. */}
                     <div
                       className={cn(
-                        'ml-auto flex shrink-0 items-center gap-0.5 transition-opacity',
+                        'ml-auto flex shrink-0 items-center gap-0.5 transition-opacity [@media(hover:none)]:hidden',
                         !showAsFailed &&
-                          'opacity-0 focus-within:opacity-100 group-hover:opacity-100 has-[[data-state=open]]:opacity-100 [@media(hover:none)]:opacity-100',
+                          'opacity-0 focus-within:opacity-100 group-hover:opacity-100 has-[[data-state=open]]:opacity-100',
                       )}
                     >
                       {!showAsFailed && (

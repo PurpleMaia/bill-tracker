@@ -19,6 +19,9 @@ import { useToast } from '@/hooks/use-toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { UrlBillDetailsDialog } from './url-bill-details-dialog';
 import { useBills } from '@/hooks/contexts/bills-context';
+import { useContacts } from '@/hooks/use-contacts';
+import { Button } from '@/components/ui/button';
+import { APPEAR } from '@/lib/core/motion';
 import KanbanBoardSkeleton from './skeletons/skeleton-board';
 import { KanbanColumn } from './kanban-column';
 import { PhaseBar, type ColumnsInView, type PhaseStop } from './phase-bar';
@@ -26,6 +29,9 @@ import { useAuth } from '@/hooks/contexts/auth-context';
 import { canApplyTags } from '@/lib/auth/permissions';
 import { getBillTagsAction, updateBillTagsAction } from '@/app/actions/tags';
 
+
+/** Longest the board waits for logged contacts once its bills are here. */
+const CONTACTS_WAIT_MS = 2000;
 
 interface KanbanBoardProps {
   readOnly: boolean;
@@ -49,7 +55,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   const isReadOnly = readOnly || !activeTenant;
 
   const {
-    loadingBills: loading,
+    loadingBills,
     bills,
     setBills,
     tempBills,
@@ -58,6 +64,19 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     rejectTempChange,
     undoProposal,
   } = useBills();
+
+  // Logged contacts decide whether a card gets a "Request a hearing" button. Wait
+  // for them, or every such card would grow a moment after it shows. Not for
+  // long, and not when they fail: the cards are what people came for.
+  const contacts = useContacts();
+  const [waitedEnough, setWaitedEnough] = useState(false);
+  useEffect(() => {
+    if (loadingBills) return;
+    const t = setTimeout(() => setWaitedEnough(true), CONTACTS_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [loadingBills]);
+  const contactsPending = boardMode === 'own' && !!user && contacts.items === null && !contacts.error;
+  const loading = loadingBills || (contactsPending && !waitedEnough);
 
   const [, setError] = useState<string | null>(null);
   const [draggingBillId, setDraggingBillId] = useState<string | null>(null);
@@ -430,6 +449,22 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     return grouped;
   }, [tempBills, searchQuery, visibleBillIds, activeColumns, isSimplified]);
 
+  // A search or filter that hides every card: say so, rather than show a row of
+  // empty columns that look as if the bills were gone.
+  const query = searchQuery.trim();
+  const filteredBy = selectedTagIds.length > 0 || selectedYears.length > 0;
+  const narrowed = query !== '' || filteredBy;
+  const noMatches =
+    narrowed &&
+    !loading &&
+    bills.length > 0 &&
+    !Object.values(billsByColumn).some((column) => column.length > 0) &&
+    !Object.values(tempBillsByColumn).some((column) => column.length > 0);
+  // The columns are back: measure which are on screen again.
+  useEffect(() => {
+    if (!noMatches) handleViewportScroll();
+  }, [noMatches, handleViewportScroll]);
+
   // =======================================================
   // ==================== Drag and Drop ====================
   // =======================================================
@@ -625,7 +660,25 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
 
   return (
     <>
-      {(isReadOnly || isSimplified) ? (
+      {noMatches ? (
+        <div className={cn('flex min-h-0 flex-1 flex-col items-center justify-center px-6 pb-16 text-center', APPEAR)} role="status">
+          <h2 className="max-w-full break-words font-display text-xl font-bold leading-[26px]">
+            {query ? <>No bills match &ldquo;{query}&rdquo;</> : 'No bills match these filters'}
+          </h2>
+          <p className="mt-1 max-w-md text-[15px] leading-[23px]">
+            {query && filteredBy ? 'Your filters may also be hiding matches. ' : ''}
+            Your bills are all still on the board.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-3">
+            {query && <Button variant="outline" onClick={() => setSearchQuery('')}>Clear search</Button>}
+            {filteredBy && (
+              <Button variant="outline" onClick={() => { setSelectedTagIds([]); setSelectedYears([]); }}>
+                Clear filters
+              </Button>
+            )}
+          </div>
+        </div>
+      ) : (isReadOnly || isSimplified) ? (
         <ScrollAreaPrimitive.Root className="relative min-h-0 w-full flex-1 overflow-hidden p-2 md:p-4" data-page-tour="board-columns">
           <ScrollAreaPrimitive.Viewport
             ref={viewportRef}
@@ -675,6 +728,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                       onTrackCompanion={onTrackCompanion}
                       companionHref={companionHref}
                       highlightedBillId={highlightedBillId}
+                      filtered={narrowed}
                     />
                   </div>
                 ))}
@@ -743,6 +797,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                             onTrackCompanion={onTrackCompanion}
                             companionHref={companionHref}
                             highlightedBillId={highlightedBillId}
+                            filtered={narrowed}
                           >
                             {provided.placeholder}
                           </KanbanColumn>
@@ -759,7 +814,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
         </DragDropContext>
       )}
 
-      <PhaseBar stops={phaseStops} inView={columnsInView} onJump={scrollToColumnByIndex} />
+      {!noMatches && <PhaseBar stops={phaseStops} inView={columnsInView} onJump={scrollToColumnByIndex} />}
 
       {/* Details dialog */}
       <UrlBillDetailsDialog

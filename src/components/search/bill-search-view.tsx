@@ -330,7 +330,7 @@ export function BillSearchView() {
           <ul key={resultSetKey} className={cn('grid gap-3', APPEAR)}>
             {bills.map((bill) => (
               <li key={bill.id}>
-                <BillSearchCard bill={bill} query={debouncedQuery} onCardClick={handleCardClick} />
+                <BillSearchCard bill={bill} query={debouncedQuery} onCardClick={handleCardClick} showYear={filters.years.length !== 1} />
               </li>
             ))}
           </ul>

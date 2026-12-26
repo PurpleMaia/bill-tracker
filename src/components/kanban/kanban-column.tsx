@@ -53,6 +53,8 @@ export interface KanbanColumnProps extends React.HTMLAttributes<HTMLDivElement> 
   boardStatusById?: Map<string, string>;
   onTrackCompanion?: (bill: Bill) => Promise<void>;
   companionHref?: (billId: string) => string;
+  /** The board is narrowed by a search or filter, so an empty column has no matches, not no bills. */
+  filtered?: boolean;
   /** Card to ring briefly — set when "View on board" lands on it. */
   highlightedBillId?: string | null;
 }
@@ -93,6 +95,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
       onTrackCompanion,
       companionHref,
       highlightedBillId,
+      filtered = false,
       ...props
     },
     ref
@@ -257,7 +260,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
           {/* Empty state. The track link lives in the pinned footer below, so
               the body only needs to say the stage is empty. */}
           {!bills.length && pendingCount === 0 && !children && (
-            <p className="px-2 py-1 text-sm text-ink/75">No bills here yet.</p>
+            <p className="px-2 py-1 text-sm text-ink/75">{filtered ? 'No matches here.' : 'No bills here yet.'}</p>
           )}
         </ScrollArea>
 

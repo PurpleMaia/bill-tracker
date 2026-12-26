@@ -21,14 +21,21 @@ export function RemoveFromBoardDialog({
   bill,
   trigger,
   onRemoved,
+  open: openProp,
+  onOpenChange,
 }: {
   bill: Pick<Bill, 'id' | 'bill_number'>;
-  /** The element that opens the confirm (rendered via AlertDialogTrigger asChild). */
-  trigger: React.ReactElement<{ disabled?: boolean }>;
+  /** The element that opens the confirm (rendered via AlertDialogTrigger asChild).
+      Null for none: then `open` opens it. */
+  trigger: React.ReactElement<{ disabled?: boolean }> | null;
   /** Called after a successful removal (e.g. to close the bill dialog). */
   onRemoved?: () => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [isRemoving, setIsRemoving] = useState(false);
   const queryClient = useQueryClient();
   const { removeBill } = useBills();
@@ -68,9 +75,11 @@ export function RemoveFromBoardDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      <AlertDialogTrigger asChild>
-        {React.cloneElement(trigger, { disabled: isRemoving })}
-      </AlertDialogTrigger>
+      {trigger && (
+        <AlertDialogTrigger asChild>
+          {React.cloneElement(trigger, { disabled: isRemoving })}
+        </AlertDialogTrigger>
+      )}
       <AlertDialogContent onClick={(e) => e.stopPropagation()}>
         <AlertDialogHeader>
           <AlertDialogTitle>Remove Bill from Board?</AlertDialogTitle>

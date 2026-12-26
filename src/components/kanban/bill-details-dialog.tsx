@@ -19,6 +19,8 @@ import { useBillComments } from '@/hooks/use-bill-comments';
 import { BoneText } from '@/components/ui/bone';
 import { useHeldLoading } from '@/hooks/use-held-loading';
 import { useTrack } from '@/hooks/use-track';
+import { draftSuffix } from '@/lib/bills/companions';
+import { currentDrafts } from '@/lib/versions/bill-versions';
 import { useTrackedBills } from '@/hooks/use-tracked-bills';
 import type { BillStatus as DBBillStatus } from '@/db/types';
 import { sectionForPath } from '@/lib/analytics/paths';
@@ -252,6 +254,7 @@ export function BillDetailsDialog({
           backTo={backTo}
           onBack={() => router.back()}
           onOpenCompanion={openCompanion}
+          drafts={bill ? bill.drafts || currentDrafts(loaded?.versions.map((v) => v.label) ?? []) || draftSuffix(bill.bill_number) : ''}
         />
       }
     >

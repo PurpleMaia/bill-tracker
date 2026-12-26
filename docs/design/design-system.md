@@ -108,6 +108,12 @@ the other pages as they are redesigned:
   vetoes are steps of Governor. With no column header around it, a stage is named in full by `stageLabel` ("Crossover: 1st hearing set").
 - The "Veto list" column holds bills that were vetoed and bills that may be; each card says which.
 - A card's news panel carries the bright teal "New" tag (`<NewTag solid />`: `news`, white text) when the bill has had an update since you last opened it. Opening it clears the tag.
+- On touch screens a card has one "More" button (`CardMenu`) with its tools as a named list, never small icons side by side.
+- A search or filter that hides every card says "No bills match …" with a way to clear it. An empty column says "No matches here." while filtered, "No bills here yet." otherwise.
+- The board waits for logged contacts (2 seconds at most) so cards never grow a button after they show.
+- The back-to-top button never sits over a Track button: bottom middle below 1400px, and on phones only after scrolling up.
+- The avatar's dot is Salmon for something unread, pale blue for an unfinished profile.
+- Find Bills shows a bill's year only when the list mixes sessions.
 - Never show sample data as if it were real. Leave the section out until it has some.
 - The bar under the board (`phase-bar.tsx`) is a track cut into one segment per column,
   grouped by phase: segments on screen are filled and the phase you are at is bold.

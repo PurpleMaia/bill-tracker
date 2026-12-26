@@ -6,6 +6,8 @@ import { ArrowLeft, X } from 'lucide-react';
 import { BillBadges } from '@/components/bills/bill-badges';
 import { Bone, Bones, BoneText } from '@/components/ui/bone';
 import { spacedNumber, billTone, TONE_CLASS, type LeadSentence } from '@/lib/bills/bill-status-line';
+import { plainNumber } from '@/lib/bills/companions';
+import { currentDraftHint } from '@/lib/versions/bill-versions';
 import { APPEAR } from '@/lib/core/motion';
 import { cn, formatBillHeadline } from '@/lib/core/utils';
 import type { Bill } from '@/types/legislation';
@@ -63,6 +65,7 @@ export function DialogHeader({
   backTo,
   onBack,
   onOpenCompanion,
+  drafts,
 }: {
   /** Null while a bill opened from a link is still loading. */
   bill: Bill | null;
@@ -75,6 +78,8 @@ export function DialogHeader({
   backTo: string | null;
   onBack: () => void;
   onOpenCompanion: () => void;
+  /** The drafts naming its current text ("HD1 SD2"), as on its card. */
+  drafts: string;
 }) {
   const tone = bill && TONE_CLASS[billTone({ status: bill.current_bill_status, dead: bill.dead, companion: bill.companion })];
   // Everything else the line says is known from the list and shows at once.
@@ -100,7 +105,10 @@ export function DialogHeader({
         {bill && tone ? (
           <>
             <div className="min-w-0">
-              <p data-bill-tour="number" className="docket w-fit text-[15px] leading-5">{spacedNumber(bill.bill_number)}</p>
+              <p data-bill-tour="number" className="docket w-fit text-[15px] leading-5">
+                {plainNumber(bill.bill_number)}
+                {drafts && <span title={currentDraftHint(drafts)} className="ml-1.5 text-[13px]">{drafts}</span>}
+              </p>
               <BillTitle key={bill.id} title={formatBillHeadline(bill) ?? bill.bill_title} />
             </div>
             <div className="flex items-start md:-mr-2.5 md:-mt-2 md:h-10 md:items-center md:gap-2">

@@ -45,13 +45,15 @@ interface BillSearchCardProps {
   bill: BillSearchResult;
   query: string;
   onCardClick: (billId: string) => void;
+  /** Say which session the bill is from. Not when the list is all one session. */
+  showYear?: boolean;
 }
 
 /**
  * One bill in Find Bills. The tinted block says where it stands, in its phase
  * colour; the rest says what it is. Clicking anywhere opens the details.
  */
-function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardProps) {
+function BillSearchCardComponent({ bill, query, onCardClick, showYear = true }: BillSearchCardProps) {
   const headline = formatBillHeadline(bill) ?? bill.bill_title;
   // The official title only when a nickname hides it: it is searchable, so a
   // match there would otherwise look like no match at all.
@@ -94,7 +96,7 @@ function BillSearchCardComponent({ bill, query, onCardClick }: BillSearchCardPro
             </button>
           </h3>
           <BillBadges
-            year={bill.year}
+            year={showYear ? bill.year : null}
             committeeAssignment={bill.committee_assignment}
             companion={bill.companion}
             onOpenCompanion={onCardClick}
