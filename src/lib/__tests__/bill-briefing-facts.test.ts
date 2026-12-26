@@ -237,10 +237,26 @@ describe('deriveBriefingFacts standing and fiscal', () => {
       baseBill({ current_bill_status: 'conferenceAssigned', committee_assignment: 'AGR, FIN', dead: false }),
       '2027-12-01',
     );
-    expect(facts.standing).toMatch(/^Currently /);
+    expect(facts.standing).toMatch(/^The bill is in conference/);
     expect(facts.standing).not.toMatch(/\.\.$/);
     expect(facts.standing).not.toMatch(/fiscal bill/);
     expect(facts.fiscal).toBe(true);
+  });
+});
+
+describe('deriveBriefingFacts sentences', () => {
+  const veto = (statustext: string) =>
+    deriveBriefingFacts(
+      baseBill({ current_bill_status: 'vetoList', updates: [{ id: 'u', statustext, date: '7/1/2026', chamber: 'S' }] as never }),
+      '2026-07-20',
+    ).standing;
+  it('says whether the bill was vetoed or only may be', () => {
+    expect(veto('Notice of intent to veto (Gov. Msg. No. 1300).')).toMatch(/^The Governor may veto this bill\. The Legislature/);
+    expect(veto('Vetoed (Gov. Msg. No. 1369).')).toMatch(/^The Governor vetoed this bill\. The Legislature/);
+  });
+  it('explains closed testimony in two whole sentences', () => {
+    const facts = deriveBriefingFacts(baseBill({ current_bill_status: 'transmittedGovernor' }), '2026-02-01');
+    expect(facts.testimony.message).toBe('Testimony is closed. This bill has moved past public testimony (in conference or later).');
   });
 });
 

@@ -31,8 +31,8 @@ export const PROGRESS_STAGES: readonly ProgressStage[] = [
   },
   {
     id: 'orig-chamber',
-    name: 'Originating Chamber',
-    shortName: 'Originating',
+    name: 'First chamber',
+    shortName: 'First chamber',
     statuses: [
       'scheduled1',
       'deferred1',
@@ -49,8 +49,8 @@ export const PROGRESS_STAGES: readonly ProgressStage[] = [
   },
   {
     id: 'non-orig-chamber',
-    name: 'Non-Originating Chamber',
-    shortName: 'Non-Originating',
+    name: 'Crossover',
+    shortName: 'Crossover',
     statuses: [
       'crossoverScheduled1',
       'crossoverDeferred1',

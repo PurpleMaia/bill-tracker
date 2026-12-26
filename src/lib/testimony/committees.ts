@@ -20,6 +20,14 @@ export function committeeFullName(code: string, names: CommitteeNameMap): string
     .join(' / ');
 }
 
+/** Name for running text: "HHS/WAM" → "Health and Human Services / Ways and Means", no chamber. */
+export function committeePlainName(code: string, names: CommitteeNameMap): string {
+  return code
+    .split('/')
+    .map((part) => committeeFullName(part, names).replace(/^(?:House|Senate)\s+/i, ''))
+    .join(' / ');
+}
+
 /**
  * True when any single referral is a JOINT referral — two committees joined by a
  * slash ("HHS/WAE") that hear the bill together. Operates on comma-split tokens

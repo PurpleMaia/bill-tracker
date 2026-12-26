@@ -71,7 +71,7 @@ the air (dragged card, menus, dialogs).
 | Tabs: text on a hairline with a 3px ulu underline | `src/components/ui/tabs.tsx` |
 | Inputs: white with a 2px bottom border | `src/components/ui/input.tsx`, `textarea.tsx` |
 | Board column: phase tint, phase in plain words, bold Franklin step name, count in a white circle. Its "?" only explains the stage, never repeats the name. The column is one tinted shape: cards fade out above the "Track bills at this stage" button over a short 12px strip, and the button's bottom corners follow the column's | `src/components/kanban/kanban-column.tsx`; phases from `getLegislativePhase`, `PHASE_LABELS`, `COLUMN_STEP_NAMES` in `src/lib/bills/kanban-columns.ts` |
-| Bill card: bill number, bold Franklin headline, one line of news in its own soft panel (`lib/bills/card-facts.ts`), team activity as coloured words, one Salmon button with an icon (pen to write, envelope to contact). Its small tools (tags, assign, remove) are icon only and named on hover (`card-tool.tsx`). A stopped card is tinted whole (`lehua-50`, or `ochre-50` when its companion is moving) with "Why?", or an ⓘ for the companion, at the lower right | `src/components/kanban/kanban-card.tsx` |
+| Bill card: bill number, bold Franklin headline, one line of news in its own soft panel (`lib/bills/card-facts.ts`), team activity as coloured words, one action button with an icon (pen to write, envelope to contact): Salmon when it is due within two days, outlined otherwise. Committees are named in full, with codes in the tooltip. Its small tools (tags, assign, remove) are icon only and named on hover (`card-tool.tsx`). A stopped card is tinted whole (`lehua-50`, or `ochre-50` when its companion is moving) with "Why?", or an ⓘ for the companion, at the lower right | `src/components/kanban/kanban-card.tsx` |
 | `.docket`, `.eyebrow` utility classes | `src/app/globals.css` |
 
 Board phase tints: first chamber `ulu-100`, crossover `sand`, conference
@@ -85,7 +85,7 @@ the other pages as they are redesigned:
 
 - Say each thing once. Icons go on action buttons and in the search box only, plus
   one round picture per recommendation topic (`TopicName`).
-- One filled Salmon (`act`) button per view (on the board, one per card, with the time left on its right). Summarize is white with a Salmon
+- One filled Salmon (`act`) button per view (on the board, only on cards with something due within two days; the time left sits on the button's right). Summarize is white with a Salmon
   outline and the sparkle icon, and asks first ("Summarize this report?").
 - Records are told apart by a tinted status area (`billTone`, `TONE_CLASS` in
   `src/lib/bills/bill-status-line.ts`), not by borders, shadows or stripes. A
@@ -104,6 +104,10 @@ the other pages as they are redesigned:
   topic); only things that open over the page (menus, sheets) slide as they fade.
 - A change that rearranges the page (hiding recommendations) runs in `crossFade`
   (`lib/core/motion.ts`), so the old layout fades into the new one.
+- A bill's path has four phase names everywhere (`PHASE_LABELS`): First chamber, Crossover, Conference, Governor. Signing and
+  vetoes are steps of Governor. With no column header around it, a stage is named in full by `stageLabel` ("Crossover: 1st hearing set").
+- The "Veto list" column holds bills that were vetoed and bills that may be; each card says which.
+- Never show sample data as if it were real. Leave the section out until it has some.
 - The bar under the board (`phase-bar.tsx`) is a track cut into one segment per column,
   grouped by phase: segments on screen are filled and the phase you are at is bold.
   Laptops add how many bills each phase has.

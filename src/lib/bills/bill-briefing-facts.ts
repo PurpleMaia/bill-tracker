@@ -90,11 +90,6 @@ export function deriveBriefingFacts(bill: BillDetails, today: string): BriefingF
     billYear: bill.year,
   });
   const urgent = eligibility.allowed && isTestimonyUrgent(status);
-  // Lowercase the reason's leading letter so it reads as one sentence
-  // ("Testimony is closed — the hearing has already been held.").
-  const closedReason = eligibility.reason
-    ? eligibility.reason.charAt(0).toLowerCase() + eligibility.reason.slice(1)
-    : 'testimony is not currently being accepted';
   const testimony = {
     open: eligibility.allowed,
     urgent,
@@ -102,7 +97,9 @@ export function deriveBriefingFacts(bill: BillDetails, today: string): BriefingF
       ? urgent
         ? 'Testimony is open and a hearing is imminent. Submit as soon as possible.'
         : 'You can prepare testimony before a hearing is scheduled. Submit it once a hearing is set.'
-      : `Testimony is closed! ${closedReason}.`,
+      : eligibility.reason
+        ? `Testimony is closed. ${eligibility.reason}.`
+        : 'Testimony is closed.',
   };
 
   // Where it stands: dead reason, the upcoming-deadline sentence (identical to
@@ -128,13 +125,17 @@ export function deriveBriefingFacts(bill: BillDetails, today: string): BriefingF
       standing = act
         ? `This bill has passed and is now Act ${act}.`
         : 'This bill has passed and is now law.';
+    } else if (status === 'vetoList') {
+      // One column holds both, so say which one this bill is.
+      const outcome =
+        getGovernorStage(status, bill.updates) === 'vetoed'
+          ? 'The Governor vetoed this bill.'
+          : 'The Governor may veto this bill.';
+      standing = `${outcome} The Legislature can override a veto with a two-thirds vote in each chamber.`;
     } else {
-      // Terminal statuses without an upcoming deadline: show the friendly board
-      // title, never the raw enum value.
-      const label = COLUMN_DESCRIPTIONS[status] ?? formatBillStatusName(status);
-      // The fiscal note renders separately (the `fiscal` flag), and labels may
-      // already end in a period — strip it so the sentence ends once.
-      standing = `Currently ${label.toLowerCase().replace(/\.+$/, '')}.`;
+      // Terminal statuses without an upcoming deadline: what the board says the
+      // stage means, never the raw enum value.
+      standing = COLUMN_DESCRIPTIONS[status] ?? `${formatBillStatusName(status)}.`;
     }
   }
 

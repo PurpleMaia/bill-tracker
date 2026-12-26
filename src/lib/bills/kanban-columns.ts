@@ -72,13 +72,17 @@ export function getLegislativePhase(columnId: string | null | undefined): Legisl
   return 'first';
 }
 
-/** Eyebrow label for a phase, shown above a column's step name. */
+/**
+ * The four phase names, used everywhere a phase is named: column headers, the
+ * bar under the board, the Stage filter and the bill dialog. Signing and vetoes
+ * are both steps of the Governor phase.
+ */
 export const PHASE_LABELS: Record<LegislativePhase, string> = {
   first: 'First chamber',
   crossover: 'Crossover',
   conference: 'Conference',
   governor: 'Governor',
-  enacted: 'Law',
+  enacted: 'Governor',
   vetoed: 'Governor',
 };
 
@@ -126,9 +130,10 @@ export const COLUMN_STEP_NAMES: Record<string, string> = {
   conferenceScheduled: 'Hearing set',
   conferencePassed: 'Passed conference',
   transmittedGovernor: 'On the desk',
-  vetoList: 'Vetoed',
+  // Holds vetoed bills and those the Governor may still veto; the card says which.
+  vetoList: 'Veto list',
   governorSigns: 'Signed into law',
-  lawWithoutSignature: 'Without signature',
+  lawWithoutSignature: 'Law without signature',
   simpleWaiting: 'Introduced & waiting',
   simpleScheduled: 'Hearing set',
   simpleCrossoverWaiting: 'Waiting',
@@ -138,6 +143,12 @@ export const COLUMN_STEP_NAMES: Record<string, string> = {
 /** Header step name for a column, falling back to its official title. */
 export function getColumnStepName(columnId: string, title: string): string {
   return COLUMN_STEP_NAMES[columnId] ?? title;
+}
+
+/** A status or column named in full where there is no column header: "Crossover: 1st hearing set". */
+export function stageLabel(stageId: string): string {
+  const step = COLUMN_STEP_NAMES[stageId];
+  return step ? `${PHASE_LABELS[getLegislativePhase(stageId)]}: ${step}` : stageId;
 }
 
 // Map column IDs (statuses) to titles for easier lookup

@@ -756,7 +756,7 @@ calls to the query file.
 | Tracking | `hooks/use-track*.ts`, `components/kanban/track-bill-dialog.tsx` | `lib/bills/track-bill-links.ts` | `bills-write.ts` |
 | Board | `components/kanban/` | `lib/bills/kanban-columns.ts`, `board-display.ts`, `*-stages.ts` | `bills-read.ts`, `bills-write.ts` |
 | Bill dialog | `components/kanban/bill-details-dialog.tsx` (loading and state), `components/bill-dialog/` (frame, header, the three tabs) | `lib/bills/bill-status-line.ts`, `what-to-do.ts`, `bill-briefing-facts.ts`, `bill-standing.ts`, `lib/glossary/` | `bills-read.ts` |
-| Bill comments / notes (dialog Comments tab) | `components/bill-dialog/comments-tab.tsx` (its "Actions taken" list is sample data; nothing records those actions yet) | `lib/comments/bill-comments.ts` | `bill-comments.ts` |
+| Bill comments / notes (dialog Comments tab) | `components/bill-dialog/comments-tab.tsx` | `lib/comments/bill-comments.ts` | `bill-comments.ts` |
 | Notifications (avatar menu, comment emails) | `components/auth/user-menu.tsx`, `hooks/use-notifications.tsx`, `services/comment-notifications.ts` | `lib/notifications/notification-text.ts`, `lib/bills/bill-dialog-url.ts` (`billTab`, `billOrg`) | `notifications.ts` |
 | Versions and reports | `components/bill-dialog/versions-tab.tsx` | `lib/versions/` (`document-timeline.ts` pairs each report with the draft it made), `services/bill-diff.ts`, `services/bill-html.ts` | `bills-read.ts` |
 | AI summaries (report and bill summaries are saved and shared; summaries of changes are not saved) | `components/bill-dialog/summary.tsx` | `lib/ai/summary-prompts.ts`, `services/llm.ts` | `summaries.ts` |

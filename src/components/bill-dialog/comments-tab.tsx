@@ -26,7 +26,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { LINK, PANEL, SectionTitle, Timeline, TimelineItem } from './parts';
+import { LINK, PANEL, SectionTitle } from './parts';
 
 /** Show the character counter once a comment is this close to the limit. */
 const COUNTER_THRESHOLD = MAX_COMMENT_LENGTH - 500;
@@ -139,34 +139,6 @@ function SwipeToDelete({
   );
 }
 
-/** PLACEHOLDER: sample entries until the team's actions are recorded. */
-const SAMPLE_ACTIONS = [
-  { what: 'Contacted the House Education chair', who: 'Noe Sample, by email', at: 'Feb 9 at 3:20 PM' },
-  { what: 'Testimony submitted, in support', who: 'Kai Sample', at: 'Feb 9 at 11:45 AM' },
-  { what: 'Testimony draft started', who: 'Kai Sample', at: 'Feb 8 at 2:10 PM' },
-  { what: 'Status changed to Hearing scheduled', who: 'Kai Sample', at: 'Feb 8 at 1:55 PM' },
-  { what: 'Started tracking', who: 'Noe Sample', at: 'Jan 22 at 10:05 AM' },
-];
-
-function ActionsTaken() {
-  return (
-    <section className={cn(PANEL, 'bg-paper-sunk max-md:order-last md:overflow-y-auto')}>
-      <SectionTitle className="mb-1">Actions taken</SectionTitle>
-      {/* Goes with SAMPLE_ACTIONS: nobody should take these for their team's work. */}
-      <p className="mb-3 text-[13px] leading-[18px] text-ink-muted">Sample entries. Your team&apos;s own will show here later.</p>
-      <Timeline>
-        {SAMPLE_ACTIONS.map((action) => (
-          <TimelineItem key={action.what} className="text-sm">
-            <h4 className="font-bold">{action.what}</h4>
-            <p className="text-ink-muted">{action.who}</p>
-            <p className="text-ink-muted">{action.at}</p>
-          </TimelineItem>
-        ))}
-      </Timeline>
-    </section>
-  );
-}
-
 /**
  * The bill dialog's Comments tab. In an org it is a shared thread: every member
  * sees every comment with its author and their role. Without an org it holds the
@@ -272,10 +244,8 @@ export function CommentsTab({
   );
 
   return (
-    <div className="flex min-h-full flex-col md:grid md:h-full md:grid-cols-[344px_minmax(0,1fr)]">
-      <ActionsTaken />
-
-      <section className={cn(PANEL, 'md:overflow-y-auto')} aria-busy={loading || undefined}>
+    <>
+      <section className={cn(PANEL, 'max-w-3xl')} aria-busy={loading || undefined}>
         <SectionTitle className="mb-0">{inOrg ? 'Team comments' : 'Your notes'}</SectionTitle>
         {loading ? (
           <Bones>
@@ -395,6 +365,6 @@ export function CommentsTab({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </>
   );
 }

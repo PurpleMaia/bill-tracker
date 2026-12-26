@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  DETAILED_STAGE_GROUPS,
+  DETAILED_STAGE_CHILDREN,
   hasDetailedChildren,
   detailedChildIds,
   parentStageOf,
@@ -8,41 +8,24 @@ import {
 } from '../bills/detailed-stages';
 import { STATUS_TO_SIMPLIFIED, SIMPLIFIED_COLUMNS } from '../bills/kanban-columns';
 
-describe('DETAILED_STAGE_GROUPS', () => {
+describe('DETAILED_STAGE_CHILDREN', () => {
   it('only expands ids that are real simplified stages', () => {
     const simplifiedIds = new Set(SIMPLIFIED_COLUMNS.map((c) => c.id));
-    for (const parent of Object.keys(DETAILED_STAGE_GROUPS)) {
+    for (const parent of Object.keys(DETAILED_STAGE_CHILDREN)) {
       expect(simplifiedIds.has(parent), parent).toBe(true);
     }
   });
 
   it('every child is a concrete status that maps back to its parent stage', () => {
-    for (const [parent, groups] of Object.entries(DETAILED_STAGE_GROUPS)) {
-      for (const group of groups) {
-        for (const child of group.children) {
-          // The child must be a real status the DB query can filter on...
-          expect(STATUS_TO_SIMPLIFIED[child.id], child.id).toBeDefined();
-          // ...and it must belong to the stage it's listed under, or the filter
-          // would show a bill under the wrong parent.
-          expect(STATUS_TO_SIMPLIFIED[child.id], child.id).toBe(parent);
-        }
-      }
+    for (const [parent, children] of Object.entries(DETAILED_STAGE_CHILDREN)) {
+      // A child listed under the wrong stage would filter to the wrong bills.
+      for (const child of children) expect(STATUS_TO_SIMPLIFIED[child], child).toBe(parent);
     }
   });
 
   it('has no duplicate child ids within or across stages', () => {
-    const all = Object.values(DETAILED_STAGE_GROUPS)
-      .flat()
-      .flatMap((g) => g.children.map((c) => c.id));
+    const all = Object.values(DETAILED_STAGE_CHILDREN).flat();
     expect(new Set(all).size).toBe(all.length);
-  });
-
-  it('gives every child a non-empty, unique label', () => {
-    const labels = Object.values(DETAILED_STAGE_GROUPS)
-      .flat()
-      .flatMap((g) => g.children.map((c) => c.label));
-    for (const label of labels) expect(label.length).toBeGreaterThan(0);
-    expect(new Set(labels).size).toBe(labels.length);
   });
 });
 

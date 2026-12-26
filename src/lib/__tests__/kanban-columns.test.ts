@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { KANBAN_COLUMNS, COLUMN_TITLES, COLUMN_INDEX, SIMPLIFIED_COLUMNS, STATUS_TO_SIMPLIFIED, COLUMN_DESCRIPTIONS, AWAITING_HEARING_STATUSES, isAwaitingHearing, getLegislativePhase, getColumnStepName, COLUMN_STEP_NAMES } from '../bills/kanban-columns';
+import { stageLabel, KANBAN_COLUMNS, COLUMN_TITLES, COLUMN_INDEX, SIMPLIFIED_COLUMNS, STATUS_TO_SIMPLIFIED, COLUMN_DESCRIPTIONS, AWAITING_HEARING_STATUSES, isAwaitingHearing, getLegislativePhase, getColumnStepName, COLUMN_STEP_NAMES } from '../bills/kanban-columns';
 
 describe('KANBAN_COLUMNS', () => {
   it('is a non-empty array', () => {
@@ -270,5 +270,15 @@ describe('getColumnStepName', () => {
 
   it('falls back to the official title for an unknown column', () => {
     expect(getColumnStepName('mystery', 'MYSTERY')).toBe('MYSTERY');
+  });
+});
+
+describe('stageLabel', () => {
+  it('names every stage by one of the four phases, and no two alike', () => {
+    for (const columns of [KANBAN_COLUMNS, SIMPLIFIED_COLUMNS]) {
+      const labels = columns.map((c) => stageLabel(c.id));
+      expect(new Set(labels).size).toBe(labels.length);
+      for (const label of labels) expect(label).toMatch(/^(First chamber|Crossover|Conference|Governor): ./);
+    }
   });
 });

@@ -3,7 +3,7 @@ import { cn, formatBillHeadline, parseLocalDate, todayHawaii } from '@/lib/core/
 import { canAssignBills } from '@/lib/auth/permissions';
 import { parseCommittees } from '@/lib/bills/dead-bill';
 import { isAwaitingHearing } from '@/lib/bills/kanban-columns';
-import { committeeFullName, hasJointReferral, JOINT_REFERRAL_NOTE } from '@/lib/testimony/committees';
+import { committeeFullName, committeePlainName, hasJointReferral, JOINT_REFERRAL_NOTE } from '@/lib/testimony/committees';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -95,6 +95,8 @@ function WhyButton({ tone, ...props }: { tone: 'failed' | 'vetoed' } & Omit<Reac
 const CARD_CTA = 'h-9 w-full min-w-0 justify-between gap-2 px-3 text-sm max-md:h-11';
 
 /** What has been done, or can't be: words in the colour of their meaning, no badge. */
+/** A contact this close to its deadline gets the Salmon button. */
+const DUE_SOON_DAYS = 2;
 const FACT = 'text-[13px] font-semibold leading-[18px]';
 
 interface KanbanCardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -179,8 +181,15 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
       bill.latest_update?.statustext,
       new Date(),
     );
+    // The veto column holds bills already vetoed and bills that only may be, so
+    // each card there says which.
+    const vetoPhrase =
+      !tone && stoppedTone === 'vetoed' ? (bill.final_veto ? 'Vetoed' : 'May be vetoed') : null;
     const committeeReferrals = bill.committee_assignment ? parseCommittees(bill.committee_assignment) : [];
-    const committeeCodes = committeeReferrals.length > 0 ? committeeReferrals.join(' · ') : null;
+    // Names, not codes, for people who don't know them; the codes are in the tooltip.
+    const committeeLine = committeeReferrals.length > 0
+      ? committeeReferrals.map((code) => committeePlainName(code, committeeNames)).join(' · ')
+      : null;
 
     // Hover-tooltip content for the committee chip: each referral spelled out,
     // plus a note when any referral is joint. Unknown codes pass through as-is
@@ -189,7 +198,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const committeeIsJoint = bill.committee_assignment
       ? hasJointReferral(bill.committee_assignment)
       : false;
-    const committeeTooltip = committeeCodes ? (
+    const committeeTooltip = committeeLine ? (
       <div className="space-y-1.5">
         <p className="font-semibold">Referred to</p>
         <ul className="space-y-0.5">
@@ -344,6 +353,9 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const contactCovered =
       !!contactStage && coversCurrentStage(billContacts, contactStage, bill.latest_update?.date);
     const contactCta = !!contactStage && contacts.items !== null && !contactCovered;
+    // Salmon is only for what is due in the next two days (testimony uses the same
+    // window: getTestimonyDeadline().urgent). Everything else is an outlined button.
+    const contactSoon = showDeadlineCountdown && deadlineDaysAway !== null && deadlineDaysAway <= DUE_SOON_DAYS;
     // Who logged the contacts that cover this stage (same rule as the chip).
     const contactedBy =
       contactCovered && contactStage
@@ -520,8 +532,8 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     </div>
                   </div>
 
-                  {tone && (
-                    <p className={cn('mt-0.5 text-[13px] font-bold leading-[18px]', TONE_CLASS[tone].text)}>{statusPhrase}</p>
+                  {(tone || vetoPhrase) && (
+                    <p className={cn('mt-0.5 text-[13px] font-bold leading-[18px]', TONE_CLASS[tone ?? 'vetoed'].text)}>{vetoPhrase ?? statusPhrase}</p>
                   )}
                 </div>
 
@@ -569,9 +581,9 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 {/* Committees and what your team has done, as plain words. */}
                 <div className={cn('flex items-end gap-2', tone && 'mt-1')}>
                 <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
-                    {committeeCodes && (
+                    {committeeLine && (
                       <ChipTooltip content={committeeTooltip}>
-                        <span className={cn(FACT, 'text-muted-foreground')}>{committeeCodes}</span>
+                        <span className={cn(FACT, 'line-clamp-2 text-muted-foreground')}>{committeeLine}</span>
                       </ChipTooltip>
                     )}
                     {testimonyState === 'submitted' && (
@@ -690,14 +702,14 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
             </div>
 
             <div className="contents">
-            {/* What this bill needs from you now: one Salmon button, with the time left. */}
+            {/* What this bill needs from you, with the time left. Salmon only when it is due soon. */}
             {(testimonyCta || contactCta) && (
               <div className="grid gap-1.5 px-3 pb-3">
                 {testimonyCta && (
                   <ChipTooltip content={testimonyChipTitle}>
                     <Button
                       size="xs"
-                      variant="act"
+                      variant={testimonyDeadline?.urgent ? 'act' : 'outline'}
                       className={CARD_CTA}
                       disabled={navigatingTo !== null}
                       onClick={(e) => goTo(e, 'testimony')}
@@ -716,7 +728,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                 {contactCta && contactStage && (
                   <Button
                     size="xs"
-                    variant="act"
+                    variant={contactSoon ? 'act' : 'outline'}
                     className={CARD_CTA}
                     disabled={navigatingTo !== null}
                     onClick={(e) => goTo(e, 'contact')}

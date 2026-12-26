@@ -1,7 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
-import { stageLabel } from '@/lib/bills/stage-labels';
+import { stageLabel } from '@/lib/bills/kanban-columns';
 import { cn } from '@/lib/core/utils';
 import { useLegislatorOptions } from '@/hooks/use-legislator-options';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';

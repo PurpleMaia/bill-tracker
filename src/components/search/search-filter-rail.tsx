@@ -8,13 +8,18 @@ import { InfoHint } from '@/components/ui/info-hint';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/core/utils';
-import { SIMPLIFIED_COLUMNS } from '@/lib/bills/kanban-columns';
 import {
-  DETAILED_STAGE_GROUPS,
+  getColumnStepName,
+  getLegislativePhase,
+  PHASE_LABELS,
+  SIMPLIFIED_COLUMNS,
+  stageLabel,
+} from '@/lib/bills/kanban-columns';
+import {
+  DETAILED_STAGE_CHILDREN,
   detailedChildIds,
   hasDetailedChildren,
 } from '@/lib/bills/detailed-stages';
-import { stageLabel } from '@/lib/bills/stage-labels';
 import { useLegislatorOptions } from '@/hooks/use-legislator-options';
 import { useCommitteeOptions } from '@/hooks/use-committee-options';
 import { LegislatorCombobox } from './legislator-combobox';
@@ -28,6 +33,12 @@ import {
   type SearchFilters,
   type TrackedFilter,
 } from '@/lib/bills/search-params';
+
+/** The stages under the same four phase names as the board. */
+const STAGE_PHASES = [...new Set(Object.values(PHASE_LABELS))].map((phase) => ({
+  phase,
+  stages: SIMPLIFIED_COLUMNS.map((c) => c.id).filter((id) => PHASE_LABELS[getLegislativePhase(id)] === phase),
+}));
 
 const YEARS = [...LIVE_SESSION_YEARS, ...PAST_SESSION_YEARS];
 
@@ -81,7 +92,7 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
   // from the incoming filters, then owned by the user's clicks.
   const [expandedStages, setExpandedStages] = useState<Set<string>>(() => {
     const open = new Set<string>();
-    for (const stageId of Object.keys(DETAILED_STAGE_GROUPS)) {
+    for (const stageId of Object.keys(DETAILED_STAGE_CHILDREN)) {
       const children = detailedChildIds(stageId);
       if (
         filters.stages.includes(stageId) ||
@@ -219,15 +230,20 @@ export function SearchFilterRail({ filters, onChange, onClear, loggedIn }: Searc
           </PopoverTrigger>
           <PopoverContent align="start" className="w-[17rem] p-1.5">
             <div className="max-h-72 space-y-0.5 overflow-y-auto">
-              {SIMPLIFIED_COLUMNS.map((column) => (
-                <StageRow
-                  key={column.id}
-                  stageId={column.id}
-                  selectedStages={filters.stages}
-                  expanded={expandedStages.has(column.id)}
-                  onToggleStage={toggleStage}
-                  onToggleExpand={toggleExpand}
-                />
+              {STAGE_PHASES.map(({ phase, stages }) => (
+                <div key={phase} role="group" aria-label={phase} className="pb-1">
+                  <p className="px-2 pb-0.5 pt-1.5 text-[13px] font-semibold text-muted-foreground">{phase}</p>
+                  {stages.map((stageId) => (
+                    <StageRow
+                      key={stageId}
+                      stageId={stageId}
+                      selectedStages={filters.stages}
+                      expanded={expandedStages.has(stageId)}
+                      onToggleStage={toggleStage}
+                      onToggleExpand={toggleExpand}
+                    />
+                  ))}
+                </div>
               ))}
             </div>
           </PopoverContent>
@@ -366,7 +382,6 @@ function StageRow({
   onToggleExpand: (id: string) => void;
 }) {
   const expandable = hasDetailedChildren(stageId);
-  const groups = DETAILED_STAGE_GROUPS[stageId] ?? [];
 
   return (
     <div>
@@ -381,7 +396,7 @@ function StageRow({
             checked={selectedStages.includes(stageId)}
             onCheckedChange={() => onToggleStage(stageId)}
           />
-          <span className="text-sm capitalize leading-tight">{stageLabel(stageId)}</span>
+          <span className="text-sm leading-tight">{getColumnStepName(stageId, stageId)}</span>
         </label>
         {expandable && (
           <button
@@ -401,32 +416,20 @@ function StageRow({
 
       {expandable && expanded && (
         <div className="ml-4 border-l pl-2">
-          {groups.map((group) => (
-            <div key={group.heading} className="py-0.5">
-              {/* Heading disambiguates the repeated titles (a "Scheduled 1st"
-                  exists both pre- and post-crossover). Only shown when a stage
-                  has more than one phase group to separate. */}
-              {groups.length > 1 && (
-                <p className="px-2 pt-1 text-[13px] font-semibold text-muted-foreground">
-                  {group.heading}
-                </p>
-              )}
-              {group.children.map((child) => (
-                <label
-                  key={child.id}
-                  htmlFor={`stage-${child.id}`}
-                  className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-muted"
-                >
-                  <Checkbox
-                    id={`stage-${child.id}`}
-                    className="shrink-0"
-                    checked={selectedStages.includes(child.id)}
-                    onCheckedChange={() => onToggleStage(child.id)}
-                  />
-                  <span className="text-sm leading-tight">{child.label}</span>
-                </label>
-              ))}
-            </div>
+          {detailedChildIds(stageId).map((childId) => (
+            <label
+              key={childId}
+              htmlFor={`stage-${childId}`}
+              className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 hover:bg-muted"
+            >
+              <Checkbox
+                id={`stage-${childId}`}
+                className="shrink-0"
+                checked={selectedStages.includes(childId)}
+                onCheckedChange={() => onToggleStage(childId)}
+              />
+              <span className="text-sm leading-tight">{getColumnStepName(childId, childId)}</span>
+            </label>
           ))}
         </div>
       )}

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/core/utils';
 import { COMPANION_EXPLAINER, companionHeadline, hasLiveCompanion, plainNumber } from '@/lib/bills/companions';
-import { stageLabel } from '@/lib/bills/stage-labels';
+import { stageLabel } from '@/lib/bills/kanban-columns';
 import type { Bill, BillCompanion } from '@/types/legislation';
 
 /** "SB1443" → "SB 1443". */

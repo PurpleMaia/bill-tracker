@@ -95,7 +95,7 @@ export function LearnWalkthrough() {
                   <p>
                     It starts in the{' '}
                     <span className="font-semibold text-foreground">{homeChamber}</span> (its
-                    originating chamber) and must then pass the{' '}
+                    first chamber) and must then pass the{' '}
                     <span className="font-semibold text-foreground">
                       {homeChamber === 'Senate' ? 'House' : 'Senate'}
                     </span>{' '}

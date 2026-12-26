@@ -110,7 +110,7 @@ export function formatBillStatusName(status: string | null): string {
   if (lowerStatus.includes('unassigned')) return 'N/A';
   if (lowerStatus.includes('assigned')) return 'Assigned';
   if (lowerStatus.includes('transmitted')) return 'Transmitted';
-  if (lowerStatus.includes('veto')) return 'Vetoed';
+  if (lowerStatus.includes('veto')) return 'Veto list';
   if (lowerStatus.includes('signs') || lowerStatus.includes('law')) return 'Became Law';
 
   // Fallback to column title if available, or the status itself

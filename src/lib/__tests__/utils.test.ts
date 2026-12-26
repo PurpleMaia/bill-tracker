@@ -73,7 +73,7 @@ describe('formatBillStatusName', () => {
   });
 
   it('formats veto status', () => {
-    expect(formatBillStatusName('vetoList')).toBe('Vetoed');
+    expect(formatBillStatusName('vetoList')).toBe('Veto list');
   });
 
   it('formats governor signs as Became Law', () => {

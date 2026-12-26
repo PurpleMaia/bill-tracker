@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { Bill, BillStatus, TempBill } from '@/types/legislation';
-import { KANBAN_COLUMNS, COLUMN_TITLES, SIMPLIFIED_COLUMNS, STATUS_TO_SIMPLIFIED } from '@/lib/bills/kanban-columns';
+import { KANBAN_COLUMNS, PHASE_LABELS, SIMPLIFIED_COLUMNS, STATUS_TO_SIMPLIFIED, stageLabel } from '@/lib/bills/kanban-columns';
 import { ScrollBar } from '@/components/ui/scroll-area';
 import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area';
 import { orderByDeadline } from '@/lib/bills/board-order';
@@ -390,10 +390,10 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   }, [bills, filteredBills, searchQuery, selectedTagIds, selectedYears, activeColumns, isSimplified]);
 
   const phaseStarts = [
-    { label: 'Introduced', start: introducedIdx },
-    { label: 'Crossover', start: crossoverIdx },
-    { label: 'Conference', start: conferenceIdx },
-    { label: 'Governor', start: governorIdx }, // through to law
+    { label: PHASE_LABELS.first, start: introducedIdx },
+    { label: PHASE_LABELS.crossover, start: crossoverIdx },
+    { label: PHASE_LABELS.conference, start: conferenceIdx },
+    { label: PHASE_LABELS.governor, start: governorIdx }, // through to law
   ];
   const phaseStops: PhaseStop[] = phaseStarts.map(({ label, start }, i) => {
     const columns = activeColumns.slice(start, phaseStarts[i + 1]?.start);
@@ -492,7 +492,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
         });
         toast({
           title: 'Bill Status Updated',
-          description: `${movedBill.bill_title} moved to ${COLUMN_TITLES[destinationColumnId]}.`,
+          description: `${movedBill.bill_title} moved to ${stageLabel(destinationColumnId)}.`,
         });
       } catch (error) {
         console.error('Failed to update bill status:', error);

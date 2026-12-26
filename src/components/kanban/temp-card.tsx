@@ -5,14 +5,9 @@ import { cn } from '@/lib/core/utils';
 import { Button } from '../ui/button';
 import { formatBillHeadline } from '@/lib/core/utils';
 import { plainNumber } from '@/lib/bills/companions';
-import { PHASE_LABELS, getColumnStepName, getLegislativePhase } from '@/lib/bills/kanban-columns';
+import { stageLabel } from '@/lib/bills/kanban-columns';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
-
-/** "First chamber, 1st hearing set": a status as its column names it. */
-function stageName(status: string): string {
-  return `${PHASE_LABELS[getLegislativePhase(status)]}, ${getColumnStepName(status, status)}`;
-}
 
 interface TempBillCardProps {
     tempBill: TempBill;
@@ -71,8 +66,8 @@ export const TempBillCard: React.FC<TempBillCardProps> = ({
                 <p className="mt-1 line-clamp-2 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em]">{headline}</p>
             )}
             <p className="mt-1 text-sm leading-5 text-muted-foreground">
-                {proposerName} asked to move this from <span className="font-semibold text-foreground">{stageName(tempBill.current_status)}</span> to{' '}
-                <span className="font-semibold text-foreground">{stageName(tempBill.proposed_status)}</span>.
+                {proposerName} asked to move this from <span className="font-semibold text-foreground">{stageLabel(tempBill.current_status)}</span> to{' '}
+                <span className="font-semibold text-foreground">{stageLabel(tempBill.proposed_status)}</span>.
             </p>
 
             {!canModerate && user && tempBill.proposed_by?.user_id === user.id && (

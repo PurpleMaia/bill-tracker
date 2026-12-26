@@ -10,15 +10,13 @@ import { TagSelector } from '@/components/tags/tag-selector';
 import { Bone, Bones } from '@/components/ui/bone';
 import { Button } from '@/components/ui/button';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
-import { Term } from '@/components/ui/term';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { billTone, type LeadSentence } from '@/lib/bills/bill-status-line';
 import { plainNumber } from '@/lib/bills/companions';
 import type { TodoItem } from '@/lib/bills/what-to-do';
 import { APPEAR } from '@/lib/core/motion';
 import { cn, parseLocalDate } from '@/lib/core/utils';
-import { resolveCommitteeTerm } from '@/lib/glossary/resolvers';
-import { parseCommitteeCodes } from '@/lib/testimony/committees';
+import { committeePlainName, parseCommitteeCodes } from '@/lib/testimony/committees';
 import { groupConfereesByRole, type ParsedConferee } from '@/lib/testimony/conferees';
 import type { DocumentTimeline } from '@/lib/versions/document-timeline';
 import type { Bill, BillDetails, StatusUpdate } from '@/types/legislation';
@@ -297,14 +295,12 @@ function BillFacts({ bill, details, conferees, tags, showTrackers }: OverviewTab
         <dd data-bill-tour="committees">
           {codes.length === 0
             ? 'Not sent to a committee yet'
-            : codes.map((code, i) => (
-                <span key={code}>
-                  {i > 0 && ', '}
-                  <Term variant="chip" billId={bill.id} term={resolveCommitteeTerm(code, committeeNames)}>
-                    {code}
-                  </Term>
-                </span>
-              ))}
+            : codes
+                .map((code) => {
+                  const name = committeePlainName(code, committeeNames);
+                  return name === code ? code : `${name} (${code})`;
+                })
+                .join(', ')}
         </dd>
         {groupConfereesByRole(conferees).map((group) => (
           <div key={group.role} className="contents">
