@@ -22,10 +22,10 @@ interface TestimonyHeaderFormProps {
   share?: { orgName: string; onShare: () => void };
 }
 
-const POSITIONS: Array<{ value: TestimonyPosition; label: string }> = [
-  { value: 'support', label: 'Support' },
+const POSITIONS: Array<{ value: TestimonyPosition; label: string; good?: boolean; danger?: boolean }> = [
+  { value: 'support', label: 'Support', good: true },
   { value: 'support_with_amendments', label: 'With changes' },
-  { value: 'oppose', label: 'Oppose' },
+  { value: 'oppose', label: 'Oppose', danger: true },
 ];
 
 /**
