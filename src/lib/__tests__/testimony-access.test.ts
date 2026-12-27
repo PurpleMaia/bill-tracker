@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { testimonyAccess } from '@/lib/testimony/testimony-access';
+import { audienceLabel, testimonyAccess } from '@/lib/testimony/testimony-access';
 
 describe('testimonyAccess', () => {
   it('lets the author read and edit their own testimony', () => {
@@ -35,5 +35,12 @@ describe('testimonyAccess', () => {
 
   it('denies a signed-in user with no org context', () => {
     expect(testimonyAccess({ viewerId: 'u2', ownerId: 'u1', rowTenantId: 't1' })).toEqual({ read: false, edit: false });
+  });
+});
+
+describe('audienceLabel', () => {
+  it('names the org, or says it is private', () => {
+    expect(audienceLabel('Sample Food Coalition')).toBe('Shared with Sample Food Coalition');
+    expect(audienceLabel(null)).toBe('Only you can see this');
   });
 });

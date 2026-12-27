@@ -16,6 +16,8 @@ export interface TestimonyHeaderValue {
 interface TestimonyHeaderFormProps {
   value: TestimonyHeaderValue;
   onChange: (value: TestimonyHeaderValue) => void;
+  /** Who can see this testimony ("Only you can see this"). */
+  audience?: string;
 }
 
 const POSITIONS: Array<{ value: TestimonyPosition; label: string }> = [
@@ -28,8 +30,10 @@ const POSITIONS: Array<{ value: TestimonyPosition; label: string }> = [
  * Position, then who the testimony is from. The name is nearly always already
  * right, so it reads as a sentence until "Change" opens the fields.
  */
-export function TestimonyHeaderForm({ value, onChange }: TestimonyHeaderFormProps) {
+export function TestimonyHeaderForm({ value, onChange, audience }: TestimonyHeaderFormProps) {
   const [editing, setEditing] = useState(!value.authorName.trim());
+
+  const visibility = audience && <p className="truncate text-[13px] text-muted-foreground">{audience}</p>;
 
   return (
     <div className="space-y-3">
@@ -42,14 +46,17 @@ export function TestimonyHeaderForm({ value, onChange }: TestimonyHeaderFormProp
           className="w-full bg-paper-raised sm:w-auto"
         />
         {!editing && (
-          <p className="flex min-w-0 max-w-full items-center gap-1 text-sm">
-            <span className="min-w-0 truncate">
-              From <b>{value.authorName}</b>, {value.organization.trim() || 'for yourself'}
-            </span>
-            <Button variant="link" size="sm" className="shrink-0 px-2" onClick={() => setEditing(true)}>
-              Change<span className="sr-only"> name or organization</span>
-            </Button>
-          </p>
+          <div className="min-w-0 max-w-full sm:text-right">
+            <p className="flex min-w-0 max-w-full items-center gap-1 text-sm sm:justify-end">
+              <span className="min-w-0 truncate">
+                From <b>{value.authorName}</b>, {value.organization.trim() || 'for yourself'}
+              </span>
+              <Button variant="link" size="sm" className="h-6 shrink-0 px-2" onClick={() => setEditing(true)}>
+                Change<span className="sr-only"> name or organization</span>
+              </Button>
+            </p>
+            {visibility}
+          </div>
         )}
       </div>
       {editing && (
@@ -77,6 +84,7 @@ export function TestimonyHeaderForm({ value, onChange }: TestimonyHeaderFormProp
           </Button>
         </div>
       )}
+      {editing && visibility}
     </div>
   );
 }

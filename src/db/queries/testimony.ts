@@ -74,6 +74,7 @@ const DRAFT_COLUMNS = [
   'u.first_name',
   'u.last_name',
   'u.username',
+  'org.name as org_name',
 ] as const;
 
 /** Testimonies joined to their author, selecting what toDraft needs. */
@@ -81,6 +82,7 @@ function draftQuery() {
   return db
     .selectFrom('testimonies as t')
     .innerJoin('user as u', 'u.id', 't.user_id')
+    .leftJoin('tenants as org', 'org.id', 't.tenant_id')
     .select(DRAFT_COLUMNS);
 }
 
@@ -132,6 +134,7 @@ function toDraft(row: DraftRow, viewerId: string, org?: TestimonyOrgContext): Te
     writtenBy,
     mine,
     canEdit,
+    sharedWith: row.org_name,
   };
 }
 
@@ -203,9 +206,27 @@ async function findRoundTestimony(
 }
 
 /**
+ * The org one of the user's testimonies is shared with, for a copy to keep.
+ * Null when it is private, or they have since left that org.
+ */
+async function orgToKeep(userId: string, testimonyId: string): Promise<string | null> {
+  const row = await db
+    .selectFrom('testimonies as t')
+    .innerJoin('members as m', (join) =>
+      join.onRef('m.tenant_id', '=', 't.tenant_id').onRef('m.user_id', '=', 't.user_id'),
+    )
+    .select('t.tenant_id')
+    .where('t.id', '=', testimonyId)
+    .where('t.user_id', '=', userId)
+    .executeTakeFirst();
+  return row?.tenant_id ?? null;
+}
+
+/**
  * Starts the user's testimony for the bill's current hearing round, or returns
  * the existing one for that round. Copies header + body from `copyFromId` when
- * it is one of the user's own testimonies. A concurrent create for the same
+ * it is one of the user's own testimonies; the copy keeps that one's org, so a
+ * private testimony stays private. A concurrent create for the same
  * round (two tabs) hits the unique index and resolves to the winner's row.
  */
 export async function createTestimonyForCurrentRound(
@@ -217,6 +238,7 @@ export async function createTestimonyForCurrentRound(
   if (existing) return existing;
 
   const source = input.copyFromId ? await getTestimonyById(userId, input.copyFromId) : null;
+  const tenantId = source ? await orgToKeep(userId, source.id) : (input.tenantId ?? null);
   const now = new Date();
   // Id chosen here so the encrypted body can be bound to it.
   const id = randomUUID();
@@ -227,7 +249,7 @@ export async function createTestimonyForCurrentRound(
         id,
         user_id: userId,
         bill_id: input.billId,
-        tenant_id: input.tenantId ?? null,
+        tenant_id: tenantId,
         chamber: round.chamber,
         committee: round.committee,
         author_name: source?.authorName ?? input.authorName ?? '',
@@ -251,9 +273,9 @@ export async function createTestimonyForCurrentRound(
 }
 
 /**
- * Saves header + body of a testimony: the caller's own (re-stamped with the
- * active org), or — for an admin of `org` — a teammate's testimony written for
- * that org (its org stays as it was). Throws 409 once it is marked submitted,
+ * Saves header + body of a testimony: the caller's own, or — for an
+ * admin of `org` — a teammate's testimony written for that org. Who it is
+ * shared with is set when it is started and never changes here. Throws 409 once it is marked submitted,
  * 404 otherwise.
  */
 export async function updateTestimony(
@@ -273,7 +295,7 @@ export async function updateTestimony(
   // drafts before it can change (a late autosave from another tab included).
   const own = await db
     .updateTable('testimonies')
-    .set({ ...fields, tenant_id: input.tenantId ?? null })
+    .set(fields)
     .where('id', '=', testimonyId)
     .where('user_id', '=', userId)
     .where('submitted_at', 'is', null)

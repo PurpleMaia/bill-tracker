@@ -36,6 +36,8 @@ export interface TestimonyDraft extends TestimonyRoundFields {
   mine: boolean;
   /** The caller may edit it and mark it submitted (its author, or an admin of its org). */
   canEdit: boolean;
+  /** Name of the org it is shared with; null while only its author can see it. Set when it is started. */
+  sharedWith: string | null;
 }
 
 /** Per-bill testimony progress for the current user (board badges). */
@@ -122,7 +124,7 @@ export interface TestimonyListItem extends TestimonyRoundFields {
 /** Payload for saving a draft. */
 export interface TestimonyDraftInput {
   billId: string;
-  /** Active tenant to stamp on the row; null/undefined for public users. */
+  /** The active org. Decides who sees a testimony being started; saving an existing one never moves it. */
   tenantId?: string | null;
   authorName: string;
   organization: string;
@@ -136,6 +138,7 @@ export type TestimonyUpdateInput = Omit<TestimonyDraftInput, 'billId'>;
 /** Payload for starting a testimony for a bill's current hearing round. */
 export interface TestimonyCreateInput {
   billId: string;
+  /** The org to share it with when starting blank; a copy keeps its source's org. */
   tenantId?: string | null;
   /** Copy header + body from this testimony (the caller's own) instead of starting blank. */
   copyFromId?: string | null;

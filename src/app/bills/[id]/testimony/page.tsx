@@ -12,6 +12,7 @@ import { RETURN_TO_PARAM, stripBillParam } from '@/lib/bills/bill-dialog-url';
 import { takeActionBackHref } from '@/lib/take-action/routes';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { canDraftTestimonyNow, coversRound, currentTestimonyRound, opensNewRound, roundLabel, sameRound, testimonyDraftBlockedReason } from '@/lib/testimony/testimony-round';
+import { audienceLabel } from '@/lib/testimony/testimony-access';
 import { letterheadCommittee, testimonyCommittee, writerHearing } from '@/lib/testimony/writer-hearing';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -682,7 +683,13 @@ export default function TestimonyPage() {
                     <>
                       <TestimonyHearing hearing={hearing} billNumber={bill.bill_number} now={now} />
                       <div data-flow-tour="details">
-                        <TestimonyHeaderForm key={`form-${formKey}`} value={form} onChange={handleFormChange} />
+                        <TestimonyHeaderForm
+                          key={`form-${formKey}`}
+                          value={form}
+                          onChange={handleFormChange}
+                          // Not saved yet: it will be shared with the org that is open now.
+                          audience={teammate ? undefined : audienceLabel(testimonyRound ? testimonyRound.sharedWith : activeTenant?.name)}
+                        />
                       </div>
                       <div data-flow-tour="editor">
                         {/* Remounts when switching rounds so the editor shows that round's body. */}

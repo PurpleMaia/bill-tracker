@@ -163,6 +163,7 @@ the other pages as they are redesigned:
   Its three steps are named tabs, and the next step is always at the bottom right. That
   button is Salmon only when testimony is due within two days. The last step's main
   button opens the Capitol site; "Mark as submitted" stays quiet.
+- The writer always says who can see the testimony ("Only you can see this", "Shared with …").
 - Submitted testimony is a record: it opens as a page to read, on a green panel with the
   date, and "Move back to drafts" is the only way to edit it (the server refuses too).
 - A message to a legislator is signed with the person's real name. If we don't have one,
