@@ -81,7 +81,7 @@ export function ContactLegislatorsView() {
       <PageIntro
         tone="blue"
         icon="/icons/pages/take-action.svg"
-        title="Contact Legislators"
+        title="Contact legislators"
         description={
           <>
             A call or email at the right time can move a bill.{' '}

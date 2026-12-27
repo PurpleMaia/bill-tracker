@@ -223,7 +223,7 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | `/tracker` | Your Tracker: the board, with spreadsheet and calendar views, plus the Admin page (People, Bills) and the supervisor dashboard |
 | `/take-action` | Take Action landing |
 | `/take-action/testimony`, `/hearings`, `/drafts`, `/submitted` | Testimony lists (Drafts and Submitted include teammates' testimony for the active org) |
-| `/take-action/contact` | Contact Legislators and the outreach log |
+| `/take-action/contact` | Contact legislators and the outreach log |
 | `/community` | Browse public organizations |
 | `/community/following` | Organizations the user follows |
 | `/community/your-organization` | Forwards an admin to their own org board |
@@ -1001,7 +1001,7 @@ Navigation has three levels, and each is defined in one place:
 | Level | Example | Defined in |
 |---|---|---|
 | Main tabs (header on desktop, bottom bar on mobile) | Find Bills, Your Tracker, Take Action, Community | `NAV_ITEMS` in `src/components/main/header-nav.tsx`. `bottom-tab-bar.tsx` reads the same list |
-| Section tabs | Take Action → Testimony, Contact Legislators | The section's subnav: `components/take-action/take-action-subnav.tsx`, `components/boards/active-boards-subnav.tsx` |
+| Section tabs | Take Action → Testimony, Contact legislators | The section's subnav: `components/take-action/take-action-subnav.tsx`, `components/boards/active-boards-subnav.tsx` |
 | Filters inside a tab | Testimony → To write, Drafts, Submitted | The view component, with one thin page per filter |
 
 To add a tab:

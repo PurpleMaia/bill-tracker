@@ -37,7 +37,7 @@ describe('PAGE_TOURS', () => {
     const keys = PAGE_TOURS.map((t) => t.storageKey);
     expect(new Set(keys).size).toBe(keys.length);
   });
-  it('walks Take Action from Testimony to Contact Legislators', () => {
+  it('walks Take Action from Testimony to Contact legislators', () => {
     const tour = pageTourForPath(TESTIMONY_HREF)!;
     expect(tour.steps.map((s) => s.path)).toEqual([TESTIMONY_HREF, CONTACT_HREF]);
   });

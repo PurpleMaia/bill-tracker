@@ -5,7 +5,7 @@ import { isUuid } from '@/lib/bills/search-params';
 import { MAX_CONTACT_RECIPIENTS, isContactMethod, isContactStage } from '@/lib/legislators/contact-stage';
 import type { ContactMethod, ContactRound, ContactStage, LegislatorContact, LogContactsInput } from '@/types/contacts';
 
-// The Contact Legislators tab's history. Like every db/queries module these
+// The Contact legislators tab's history. Like every db/queries module these
 // functions do no auth: callers (guarded actions/routes) pass the session's
 // userId, and a tenantId only after checking membership.
 

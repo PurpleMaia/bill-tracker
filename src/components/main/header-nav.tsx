@@ -12,7 +12,7 @@ export const NAV_ITEMS = [
   // the mobile menu. `icon` is kept for any future compact use.
   { href: '/find-bills', label: 'Find Bills', icon: Search, image: '/icons/pages/find-bills.svg' },
   { href: '/tracker', label: 'Your Tracker', icon: KanbanSquareIcon, image: '/icons/pages/tracker.svg' },
-  // Testimony + Contact Legislators; /take-action lands on the Testimony tab.
+  // Testimony + Contact legislators; /take-action lands on the Testimony tab.
   {
     href: TAKE_ACTION_ROOT,
     label: 'Take Action',

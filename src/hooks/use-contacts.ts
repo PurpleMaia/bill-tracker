@@ -3,7 +3,7 @@
 // ==============================================
 // useContacts — shared client cache for logged legislator contacts
 // ==============================================
-// The Take Action header tab (count), the Contact Legislators view, and the
+// The Take Action header tab (count), the Contact legislators view, and the
 // contact page's "Mark as contacted" all read the same list. Mirrors
 // useTestimonies: a module-level store, one fetch for every consumer,
 // refreshed only after a mutation. Keyed by user AND active org, since an org

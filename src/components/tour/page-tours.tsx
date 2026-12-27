@@ -54,7 +54,7 @@ function otherDialogOpen(): boolean {
  * the app stays theirs to explore. Taking the tour or dismissing the chip
  * retires it. The tour dims the page and spotlights the few things people miss.
  * Mounted in the main layout so a tour can walk across pages (Testimony →
- * Contact Legislators). The chip waits out the welcome tour and other dialogs,
+ * Contact legislators). The chip waits out the welcome tour and other dialogs,
  * and appears only once its page has rendered what the tour describes.
  */
 export function PageTours() {

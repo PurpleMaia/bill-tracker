@@ -13,7 +13,7 @@ import { ViewToggle } from './view-toggle';
  * '/tracker' hosts the board view toggle (logged-in only — hidden over
  * the login wall); compact icon-only variant on mobile. It lives in the global header
  * rather than the board header so it stays reachable from the admin view.
- * /take-action renders its Testimony/Contact Legislators tabs (logged-in only
+ * /take-action renders its Testimony/Contact legislators tabs (logged-in only
  * — both tabs sit behind a login wall). /community renders its Browse/Following tabs
  * for everyone, since browsing public orgs needs no account; the Following
  * tab itself gates. '/' and /find-bills render nothing yet; their sub-nav lands here later.

@@ -8,7 +8,7 @@ import { buildHearingHighlights } from '@/lib/testimony/hearing-highlights';
 
 /**
  * The Testimony tab's bill lists, from the board's bills (same list and scope
- * as Contact Legislators: My Bills / All Bills, active org) and the user's
+ * as Contact legislators: My Bills / All Bills, active org) and the user's
  * testimonies: `prospects` (To write) and `hearings` (upcoming hearings still
  * open to the public). `needsTestimony` counts the hearings with no testimony
  * submitted — the Testimony tab's badge. `ready` is false until both have loaded.

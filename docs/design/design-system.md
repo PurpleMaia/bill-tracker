@@ -158,7 +158,7 @@ the other pages as they are redesigned:
   confirmed first, naming who or what it affects.
 - A card and a row get what a bill needs next from `billNextStep` (`lib/bills/next-step.ts`),
   so they always agree.
-- Both Take Action lists (Testimony, Contact Legislators) use one row, `ActionRow`
+- Both Take Action lists (Testimony, Contact legislators) use one row, `ActionRow`
   (`components/take-action/action-list.tsx`): where the bill stands on its phase colour, what
   it is, and one action whose link covers the row. Rows are grouped by what they wait on,
   the most pressing first, and the group's heading says it once. An unfinished draft with a

@@ -54,7 +54,7 @@ const SCHEDULED = new Set<string>(SCHEDULED_STATUSES);
 
 /**
  * The "Write testimony" list: bills from the user's board (same list and scope
- * as Contact Legislators) the user can draft testimony for — open to the public
+ * as Contact legislators) the user can draft testimony for — open to the public
  * or not yet (testimonyDraftBlockedReason) — with no testimony of the user's for
  * the bill's current hearing round. Archived, failed and closed
  * bills drop out; duplicates collapse. Keeps the caller's order — the view sorts.
