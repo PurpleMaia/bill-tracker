@@ -40,7 +40,8 @@ export function PageIcon({ src }: { src: string }) {
  * The coloured title panel for Take Action and Community. It matches Find
  * Bills' SearchIntro, so each section opens the same way: a kicker, a Franklin
  * headline beside the page icon, one-sentence description, in that section's
- * colour. The text block is top-aligned with the icon on every panel.
+ * colour. The text is centred on the icon, or level with its top on phones,
+ * where it wraps taller than the icon.
  */
 export function PageIntro({
   kicker,
@@ -62,7 +63,7 @@ export function PageIntro({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:flex-nowrap">
-        <div className="flex min-w-0 basis-full items-start gap-4 sm:flex-1 sm:basis-auto sm:gap-5">
+        <div className="flex min-w-0 basis-full items-start gap-4 sm:flex-1 sm:basis-auto sm:items-center sm:gap-5">
           {icon && <PageIcon src={icon} />}
           <div className="min-w-0">
             {/* Kicker: md+ only. On phones it wrapped to two lines and pushed the title down. */}

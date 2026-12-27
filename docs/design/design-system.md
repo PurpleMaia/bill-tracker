@@ -191,7 +191,7 @@ Page sections share these patterns:
   panel in the section's colour, matching its page icon (Find Bills Olive Green,
   Take Action Dark Blue, Community Purple). The icon keeps its original
   colours on a white tile (`PageIcon`), then a kicker, a Franklin headline
-  and one sentence, top-aligned with the icon. The kicker says what the page
+  and one sentence, centred on the icon (level with its top on phones). The kicker says what the page
   is for in the bigger picture ("Take action · Speak up before the committee
   votes"), not just repeat its name. Take Action has none. It shows from `md` (768px) up; phones hide it. Text on the panel is full white (the olive holds only 5.0:1).
   Page icons are the brand SVGs in `public/icons/pages/`; the header logo is
