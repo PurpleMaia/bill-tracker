@@ -134,27 +134,27 @@ const CONTACT_REFERENCE_STEP: WalkthroughStep = {
 };
 
 const SEND_BUTTONS =
-  'Email opens your own email app with the message filled in, and Gmail opens it in Gmail. Either way, you press Send there. The copy button copies the message instead.';
+  'Email opens your own email app with the message filled in, and Gmail opens it in Gmail. Either way, you press Send there. Afterwards, say you sent it, and it is recorded right here.';
 
 function emailScriptStep(extra = ''): WalkthroughStep {
   return {
     target: 'email',
     title: 'Your message',
-    body: `The Email script tab holds one message for everyone on the list. Check that your name is at the end, and add a sentence about why the bill matters to you. A personal line carries more weight than a form letter.${extra}`,
+    body: `This one message goes to everyone on the list, each greeted by name. Check that your name is at the end, and add a sentence about why the bill matters to you. A personal line carries more weight than a form letter.${extra}`,
   };
 }
 
 const CALL_STEP: WalkthroughStep = {
   target: 'call',
-  title: 'Call script',
-  body: 'Prefer the phone? Switch to this tab for what to say to the office. Staff note your request.',
+  title: 'What to say on the phone',
+  body: 'Prefer the phone? Press Call, and switch to this tab for what to say to the office. Staff note your request.',
 };
 
 /** Shared steps for the flows that send email to one list of legislators. */
 function emailSteps(): WalkthroughStep[] {
   return [
-    emailScriptStep(),
     { target: 'contacts', title: 'Who to send it to', body: SEND_BUTTONS },
+    emailScriptStep(),
     CALL_STEP,
   ];
 }
@@ -193,7 +193,7 @@ export function contactWalkthrough({
           {
             target: 'committee',
             title: 'The committee it’s waiting on',
-            body: `The top committee, marked Awaiting hearing, is the one holding ${billNumber} now, so its chair and vice-chair are who to contact. If two are marked, they're hearing it jointly, so contact both. ${SEND_BUTTONS}`,
+            body: `The top committee is the one holding ${billNumber} now, so its chair and vice-chair are who to contact. If there are two, they're hearing it together, so contact both. ${SEND_BUTTONS}`,
           },
           {
             target: 'other-committees',
@@ -247,16 +247,16 @@ export function contactWalkthrough({
           {
             target: 'email',
             title: 'Your message',
-            body: 'The Message script tab holds your message. Check that your name is at the end, and add a sentence about why the bill matters to you, then copy the subject and message from here.',
+            body: 'Check that your name is at the end, and add a sentence about why the bill matters to you.',
           },
           {
             target: 'contacts',
             title: "The Governor's forms",
-            body: 'The Governor has no public email. Open a form, paste in the subject and message, and submit the form there.',
+            body: 'The Governor has no public email. The button copies your message and opens the Governor’s form. Paste it in and submit it there.',
           },
           {
             target: 'call',
-            title: 'Call script',
+            title: 'What to say on the phone',
             body: "Prefer the phone? Switch to this tab for what to say to the Governor's office.",
           },
           RESOURCES_STEP,

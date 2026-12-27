@@ -164,6 +164,11 @@ the other pages as they are redesigned:
   button is Salmon only when testimony is due within two days. The last step's main
   button opens the Capitol site; "Mark as submitted" stays quiet.
 - The writer always says who can see the testimony ("Only you can see this", "Shared with …").
+- The contact page (`app/bills/[id]/contact`) opens the same way (`LeadLine`): who to ask,
+  for what, and by when. The people come next (`contact-people.tsx`), then the message
+  (`contact-message.tsx`), beside them from `xl` up. After Email or Call, the person's own row
+  asks "Did you send it?" and records a yes, with Undo. Only a yes is recorded, never a click.
+- A message can't be sent unsigned: with no real name on file, the page asks for one.
 - A testimony's position turns green for Support and With changes, red for Oppose, and blue for Comments (no side taken). The badges in lists match.
 - Submitted testimony is a record: it opens as a page to read, on a green panel with the
   date, and "Move back to drafts" is the only way to edit it (the server refuses too).

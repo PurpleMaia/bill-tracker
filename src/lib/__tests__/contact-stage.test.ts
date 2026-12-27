@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { contactSentence } from '@/lib/legislators/contact-stage';
 import {
   buildContactOpportunities,
   contactRoundFor,
@@ -277,5 +278,19 @@ describe('conference before conferees are named', () => {
     expect(getContactStage({ ...bill, confereesNamed: false })).toBeNull();
     expect(getContactStage({ ...bill, confereesNamed: true })).toBe('conference');
     expect(getContactStage(bill)).toBe('conference');
+  });
+});
+
+describe('contactSentence', () => {
+  const mine = { method: 'email' as const, contactedAt: '2027-02-10T19:00:00Z', contactedBy: 'Kai Sample', mine: true };
+  const noe = { method: 'call' as const, contactedAt: '2027-02-10T05:00:00Z', contactedBy: 'Noe Sample', mine: false };
+  it('leads with the reader, then counts the other people', () => {
+    expect(contactSentence([noe, mine, mine])).toBe('You emailed on Feb 10 (and 1 other)');
+  });
+  it('names a teammate, on the Hawaii day', () => {
+    expect(contactSentence([noe])).toBe('Noe Sample called on Feb 9');
+  });
+  it('has nothing to say without records', () => {
+    expect(contactSentence([])).toBeNull();
   });
 });

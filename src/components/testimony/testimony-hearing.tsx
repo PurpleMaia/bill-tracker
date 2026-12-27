@@ -1,7 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { cn } from '@/lib/core/utils';
+import { LeadLine } from '@/components/take-action/lead-line';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { committeeFullName } from '@/lib/testimony/committees';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
@@ -24,7 +23,8 @@ export function TestimonyHearing({ hearing, billNumber, now }: { hearing: Writer
     case 'scheduled': {
       const soon = hearing.urgent || hearing.late;
       return (
-        <Line
+        <LeadLine
+          label="Hearing"
           tone={soon ? 'soon' : 'set'}
           title={`${name(hearing.committee, 'The committee')} hears ${billNumber} on ${hearingWhen(hearing.hearingAt)}`}
         >
@@ -33,43 +33,28 @@ export function TestimonyHearing({ hearing, billNumber, now }: { hearing: Writer
           ) : (
             <>Send it by <b>{hearingWhen(hearing.dueAt)}</b>. {timeLeftLabel(hearing.dueAt, now)}.</>
           )}
-        </Line>
+        </LeadLine>
       );
     }
     case 'timeUnknown':
       return (
-        <Line tone="set" title={`${name(hearing.committee, 'The committee')} has scheduled a hearing`}>
+        <LeadLine label="Hearing" tone="set" title={`${name(hearing.committee, 'The committee')} has scheduled a hearing`}>
           The time isn’t posted here yet. Send your testimony at least 24 hours before it starts.
-        </Line>
+        </LeadLine>
       );
     case 'waiting':
       return (
-        <Line tone="quiet" title="No hearing yet">
+        <LeadLine label="Hearing" tone="quiet" title="No hearing yet">
           You can write now, and send it once {name(hearing.committee, 'a committee')} schedules one.
-        </Line>
+        </LeadLine>
       );
     case 'earlier':
       return (
-        <Line tone="quiet" title="This was for an earlier hearing">
+        <LeadLine label="Hearing" tone="quiet" title="This was for an earlier hearing">
           The bill is now at {hearing.nowAt}.
-        </Line>
+        </LeadLine>
       );
     case 'closed':
-      return <Line tone="quiet" title="Testimony is closed">{hearing.reason}.</Line>;
+      return <LeadLine label="Hearing" tone="quiet" title="Testimony is closed">{hearing.reason}.</LeadLine>;
   }
-}
-
-function Line({ tone, title, children }: { tone: 'soon' | 'set' | 'quiet'; title: string; children: ReactNode }) {
-  return (
-    <section
-      aria-label="Hearing"
-      className={cn(
-        'rounded-xl px-4 py-3',
-        tone === 'soon' ? 'bg-alaea-100' : tone === 'set' ? 'bg-ochre-soft' : 'bg-paper-sunk',
-      )}
-    >
-      <h2 className="text-base font-bold leading-snug">{title}</h2>
-      <p className="mt-0.5 text-sm leading-relaxed">{children}</p>
-    </section>
-  );
 }

@@ -1,9 +1,5 @@
-import { Loader2 } from 'lucide-react';
+import { WriterSkeleton } from '@/components/testimony/writer-skeleton';
 
 export default function ContactLoading() {
-  return (
-    <div className="flex h-dvh items-center justify-center">
-      <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-    </div>
-  );
+  return <WriterSkeleton title="Contact" />;
 }

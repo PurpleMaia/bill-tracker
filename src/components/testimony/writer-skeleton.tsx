@@ -2,8 +2,8 @@ import { ArrowLeft } from 'lucide-react';
 import { Bone, Bones } from '@/components/ui/bone';
 import { Button } from '@/components/ui/button';
 
-/** The writer's shape while the bill and draft load: header, side panel, hearing line, editor. */
-export function WriterSkeleton({ onBack }: { onBack?: () => void }) {
+/** The writer's (and contact page's) shape while the bill loads: header, side panel, first line, body. */
+export function WriterSkeleton({ title = 'Testimony', onBack }: { title?: string; onBack?: () => void }) {
   return (
     <div className="flex h-dvh flex-col" aria-busy="true">
       <header className="flex min-h-14 shrink-0 items-center gap-2 border-b px-4">
@@ -11,7 +11,7 @@ export function WriterSkeleton({ onBack }: { onBack?: () => void }) {
           <ArrowLeft />
           <span className="hidden sm:inline">Back</span>
         </Button>
-        <h1 className="text-base font-bold">Testimony</h1>
+        <h1 className="text-base font-bold">{title}</h1>
       </header>
       <div className="flex min-h-0 flex-1">
         <aside className="hidden w-[300px] shrink-0 border-r bg-paper-sunk/50 p-4 md:block lg:w-[340px]">

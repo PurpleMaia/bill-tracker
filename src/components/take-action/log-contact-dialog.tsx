@@ -27,13 +27,11 @@ import { useBillLegislators } from '@/hooks/use-bill-legislators';
 import {
   CONTACT_METHODS,
   CONTACT_METHOD_LABELS,
-  CONTACT_STAGE_ACTIONS,
   MAX_CONTACT_RECIPIENTS,
   type ContactMethod,
   type ContactRound,
   type ContactStage,
 } from '@/lib/legislators/contact-stage';
-import { roundLabel } from '@/lib/testimony/testimony-round';
 
 interface LogContactDialogProps {
   open: boolean;
@@ -45,6 +43,10 @@ interface LogContactDialogProps {
   round?: ContactRound | null;
   /** Recipients the page already knows (chairs, conferees, the Governor's office). */
   suggestedRecipients?: string[];
+  /** What to show beside a name ("Chair"). */
+  roles?: Record<string, string>;
+  /** Starts checked: the person whose row opened this. */
+  preselected?: string;
   /** Pre-selected method, e.g. 'form' for the Governor. */
   defaultMethod?: ContactMethod;
   onLogged?: () => void;
@@ -63,6 +65,8 @@ export function LogContactDialog({
   stage,
   round = null,
   suggestedRecipients = [],
+  roles = {},
+  preselected,
   defaultMethod = 'email',
   onLogged,
 }: LogContactDialogProps) {
@@ -75,12 +79,12 @@ export function LogContactDialog({
   // Fresh form each time it opens; a single suggestion starts checked.
   useEffect(() => {
     if (!open) return;
-    setSelected(new Set(suggestedRecipients.length === 1 ? suggestedRecipients : []));
+    setSelected(new Set(preselected ? [preselected] : suggestedRecipients.length === 1 ? suggestedRecipients : []));
     setMethod(defaultMethod);
     setNote('');
     // suggestedRecipients is often a fresh array each render; key on its content.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, defaultMethod, suggestedRecipients.join('\n')]);
+  }, [open, defaultMethod, preselected, suggestedRecipients.join('\n')]);
 
   const { data: billLegislators = [], isLoading: legislatorsLoading } = useBillLegislators(billId, open);
   // The page's suggestions first, then everyone else on the bill.
@@ -125,17 +129,15 @@ export function LogContactDialog({
     <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
       <DialogContent className="md:max-w-md">
         <DialogHeader>
-          <DialogTitle>Mark as contacted — {billNumber}</DialogTitle>
+          <DialogTitle>Who did you contact about {billNumber}?</DialogTitle>
           <DialogDescription>
-            {CONTACT_STAGE_ACTIONS[stage]}
-            {stage === 'hearing' && round && <> ({roundLabel(round)})</>}. Record who you reached out to so you
-            {' '}and your team can keep track. Nothing is sent from here.
+            This keeps a record for you and your team. It doesn’t send anything.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-medium">Who did you contact?</legend>
+            <legend className="sr-only">Who did you contact?</legend>
             {checkboxNames.map((name) => {
               const id = `recipient-${name.replace(/\W+/g, '-')}`;
               return (
@@ -148,22 +150,23 @@ export function LogContactDialog({
                   />
                   <Label htmlFor={id} className="text-sm font-normal">
                     {name}
+                    {roles[name] && <span className="text-muted-foreground"> · {roles[name]}</span>}
                   </Label>
                 </div>
               );
             })}
             {atLimit && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 You can mark up to {MAX_CONTACT_RECIPIENTS} people at a time. Save these, then mark the rest.
               </p>
             )}
             {legislatorsLoading ? (
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
                 <Loader2 className="h-3 w-3 animate-spin" /> Loading legislators on this bill…
               </p>
             ) : (
               checkboxNames.length === 0 && (
-                <p className="text-xs text-muted-foreground">No legislators on file for this bill.</p>
+                <p className="text-[13px] text-muted-foreground">No legislators on file for this bill.</p>
               )
             )}
           </fieldset>

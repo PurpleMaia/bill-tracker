@@ -210,6 +210,26 @@ export function coversCurrentStage(
   });
 }
 
+const METHOD_DEEDS: Record<ContactMethod, string> = {
+  email: 'emailed',
+  call: 'called',
+  form: 'sent the form',
+  meeting: 'met with them',
+  other: 'reached out',
+};
+
+/** "You emailed on Feb 10", "Kai Sample called on Feb 9 (and 2 others)". Null with no records. */
+export function contactSentence(
+  records: readonly { method: ContactMethod; contactedAt: string; contactedBy: string; mine: boolean }[],
+): string | null {
+  const shown = records.find((r) => r.mine) ?? records[0];
+  if (!shown) return null;
+  const people = new Set(records.map((r) => (r.mine ? 'mine' : r.contactedBy)));
+  const others = people.size - 1;
+  const day = new Date(shown.contactedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: HAWAII_TIME_ZONE });
+  return `${shown.mine ? 'You' : shown.contactedBy} ${METHOD_DEEDS[shown.method]} on ${day}${others > 0 ? ` (and ${others} other${others === 1 ? '' : 's'})` : ''}`;
+}
+
 /** The minimal bill shape the opportunity list reads (a `Bill` fits). */
 export interface ContactableBill {
   id: string;

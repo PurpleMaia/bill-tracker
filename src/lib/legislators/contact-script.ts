@@ -3,6 +3,9 @@ import type { CommitteeChair } from '@/db/queries/committee-chairs';
 /** The greeting line placeholder used by the shared (un-personalized) script. */
 export const NEUTRAL_GREETING = 'Dear Chair,';
 
+/** The same, for conferees and introducers, most of whom chair nothing. */
+export const LEGISLATOR_GREETING = 'Dear Legislator,';
+
 /** Placeholder the user fills in with their own name before sending. */
 export const NAME_PLACEHOLDER = '<your-name>';
 
@@ -151,7 +154,7 @@ export function buildConferenceBaseScript(input: {
   return {
     subject: `Please support ${billNumber} in conference`,
     body: [
-      NEUTRAL_GREETING,
+      LEGISLATOR_GREETING,
       ``,
       `I am writing as a Hawaii resident to respectfully urge the conference committee to reach agreement on ${measure} and advance a strong final version.`,
       ``,
@@ -200,7 +203,7 @@ export function buildOverrideBaseScript(input: {
   return {
     subject: `Please vote to override the veto of ${billNumber}`,
     body: [
-      NEUTRAL_GREETING,
+      LEGISLATOR_GREETING,
       ``,
       `I am writing as a Hawaii resident to respectfully urge you to support a veto override of ${measure} which the Governor has vetoed.`,
       ``,

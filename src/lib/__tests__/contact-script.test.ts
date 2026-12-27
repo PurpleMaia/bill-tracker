@@ -9,6 +9,7 @@ import {
   measurePhrase,
   personalizeScript,
   NEUTRAL_GREETING,
+  LEGISLATOR_GREETING,
 } from '@/lib/legislators/contact-script';
 import type { CommitteeChair } from '@/db/queries/committee-chairs';
 
@@ -146,7 +147,7 @@ describe('veto override scripts', () => {
   it('asks a legislator to vote to override, with a neutral greeting', () => {
     const s = buildOverrideBaseScript({ billNumber: 'SB3262', billTitle: 'RELATING TO EDUCATION.' });
     expect(s.subject).toBe('Please vote to override the veto of SB3262');
-    expect(s.body.split('\n')[0]).toBe(NEUTRAL_GREETING);
+    expect(s.body.split('\n')[0]).toBe(LEGISLATOR_GREETING);
     expect(s.body).toContain('veto override of SB3262, RELATING TO EDUCATION, which the Governor has vetoed');
     expect(personalizeScript(s.body, { legislatorName: 'Donna Kim' }).split('\n')[0]).toBe('Dear Donna Kim,');
   });
