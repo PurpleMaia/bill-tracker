@@ -38,7 +38,7 @@ export function TestimonySubmitGuide({ bill, hearing, position, ownerLabel = nul
     <>
       Choose <b>{position === 'oppose' ? 'Oppose' : 'Support'}</b>, and whether you’ll speak in person, by video, or in writing only.
     </>,
-    <>Paste your text, or upload the PDF or Word file from Review.</>,
+    <>Paste your text, or upload the PDF or document from Review.</>,
   ];
 
   return (

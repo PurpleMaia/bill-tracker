@@ -111,7 +111,7 @@ export function testimonyWalkthrough({ billNumber }: { billNumber: string }): Wa
       {
         target: 'next',
         title: 'Review and download',
-        body: 'Opens once you’ve written something. On Review you copy the text, or download it as a PDF or for Word. That’s what you submit on capitol.hawaii.gov.',
+        body: 'Opens once you’ve written something. On Review you copy the text, or download it as a PDF or document. That’s what you submit on capitol.hawaii.gov.',
       },
       RESOURCES_STEP,
       HELP_STEP,

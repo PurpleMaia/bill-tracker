@@ -661,11 +661,9 @@ export default function TestimonyPage() {
                         <h2 className="text-base font-bold">
                           {submittedAt ? `${owner ?? 'Marked as'}${owner ? ', ' : ' '}submitted ${formatDay(submittedAt)}` : `${owner}, still a draft`}
                         </h2>
-                        <p className="text-sm">
-                          {!submittedAt
-                            ? 'Only the person who wrote it and your org’s admins can edit it.'
-                            : 'This is the record of what was sent, so it can’t be edited.'}
-                        </p>
+                        {!submittedAt && (
+                          <p className="text-sm">Only the person who wrote it and your org’s admins can edit it.</p>
+                        )}
                       </div>
                       {submittedAt && mayEdit && (
                         <Button variant="link" className="px-0" onClick={() => setReopenAsk(true)}>Move back to drafts</Button>

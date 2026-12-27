@@ -51,7 +51,7 @@ export function TestimonyRoundSwitcher({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="xs" className="gap-1.5 px-2" disabled={disabled}>
+        <Button variant="outline" size="xs" className="gap-1.5 px-2 text-[13px]" disabled={disabled}>
           <StateDot submitted={active.submittedAt !== null} />
           <span className="max-w-[10rem] truncate">{active.label}</span>
           <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />

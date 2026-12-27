@@ -11,7 +11,7 @@ import { toast } from '@/hooks/use-toast';
 import { useTrack } from '@/hooks/use-track';
 import { TestimonyPreview } from './testimony-preview';
 import type { TestimonyHeaderValue } from './testimony-header-form';
-import { Check, Copy, FileDown, Loader2 } from 'lucide-react';
+import { Check, Copy, Save, Loader2 } from 'lucide-react';
 
 interface TestimonyExportStepProps {
   bill: BillDetails;
@@ -91,21 +91,21 @@ export function TestimonyExportStep({ bill, form, contentJson, committee, submit
     <div className="space-y-4">
       <div className="space-y-3">
         {intro}
-        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-3 sm:flex sm:flex-wrap">
-          <Button variant="outline" className="px-2 sm:px-4" onClick={handleCopy} aria-live="polite">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" className="flex-auto px-2 sm:flex-none sm:px-4" onClick={handleCopy} aria-live="polite">
             {copied ? <Check /> : <Copy />}
             {copied ? 'Copied' : 'Copy text'}
           </Button>
-          <Button variant="outline" className="px-2 sm:px-4" disabled={generating !== null} onClick={() => handleDownload('pdf')} aria-label="Download as PDF">
-            {generating === 'pdf' ? <Loader2 className="animate-spin" /> : <FileDown />}
+          <Button variant="outline" className="flex-auto px-2 sm:flex-none sm:px-4" disabled={generating !== null} onClick={() => handleDownload('pdf')} aria-label="Download as PDF">
+            {generating === 'pdf' ? <Loader2 className="animate-spin" /> : <Save />}
             PDF
           </Button>
-          <Button variant="outline" className="px-2 sm:px-4" disabled={generating !== null} onClick={() => handleDownload('docx')} aria-label="Download for Word">
-            {generating === 'docx' ? <Loader2 className="animate-spin" /> : <FileDown />}
-            Word
+          <Button variant="outline" className="flex-auto px-2 sm:flex-none sm:px-4" disabled={generating !== null} onClick={() => handleDownload('docx')} aria-label="Download as Document (Word)">
+            {generating === 'docx' ? <Loader2 className="animate-spin" /> : <Save />}
+            Document
           </Button>
         </div>
-        {hasFont && <p className="text-[13px] text-muted-foreground">The Word file keeps the font you picked. The PDF uses a standard one.</p>}
+        {hasFont && <p className="text-[13px] text-muted-foreground">The document keeps the font you picked. The PDF uses a standard one.</p>}
       </div>
 
       <TestimonyPreview meta={meta} contentJson={contentJson} />
