@@ -5,9 +5,6 @@ import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import type { BillStatus } from '@/db/types';
 import type { ProspectBill } from '@/lib/testimony/testimony-prospects';
 
-const HOUR_MS = 60 * 60 * 1000;
-const MINUTE_MS = 60 * 1000;
-const TESTIMONY_WINDOW_MS = 24 * HOUR_MS;
 const SCHEDULED = new Set<string>(SCHEDULED_STATUSES);
 
 // "The committee(s) on FIN has scheduled a public hearing on ..." /
@@ -28,21 +25,6 @@ export function parseHearingCommittee(statusText: string | null | undefined): st
     }
   }
   return null;
-}
-
-/**
- * Time left to submit testimony (due 24 hours before the hearing): "Closes in
- * 1d 4h", "Closes in 3h 20m", or "Due now" inside the last 24 hours (the
- * hearing hasn't started, so late testimony may still be accepted).
- */
-export function closesInLabel(hearingAt: Date, now: Date): string {
-  const ms = hearingAt.getTime() - TESTIMONY_WINDOW_MS - now.getTime();
-  if (ms <= 0) return 'Due now';
-  const days = Math.floor(ms / (24 * HOUR_MS));
-  const hours = Math.floor((ms % (24 * HOUR_MS)) / HOUR_MS);
-  if (days > 0) return `Closes in ${days}d ${hours}h`;
-  const minutes = Math.floor((ms % HOUR_MS) / MINUTE_MS);
-  return hours > 0 ? `Closes in ${hours}h ${minutes}m` : `Closes in ${minutes}m`;
 }
 
 /** The testimony fields the hearing list reads (a `TestimonyListItem` fits). */

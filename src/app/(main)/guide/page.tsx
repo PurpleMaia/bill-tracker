@@ -151,8 +151,8 @@ const STEPS: Step[] = [
         Testimony is your chance to tell a committee what you think of a bill. The guided editor
         helps you <strong>write</strong> it and <strong>download</strong> it, then shows you how to{' '}
         <strong>submit it yourself</strong> on capitol.hawaii.gov. The Hawaiʻi Bill Tracker can&rsquo;t submit testimony
-        for you. You can also ask lawmakers to act on a bill, like scheduling a hearing or meeting
-        with you, from the <TabLook icon={Landmark} label="Request a Hearing" /> tab.
+        for you. You can also ask legislators to act on a bill, like scheduling a hearing or meeting
+        with you, from the <TabLook icon={Landmark} label="Contact Legislators" /> tab.
       </>
     ),
     tips: [
@@ -162,14 +162,14 @@ const STEPS: Step[] = [
         site, mark it submitted to keep track.
       </>,
       <>
-        The <TabLook icon={Landmark} label="Request a Hearing" /> tab lists the bills you track where a call or email
+        The <TabLook icon={Landmark} label="Contact Legislators" /> tab lists the bills you track where a call or email
         can help right now. After you reach out, mark who you contacted so you and your team can see
         it.
       </>,
       <>
         Open any bill and press{' '}
         <ButtonLook icon={Landmark} label="Contact Legislator" variant="outline" /> to write to the
-        lawmakers who can act on it. The message is sent from your own email app, not by the
+        legislators who can act on it. The message is sent from your own email app, not by the
         Hawaiʻi Bill Tracker. Once a bill reaches the Governor, the button becomes{' '}
         <ButtonLook icon={Landmark} label="Contact Governor" variant="outline" />.
       </>,

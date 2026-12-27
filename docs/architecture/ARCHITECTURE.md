@@ -1002,7 +1002,7 @@ Navigation has three levels, and each is defined in one place:
 |---|---|---|
 | Main tabs (header on desktop, bottom bar on mobile) | Find Bills, Your Tracker, Take Action, Community | `NAV_ITEMS` in `src/components/main/header-nav.tsx`. `bottom-tab-bar.tsx` reads the same list |
 | Section tabs | Take Action → Testimony, Contact Legislators | The section's subnav: `components/take-action/take-action-subnav.tsx`, `components/boards/active-boards-subnav.tsx` |
-| Filters inside a tab | Testimony → Hearings, To write, Drafts, Submitted | The view component, with one thin page per filter |
+| Filters inside a tab | Testimony → To write, Drafts, Submitted | The view component, with one thin page per filter |
 
 To add a tab:
 

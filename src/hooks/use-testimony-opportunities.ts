@@ -11,7 +11,7 @@ import { buildHearingHighlights } from '@/lib/testimony/hearing-highlights';
  * as Contact Legislators: My Bills / All Bills, active org) and the user's
  * testimonies: `prospects` (To write) and `hearings` (upcoming hearings still
  * open to the public). `needsTestimony` counts the hearings with no testimony
- * started — the Testimony tab's badge. `ready` is false until both have loaded.
+ * submitted — the Testimony tab's badge. `ready` is false until both have loaded.
  */
 export function useTestimonyOpportunities(now: Date) {
   const { bills, loadingBills } = useBills();
@@ -29,7 +29,7 @@ export function useTestimonyOpportunities(now: Date) {
   return {
     prospects,
     hearings,
-    needsTestimony: hearings.filter((h) => h.testimony === null).length,
+    needsTestimony: hearings.filter((h) => !h.testimony?.submitted).length,
     ready: items !== null && !loadingBills,
     testimonies,
   };

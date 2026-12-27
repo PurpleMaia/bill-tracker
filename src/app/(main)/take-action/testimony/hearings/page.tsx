@@ -1,5 +1,7 @@
-import { TestimoniesView } from '@/components/testimony/testimonies-view';
+import { redirect } from 'next/navigation';
+import { TESTIMONY_HREF } from '@/lib/take-action/routes';
 
+/** Hearings used to be a list of its own; they now lead To write. */
 export default function TestimonyHearingsPage() {
-  return <TestimoniesView filter="hearings" />;
+  redirect(TESTIMONY_HREF);
 }

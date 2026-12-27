@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { contactSentence } from '@/lib/legislators/contact-stage';
+import { contactLine, contactSentence } from '@/lib/legislators/contact-stage';
 import {
   buildContactOpportunities,
   contactRoundFor,
@@ -233,6 +233,17 @@ describe('buildContactOpportunities', () => {
     expect(contacted).toHaveLength(0);
   });
 
+  it('puts what is decided soonest first', () => {
+    const bills = [
+      bill({ id: 'a' }),
+      bill({ id: 'b', current_bill_status: 'transmittedGovernor' }),
+      bill({ id: 'c', current_bill_status: 'conferenceAssigned' }),
+      bill({ id: 'd', current_bill_status: 'vetoList' }),
+      bill({ id: 'e', current_bill_status: 'vetoList', final_veto: true }),
+    ];
+    expect(buildContactOpportunities(bills, []).toContact.map((o) => o.bill.id)).toEqual(['e', 'd', 'b', 'c', 'a']);
+  });
+
   it('drops archived and duplicate bills', () => {
     const bills = [
       bill({ id: 'a', archived: true }),
@@ -292,5 +303,13 @@ describe('contactSentence', () => {
   });
   it('has nothing to say without records', () => {
     expect(contactSentence([])).toBeNull();
+  });
+});
+
+describe('contactLine', () => {
+  it('says who asked whom, how and when', () => {
+    const base = { recipient: 'Oli Example', contactedAt: '2027-02-10T19:00:00Z', contactedBy: 'Noe Sample' };
+    expect(contactLine({ ...base, method: 'email', mine: true })).toBe('You emailed Oli Example on Feb 10');
+    expect(contactLine({ ...base, method: 'meeting', mine: false })).toBe('Noe Sample met with Oli Example on Feb 10');
   });
 });

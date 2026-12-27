@@ -158,6 +158,11 @@ the other pages as they are redesigned:
   confirmed first, naming who or what it affects.
 - A card and a row get what a bill needs next from `billNextStep` (`lib/bills/next-step.ts`),
   so they always agree.
+- Both Take Action lists (Testimony, Contact Legislators) use one row, `ActionRow`
+  (`components/take-action/action-list.tsx`): where the bill stands on its phase colour, what
+  it is, and one action whose link covers the row. Rows are grouped by what they wait on,
+  the most pressing first, and the group's heading says it once. An unfinished draft with a
+  hearing set stays under To write. Help is behind "How it works" in the title panel.
 - The testimony writer (`app/bills/[id]/testimony`) opens with the hearing: who hears
   the bill, when, and when to send testimony by (`writer-hearing.ts`, `TestimonyHearing`).
   Its three steps are named tabs, and the next step is always at the bottom right. That
@@ -180,7 +185,7 @@ the other pages as they are redesigned:
   skips them when the answer is quick and stops them flickering.
 - `olive-dark` is the help button's colour, and the Tags button on hover; nothing else's.
 
-Page sections share three patterns:
+Page sections share these patterns:
 
 - **Title panel** — `PageIntro` (`src/components/main/page-intro.tsx`): a
   panel in the section's colour, matching its page icon (Find Bills Olive Green,
@@ -188,15 +193,11 @@ Page sections share three patterns:
   colours on a white tile (`PageIcon`), then a kicker, a Franklin headline
   and one sentence, top-aligned with the icon. The kicker says what the page
   is for in the bigger picture ("Take action · Speak up before the committee
-  votes"), not just repeat its name. It shows from `md` (768px) up; phones hide it. Text on the panel is full white (the olive holds only 5.0:1).
+  votes"), not just repeat its name. Take Action has none. It shows from `md` (768px) up; phones hide it. Text on the panel is full white (the olive holds only 5.0:1).
   Page icons are the brand SVGs in `public/icons/pages/`; the header logo is
   `public/brand/foodplus-olive.svg`. Take
   Action and Community use it; Find Bills' `SearchIntro` matches it with the
-  search box inside. Summary counts sit in it as tinted pills.
-- **Bill band** — `BillBand` (`src/components/bills/bill-band.tsx`): the
-  phase-tinted strip across the top of a bill card (bill number, year and
-  status as white pills; red when failed). Testimony and Contact cards use it;
-  Find Bills cards use a tinted column on the left instead.
+  search box inside. Counts go on the filters below it, not in the panel.
 - **Calls to action** — starting or finishing something (new testimony, start
   testimony, contact, follow, log in) uses the Salmon `act` button; the quieter
   next step stays a Dark Blue text link. Org cards on Community open with a

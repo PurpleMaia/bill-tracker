@@ -222,7 +222,7 @@ export default function ContactLegislatorPage() {
 
   if (!user) {
     return (
-      <Closed title="Log in to contact lawmakers" onBack={goBack} action={<Button asChild><LoginLink>Log in</LoginLink></Button>}>
+      <Closed title="Log in to contact legislators" onBack={goBack} action={<Button asChild><LoginLink>Log in</LoginLink></Button>}>
         You’ll get a message ready to send, and a record of who you’ve contacted.
       </Closed>
     );
@@ -522,7 +522,7 @@ function Ask({ bill, stage, committees, hasContacts }: {
       );
     case 'override':
       return (
-        <LeadLine label="What to ask" tone="set" title={`Ask lawmakers to override the veto of ${number}`}>
+        <LeadLine label="What to ask" tone="set" title={`Ask legislators to override the veto of ${number}`}>
           It takes a two-thirds vote in each chamber. The people who introduced the bill are the most likely to lead it.
         </LeadLine>
       );

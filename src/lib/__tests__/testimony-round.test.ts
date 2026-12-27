@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   coversRound,
   currentTestimonyRound,
-  groupByBill,
   isCurrentRoundTestimony,
   opensNewRound,
   originChamber,
@@ -77,20 +76,6 @@ describe('sameRound', () => {
     expect(sameRound({ chamber: null, committee: null }, { chamber: null, committee: null })).toBe(true);
     expect(sameRound({ chamber: 'house', committee: 'agr' }, { chamber: 'house', committee: 'AGR' })).toBe(true);
     expect(sameRound({ chamber: 'house', committee: 'AGR' }, { chamber: 'senate', committee: 'AGR' })).toBe(false);
-  });
-});
-
-describe('groupByBill', () => {
-  it('keeps first-seen bill order and item order', () => {
-    const groups = groupByBill([
-      { billId: 'a', n: 1 },
-      { billId: 'b', n: 2 },
-      { billId: 'a', n: 3 },
-    ]);
-    expect(groups.map((g) => [g.billId, g.items.map((i) => i.n)])).toEqual([
-      ['a', [1, 3]],
-      ['b', [2]],
-    ]);
   });
 });
 

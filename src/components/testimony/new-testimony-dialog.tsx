@@ -6,6 +6,7 @@ import { CalendarClock, Check, Loader2, Lock, Plus } from 'lucide-react';
 import { data } from '@/lib/data-client';
 import { FROM_TESTIMONY } from '@/lib/take-action/routes';
 import type { TestimonyBillOption } from '@/types/testimony';
+import { Bone, Bones } from '@/components/ui/bone';
 import { Button } from '@/components/ui/button';
 import {
   CommandDialog,
@@ -58,31 +59,31 @@ export function NewTestimonyButton() {
 
   return (
     <>
-      <Button size="sm" variant="act" onClick={() => setOpen(true)}>
-        <Plus className="h-4 w-4" />
-        Testimony
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <Plus />
+        Pick a bill
       </Button>
       <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder="Search bills you follow…" />
+        <CommandInput placeholder="Search bills you track" />
         <CommandList className="max-h-[60vh]">
           {options === null && !error ? (
-            <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading your bills…
-            </div>
+            <Bones className="space-y-4 p-4">
+              <Bone className="h-4 w-4/5" />
+              <Bone className="h-4 w-3/5" />
+              <Bone className="h-4 w-2/3" />
+            </Bones>
           ) : error ? (
             <p className="py-8 text-center text-sm text-muted-foreground">{error}</p>
           ) : (
             <>
               <CommandEmpty className="px-6 py-8 text-center text-sm text-muted-foreground">
                 {options?.length === 0
-                  ? 'You don’t follow any bills yet. Track a bill from Find Bills or Your Tracker to write testimony for it — failed and archived bills don’t appear here.'
-                  : 'No bills you follow match your search.'}
+                  ? 'You aren’t tracking any bills yet. Track one from Find Bills to write testimony for it.'
+                  : 'No bills you track match your search.'}
               </CommandEmpty>
               {scheduled.length === 0 && (others.length > 0 || closed.length > 0) && (
-                <p className="flex items-center gap-1.5 px-4 pb-1 pt-3 text-xs text-muted-foreground">
-                  <CalendarClock className="h-3.5 w-3.5 shrink-0" />
-                  No hearings are scheduled for bills you follow yet — you can still start a draft now.
+                <p className="px-4 pb-1 pt-3 text-[13px] text-muted-foreground">
+                  None of your bills have a hearing set. You can still start a draft.
                 </p>
               )}
               {scheduled.length > 0 && (
@@ -93,7 +94,7 @@ export function NewTestimonyButton() {
                 </CommandGroup>
               )}
               {others.length > 0 && (
-                <CommandGroup heading="All bills you follow">
+                <CommandGroup heading="All bills you track">
                   {others.map((option) => (
                     <BillOptionItem key={option.billId} option={option} opening={opening} onSelect={choose} />
                   ))}
@@ -136,7 +137,7 @@ function BillOptionItem({
       <span className="mt-0.5 w-16 shrink-0 text-sm font-semibold">{option.billNumber}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">{name}</span>
-        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1 text-[13px] text-muted-foreground">
           {option.scheduled && <CalendarClock className="!size-3" />}
           {option.closedReason && <Lock className="!size-3" />}
           <span className="truncate">
@@ -148,7 +149,7 @@ function BillOptionItem({
       {opening === option.billId ? (
         <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
       ) : option.written ? (
-        <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+        <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-[13px] text-muted-foreground">
           <Check className="!size-3" />
           Started
         </span>

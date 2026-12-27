@@ -218,6 +218,23 @@ const METHOD_DEEDS: Record<ContactMethod, string> = {
   other: 'reached out',
 };
 
+/** "You emailed Oli Example on Feb 10": one logged contact, for a list of several. */
+export function contactLine(contact: { recipient: string; method: ContactMethod; contactedAt: string; contactedBy: string; mine: boolean }): string {
+  const { recipient, method } = contact;
+  const deed: Record<ContactMethod, string> = {
+    email: `emailed ${recipient}`,
+    call: `called ${recipient}`,
+    form: `sent a form to ${recipient}`,
+    meeting: `met with ${recipient}`,
+    other: `reached out to ${recipient}`,
+  };
+  return `${contact.mine ? 'You' : contact.contactedBy} ${deed[method]} on ${contactDay(contact.contactedAt)}`;
+}
+
+function contactDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: HAWAII_TIME_ZONE });
+}
+
 /** "You emailed on Feb 10", "Kai Sample called on Feb 9 (and 2 others)". Null with no records. */
 export function contactSentence(
   records: readonly { method: ContactMethod; contactedAt: string; contactedBy: string; mine: boolean }[],
@@ -226,7 +243,7 @@ export function contactSentence(
   if (!shown) return null;
   const people = new Set(records.map((r) => (r.mine ? 'mine' : r.contactedBy)));
   const others = people.size - 1;
-  const day = new Date(shown.contactedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: HAWAII_TIME_ZONE });
+  const day = contactDay(shown.contactedAt);
   return `${shown.mine ? 'You' : shown.contactedBy} ${METHOD_DEEDS[shown.method]} on ${day}${others > 0 ? ` (and ${others} other${others === 1 ? '' : 's'})` : ''}`;
 }
 
@@ -245,6 +262,8 @@ export interface ContactableBill {
   conferees_named?: boolean;
 }
 
+const MOST_PRESSING: readonly ContactStage[] = ['override', 'intentToVeto', 'governor', 'conference', 'hearing'];
+
 export interface ContactOpportunity<B extends ContactableBill, C extends ContactRecord> {
   bill: B;
   /** The current ask; null for a bill in `earlier` (nothing to ask right now). */
@@ -261,7 +280,8 @@ export interface ContactOpportunity<B extends ContactableBill, C extends Contact
  * Splits bills into those to contact now (no contact yet for the current ask),
  * those already contacted for it, and `earlier`: bills with past contacts but
  * nothing to ask right now (e.g. the hearing was scheduled). Archived bills and
- * bills with neither an ask nor contacts are dropped. To-contact bills keep the
+ * bills with neither an ask nor contacts are dropped. To-contact bills go by how
+ * soon the ask is decided (vetoes, the Governor, conference, hearings), then keep the
  * caller's order; the other two sort by latest contact, newest first.
  */
 export function buildContactOpportunities<B extends ContactableBill, C extends ContactRecord>(
@@ -309,6 +329,7 @@ export function buildContactOpportunities<B extends ContactableBill, C extends C
 
   const newestFirst = (a: ContactOpportunity<B, C>, b: ContactOpportunity<B, C>) =>
     b.contacts[0].contactedAt.localeCompare(a.contacts[0].contactedAt);
+  toContact.sort((a, b) => MOST_PRESSING.indexOf(a.stage!) - MOST_PRESSING.indexOf(b.stage!));
   contacted.sort(newestFirst);
   earlier.sort(newestFirst);
   return { toContact, contacted, earlier };

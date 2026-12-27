@@ -186,14 +186,3 @@ export function roundLabel(round: TestimonyRound): string {
   const chamber = CHAMBER_LABELS[round.chamber];
   return round.committee ? `${chamber} · ${round.committee}` : chamber;
 }
-
-/** Groups items by bill, keeping first-seen bill order and the items' own order. */
-export function groupByBill<T extends { billId: string }>(items: T[]): { billId: string; items: T[] }[] {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const group = groups.get(item.billId);
-    if (group) group.push(item);
-    else groups.set(item.billId, [item]);
-  }
-  return Array.from(groups, ([billId, grouped]) => ({ billId, items: grouped }));
-}

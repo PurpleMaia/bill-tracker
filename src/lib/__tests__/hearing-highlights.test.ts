@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildHearingHighlights, closesInLabel, parseHearingCommittee } from '@/lib/testimony/hearing-highlights';
+import { buildHearingHighlights, parseHearingCommittee } from '@/lib/testimony/hearing-highlights';
 import type { ProspectBill } from '@/lib/testimony/testimony-prospects';
 
 // 2026-02-10 08:00 HST; hearings are written in HST as the scraper does.
@@ -28,18 +28,6 @@ describe('parseHearingCommittee', () => {
     expect(parseHearingCommittee('Bill scheduled to be heard by HSG on Friday, 01-31-25 9:15AM in House conference room 329.')).toBe('HSG');
     expect(parseHearingCommittee('Referred to AGR, FIN.')).toBeNull();
     expect(parseHearingCommittee(null)).toBeNull();
-  });
-});
-
-describe('closesInLabel', () => {
-  const hearing = new Date('2026-02-12T19:00:00Z'); // Thu 9:00 AM HST
-  it('counts down to 24 hours before the hearing', () => {
-    expect(closesInLabel(hearing, NOW)).toBe('Closes in 1d 1h');
-    expect(closesInLabel(hearing, new Date('2026-02-11T15:40:00Z'))).toBe('Closes in 3h 20m');
-    expect(closesInLabel(hearing, new Date('2026-02-11T18:59:00Z'))).toBe('Closes in 1m');
-  });
-  it('is "Due now" inside the last 24 hours', () => {
-    expect(closesInLabel(hearing, new Date('2026-02-12T10:00:00Z'))).toBe('Due now');
   });
 });
 
