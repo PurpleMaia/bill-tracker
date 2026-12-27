@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDaysIcon, KanbanSquareIcon, Table, Users2Icon } from 'lucide-react';
+import { CalendarDaysIcon, KanbanSquareIcon, Table, UserCogIcon } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NewTag } from '@/components/ui/new-tag';
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
@@ -11,7 +11,7 @@ import { cn } from '@/lib/core/utils';
 const VIEW_META = {
   kanban: { label: 'Kanban', Icon: KanbanSquareIcon, isNew: false },
   spreadsheet: { label: 'Spreadsheet', Icon: Table, isNew: false },
-  admin: { label: 'Admin', Icon: Users2Icon, isNew: false },
+  admin: { label: 'Admin', Icon: UserCogIcon, isNew: false },
   calendar: { label: 'Calendar', Icon: CalendarDaysIcon, isNew: true },
 } as const;
 
