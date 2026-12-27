@@ -15,6 +15,7 @@ import {
   markTestimonySubmittedAction,
   markTestimonySubmittedByIdAction,
   saveTestimonyDraftAction,
+  shareTestimonyAction,
   updateTestimonyAction,
 } from '@/app/actions/testimony';
 import type {
@@ -167,6 +168,19 @@ async function markTestimonySubmittedByIdFetch(
   return res.json();
 }
 
+async function shareTestimonyFetch(testimonyId: string, tenantId: string): Promise<TestimonyDraft> {
+  const res = await fetch(`/api/testimony/${testimonyId}/share`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tenantId }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Failed to share testimony');
+  }
+  return res.json();
+}
+
 async function deleteTestimonyByIdFetch(testimonyId: string): Promise<void> {
   const res = await fetch(`/api/testimony/${testimonyId}`, { method: 'DELETE' });
   if (!res.ok) {
@@ -215,6 +229,7 @@ export const testimonyClient = defineClient('testimony', {
   create: { action: createTestimonyAction, fetch: createTestimonyFetch },
   update: { action: updateTestimonyAction, fetch: updateTestimonyFetch },
   markSubmittedById: { action: markTestimonySubmittedByIdAction, fetch: markTestimonySubmittedByIdFetch },
+  share: { action: shareTestimonyAction, fetch: shareTestimonyFetch },
   removeById: { action: deleteTestimonyByIdAction, fetch: deleteTestimonyByIdFetch },
   billOptions: { action: listTestimonyBillOptionsAction, fetch: listTestimonyBillOptionsFetch },
   listTeam: { action: listTeamTestimoniesAction, fetch: listTeamTestimoniesFetch },

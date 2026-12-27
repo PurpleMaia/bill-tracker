@@ -121,6 +121,8 @@ export default function TestimonyPage() {
   const committeeNames = useCommitteeNames();
   const [reopenAsk, setReopenAsk] = useState(false);
   const [reopening, setReopening] = useState(false);
+  const [shareAsk, setShareAsk] = useState(false);
+  const [sharing, setSharing] = useState(false);
   // Set when the open testimony is a teammate's (shared with the org), not the user's own.
   const [teammate, setTeammate] = useState<TestimonyDraft | null>(null);
   const teammateRef = useRef<TestimonyDraft | null>(null);
@@ -456,6 +458,24 @@ export default function TestimonyPage() {
     }
   };
 
+  /** Lets the open org see the user's own private testimony. */
+  const handleShare = async () => {
+    const id = activeIdRef.current;
+    if (!id || !activeTenant) return;
+    setSharing(true);
+    try {
+      await flushSave(); // teammates should see what's on screen, and no save may land after this one
+      if (dirtyRef.current) return; // the save failed and said so
+      upsertLocal(await data.testimony.share(id, activeTenant.tenantId));
+      invalidateTestimonies();
+      setShareAsk(false);
+    } catch {
+      toast({ title: 'Couldn’t share it', description: 'Please try again.', variant: 'destructive' });
+    } finally {
+      setSharing(false);
+    }
+  };
+
   // On unmount (e.g. the Back button), flush any pending edits immediately instead
   // of dropping the debounce — the request keeps running after navigation.
   useEffect(
@@ -689,6 +709,11 @@ export default function TestimonyPage() {
                           onChange={handleFormChange}
                           // Not saved yet: it will be shared with the org that is open now.
                           audience={teammate ? undefined : audienceLabel(testimonyRound ? testimonyRound.sharedWith : activeTenant?.name)}
+                          share={
+                            !teammate && testimonyRound && !testimonyRound.sharedWith && activeTenant
+                              ? { orgName: activeTenant.name, onShare: () => setShareAsk(true) }
+                              : undefined
+                          }
                         />
                       </div>
                       <div data-flow-tour="editor">
@@ -758,6 +783,29 @@ export default function TestimonyPage() {
           </div>
         </div>
       </div>
+
+      <AlertDialog open={shareAsk} onOpenChange={(open) => !sharing && setShareAsk(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Share this testimony with {activeTenant?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Everyone in {activeTenant?.name} will be able to read it, and its admins can edit it. You can’t make it private again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={sharing}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={sharing}
+              onClick={(e) => {
+                e.preventDefault();
+                void handleShare();
+              }}
+            >
+              {sharing ? 'Sharing…' : 'Share it'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={reopenAsk} onOpenChange={(open) => !reopening && setReopenAsk(open)}>
         <AlertDialogContent>

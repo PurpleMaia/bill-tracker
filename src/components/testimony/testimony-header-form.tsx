@@ -18,6 +18,8 @@ interface TestimonyHeaderFormProps {
   onChange: (value: TestimonyHeaderValue) => void;
   /** Who can see this testimony ("Only you can see this"). */
   audience?: string;
+  /** Offers to share a private testimony with the org that is open. */
+  share?: { orgName: string; onShare: () => void };
 }
 
 const POSITIONS: Array<{ value: TestimonyPosition; label: string }> = [
@@ -30,10 +32,22 @@ const POSITIONS: Array<{ value: TestimonyPosition; label: string }> = [
  * Position, then who the testimony is from. The name is nearly always already
  * right, so it reads as a sentence until "Change" opens the fields.
  */
-export function TestimonyHeaderForm({ value, onChange, audience }: TestimonyHeaderFormProps) {
+export function TestimonyHeaderForm({ value, onChange, audience, share }: TestimonyHeaderFormProps) {
   const [editing, setEditing] = useState(!value.authorName.trim());
 
-  const visibility = audience && <p className="truncate text-[13px] text-muted-foreground">{audience}</p>;
+  const visibility = audience && (
+    <p className="text-[13px] text-muted-foreground">
+      {audience}
+      {share && (
+        <>
+          {'. '}
+          <Button variant="link" className="inline h-auto whitespace-normal p-0 text-left text-[13px]" onClick={share.onShare}>
+            Share with {share.orgName}
+          </Button>
+        </>
+      )}
+    </p>
+  );
 
   return (
     <div className="space-y-3">

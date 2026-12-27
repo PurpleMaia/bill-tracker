@@ -16,6 +16,7 @@ import {
   listUserTestimonies,
   markTestimonySubmitted,
   markTestimonySubmittedById,
+  shareTestimony,
   updateTestimony,
   upsertTestimonyDraft,
 } from '@/db/queries/testimony';
@@ -138,6 +139,12 @@ export async function markTestimonySubmittedByIdAction(
 ): Promise<TestimonyDraft> {
   const { userId, org } = await callerIn(tenantId);
   return markTestimonySubmittedById(userId, testimonyId, org, submitted !== false);
+}
+
+/** Server-action arm for data.testimony.share. Shares the caller's own private testimony with an org. */
+export async function shareTestimonyAction(testimonyId: string, tenantId: string): Promise<TestimonyDraft> {
+  const { user } = await requireMembership.fromAction(tenantId);
+  return shareTestimony(user.id, testimonyId, tenantId);
 }
 
 /** Server-action arm for data.testimony.listTeam. Teammates' testimonies for the org. */

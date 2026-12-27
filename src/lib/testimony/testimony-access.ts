@@ -6,7 +6,7 @@
  *   with that org: every member can read it, and org admins can also edit it
  *   and mark it submitted.
  * - A testimony written with no org stays private to its author, even if they
- *   join an org later: saving never changes who can see it.
+ *   join an org later: saving never changes who can see it, only sharing it does.
  * - Deleting is author-only (handled by the delete query, not here).
  *
  * `viewerTenantId` must be an org the caller's membership was already checked

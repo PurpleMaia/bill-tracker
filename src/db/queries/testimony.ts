@@ -275,7 +275,7 @@ export async function createTestimonyForCurrentRound(
 /**
  * Saves header + body of a testimony: the caller's own, or — for an
  * admin of `org` — a teammate's testimony written for that org. Who it is
- * shared with is set when it is started and never changes here. Throws 409 once it is marked submitted,
+ * shared with never changes here; see shareTestimony. Throws 409 once it is marked submitted,
  * 404 otherwise.
  */
 export async function updateTestimony(
@@ -345,6 +345,23 @@ export async function markTestimonySubmittedById(
     .executeTakeFirst();
   if (!row) throw NOT_FOUND();
   return reload(userId, testimonyId, org);
+}
+
+/**
+ * Shares the user's own private testimony with an org (their membership is
+ * already checked). Never moves one that another org already has.
+ */
+export async function shareTestimony(userId: string, testimonyId: string, tenantId: string): Promise<TestimonyDraft> {
+  const row = await db
+    .updateTable('testimonies')
+    .set({ tenant_id: tenantId })
+    .where('id', '=', testimonyId)
+    .where('user_id', '=', userId)
+    .where((eb) => eb.or([eb('tenant_id', 'is', null), eb('tenant_id', '=', tenantId)]))
+    .returning('id')
+    .executeTakeFirst();
+  if (!row) throw NOT_FOUND();
+  return reload(userId, testimonyId);
 }
 
 /** Deletes one of the user's testimonies (no-op if it doesn't exist or isn't theirs). */
