@@ -1,6 +1,6 @@
 'use server';
 
-import type { AssignableBill, BillWithInterns, InternWithBills, PendingProposal, PendingUser, SupervisorWithInterns } from '@/types/admin';
+import type { AssignableBill, BillWithInterns, InternWithBills, PendingUser, SupervisorWithInterns } from '@/types/admin';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/auth/auth-guards';
 import * as adminQueries from '@/db/queries/admin';
@@ -61,19 +61,6 @@ export async function getAllAccounts(tenantId?: string): Promise<ActionResult<Pe
   } catch (error) {
     console.error('❌ [ALL ACCOUNTS] Error fetching all accounts:', error);
     return { success: false, error: 'Failed to fetch all accounts' };
-  }
-}
-
-// NOTE will be available to all not just admin
-export async function getPendingProposals(tenantId?: string): Promise<ActionResult<PendingProposal[]>> {
-  try {
-    await verifyAdminAccess(tenantId);
-
-    const formattedProposals = await adminQueries.selectPendingProposals(tenantId);
-    return { success: true, data: formattedProposals };
-  } catch (error) {
-    console.error('Error fetching pending proposals:', error);
-    return { success: false, error: 'Failed to fetch pending proposals' };
   }
 }
 

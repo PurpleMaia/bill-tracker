@@ -8,23 +8,21 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/contexts/auth-context';
-import { useBills } from '@/hooks/contexts/bills-context';
 import { useAdminData } from '@/hooks/use-query-admin';
 import { FADE_IN } from '@/lib/core/motion';
 import { cn } from '@/lib/core/utils';
 import { AssignBillsDialog } from './assign-bills-dialog';
 import { BillsPanel, NO_ONE } from './bills-panel';
 import { PeoplePanel } from './people-panel';
-import { ReviewPanel } from './review-panel';
 
-type AdminTab = 'review' | 'people' | 'bills';
+type AdminTab = 'people' | 'bills';
 
 const PANEL = cn('mt-0 pt-5', FADE_IN);
 
 /**
- * An organization admin's page: status changes waiting for a yes, who is in
- * the organization, and who has which bill. The tracker shows it to org admins
- * only, and every action behind it checks that again.
+ * An organization admin's page: who is in the organization, and who has which
+ * bill. The tracker shows it to org admins only, and every action behind it
+ * checks that again.
  */
 export function AdminDashboard() {
   const { activeTenant } = useAuth();
@@ -34,11 +32,8 @@ export function AdminDashboard() {
 }
 
 function AdminPage({ tenantId, name }: { tenantId: string; name: string }) {
-  const { tempBills, loadingBills } = useBills();
   const admin = useAdminData(tenantId);
-  const waiting = tempBills.filter((t) => t.proposalId);
-  // Land on what needs an answer; with nothing waiting, on the people.
-  const [tab, setTab] = useState<AdminTab>(waiting.length > 0 || loadingBills ? 'review' : 'people');
+  const [tab, setTab] = useState<AdminTab>('people');
   /** Whose bills the Bills tab shows: a user id, NO_ONE, or null for all. */
   const [person, setPerson] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -53,12 +48,6 @@ function AdminPage({ tenantId, name }: { tenantId: string; name: string }) {
       <Tabs value={tab} onValueChange={(v) => setTab(v as AdminTab)}>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 md:min-h-[49px] md:border-b md:border-rule">
           <TabsList className="h-11 gap-6 max-md:w-full md:border-b-0">
-            <TabsTrigger value="review" className="px-0 text-[15px]">
-              To review
-              {waiting.length > 0 && (
-                <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ulu px-1.5 text-[13px] font-bold tabular-nums text-paper-raised">{waiting.length}</span>
-              )}
-            </TabsTrigger>
             <TabsTrigger value="people" className="px-0 text-[15px]">People{count(admin.people.data?.length)}</TabsTrigger>
             <TabsTrigger value="bills" className="px-0 text-[15px]">Bills{count(admin.bills.data?.length)}</TabsTrigger>
           </TabsList>
@@ -69,9 +58,6 @@ function AdminPage({ tenantId, name }: { tenantId: string; name: string }) {
             <Button className="max-md:h-11 max-md:w-full md:mb-2" onClick={() => setAssigning([])}>Assign bills</Button>
           )}
         </div>
-        <TabsContent value="review" className={PANEL}>
-          <ReviewPanel proposals={waiting} loading={loadingBills} admin={admin} />
-        </TabsContent>
         <TabsContent value="people" className={PANEL}>
           <PeoplePanel admin={admin} orgName={name} onShowBills={(userId) => { setPerson(userId); setTab('bills'); }} />
         </TabsContent>

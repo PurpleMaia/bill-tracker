@@ -152,7 +152,7 @@ the other pages as they are redesigned:
   scrolls sideways or squeezes the title: Committees drops out below 1400px, Tags below
   1280px and Latest update below 1120px, and phones get the same facts as a list. The step to take is a text link, and
   the filled Salmon button only when it is due within two days.
-- The Admin page (`components/admin/`) is three lists: To review, People, Bills. Each row
+- The Admin page (`components/admin/`) is two lists: People and Bills. Each row
   says its facts in words with one or two actions beside them, and bills that need someone
   come first. A change saves without reloading the page; one that takes something away is
   confirmed first, naming who or what it affects.

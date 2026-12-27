@@ -5,12 +5,11 @@
 import { syncCompanionStatus } from '@/lib/bills/companions';
 import React, { useRef } from 'react';
 import Link from 'next/link';
-import type { Bill, TempBill } from '@/types/legislation';
+import type { Bill } from '@/types/legislation';
 import { KanbanCard } from './kanban-card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Draggable } from '@hello-pangea/dnd';
 import { cn } from '@/lib/core/utils';
-import { TempBillCard } from './temp-card';
 import { HelpCircle, Plus } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { COLUMN_DESCRIPTIONS, PHASE_LABELS, getColumnPhaseBg, getColumnStepName, getLegislativePhase } from '@/lib/bills/kanban-columns';
@@ -32,13 +31,6 @@ export interface KanbanColumnProps extends React.HTMLAttributes<HTMLDivElement> 
   onUnadopt?: (billId: string) => void;
   showUnadoptButton?: boolean;
 
-  // NEW — pending proposals support
-  pendingTempBills?: TempBill[];
-  canModerate?: boolean; // show Approve/Reject for supervisors/admins
-  onApproveTemp?: (billId: string) => void;
-  onRejectTemp?: (billId: string) => void;
-  onUndoProposal?: (billId: string) => void;
-  onTempCardClick?: (tempBill: TempBill) => void; // Handler for temp card clicks
   billCardRefs?: React.MutableRefObject<Map<string, HTMLDivElement>>; // Shared refs for all bill cards
   columnScrollViewportRefs?: React.MutableRefObject<Map<number, HTMLDivElement>>; // Shared refs for all column scroll viewports
   columnIndex?: number; // Index of this column in the board
@@ -75,12 +67,6 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
       className,
       readOnly = false,
 
-      pendingTempBills = [],
-      canModerate = false,
-      onApproveTemp,
-      onRejectTemp,
-      onUndoProposal,
-      onTempCardClick,
       billCardRefs: sharedBillCardRefs,
       columnScrollViewportRefs,
       columnIndex,
@@ -107,7 +93,6 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
 
     const billCardRefsToUse = sharedBillCardRefs || localBillCardRefs;
 
-    const pendingCount = pendingTempBills?.length ?? 0;
     const phase = PHASE_LABELS[getLegislativePhase(columnId)];
     const stepName = getColumnStepName(columnId, title);
 
@@ -132,10 +117,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
         {/* Header: the phase, the step in the headline face, how many bills. */}
         <div className="flex items-start justify-between gap-2 px-4 pb-1 pt-3">
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold leading-[18px] text-ink/75">
-              {phase}
-              {pendingCount > 0 && <span className="text-ink"> · {pendingCount} to review</span>}
-            </p>
+            <p className="text-[13px] font-semibold leading-[18px] text-ink/75">{phase}</p>
             <h2 className="font-display text-lg font-extrabold leading-[22px] tracking-[-0.01em] text-foreground">
               {stepName}
             </h2>
@@ -173,7 +155,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
         <ScrollArea className="flex-1 px-2 pt-2 [&_[data-radix-scroll-area-viewport]>div]:!block">
           <div
             // Room for the last card to clear the fade below.
-            className={cn('flex flex-col gap-2', (bills.length > 0 || pendingCount > 0) && 'pb-4')}
+            className={cn('flex flex-col gap-2', bills.length > 0 && 'pb-4')}
             ref={(el) => {
               // Get the viewport element (parent of this div) and store it in the shared map
               if (el && el.parentElement && columnScrollViewportRefs && columnIndex !== undefined) {
@@ -237,29 +219,11 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
 
             {/* Droppable placeholder goes here */}
             {children}
-
-            {/* PENDING PROPOSALS (using TempBillCard component) */}
-            {boardMode !== 'active-boards' && pendingCount > 0 && (
-              <div className="mt-2 space-y-2">
-                {pendingTempBills.map((tb) => (
-                  <TempBillCard
-                    key={`pending-${tb.id}`}
-                    tempBill={tb}
-                    canModerate={canModerate}
-                    onApproveTemp={onApproveTemp}
-                    onRejectTemp={onRejectTemp}
-                    onUndoProposal={onUndoProposal}
-                    onTempCardClick={onTempCardClick}
-                  />
-                ))}
-              </div>
-            )}
-
           </div>
 
           {/* Empty state. The track link lives in the pinned footer below, so
               the body only needs to say the stage is empty. */}
-          {!bills.length && pendingCount === 0 && !children && (
+          {!bills.length && !children && (
             <p className="px-2 py-1 text-sm text-ink/75">{filtered ? 'No matches here.' : 'No bills here yet.'}</p>
           )}
         </ScrollArea>

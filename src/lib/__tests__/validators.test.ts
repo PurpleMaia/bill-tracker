@@ -7,7 +7,6 @@ import {
   profileSchema,
   tagsSchema,
   nicknameSchema,
-  proposalSchema,
   newTagSchema,
   usersSchema,
   userIdSchema,
@@ -196,46 +195,6 @@ describe('nicknameSchema', () => {
     const result = nicknameSchema.safeParse({
       billId: '550e8400-e29b-41d4-a716-446655440000',
       nickname: 'a'.repeat(101),
-    });
-    expect(result.success).toBe(false);
-  });
-});
-
-describe('proposalSchema', () => {
-  it('accepts valid proposal', () => {
-    const result = proposalSchema.safeParse({
-      billId: '550e8400-e29b-41d4-a716-446655440000',
-      currentStatus: 'introduced',
-      proposedStatus: 'scheduled1',
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('accepts proposal with note', () => {
-    const result = proposalSchema.safeParse({
-      billId: '550e8400-e29b-41d4-a716-446655440000',
-      currentStatus: 'introduced',
-      proposedStatus: 'scheduled1',
-      note: 'Heard in committee today',
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects note over 1000 chars', () => {
-    const result = proposalSchema.safeParse({
-      billId: '550e8400-e29b-41d4-a716-446655440000',
-      currentStatus: 'introduced',
-      proposedStatus: 'scheduled1',
-      note: 'a'.repeat(1001),
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it('rejects empty currentStatus', () => {
-    const result = proposalSchema.safeParse({
-      billId: '550e8400-e29b-41d4-a716-446655440000',
-      currentStatus: '',
-      proposedStatus: 'scheduled1',
     });
     expect(result.success).toBe(false);
   });

@@ -7,14 +7,13 @@ import {
   getPendingProposals,
   formatProposal,
   findUserProposalForBill,
-  upsertProposal,
   findPendingProposalById,
   markProposalApproved,
   markProposalRejected,
   findProposalById,
   deleteProposalById,
 } from '@/db/queries/proposals';
-import { proposalSchema, uuidSchema } from '@/lib/auth/validators';
+import { uuidSchema } from '@/lib/auth/validators';
 
 // GET - Load proposals (scoped by tenant)
 export async function GET(request: NextRequest) {
@@ -40,7 +39,7 @@ export async function GET(request: NextRequest) {
       tenantId,
     });
 
-    // Format proposals to match TempBill interface
+    // Format proposals for the client
     const formatted = proposals.map(formatProposal);
 
     return NextResponse.json({ success: true, proposals: formatted });
@@ -53,45 +52,10 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST - Create proposal
-export async function POST(request: NextRequest) {
-  try {
-    const session_token = getSessionCookie(request);
-    const user = await validateSession(session_token);
-
-    const body = await request.json();
-    const { billId, currentStatus, proposedStatus, note, tenantId } = body;
-
-    const validation = proposalSchema.safeParse({ billId, currentStatus, proposedStatus, note });
-    if (!validation.success) {
-      return NextResponse.json({ success: false, error: validation.error.issues.map(i => i.message).join(', ') }, { status: 400 });
-    }
-
-    if (tenantId) {
-      await validateMembership(user.id, tenantId);
-    }
-
-    // Check if proposal already exists
-    const existing = await findUserProposalForBill(billId, user.id);
-
-    const proposalId = await upsertProposal({
-      existingId: existing?.id,
-      billId,
-      userId: user.id,
-      currentStatus,
-      proposedStatus,
-      note,
-      tenantId,
-    });
-
-    return NextResponse.json({ success: true, proposalId });
-  } catch (error: any) {
-    if (error?.statusCode) {
-      return NextResponse.json({ error: error.message }, { status: error.statusCode });
-    }
-    console.error('Error saving proposal:', error);
-    return NextResponse.json({ success: false, error: 'Failed to save proposal' }, { status: 500 });
-  }
+// POST - Retired: only org admins change a bill's status, and they do it
+// directly. The other methods remain for requests made before that.
+export async function POST() {
+  return NextResponse.json({ success: false, error: 'Status proposals are no longer accepted' }, { status: 410 });
 }
 
 // PATCH - Approve or reject proposal

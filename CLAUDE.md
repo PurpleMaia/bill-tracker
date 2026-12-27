@@ -163,7 +163,7 @@ Every data operation has TWO interchangeable implementations over the SAME `db/q
 
 A flag picks which one runs, invisibly to callers. This exists because Server Actions are idiomatic but were observed to perform worse, so we keep both and can flip between them.
 
-- **Client components/hooks call `data.*`**, never raw `fetch`. e.g. `import { data } from '@/lib/data-client'; await data.bills.getBills({ viewMode, showArchived, tenantId })`. Domains (see `data-client/index.ts`): `data.auth`, `data.bills`, `data.proposals`, `data.access`, `data.preferences`, `data.profile`, `data.testimony`, `data.boards`, `data.summaries`, `data.legislators`, `data.committees`, `data.calendar`, `data.contacts`, `data.comments`, `data.notifications`, `data.billViews`, `data.recommendations`, `data.analytics`.
+- **Client components/hooks call `data.*`**, never raw `fetch`. e.g. `import { data } from '@/lib/data-client'; await data.bills.getBills({ viewMode, showArchived, tenantId })`. Domains (see `data-client/index.ts`): `data.auth`, `data.bills`, `data.access`, `data.preferences`, `data.profile`, `data.testimony`, `data.boards`, `data.summaries`, `data.legislators`, `data.committees`, `data.calendar`, `data.contacts`, `data.comments`, `data.notifications`, `data.billViews`, `data.recommendations`, `data.analytics`.
 - **Transport selection** lives in `src/lib/data-client/transport.ts`: global default `NEXT_PUBLIC_DATA_TRANSPORT` (`'fetch'` | `'action'`, defaults to `'fetch'`) plus a per-operation `OVERRIDES` map keyed `'domain.op'`. `NEXT_PUBLIC_*` is build-time inlined, so the global default is a per-deploy choice; `OVERRIDES` gives code-level per-op control.
 - **The contract** (what makes the flag flip with zero caller edits): for every operation, the `action` and `fetch` arms take identical params and return the SAME plain value (throw on error). Switchable actions return the bare value; the fetch wrapper unwraps the HTTP body to match. `defineClient` (in `define-client.ts`) structurally requires the fetch arm's signature to match the action arm.
 - **Adding an operation:** write the `db/queries` function (the source of truth), add an action wrapper in `actions/<domain>.ts`, add a fetch wrapper hitting the route in `lib/data-client/<domain>.client.ts`, and register the `{ action, fetch }` pair in that domain's `defineClient`.
@@ -198,7 +198,7 @@ Tenant service mutation functions (`addMember`, `removeMember`, etc.) also have 
 ### Bill status fields (don't mix them up)
 
 - `bills.ai_status` — classified from official records, written upstream by the scraper. **NULL for most rows.**
-- `org_bills.bill_status` — one org's status. It is a snapshot: seeded once, then it moves only when a member moves it. Intended rule: only org admins commit it and workers create a `pending_proposals` row — but that split is **UI-only today**; the status action/route check membership, not the admin role.
+- `org_bills.bill_status` — one org's status. It is a snapshot: seeded once, then it moves only when an org admin moves it (the board and the server both enforce this). `pending_proposals` is retired: workers no longer propose moves.
 - `bills.bill_status` — the public status, derived from the two above by `recomputeDerivedStatus()`.
 - `bills.dead` / `bills.archived` — failed (missed a deadline / deferred) and end-of-session flags.
 

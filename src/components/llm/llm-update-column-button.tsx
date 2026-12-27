@@ -1,12 +1,11 @@
 'use client'
-import type { Bill, BillStatus, TempBill } from '@/types/legislation';
+import type { Bill, BillStatus } from '@/types/legislation';
 import { useRef, useState } from 'react';
 import { Button } from '../ui/button';
 import { RefreshCw, WandSparkles } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { classifyStatusAction } from '@/app/actions/scraper';
 import { useBills } from '@/hooks/contexts/bills-context';
-import { KANBAN_COLUMNS } from '@/lib/bills/kanban-columns';
 import { useAuth } from '@/hooks/contexts/auth-context';
 
 interface Props {
@@ -20,17 +19,12 @@ export default function LLMUpdateColumnButton({ bills, onRefreshStart, onRefresh
   const abortControllerRef = useRef<AbortController | null>(null);
   const [shouldStop, setShouldStop] = useState(false);
   const { toast } = useToast();
-  const { setBills, setTempBills } = useBills();
+  const { setBills } = useBills();
   const { user } = useAuth();
 
   const canUseAI = !!user;
 
   // Helper function to get column index based on status ID
-  const getColumnIndex = (statusId: BillStatus): number => {
-    const index = KANBAN_COLUMNS.findIndex(col => col.id === statusId);
-    return index !== -1 ? index : 0; // Default to 0 if not found
-  };
-
   const processBill = async (bill: Bill, abortSignal?: AbortSignal) => {
     const startTime = Date.now();
     console.log(`[${new Date().toISOString()}] STARTED: ${bill.bill_number}`);
@@ -122,40 +116,6 @@ export default function LLMUpdateColumnButton({ bills, onRefreshStart, onRefresh
         variant: 'destructive',
       });
       return null;
-    }
-
-    if (classification !== bill.current_bill_status) {
-      const targetColumnIdx = getColumnIndex(classification);
-
-      // Create temp bill for the original position
-      const tempBill: TempBill = {
-        id: bill.id,
-        bill_number: bill.bill_number,
-        current_status: bill.current_bill_status,
-        proposed_status: classification,
-        target_idx: targetColumnIdx,
-        bill_title: bill.bill_title,
-        source: 'llm'
-      };
-
-      if (abortSignal?.aborted) {
-        throw new Error('Cancelled');
-      }
-
-      // Set temp bill
-      console.log('🔄 [LLM Column Button] Creating temp bill:', {
-        id: tempBill.id,
-        bill_number: tempBill.bill_number,
-        current_status: tempBill.current_status,
-        proposed_status: tempBill.proposed_status,
-        target_idx: tempBill.target_idx
-      });
-      setTempBills(prevBills => {
-        const filtered = prevBills.filter(tb => tb.id !== bill.id);
-        const updated = [...filtered, tempBill];
-        console.log('🔄 [LLM Column Button] Temp bills after update:', updated.length);
-        return updated;
-      });
     }
 
     if (abortSignal?.aborted) {

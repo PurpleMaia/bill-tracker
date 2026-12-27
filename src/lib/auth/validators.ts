@@ -69,13 +69,6 @@ export const nicknameSchema = z.object({
     nickname: z.string().min(1, { message: "Nickname cannot be empty." }).max(100, { message: "Nickname cannot exceed 100 characters." })
 });
 
-export const proposalSchema = z.object({
-    billId: uuidSchema,
-    currentStatus: z.string().min(1, { message: "Current status cannot be empty." }).max(100, { message: "Current status cannot exceed 100 characters." }),
-    proposedStatus: z.string().min(1, { message: "Proposed status cannot be empty." }).max(100, { message: "Proposed status cannot exceed 100 characters." }),
-    note: z.string().max(1000, { message: "Note cannot exceed 1000 characters." }).optional()
-});
-
 export const newTagSchema = z.object({
     name: z.string().min(1, { message: "Tag name cannot be empty." }).max(50, { message: "Tag name cannot exceed 50 characters." }),
     color: z.string().min(1, { message: "Tag color cannot be empty." }).max(20, { message: "Tag color cannot exceed 20 characters." }) // e.g. #FFFFFF

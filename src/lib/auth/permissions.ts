@@ -50,11 +50,10 @@ export function getAssignableRoles(userRole: string): string[] {
 }
 
 /**
- * Checks if a user can directly commit (not just propose) a bill status change.
- * Only org admins may commit; everyone else proposes for review.
+ * Checks if a user can change a bill's status for their org. Only org admins may.
  *
  * @param orgRole Org-level role from tenant membership
- * @returns True if the user can commit status changes directly
+ * @returns True if the user can change the status
  */
 export function canCommitStatus(orgRole?: string): boolean {
   return orgRole === 'admin';

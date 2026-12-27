@@ -1,10 +1,11 @@
 import { db } from '@/db/kysely/client';
 import { sql } from 'kysely';
-import crypto from 'crypto';
 
 // ==============================================
 // PENDING PROPOSALS — DATA ACCESS
 // ==============================================
+// Retired: workers no longer propose status changes, so nothing writes new
+// rows. These serve /api/proposals, for requests made before that.
 // Pure Kysely query functions for the human-proposal workflow. Auth, request
 // parsing, and HTTP responses live in the route/action transports that call
 // these; the query text here is the single source of truth.
@@ -96,7 +97,7 @@ export async function getPendingProposals(params: {
   }
 }
 
-/** Maps a raw proposal row to the client TempBill-compatible shape. */
+/** Maps a raw proposal row to the shape the client reads. */
 export function formatProposal(p: any) {
   return {
     id: p.bill_id,
@@ -123,7 +124,7 @@ export function formatProposal(p: any) {
   };
 }
 
-/** Finds a user's existing proposal for a bill (used to upsert on create). */
+/** Finds a user's existing proposal for a bill. */
 export async function findUserProposalForBill(billId: string, userId: string) {
   return db
     .selectFrom('pending_proposals')
@@ -131,55 +132,6 @@ export async function findUserProposalForBill(billId: string, userId: string) {
     .where('bill_id', '=', billId)
     .where('proposed_by_user_id', '=', userId)
     .executeTakeFirst();
-}
-
-/** Creates or updates a user's proposal for a bill. Returns the proposal id. */
-export async function upsertProposal(params: {
-  existingId?: string;
-  billId: string;
-  userId: string;
-  currentStatus: string;
-  proposedStatus: string;
-  note?: string | null;
-  tenantId?: string;
-}): Promise<string> {
-  const { existingId, billId, userId, currentStatus, proposedStatus, note, tenantId } = params;
-
-  if (existingId) {
-    await db
-      .updateTable('pending_proposals')
-      .set({
-        proposed_status: proposedStatus,
-        current_status: currentStatus,
-        approval_status: 'pending',
-        proposed_at: new Date(),
-        note: note || null,
-        tenant_id: tenantId ?? null,
-      })
-      .where('id', '=', existingId)
-      .execute();
-
-    return existingId;
-  }
-
-  const proposalId = crypto.randomUUID();
-  const result = await db
-    .insertInto('pending_proposals')
-    .values({
-      id: proposalId,
-      bill_id: billId,
-      proposed_by_user_id: userId,
-      proposed_status: proposedStatus,
-      current_status: currentStatus,
-      proposed_at: new Date(),
-      approval_status: 'pending',
-      note: note || null,
-      tenant_id: tenantId ?? null,
-    })
-    .returningAll()
-    .executeTakeFirstOrThrow();
-
-  return result.id;
 }
 
 /**

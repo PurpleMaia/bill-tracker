@@ -1,4 +1,4 @@
-import { Bills, PendingProposals, SupervisorUsers, User, UserBills } from "@/db/types";
+import { Bills, SupervisorUsers, User, UserBills } from "@/db/types";
 import { Selectable } from "kysely";
 
 export interface PendingUser{
@@ -17,18 +17,6 @@ export interface SupervisorRequest {
   email: string;
   username: string;
   created_at: Date | null;
-}
-
-export interface Proposer {
-  username: string | null;
-  email: string | null;
-  role: string | null;  
-}
-export interface PendingProposal extends Selectable<PendingProposals> {
-  bill_number: Selectable<Bills>['bill_number'] | null;
-  bill_title: Selectable<Bills>['bill_title'] | null;
-  proposer: Proposer;
-
 }
 
 export interface AdoptedBill {

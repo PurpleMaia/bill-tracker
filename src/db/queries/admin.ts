@@ -1,5 +1,5 @@
 import { db } from '@/db/kysely/client';
-import type { AssignableBill, BillWithInterns, InternWithBills, PendingProposal, PendingUser, SupervisorWithInterns } from '@/types/admin';
+import type { AssignableBill, BillWithInterns, InternWithBills, PendingUser, SupervisorWithInterns } from '@/types/admin';
 
 // ==============================================
 // ADMIN DASHBOARD — DATA ACCESS
@@ -44,46 +44,6 @@ export async function selectAllAccounts(tenantId?: string): Promise<PendingUser[
     .where('account_status', '=', 'active')
     .orderBy('created_at', 'desc')
     .execute();
-}
-
-/** Pending proposals with proposer + bill info, formatted for the admin view. */
-export async function selectPendingProposals(tenantId?: string): Promise<PendingProposal[]> {
-  let query = db
-    .selectFrom('pending_proposals')
-    .leftJoin('user as proposer', (join: any) =>
-      join.onRef('pending_proposals.proposed_by_user_id', '=', 'proposer.id')
-    )
-    .leftJoin('bills', (join: any) =>
-      join.onRef('pending_proposals.bill_id', '=', 'bills.id')
-    )
-    .selectAll('pending_proposals')
-    .select([
-      'proposer.username as proposer_username',
-      'proposer.email as proposer_email',
-      'proposer.role as proposer_role',
-      'bills.bill_number',
-      'bills.bill_title',
-    ])
-    .where('pending_proposals.approval_status', '=', 'pending');
-
-  // No tenant: only legacy NULL-tenant proposals — the only ones the no-org
-  // decide path accepts (see findPendingProposalById).
-  query = tenantId
-    ? query.where('pending_proposals.tenant_id', '=', tenantId)
-    : query.where('pending_proposals.tenant_id', 'is', null);
-
-  const proposals = await query.execute();
-
-  return proposals.map((proposal) => ({
-    ...proposal,
-    bill_number: proposal.bill_number,
-    bill_title: proposal.bill_title,
-    proposer: {
-      username: proposal.proposer_username,
-      email: proposal.proposer_email,
-      role: proposal.proposer_role,
-    }
-  }));
 }
 
 /** All interns with their adopted bills + supervisor info, aggregated. */

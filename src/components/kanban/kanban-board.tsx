@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import type { Bill, BillStatus, TempBill } from '@/types/legislation';
+import type { Bill, BillStatus } from '@/types/legislation';
 import { KANBAN_COLUMNS, PHASE_LABELS, SIMPLIFIED_COLUMNS, STATUS_TO_SIMPLIFIED, stageLabel } from '@/lib/bills/kanban-columns';
 import { ScrollBar } from '@/components/ui/scroll-area';
 import * as ScrollAreaPrimitive from '@radix-ui/react-scroll-area';
@@ -20,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { UrlBillDetailsDialog } from './url-bill-details-dialog';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { BoardNoMatches } from './board-no-matches';
+import { canCommitStatus } from '@/lib/auth/permissions';
 import { useBoardLoading } from '@/hooks/bills/use-board-loading';
 import { useNewBills } from '@/hooks/bills/use-new-bills';
 import KanbanBoardSkeleton from './skeletons/skeleton-board';
@@ -49,17 +50,12 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   const { newIds } = useNewBills();
   const { toast } = useToast();
   const { user, activeTenant } = useAuth();
-  // Status changes are org-scoped; users with no org can't move cards.
-  const isReadOnly = readOnly || !activeTenant;
+  // Only an org's admins move its bills (the server refuses anyone else).
+  const isReadOnly = readOnly || !canCommitStatus(activeTenant?.orgRole);
 
   const {
     bills,
     setBills,
-    tempBills,
-    proposeStatusChange,
-    acceptTempChange,
-    rejectTempChange,
-    undoProposal,
   } = useBills();
 
   const loading = useBoardLoading(boardMode === 'own');
@@ -412,31 +408,6 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     };
   });
 
-  const billsToGroup: Bill[] = searchQuery.trim() && filteredBills ? filteredBills : bills;
-
-  // For quick lookups when filtering temp bills to match search results
-  const visibleBillIds = useMemo(() => new Set(billsToGroup.map((b) => b.id)), [billsToGroup]);
-
-  const tempBillsByColumn = useMemo(() => {
-    const grouped: Record<string, TempBill[]> = {};
-    activeColumns.forEach((c) => (grouped[c.id] = []));
-
-    tempBills.forEach((tb) => {
-      if (searchQuery.trim() && !visibleBillIds.has(tb.id)) {
-        return;
-      }
-      let key: string;
-      if (isSimplified) {
-        key = STATUS_TO_SIMPLIFIED[tb.current_status] ?? 'unassigned';
-      } else {
-        key = tb.current_status as string;
-      }
-      grouped[key]?.push(tb);
-    });
-
-    return grouped;
-  }, [tempBills, searchQuery, visibleBillIds, activeColumns, isSimplified]);
-
   // A search or filter that hides every card: say so, rather than show a row of
   // empty columns that look as if the bills were gone.
   const query = searchQuery.trim();
@@ -446,8 +417,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     narrowed &&
     !loading &&
     bills.length > 0 &&
-    !Object.values(billsByColumn).some((column) => column.length > 0) &&
-    !Object.values(tempBillsByColumn).some((column) => column.length > 0);
+    !Object.values(billsByColumn).some((column) => column.length > 0);
   // The columns are back: measure which are on screen again.
   useEffect(() => {
     if (!noMatches) handleViewportScroll();
@@ -477,20 +447,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
       const movedBill = bills.find((b) => b.id === draggableId);
       if (!movedBill) return;
 
-      // Workers propose changes (no direct commit)
-      if (activeTenant?.orgRole === 'worker') {
-        await proposeStatusChange(movedBill, destinationColumnId, {
-          userId: user!.id,
-          role: 'worker',
-        });
-        toast({
-          title: 'Change proposed',
-          description: `Awaiting supervisor approval.`,
-        });
-        return;
-      }
-
-      // Optimistic commit for supervisors/admins
+      // Optimistic commit
       const newBills = Array.from(bills);
       const billIndex = newBills.findIndex((b) => b.id === draggableId);
 
@@ -538,7 +495,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
         });
       }
     },
-    [bills, isReadOnly, user, activeTenant, proposeStatusChange, toast, setBills, stopAutoPan]
+    [bills, isReadOnly, activeTenant, toast, setBills, stopAutoPan]
   );
 
   // ===========================================================
@@ -565,29 +522,6 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
       });
     }, 300);
   }, []);
-
-  const handleTempCardClick = useCallback(
-    (tempBill: TempBill) => {
-      // Find the column index where the real bill currently is (current_status)
-      let targetId: string;
-      if (isSimplified) {
-        targetId = STATUS_TO_SIMPLIFIED[tempBill.proposed_status] ?? tempBill.proposed_status;
-      } else {
-        targetId = tempBill.proposed_status;
-      }
-      const currentStatusColumnIndex = activeColumns.findIndex(
-        col => col.id === targetId
-      );
-
-      // Scroll horizontally to the column where the real bill is, then
-      // vertically to its card within that column.
-      if (currentStatusColumnIndex !== -1) {
-        scrollToColumnByIndex(currentStatusColumnIndex);
-      }
-      scrollCardIntoColumn(tempBill.id, currentStatusColumnIndex);
-    },
-    [scrollToColumnByIndex, scrollCardIntoColumn, isSimplified, activeColumns]
-  );
 
   // ----- ?focus=<billId>: "View on board" from a track toast -----
   // Find the bill in the columns as rendered (so view mode, fallbacks and
@@ -684,12 +618,6 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                       readOnly={true}
                       enableDnd={false}
 
-                      pendingTempBills={tempBillsByColumn[column.id] || []}
-                      canModerate={activeTenant?.orgRole === 'admin'}
-                      onApproveTemp={(billId) => acceptTempChange(billId)}
-                      onRejectTemp={(billId) => rejectTempChange(billId)}
-                      onUndoProposal={(billId) => undoProposal(billId)}
-                      onTempCardClick={handleTempCardClick}
                       billCardRefs={billCardRefs}
                       columnScrollViewportRefs={columnScrollViewportRefs}
                       columnIndex={idx}
@@ -752,13 +680,6 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                             showUnadoptButton={showUnadoptButton}
                             readOnly={false}
                             enableDnd={true}
-                            /* pending proposals */
-                            pendingTempBills={tempBillsByColumn[column.id] || []}
-                            canModerate={activeTenant?.orgRole === 'admin'}
-                            onApproveTemp={(billId) => acceptTempChange(billId)}
-                            onRejectTemp={(billId) => rejectTempChange(billId)}
-                            onUndoProposal={(billId) => undoProposal(billId)}
-                            onTempCardClick={handleTempCardClick}
                             billCardRefs={billCardRefs}
                             columnScrollViewportRefs={columnScrollViewportRefs}
                             columnIndex={idx}

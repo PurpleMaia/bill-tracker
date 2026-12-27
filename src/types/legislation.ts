@@ -138,28 +138,6 @@ export interface BillTracker {
   adopted_at?: Date | string | null;
 }
 
-export interface TempBill {
-  id: string;
-  /** The saved request; none for a suggestion that lives only in the browser. */
-  proposalId?: string;
-  bill_id?: string;
-  bill_number?: string | null;
-  bill_title: string | null;
-  current_status: BillStatus;
-  proposed_status: BillStatus;
-  target_idx: number;
-  source?: 'llm' | 'human';
-  approval_status?: 'pending' | 'approved' | 'rejected';
-  proposed_by?: {
-    user_id: string;
-    role: 'intern' | 'supervisor' | 'admin' | 'worker';
-    at: string;      // ISO timestamp
-    note?: string;
-    username?: string;
-    email?: string;
-  };
-};
-
 export interface StatusUpdate {
   chamber: string;
   date: string;

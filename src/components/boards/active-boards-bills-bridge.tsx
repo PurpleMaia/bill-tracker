@@ -31,22 +31,12 @@ export function BoardBillsBridge({
     setLoadingBills: () => {},
     bills,
     setBills: () => {},
-    tempBills: [],
-    setTempBills: () => {},
 
     // LLM Suggestion Controls
     acceptLLMChange: asyncNoop,
     rejectLLMChange: asyncNoop,
     rejectAllLLMChanges: asyncNoop,
     acceptAllLLMChanges: asyncNoop,
-
-    // Human Proposal Controls
-    proposeStatusChange: asyncNoop,
-    acceptTempChange: asyncNoop,
-    rejectTempChange: asyncNoop,
-    acceptAllTempChanges: asyncNoop,
-    rejectAllTempChanges: asyncNoop,
-    undoProposal: asyncNoop,
 
     // View Mode
     viewMode: 'all-bills',
@@ -66,7 +56,6 @@ export function BoardBillsBridge({
     // Data Operations
     resetBills: asyncNoop,
     refreshBills: asyncNoop,
-    refreshProposals: async () => null,
 
     // Testimony progress (current user)
     testimonyStatuses: {},

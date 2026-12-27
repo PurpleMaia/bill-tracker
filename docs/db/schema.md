@@ -289,8 +289,8 @@ Join table between bills and tags.
 ## Proposals & supervision
 
 ### pending_proposals
-A worker-proposed status change awaiting admin approval (workers cannot commit
-status directly).
+**Retired:** the app no longer writes new rows. A worker's request to change a
+bill's status, which an admin approved. Only org admins change a status now.
 
 | Column                | Type                     | Notes                                    |
 | --------------------- | ------------------------ | ---------------------------------------- |

@@ -17,7 +17,7 @@ import { useKanbanBoard, useBoardFilterScope } from '@/hooks/contexts/kanban-boa
 import KanbanBoardSkeleton from './skeletons/skeleton-board';
 
 export function ProtectedKanbanBoardOrSpreadsheet() {
-  const { user, loading, activeTenant, isPublicUser, preferences } = useAuth();
+  const { user, loading, activeTenant, preferences } = useAuth();
   const { view, setColumnView } = useKanbanBoard();
   const { bills, loadingBills, viewMode } = useBills();
   const { untrackBill } = useTrackedBills();
@@ -79,9 +79,6 @@ export function ProtectedKanbanBoardOrSpreadsheet() {
     );
   }
 
-  // Determine if editing should be disabled
-  // Public users and workers viewing "all-bills" mode are read-only
-  const isReadOnly = isPublicUser || (activeTenant?.orgRole === 'worker' && viewMode === 'all-bills');
   const shouldShowUnadoptButton = user && (activeTenant?.orgRole === 'admin' || viewMode === 'my-bills');
 
   if (view === 'calendar') {
@@ -108,7 +105,7 @@ export function ProtectedKanbanBoardOrSpreadsheet() {
     <div className="flex h-full min-h-0 flex-col">
       <KanbanHeader />
       <KanbanBoard 
-        readOnly={isReadOnly || false}
+        readOnly={false}
         onUnadopt={untrackBill}
         showUnadoptButton={shouldShowUnadoptButton}
       />      

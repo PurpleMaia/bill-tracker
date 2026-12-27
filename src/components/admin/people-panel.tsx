@@ -86,7 +86,7 @@ export function PeoplePanel({ admin, orgName, onShowBills }: {
     <div className="space-y-8">
       <section>
         <p className="mb-3 text-[15px] leading-[22px] text-ink-muted">
-          Admins move bills between stages, assign them and manage people. Workers track bills, and an admin approves the moves they ask for.
+          Admins move bills between stages, assign them and manage people. Workers track bills.
         </p>
         <ul className={LIST}>
           {people.data.map((person) => {

@@ -12,7 +12,7 @@ import React, {
   useCallback,
 } from 'react';
 import { usePathname } from 'next/navigation';
-import type { Bill, BillStatus, TempBill } from '@/types/legislation';
+import type { Bill } from '@/types/legislation';
 import type { SeenUpdates } from '@/lib/bills/bill-views';
 import type { TeamTestimonyStatus } from '@/types/testimony';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -22,7 +22,6 @@ import { toast } from '@/hooks/use-toast';
 import { useBillCrud } from '@/hooks/bills/use-bill-crud';
 import { useLlmSuggestions } from '@/hooks/bills/use-llm-suggestions';
 import { useBillViews } from '@/hooks/bills/use-bill-views';
-import { useHumanProposals } from '@/hooks/bills/use-human-proposals';
 
 export interface BillsContextType {
   // State
@@ -30,27 +29,12 @@ export interface BillsContextType {
   setLoadingBills: Dispatch<SetStateAction<boolean>>;
   bills: Bill[];
   setBills: Dispatch<SetStateAction<Bill[]>>;
-  tempBills: TempBill[];
-  setTempBills: Dispatch<SetStateAction<TempBill[]>>;
 
   // LLM Suggestion Controls
   acceptLLMChange: (billId: string) => Promise<void>;
   rejectLLMChange: (billId: string) => Promise<void>;
   rejectAllLLMChanges: () => Promise<void>;
   acceptAllLLMChanges: () => Promise<void>;
-
-  // Human Proposal Controls
-  proposeStatusChange: (
-    bill: Bill,
-    suggested_status: BillStatus,
-    meta: { userId: string; role: 'intern' | 'supervisor' | 'admin' | 'worker'; note?: string }
-  ) => Promise<void>;
-  acceptTempChange: (billId: string) => Promise<void>;
-  rejectTempChange: (billId: string) => Promise<void>;
-  acceptAllTempChanges: () => Promise<void>;
-  rejectAllTempChanges: () => Promise<void>;
-  undoProposal: (billId: string) => Promise<void>;
-  // updateBillNickname: (billId: string, nickname: string) => Promise<void>;
 
   // View Mode
   viewMode: 'my-bills' | 'all-bills';
@@ -70,8 +54,6 @@ export interface BillsContextType {
   // Data Operations
   resetBills: () => Promise<void>;
   refreshBills: () => Promise<void>;
-  /** Status changes waiting for an admin, read again. Null when that failed. */
-  refreshProposals: () => Promise<TempBill[] | null>;
 
   // Testimony progress (current user): billId -> 'draft' | 'submitted'
   testimonyStatuses: Record<string, 'draft' | 'submitted'>;
@@ -92,7 +74,6 @@ export const BillsContext = createContext<BillsContextType | undefined>(undefine
 export function BillsProvider({ children }: { children: ReactNode }) {
 
   const [bills, setBills] = useState<Bill[]>([]);
-  const [tempBills, setTempBills] = useState<TempBill[]>([]);
   const [, setError] = useState<string | null>(null);
   const [loadingBills, setLoadingBills] = useState(false);
   const [viewMode, setViewMode] = useState<'my-bills' | 'all-bills'>('my-bills');
@@ -111,21 +92,6 @@ export function BillsProvider({ children }: { children: ReactNode }) {
   const [showArchived, setShowArchived] = useState(false);
   const { user, loading: userLoading, activeTenant } = useAuth();
   const pathname = usePathname();
-
-  /**
-   * Reloads proposals from the server and updates local state
-   * @returns Array of proposals or null if failed
-   */
-  const reloadProposalsFromServer = useCallback(async () => {
-    try {
-      const proposals = await data.proposals.list({ tenantId: activeTenant?.tenantId });
-      setTempBills(proposals);
-      return proposals;
-    } catch (error) {
-      console.error('❌ [SYNC] Error reloading proposals:', error);
-      return null;
-    }
-  }, [activeTenant]);
 
   /**
    * Fetches bills and their tags based on view mode
@@ -148,9 +114,8 @@ export function BillsProvider({ children }: { children: ReactNode }) {
   // ---------------------------------------------------------------------------
   // OPERATION GROUPS (extracted to hooks/bills/*)
   // ---------------------------------------------------------------------------
-  // The bill/proposal operations live in focused hooks that receive the shared
-  // state + setters. Order matters: CRUD and LLM have no cross-deps; human
-  // proposals depend on both plus reloadProposalsFromServer.
+  // The bill operations live in focused hooks that receive the shared
+  // state + setters.
 
   const { addBill, updateBill, removeBill } = useBillCrud({ setBills });
 
@@ -161,38 +126,16 @@ export function BillsProvider({ children }: { children: ReactNode }) {
     rejectLLMChange,
     rejectAllLLMChanges,
     acceptAllLLMChanges,
-  } = useLlmSuggestions({ bills, setBills, setTempBills, activeTenant });
-
-  const {
-    proposeStatusChange,
-    acceptTempChange,
-    rejectTempChange,
-    acceptAllTempChanges,
-    rejectAllTempChanges,
-    undoProposal,
-  } = useHumanProposals({
-    bills,
-    tempBills,
-    setBills,
-    setTempBills,
-    user,
-    activeTenant,
-    acceptLLMChange,
-    rejectLLMChange,
-    updateBill,
-    reloadProposalsFromServer,
-  });
+  } = useLlmSuggestions({ bills, setBills, activeTenant });
 
   // ---------------------------------------------------------------------------
   // DATA OPERATIONS
   // ---------------------------------------------------------------------------
 
   /**
-   * Resets all bill states and clears proposals
-   * Reverts any pending LLM suggestions
+   * Resets all bill states: reverts any pending LLM suggestions
    */
   const resetBills = useCallback(async () => {
-    setTempBills([]);
     setBills((prevBills) =>
       prevBills.map((bill) => ({
         ...bill,
@@ -283,7 +226,6 @@ export function BillsProvider({ children }: { children: ReactNode }) {
 
     (async () => {
       setBills([]);
-      setTempBills([]);
       setLoadingBills(true);
       setError(null);
 
@@ -292,16 +234,6 @@ export function BillsProvider({ children }: { children: ReactNode }) {
 
         if (!cancelled) {
           setBills(billsWithTags);
-
-          // Load proposals only for logged-in users
-          if (user) {
-            try {
-              const proposals = await data.proposals.list({ tenantId: activeTenant?.tenantId });
-              if (!cancelled) setTempBills(proposals);
-            } catch (err) {
-              console.error('❌ [INITIAL LOAD] Failed to load proposals:', err);
-            }
-          }
         }
       } catch (err) {
         if (!cancelled) {
@@ -373,23 +305,12 @@ export function BillsProvider({ children }: { children: ReactNode }) {
       setLoadingBills,
       bills,
       setBills,
-      tempBills,
-      setTempBills,
 
       // LLM Operations
       acceptLLMChange,
       rejectLLMChange,
       rejectAllLLMChanges,
       acceptAllLLMChanges,
-
-      // Human Proposal Operations
-      proposeStatusChange,
-      acceptTempChange,
-      rejectTempChange,
-      acceptAllTempChanges,
-      rejectAllTempChanges,
-      undoProposal,
-      // updateBillNickname,
 
       // View Mode
       viewMode,
@@ -409,7 +330,6 @@ export function BillsProvider({ children }: { children: ReactNode }) {
       // Data Operations
       resetBills,
       refreshBills,
-      refreshProposals: reloadProposalsFromServer,
 
       // Testimony progress
       testimonyStatuses,
@@ -423,18 +343,10 @@ export function BillsProvider({ children }: { children: ReactNode }) {
     [
       bills,
       loadingBills,
-      tempBills,
       acceptLLMChange,
       acceptAllLLMChanges,
       rejectLLMChange,
       rejectAllLLMChanges,
-      proposeStatusChange,
-      acceptTempChange,
-      rejectTempChange,
-      acceptAllTempChanges,
-      rejectAllTempChanges,
-      undoProposal,
-      // updateBillNickname,
       viewMode,
       setViewMode,
       toggleViewMode,
@@ -446,7 +358,6 @@ export function BillsProvider({ children }: { children: ReactNode }) {
       removeBill,
       resetBills,
       refreshBills,
-      reloadProposalsFromServer,
       testimonyStatuses,
       teamTestimony,
       refreshTestimonyStatuses,

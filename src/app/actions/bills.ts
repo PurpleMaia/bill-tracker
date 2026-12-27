@@ -77,7 +77,8 @@ export async function updateBillStatusAction(params: UpdateBillStatusParams): Pr
   if (!tenantId) {
     throw new Error('tenantId is required to update a bill status');
   }
-  const { user } = await requireMembership.fromAction(tenantId);
+  // Only org admins: workers can't change a status, whatever the screen shows.
+  const { user } = await requireAdmin.fromAction(tenantId);
   await updateBillStatus(billId, newStatus, tenantId, user.id);
 }
 

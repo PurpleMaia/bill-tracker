@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, Dispatch, SetStateAction } from 'react';
-import type { Bill, TempBill } from '@/types/legislation';
+import type { Bill } from '@/types/legislation';
 import { toast } from '@/hooks/use-toast';
 import { data } from '@/lib/data-client';
 
@@ -12,7 +12,6 @@ interface ActiveTenant {
 interface Params {
   bills: Bill[];
   setBills: Dispatch<SetStateAction<Bill[]>>;
-  setTempBills: Dispatch<SetStateAction<TempBill[]>>;
   activeTenant: ActiveTenant | null | undefined;
 }
 
@@ -21,7 +20,7 @@ interface Params {
  * bills-context (SECTION 1). Accepting commits the suggested status via the
  * data-client; rejecting reverts to the bill's previous status locally.
  */
-export function useLlmSuggestions({ bills, setBills, setTempBills, activeTenant }: Params) {
+export function useLlmSuggestions({ bills, setBills, activeTenant }: Params) {
   /** Accepts an LLM suggestion and commits the status change to the database. */
   const acceptLLMChange = useCallback(async (billId: string) => {
     const bill = bills.find((b) => b.id === billId);
@@ -42,8 +41,6 @@ export function useLlmSuggestions({ bills, setBills, setTempBills, activeTenant 
         )
       );
 
-      setTempBills((prev) => prev.filter((tb) => tb.id !== billId));
-
       toast({
         title: 'Change Accepted',
         description: `${bill.bill_number} status updated to ${bill.current_bill_status}`,
@@ -56,7 +53,7 @@ export function useLlmSuggestions({ bills, setBills, setTempBills, activeTenant 
         variant: 'destructive',
       });
     }
-  }, [bills, activeTenant, setBills, setTempBills]);
+  }, [bills, activeTenant, setBills]);
 
   /** Rejects an LLM suggestion and reverts to the previous status. */
   const rejectLLMChange = useCallback(async (billId: string) => {
@@ -76,14 +73,12 @@ export function useLlmSuggestions({ bills, setBills, setTempBills, activeTenant 
       )
     );
 
-    setTempBills((prev) => prev.filter((tb) => tb.id !== billId));
-
     toast({
       title: 'Change Rejected',
       description: `${bill.bill_number} reverted to ${bill?.previous_status}`,
       variant: 'default',
     });
-  }, [bills, setBills, setTempBills]);
+  }, [bills, setBills]);
 
   /** Rejects all pending LLM suggestions. */
   const rejectAllLLMChanges = useCallback(async () => {

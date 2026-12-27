@@ -159,7 +159,7 @@ src/
 ├── hooks/
 │   ├── contexts/               AuthContext, BillsContext, KanbanBoardContext,
 │   │                           ActiveBoardsContext, CommitteeNamesContext
-│   ├── bills/                  use-bill-crud, use-human-proposals, use-llm-suggestions
+│   ├── bills/                  use-bill-crud, use-llm-suggestions
 │   └── use-*.ts                React Query and UI hooks
 │
 ├── lib/                        Pure logic. NO database access. No barrel files.
@@ -220,7 +220,7 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | URL | What it is |
 |---|---|
 | `/` and `/find-bills` | Find Bills: search, filters, recommendations. `/` re-exports the same page |
-| `/tracker` | Your Tracker: the board, with spreadsheet and calendar views, plus the Admin page (To review, People, Bills) and the supervisor dashboard |
+| `/tracker` | Your Tracker: the board, with spreadsheet and calendar views, plus the Admin page (People, Bills) and the supervisor dashboard |
 | `/take-action` | Take Action landing |
 | `/take-action/testimony`, `/hearings`, `/drafts`, `/submitted` | Testimony lists (Drafts and Submitted include teammates' testimony for the active org) |
 | `/take-action/contact` | Contact Legislators and the outreach log |
@@ -300,7 +300,7 @@ import { data } from '@/lib/data-client';
 const bills = await data.bills.getBills({ viewMode, showArchived, tenantId });
 ```
 
-Domains (`src/lib/data-client/index.ts`): `auth`, `bills`, `proposals`,
+Domains (`src/lib/data-client/index.ts`): `auth`, `bills`,
 `access`, `preferences`, `profile`, `testimony`, `boards`, `summaries`,
 `legislators`, `committees`, `calendar`, `contacts`, `comments`, `notifications`, `billViews`,
 `recommendations`, `analytics`.
@@ -540,7 +540,7 @@ of confusion.
 | `status_updates` rows | bill-scraper | On scrape. The raw status lines |
 | `bills.current_status_string` | bill-scraper | On scrape. The latest raw line |
 | `bills.ai_status` | bill-scraper; in this repo only `scripts/cleanup-session-statuses.ts` (archived rows) | On scrape. NULL for many bills |
-| `org_bills.bill_status` | `updateBillStatus` (a move, or an approved proposal); seeded when a bill is first tracked or assigned | Only when someone in the org acts |
+| `org_bills.bill_status` | `updateBillStatus` (an org admin moves the bill); seeded when a bill is first tracked or assigned | Only when someone in the org acts |
 | `bills.bill_status` (public) | `recomputeDerivedStatus()`; also the no-tenant branch of `updateBillStatus`, `scripts/reclassify-dead-bills.ts` and `scripts/cleanup-session-statuses.ts` | See below |
 | `bills.dead` | `scripts/update-dead-flags.ts`, `scripts/reclassify-dead-bills.ts`, `scripts/cleanup-session-statuses.ts` | Only when someone runs the script |
 | `bills.current_committee` | `recomputeCurrentCommittee` in `db/queries/legislator-links.ts` | After any status change made in this app, and from the dead-flag sweep and backfill scripts |
@@ -554,7 +554,7 @@ Three behaviors follow from this table and explain most "wrong status" reports:
 - **An organization's status is a snapshot.** The board shows
   `org_bills.bill_status` when the org has one and the public status otherwise
   (`bill-mappers.ts`). The org's value is seeded once and then moves only when
-  a member moves it. It does not follow the Legislature. An org board that
+  an org admin moves it. It does not follow the Legislature. An org board that
   lags the public board is expected.
 - **The public status is recomputed in one place only:** the tenant branch of
   `updateBillStatus` (`db/queries/bills-write.ts`). Nothing in this repo
@@ -676,13 +676,10 @@ current view and everything that changes them.
 
 ```
 bills, loadingBills            the current list
-tempBills                      pending status proposals
 viewMode, toggleViewMode       'my-bills' or 'all-bills'
 showArchived, toggleShowArchived
 refreshBills, resetBills
 addBill, updateBill, removeBill            local updates after a mutation
-proposeStatusChange, undoProposal          a worker proposes a move
-acceptTempChange, rejectTempChange (+All)  an admin decides
 testimonyStatuses, teamTestimony,          your testimony per bill; teammates' (who submitted / is drafting)
 refreshTestimonyStatuses
 ```
@@ -717,19 +714,18 @@ Columns are defined in `src/lib/bills/kanban-columns.ts`:
 - `COLUMN_DESCRIPTIONS` holds the plain-language help for each column.
 - The user's choice is saved in `user_preferences.kanban_detailed_view`.
 
-What a drag does depends on who is dragging (`components/kanban/kanban-board.tsx`
-and `hooks/bills/use-human-proposals.ts`, gated by `canCommitStatus`):
+Only org admins can drag, and only in the detailed layout
+(`components/kanban/kanban-board.tsx`, gated by `canCommitStatus`):
 
 | Who | Result |
 |---|---|
 | Org admin | `data.bills.updateStatus` writes `org_bills`, then the public status is recomputed |
-| Org worker | `data.proposals.create` adds a `pending_proposals` row for an admin to approve or reject. On "All Bills" the board is read-only for workers |
+| Org worker | Cannot change status |
 | Signed-in user with no organization | Cannot change status |
 | Signed out | The board is read-only |
 
-This split is enforced in the UI only. On the server, `updateBillStatusAction`
-and `PATCH /api/bills/[id]` require membership, not the admin role, so a worker
-who calls them directly commits the status. See Known technical debt.
+The server holds the same rule: `updateBillStatusAction` and
+`PATCH /api/bills/[id]` refuse anyone who is not an admin of the organization.
 
 Things to know before changing a card:
 
@@ -768,7 +764,6 @@ calls to the query file.
 | Community boards and embed | `components/boards/` | `lib/boards/` | `org-board.ts`, `tenants.ts` |
 | Tags | `components/tags/` | | `tags.ts` |
 | Companion bills | `components/kanban/companion-chip.tsx` | `lib/bills/companions.ts` | `companions.ts` |
-| Proposals | `hooks/bills/use-human-proposals.ts`, `components/kanban/temp-card.tsx` | `lib/auth/permissions.ts` | `proposals.ts` |
 | Org admin and assignment | `components/admin/`, `components/supervisor/` | `lib/auth/permissions.ts`, `lib/tenants/org-people.ts` | `admin.ts`, `bill-assignment.ts`, `access.ts` |
 | Navigation (tabs, header, mobile bar) | `components/main/`, section subnavs | `lib/take-action/routes.ts`, `lib/boards/board-routes.ts` | |
 | Auth, profile, settings | `components/auth/`, `components/settings/` | `lib/auth/` | `users.ts`, `password-reset.ts`, `user-preferences.ts` |
@@ -876,7 +871,7 @@ the code today.
        ├──► bill_versions         HD1, SD2, … with optional AI summaries
        ├──► committee_reports     with optional AI summaries
        ├──► bill_introducers ───► legislators
-       ├──► pending_proposals     worker status change awaiting an admin
+       ├──► pending_proposals     retired: old worker status requests
        ├──► testimonies           Tiptap drafts, one per hearing round
        ├──► legislator_contacts   outreach log
        ├──► bill_comments         org comment threads / personal notes
@@ -1149,11 +1144,10 @@ check the date at the top of the report and rebuild after large changes.
    across processes.
 8. **Session years are hard-coded** in several files. See "Start a new
    legislative session".
-9. **"Workers propose, admins commit" is not enforced on the server.**
-   `updateBillStatusAction` and `PATCH /api/bills/[id]` check membership only.
-   Without a tenant, any signed-in user can create a proposal and a legacy
-   `admin` or `supervisor` can approve it, which writes the public status
-   directly.
+9. **Retired worker proposals.** Nothing creates a `pending_proposals` row any
+   more, but the table and the GET, PATCH and DELETE methods of
+   `/api/proposals` remain. With no tenant, a legacy `admin` or `supervisor`
+   can still approve an old row, which writes the public status directly.
 10. **Dead code that still runs or misleads:** the legacy tags and nickname
     routes, `user_bill_preferences`, and `mobile-hamburger-menu.tsx`.
 11. **The public status and the failed flag are not kept fresh by this app.**

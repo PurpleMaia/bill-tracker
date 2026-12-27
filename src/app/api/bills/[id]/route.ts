@@ -3,6 +3,7 @@ import { validateSession } from '@/lib/auth/session';
 import { getSessionCookie } from '@/lib/auth/cookies';
 import { validateMembership } from '@/db/queries/tenants';
 import { updateBillStatus, untrackBill, removeBillFromOrg } from '@/db/queries/bills-write';
+import { canCommitStatus } from '@/lib/auth/permissions';
 import { requireAdmin, requireMembership, requireSession } from '@/lib/auth/auth-guards';
 import { getBillDetails, getVersionHtmlLinks } from '@/db/queries/bills-read';
 import { updateBillTags } from '@/db/queries/tags';
@@ -88,9 +89,7 @@ export async function PATCH(
     const body = await request.json();
     const { tenantId, action } = body;
 
-    if (tenantId) {
-      await validateMembership(user.id, tenantId);
-    }
+    const orgRole = tenantId ? await validateMembership(user.id, tenantId) : undefined;
 
     switch (action) {
       case 'updateStatus': {
@@ -98,6 +97,9 @@ export async function PATCH(
         // bills.bill_status directly (public status = AI + org consensus).
         if (!tenantId) {
           return NextResponse.json({ error: 'tenantId is required for status updates' }, { status: 400 });
+        }
+        if (!canCommitStatus(orgRole)) {
+          return NextResponse.json({ error: "Only org admins can change a bill's status" }, { status: 403 });
         }
         const { newStatus } = body;
         const bill = await updateBillStatus(billId, newStatus, tenantId, user.id);

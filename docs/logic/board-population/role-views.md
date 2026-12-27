@@ -34,8 +34,7 @@ organization is `activeTenant` in `AuthContext`.
 | See the organization's bills ("All Bills") and tags | | | ✓ | ✓ | Server: `requireMembership` |
 | See an org's tags on its public board | ✓ | ✓ | ✓ | ✓ | Tags ride on the public board's bills (`getOrgBoardContents`). On another org's board, tags are display-only: no tag picker for the viewer's own org |
 | Apply tags to a bill | | | ✓ | ✓ | Server: `requireMembership` + `canApplyTags` (`permissions.ts`) in `updateBillTagsAction` / `POST api/bills/[id]/tags`. UI: `canApplyTags`, own-org boards only (`boardMode !== 'active-boards'`) |
-| Commit a bill's status for the organization | | | UI: creates a proposal instead | ✓ | **UI only.** The server accepts any member (`actions/bills.ts`, `api/bills/[id]`) |
-| Approve or reject a proposal | | | | ✓ | Server: `orgRole === 'admin'` in `actions/proposals.ts` |
+| Move a bill to another stage for the organization | | | | ✓ | Server: `requireAdmin` in `updateBillStatusAction`, `canCommitStatus` in `PATCH api/bills/[id]`. UI: `canCommitStatus` in `kanban-board.tsx` |
 | Create, rename, delete tags; bulk-tag bills | | | | ✓ | Server: `requireAdmin` in `actions/tags.ts`. UI: the Tags dialog, shown to admins only (`kanban-header.tsx`) |
 | Assign bills to members | | | | ✓ | Server, inside the query (`db/queries/bill-assignment.ts`), not in a guard. Legacy admins and supervisors also pass. The Admin page's bulk assign uses `assignMultipleBillsToUsers`: `requireAdmin`, and every person must be a member |
 | Invite members, change their role, remove them from the organization | | | | ✓ | Server: `requireAdmin`; removal also checks they are a member (`removeMemberFromOrg` in `actions/admin.ts`). Their account and the bills they tracked are kept |
@@ -46,8 +45,8 @@ organization is `activeTenant` in `AuthContext`.
 
 Notes on the matrix:
 
-- A worker viewing "All Bills" gets a read-only board. A worker can move cards
-  only on "My Bills", where the move becomes a proposal.
+- A worker's cards never move, on "My Bills" or "All Bills". Everything else on
+  the card (testimony, tags, tracking) works.
 - Tag ids are always checked against the tenant, so one organization can never
   use another's tags. The single-bill tagging query does not check that the
   bill is on the organization's board; the bulk one does.
@@ -71,8 +70,6 @@ Notes on the matrix:
 Org admins only: the Admin tab in the tracker's view switcher. A member who is
 not an admin of the active organization gets the board instead.
 
-- **To review:** the organization's pending proposals, each with Approve and
-  Reject. The page opens here when something is waiting, otherwise on People.
 - **People:** members, their role and how many bills they track, then the
   newest invite per email address that is waiting, expired or declined.
 - **Bills:** the bills "All Bills" shows, at the organization's own status,
@@ -82,24 +79,19 @@ not an admin of the active organization gets the board instead.
 
 ## Status changes
 
-The intended rule: only an org admin commits a status (`canCommitStatus` in
-`permissions.ts`).
+Only an org admin changes a bill's status (`canCommitStatus` in
+`permissions.ts`). The server refuses everyone else.
 
-1. A **worker** drags a card. The card shows as pending and a row is added to
-   `pending_proposals`. The worker can undo it.
-2. An **admin** approves or rejects it. Approval writes the organization's
-   status to `org_bills`.
-3. An **admin** dragging a card skips the proposal and writes `org_bills`
-   directly.
-4. After either write, the public status in `bills.bill_status` is recomputed
-   from all organizations' statuses. See "Bill status" in the
+1. An **admin** drags a card, with "Detailed kanban columns" on in Settings.
+   The simplified board has no dragging. The move writes `org_bills`.
+2. The public status in `bills.bill_status` is then recomputed from all
+   organizations' statuses. See "Bill status" in the
    [architecture guide](../../architecture/ARCHITECTURE.md#bill-status).
 
-Steps 1 and 3 are separated by the UI only (`use-human-proposals.ts`,
-`kanban-board.tsx`). The status-update action and route check that the caller
-is a member of the organization, not that they are an admin. Treat this as a
-known gap, and do not describe the rule as server-enforced until the admin
-check is added there.
+Workers used to ask for a move and an admin approved it. That was retired in
+December 2026: no page shows or creates a request, and `POST /api/proposals`
+answers 410. The `pending_proposals` table and the route's other methods are
+still there, for requests made before that.
 
 ## Legacy roles
 
@@ -112,9 +104,9 @@ Before organizations existed, a single `user.role` column held `admin`,
 - The supervisor dashboard in the tracker, the site-wide account actions in
   `actions/admin.ts` (no page calls the ones that approve accounts), and the
   `supervisor_users` table.
-- Proposals with no tenant: any signed-in user can create one, and a legacy
-  `admin` or `supervisor` can approve it. Approval with no tenant writes the
-  public `bills.bill_status` directly.
+- `PATCH /api/proposals` with no tenant: a legacy `admin` or `supervisor` can
+  approve an old request that has no organization, which writes the public
+  `bills.bill_status` directly. No new ones can be made.
 
 Write new permission checks against `org_role` and `system_role`, not
 `user.role`. Put the rule in a pure helper in `permissions.ts` and call it from
