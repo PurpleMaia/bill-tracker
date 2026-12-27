@@ -32,7 +32,7 @@ export function SearchIntro({ onSuggestionClick, children, showSuggestions }: Se
       <img
         src="/icons/pages/find-bills.svg"
         alt=""
-        className="h-14 w-14 rounded-md bg-paper-raised p-1.5 sm:h-[72px] sm:w-[72px]"
+        className="h-14 w-14 rounded-xl bg-paper-raised p-1.5 sm:h-[72px] sm:w-[72px]"
       />
       {/* On phones the sentence drops below the logo, to the full width. */}
       <div className="contents sm:block">
