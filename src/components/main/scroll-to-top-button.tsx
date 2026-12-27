@@ -69,7 +69,7 @@ export function ScrollToTopButton({ scrollRef, label, threshold = 400 }: ScrollT
           variant="secondary"
           onClick={() => target?.scrollTo({ top: 0, behavior: 'smooth' })}
           aria-label={label}
-          // Light teal to match the Bill info helper; see BillInfoFab.
+          // Light teal, so a helper never competes with the page's own buttons.
           className="fixed bottom-[max(1.5rem,calc(env(safe-area-inset-bottom)+1rem))] left-1/2 z-floating -translate-x-1/2 h-11 w-11 rounded-full border border-primary/20 shadow-lg hover:bg-secondary hover:brightness-95 md:bottom-6 min-[1400px]:left-auto min-[1400px]:right-6 min-[1400px]:translate-x-0"
         >
           <ArrowUp className="h-5 w-5" aria-hidden="true" />

@@ -24,17 +24,17 @@ export function TestimonyPreview({ meta, contentJson }: TestimonyPreviewProps) {
   const headerLines = composeHeaderLines(meta);
 
   return (
-    <div className="rounded-lg border bg-white p-8 shadow-sm">
+    <div className="rounded-sm border bg-white px-5 py-8 shadow-sm sm:px-12 sm:py-12">
       <div className="mb-6 space-y-0.5 text-center">
         {headerLines.map((line, index) => (
-          <p key={index} className={cn('text-sm', index === 0 && 'font-semibold')}>
+          <p key={index} className={cn('text-base', index === 0 && 'font-semibold')}>
             {line}
           </p>
         ))}
       </div>
       <div
         className={cn(
-          'text-sm leading-relaxed',
+          'text-base leading-relaxed',
           '[&_h1]:text-3xl [&_h1]:font-bold [&_h1]:my-3',
           '[&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:my-3',
           '[&_h3]:text-xl [&_h3]:font-semibold [&_h3]:my-2',

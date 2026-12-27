@@ -19,6 +19,9 @@ export interface StarterInput {
 /** Letter-style greeting that opens the testimony. */
 export const STARTER_GREETING = 'Aloha,';
 
+/** Stands in the intro until the writer gives a name. */
+export const STARTER_NAME_PLACEHOLDER = '[your name]';
+
 /** The closing prompt the writer is meant to finish. */
 export const STARTER_PROMPT = 'This matters because ...';
 
@@ -36,7 +39,7 @@ function billName(billNumber: string, billTitle?: string | null): string {
 
 /** The opening sentence, e.g. "My name is Jane Doe. I am in support of HB 123, Relating to Food." */
 export function starterIntro({ authorName, position, billNumber, billTitle }: StarterInput): string {
-  const name = authorName.trim() || '[your name]';
+  const name = authorName.trim() || STARTER_NAME_PLACEHOLDER;
   return `My name is ${name}. ${STANCE[position]} ${billName(billNumber, billTitle)}.`;
 }
 

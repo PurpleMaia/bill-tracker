@@ -1,12 +1,11 @@
 'use client';
 
 import { cn } from '@/lib/core/utils';
-import { Check } from 'lucide-react';
 
 const STEPS = [
-  { number: 1, title: 'Write' },
-  { number: 2, title: 'Review' },
-  { number: 3, title: 'Submit on Capitol site' },
+  { number: 1, title: 'Write', short: 'Write' },
+  { number: 2, title: 'Review', short: 'Review' },
+  { number: 3, title: 'Send on the Capitol site', short: 'Send' },
 ] as const;
 
 export type TestimonyStep = 1 | 2 | 3;
@@ -18,38 +17,30 @@ interface TestimonyStepperProps {
   maxStep?: TestimonyStep;
 }
 
+/** The three steps by name: tabs with an underline on the one you are at. */
 export function TestimonyStepper({ step, onStepChange, maxStep = 3 }: TestimonyStepperProps) {
   return (
-    <nav aria-label="Testimony progress" className="flex items-center gap-2">
-      {STEPS.map((item, index) => {
-        const state = item.number < step ? 'done' : item.number === step ? 'current' : 'todo';
+    <nav aria-label="Testimony steps" className="flex w-full md:w-auto md:gap-2">
+      {STEPS.map(({ number, title, short }) => {
+        const current = number === step;
         return (
-          <div key={item.number} className="flex items-center gap-2">
-            {index > 0 && <div className="h-px w-6 sm:w-10 bg-border" />}
-            <button
-              type="button"
-              onClick={() => onStepChange(item.number)}
-              disabled={item.number > maxStep}
-              className={cn(
-                'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50',
-                state === 'current' && 'bg-primary text-primary-foreground',
-                state === 'done' && 'text-primary hover:bg-primary/10',
-                state === 'todo' && 'text-muted-foreground hover:bg-muted',
-              )}
-            >
-              <span
-                className={cn(
-                  'flex h-4 w-4 items-center justify-center rounded-full border text-xs',
-                  state === 'current' && 'border-primary-foreground',
-                  state === 'done' && 'border-primary bg-primary text-primary-foreground',
-                  state === 'todo' && 'border-muted-foreground/40',
-                )}
-              >
-                {state === 'done' ? <Check className="h-2.5 w-2.5" /> : item.number}
-              </span>
-              <span className="hidden sm:inline">{item.title}</span>
-            </button>
-          </div>
+          <button
+            key={number}
+            type="button"
+            onClick={() => onStepChange(number)}
+            disabled={number > maxStep}
+            aria-current={current ? 'step' : undefined}
+            aria-label={`Step ${number}: ${title}`}
+            className={cn(
+              'h-10 flex-1 whitespace-nowrap border-b-[3px] px-3 text-sm transition-colors duration-100 md:h-12 md:flex-none',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+              'disabled:pointer-events-none disabled:text-muted-foreground',
+              current ? 'border-ulu font-bold text-foreground' : 'border-transparent font-medium text-foreground/80 hover:bg-paper-sunk',
+            )}
+          >
+            {number}. <span className="lg:hidden">{short}</span>
+            <span className="hidden lg:inline">{title}</span>
+          </button>
         );
       })}
     </nav>

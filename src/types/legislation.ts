@@ -94,6 +94,8 @@ export interface Bill {
   update_count?: number;
   /** Any status line is the Governor's final veto (latest_update alone can miss it). */
   final_veto?: boolean;
+  /** In conference: whether any status line names the conferees yet. Absent at other stages. */
+  conferees_named?: boolean;
   previous_status?: BillStatus;
 
   // LLM state 

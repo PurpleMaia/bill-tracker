@@ -21,7 +21,7 @@ describe('testimonyWalkthrough', () => {
     expect(w.caveat.body).toContain('capitol.hawaii.gov');
   });
   it('tells the user to come back and mark it submitted', () => {
-    expect(w.next).toMatch(/I submitted it on the Capitol site/);
+    expect(w.next).toMatch(/Mark as submitted/);
   });
   it('spotlights the editor and ends on the replay button', () => {
     expect(w.steps.map((s) => s.target)).toContain('editor');

@@ -128,14 +128,16 @@ export async function updateTestimonyAction(
 
 /**
  * Server-action arm for data.testimony.markSubmittedById. Flags one of the
- * caller's own testimonies, or (org admins) a teammate's for tenantId.
+ * caller's own testimonies, or (org admins) a teammate's for tenantId, as
+ * submitted; `submitted: false` moves it back to drafts.
  */
 export async function markTestimonySubmittedByIdAction(
   testimonyId: string,
   tenantId?: string | null,
+  submitted = true,
 ): Promise<TestimonyDraft> {
   const { userId, org } = await callerIn(tenantId);
-  return markTestimonySubmittedById(userId, testimonyId, org);
+  return markTestimonySubmittedById(userId, testimonyId, org, submitted !== false);
 }
 
 /** Server-action arm for data.testimony.listTeam. Teammates' testimonies for the org. */

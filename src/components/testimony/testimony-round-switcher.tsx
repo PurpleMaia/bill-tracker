@@ -58,7 +58,7 @@ export function TestimonyRoundSwitcher({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-[14rem]">
-        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+        <DropdownMenuLabel className="text-[13px] font-normal text-muted-foreground">
           Your testimonies for this bill
         </DropdownMenuLabel>
         {testimonies.map((t) => (
@@ -69,7 +69,7 @@ export function TestimonyRoundSwitcher({
           >
             <StateDot submitted={t.submittedAt !== null} />
             <span className="line-clamp-2 flex-1">{t.label}</span>
-            <span className="text-xs text-muted-foreground">{t.submittedAt ? 'Submitted' : 'Draft'}</span>
+            <span className="text-[13px] text-muted-foreground">{t.submittedAt ? 'Submitted' : 'Draft'}</span>
           </DropdownMenuItem>
         ))}
         {newRoundLabel && (

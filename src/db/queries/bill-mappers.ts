@@ -7,6 +7,7 @@ import type { Bill, BillTracker, Tag, BillDetails, StatusUpdate, BillVersion, Co
 import { Bills, StatusUpdates, BillVersions, CommitteeReports } from '@/db/types';
 import { Selectable } from 'kysely';
 import { hasFinalVeto } from '@/lib/legislators/governor-contact';
+import { isConferenceStatus, parseConferees } from '@/lib/testimony/conferees';
 import { resolveContactCommitteeStep } from '@/lib/testimony/committees';
 
 // ==============================================
@@ -183,6 +184,7 @@ export async function convertDataToBillShape(
     latest_update: updates[0] || null,
     update_count: updates.length,
     final_veto: hasFinalVeto(updates),
+    conferees_named: isConferenceStatus(currentBillStatus) ? parseConferees(updates).length > 0 : undefined,
 
     tags: billTags,
     tracked_by: trackedBy,

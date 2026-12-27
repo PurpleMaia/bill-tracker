@@ -50,6 +50,8 @@ interface FlowWalkthroughProps {
    * (and only gets marked seen) when true, so an empty state doesn't use it up.
    */
   autoStart?: boolean;
+  /** A plain button, for a page whose next step should stand out instead. */
+  quiet?: boolean;
   /** Called before the tour starts, e.g. to return to the step the tour walks through. */
   onStart?: () => void;
 }
@@ -60,7 +62,7 @@ interface FlowWalkthroughProps {
  * Hawaiʻi Bill Tracker can't do for the user, then says what each part of the
  * page does. Starts on its own the first time someone reaches the flow.
  */
-export function FlowWalkthrough({ walkthrough, storageKey, autoStart = true, onStart }: FlowWalkthroughProps) {
+export function FlowWalkthrough({ walkthrough, storageKey, autoStart = true, onStart, quiet = false }: FlowWalkthroughProps) {
   const [open, setOpen] = useState(false);
   const [cards, setCards] = useState<Card[]>([]);
   const [index, setIndex] = useState(0);
@@ -167,7 +169,7 @@ export function FlowWalkthrough({ walkthrough, storageKey, autoStart = true, onS
 
   return (
     <>
-      <Button size="sm" className="h-8 px-2.5" onClick={start} aria-label="How this works" data-flow-tour="help">
+      <Button size="sm" variant={quiet ? 'ghost' : 'default'} className="h-9 px-2.5" onClick={start} aria-label="How this works" data-flow-tour="help">
         <CircleHelp className="h-4 w-4" />
         <span className="ml-1 hidden sm:inline">How this works</span>
       </Button>

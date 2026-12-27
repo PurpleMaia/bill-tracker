@@ -158,6 +158,16 @@ the other pages as they are redesigned:
   confirmed first, naming who or what it affects.
 - A card and a row get what a bill needs next from `billNextStep` (`lib/bills/next-step.ts`),
   so they always agree.
+- The testimony writer (`app/bills/[id]/testimony`) opens with the hearing: who hears
+  the bill, when, and when to send testimony by (`writer-hearing.ts`, `TestimonyHearing`).
+  Its three steps are named tabs, and the next step is always at the bottom right. That
+  button is Salmon only when testimony is due within two days. The last step's main
+  button opens the Capitol site; "Mark as submitted" stays quiet.
+- Submitted testimony is a record: it opens as a page to read, on a green panel with the
+  date, and "Move back to drafts" is the only way to edit it (the server refuses too).
+- A message to a legislator is signed with the person's real name. If we don't have one,
+  it can't be emailed or copied until they add it.
+- On phones, page tools ("Bill info") sit in a bottom bar, never floating over content.
 - Motion only fades (`APPEAR` in `src/lib/core/motion.ts`), so nothing jumps.
   Loading shows `Bones` in the place and size of what is coming; `useHeldLoading`
   skips them when the answer is quick and stops them flickering.

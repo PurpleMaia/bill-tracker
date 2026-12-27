@@ -63,6 +63,7 @@ export async function PUT(
   }
 }
 
+/** Marks it submitted; `{ submitted: false }` moves it back to drafts. */
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ testimonyId: string }> }
@@ -71,7 +72,7 @@ export async function PATCH(
     const body = await request.json().catch(() => ({}));
     const { userId, org } = await callerIn(request, body?.tenantId);
     const { testimonyId } = await params;
-    const testimony = await markTestimonySubmittedById(userId, testimonyId, org);
+    const testimony = await markTestimonySubmittedById(userId, testimonyId, org, body?.submitted !== false);
     return NextResponse.json(testimony, { status: 200 });
   } catch (error: any) {
     if (error?.statusCode) {

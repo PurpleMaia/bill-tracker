@@ -1,8 +1,10 @@
 'use client';
 
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Choice } from '@/components/ui/choice';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import type { TestimonyPosition } from '@/types/testimony';
 
 export interface TestimonyHeaderValue {
@@ -14,67 +16,67 @@ export interface TestimonyHeaderValue {
 interface TestimonyHeaderFormProps {
   value: TestimonyHeaderValue;
   onChange: (value: TestimonyHeaderValue) => void;
-  /** Read-only view (a teammate's testimony). */
-  disabled?: boolean;
 }
 
-const POSITION_LABELS: Array<{ value: TestimonyPosition; label: string }> = [
+const POSITIONS: Array<{ value: TestimonyPosition; label: string }> = [
   { value: 'support', label: 'Support' },
-  { value: 'support_with_amendments', label: 'Support with amendments' },
+  { value: 'support_with_amendments', label: 'With changes' },
   { value: 'oppose', label: 'Oppose' },
 ];
 
-// Compact on phones so the editor sits higher and stays above the keyboard.
-// Inputs keep their 16px text there so iOS doesn't zoom in on focus.
-const LABEL = 'text-xs sm:text-sm';
+/**
+ * Position, then who the testimony is from. The name is nearly always already
+ * right, so it reads as a sentence until "Change" opens the fields.
+ */
+export function TestimonyHeaderForm({ value, onChange }: TestimonyHeaderFormProps) {
+  const [editing, setEditing] = useState(!value.authorName.trim());
 
-export function TestimonyHeaderForm({ value, onChange, disabled = false }: TestimonyHeaderFormProps) {
   return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border bg-card p-3 sm:gap-4 sm:p-4">
-      <div className="space-y-1 sm:space-y-1.5">
-        <Label htmlFor="testimony-author" className={LABEL}>
-          Your name
-        </Label>
-        <Input
-          id="testimony-author"
-          value={value.authorName}
-          disabled={disabled}
-          placeholder="Jane Doe"
-          className="h-9 px-2.5 sm:h-10 sm:px-3"
-          onChange={(e) => onChange({ ...value, authorName: e.target.value })}
-        />
-      </div>
-      <div className="space-y-1 sm:space-y-1.5">
-        <Label htmlFor="testimony-org" className={LABEL}>
-          Organization (optional)
-        </Label>
-        <Input
-          id="testimony-org"
-          value={value.organization}
-          disabled={disabled}
-          placeholder="Representing myself"
-          className="h-9 px-2.5 sm:h-10 sm:px-3"
-          onChange={(e) => onChange({ ...value, organization: e.target.value })}
-        />
-      </div>
-      <div className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 sm:block sm:space-y-1.5">
-        <Label className={LABEL}>Position</Label>
-        <RadioGroup
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <Choice
+          label="Your position"
           value={value.position}
-          disabled={disabled}
-          onValueChange={(position) => onChange({ ...value, position: position as TestimonyPosition })}
-          className="flex flex-wrap gap-3 sm:gap-4"
-        >
-          {POSITION_LABELS.map((option) => (
-            <div key={option.value} className="flex items-center gap-1.5">
-              <RadioGroupItem value={option.value} id={`position-${option.value}`} />
-              <Label htmlFor={`position-${option.value}`} className={`${LABEL} font-normal`}>
-                {option.label}
-              </Label>
-            </div>
-          ))}
-        </RadioGroup>
+          options={POSITIONS}
+          onChange={(position) => onChange({ ...value, position })}
+          className="w-full bg-paper-raised sm:w-auto"
+        />
+        {!editing && (
+          <p className="flex min-w-0 max-w-full items-center gap-1 text-sm">
+            <span className="min-w-0 truncate">
+              From <b>{value.authorName}</b>, {value.organization.trim() || 'for yourself'}
+            </span>
+            <Button variant="link" size="sm" className="shrink-0 px-2" onClick={() => setEditing(true)}>
+              Change<span className="sr-only"> name or organization</span>
+            </Button>
+          </p>
+        )}
       </div>
+      {editing && (
+        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <div className="space-y-1">
+            <Label htmlFor="testimony-author">Your name</Label>
+            <Input
+              id="testimony-author"
+              value={value.authorName}
+              autoComplete="name"
+              onChange={(e) => onChange({ ...value, authorName: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="testimony-org">Organization (optional)</Label>
+            <Input
+              id="testimony-org"
+              value={value.organization}
+              placeholder="Leave blank if it’s just you"
+              onChange={(e) => onChange({ ...value, organization: e.target.value })}
+            />
+          </div>
+          <Button variant="outline" disabled={!value.authorName.trim()} onClick={() => setEditing(false)}>
+            Done
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

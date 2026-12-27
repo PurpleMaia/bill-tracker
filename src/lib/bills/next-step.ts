@@ -44,7 +44,7 @@ export interface NextStep {
 
 type NextStepBill = Pick<
   Bill,
-  'id' | 'bill_number' | 'year' | 'dead' | 'current_bill_status' | 'committee_assignment' | 'latest_update' | 'final_veto'
+  'id' | 'bill_number' | 'year' | 'dead' | 'current_bill_status' | 'committee_assignment' | 'latest_update' | 'final_veto' | 'conferees_named'
 >;
 
 export function billNextStep(
@@ -98,7 +98,7 @@ export function billNextStep(
   // Somewhere a contact can move the bill, and nobody on the team has made one for
   // this stage yet (same rule as Take Action's "Need to contact").
   const contactStage = canAct
-    ? getContactStage({ status: bill.current_bill_status, dead: bill.dead, latestStatusText, finalVeto: bill.final_veto })
+    ? getContactStage({ status: bill.current_bill_status, dead: bill.dead, latestStatusText, finalVeto: bill.final_veto, confereesNamed: bill.conferees_named })
     : null;
   const billContacts = contacts?.filter((c) => c.billId === bill.id) ?? [];
   const contactCovered = !!contactStage && coversCurrentStage(billContacts, contactStage, bill.latest_update?.date);

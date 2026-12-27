@@ -153,11 +153,12 @@ async function updateTestimonyFetch(
 async function markTestimonySubmittedByIdFetch(
   testimonyId: string,
   tenantId?: string | null,
+  submitted = true,
 ): Promise<TestimonyDraft> {
   const res = await fetch(`/api/testimony/${testimonyId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tenantId: tenantId ?? null }),
+    body: JSON.stringify({ tenantId: tenantId ?? null, submitted }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

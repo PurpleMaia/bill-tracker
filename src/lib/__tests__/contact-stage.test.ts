@@ -270,3 +270,12 @@ describe('isContactStage / isContactMethod', () => {
     expect(isContactMethod('fax')).toBe(false);
   });
 });
+
+describe('conference before conferees are named', () => {
+  it('has no one to contact until they are', () => {
+    const bill = { status: 'conferenceScheduled', dead: false };
+    expect(getContactStage({ ...bill, confereesNamed: false })).toBeNull();
+    expect(getContactStage({ ...bill, confereesNamed: true })).toBe('conference');
+    expect(getContactStage(bill)).toBe('conference');
+  });
+});

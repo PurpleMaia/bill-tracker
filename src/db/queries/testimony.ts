@@ -253,7 +253,8 @@ export async function createTestimonyForCurrentRound(
 /**
  * Saves header + body of a testimony: the caller's own (re-stamped with the
  * active org), or — for an admin of `org` — a teammate's testimony written for
- * that org (its org stays as it was). Throws 404 otherwise.
+ * that org (its org stays as it was). Throws 409 once it is marked submitted,
+ * 404 otherwise.
  */
 export async function updateTestimony(
   userId: string,
@@ -268,20 +269,28 @@ export async function updateTestimony(
     content_json: sealContent(input.contentJson ?? {}, testimonyId),
     updated_at: new Date(),
   };
+  // A submitted testimony is the record of what was sent: it must go back to
+  // drafts before it can change (a late autosave from another tab included).
   const own = await db
     .updateTable('testimonies')
     .set({ ...fields, tenant_id: input.tenantId ?? null })
     .where('id', '=', testimonyId)
     .where('user_id', '=', userId)
+    .where('submitted_at', 'is', null)
     .returning('id')
     .executeTakeFirst();
   if (!own) {
+    const current = await getTestimonyById(userId, testimonyId, org);
+    if (current?.canEdit && current.submittedAt) {
+      throw new ApiError('TESTIMONY_SUBMITTED', 409, 'This testimony is marked as submitted. Move it back to drafts to change it.');
+    }
     if (org?.orgRole !== 'admin') throw NOT_FOUND();
     const teammate = await db
       .updateTable('testimonies')
       .set(fields)
       .where('id', '=', testimonyId)
       .where('tenant_id', '=', org.tenantId)
+      .where('submitted_at', 'is', null)
       .returning('id')
       .executeTakeFirst();
     if (!teammate) throw NOT_FOUND();
@@ -290,18 +299,20 @@ export async function updateTestimony(
 }
 
 /**
- * Marks a testimony as submitted: the caller's own, or — for an admin of
- * `org` — a teammate's testimony written for that org. Throws 404 otherwise.
+ * Marks a testimony as submitted, or moves it back to drafts: the caller's own,
+ * or — for an admin of `org` — a teammate's testimony written for that org.
+ * Throws 404 otherwise.
  */
 export async function markTestimonySubmittedById(
   userId: string,
   testimonyId: string,
   org?: TestimonyOrgContext,
+  submitted = true,
 ): Promise<TestimonyDraft> {
   const now = new Date();
   const row = await db
     .updateTable('testimonies')
-    .set({ submitted_at: now, updated_at: now })
+    .set({ submitted_at: submitted ? now : null, updated_at: now })
     .where('id', '=', testimonyId)
     .where((eb) =>
       org?.orgRole === 'admin'

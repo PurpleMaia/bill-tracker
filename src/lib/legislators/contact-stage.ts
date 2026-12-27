@@ -77,14 +77,16 @@ export interface ContactStageInput {
   latestStatusText?: string | null;
   /** The full history has a final veto, even if the latest line isn't it. */
   finalVeto?: boolean;
+  /** False while neither chamber has appointed conferees: there is no one to ask yet. */
+  confereesNamed?: boolean;
 }
 
 /**
  * Where contacting someone can move this bill right now, or null when there
  * is no one useful to contact: enacted, failed, or between stages (e.g. a
- * hearing is already scheduled).
+ * hearing is already scheduled, or conferees aren't appointed yet).
  */
-export function getContactStage({ status, dead, latestStatusText, finalVeto }: ContactStageInput): ContactStage | null {
+export function getContactStage({ status, dead, latestStatusText, finalVeto, confereesNamed }: ContactStageInput): ContactStage | null {
   if (isEnacted(status)) return null;
   const governor =
     finalVeto && status === 'vetoList'
@@ -96,7 +98,7 @@ export function getContactStage({ status, dead, latestStatusText, finalVeto }: C
     return governor === 'intentToVeto' ? 'intentToVeto' : 'governor';
   }
   if (dead) return null;
-  if (isConferenceStatus(status)) return 'conference';
+  if (isConferenceStatus(status)) return confereesNamed === false ? null : 'conference';
   if (status && AWAITING_HEARING_STATUSES.has(status)) return 'hearing';
   return null;
 }
@@ -220,6 +222,7 @@ export interface ContactableBill {
   archived: boolean;
   latest_update: { statustext: string; date: string } | null;
   final_veto?: boolean;
+  conferees_named?: boolean;
 }
 
 export interface ContactOpportunity<B extends ContactableBill, C extends ContactRecord> {
@@ -272,6 +275,7 @@ export function buildContactOpportunities<B extends ContactableBill, C extends C
       dead: bill.dead,
       latestStatusText: bill.latest_update?.statustext ?? null,
       finalVeto: bill.final_veto,
+      confereesNamed: bill.conferees_named,
     });
     const billContacts = byBill.get(bill.id) ?? [];
     if (!stage) {

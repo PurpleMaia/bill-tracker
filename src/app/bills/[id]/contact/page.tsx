@@ -10,6 +10,7 @@ import { takeActionBackHref } from '@/lib/take-action/routes';
 import type { CommitteeChair } from '@/db/queries/committee-chairs';
 import type { Conferee } from '@/db/queries/conferees';
 import {
+  NAME_PLACEHOLDER,
   buildBaseScript,
   buildCallScript,
   buildConferenceBaseScript,
@@ -37,6 +38,7 @@ import {
 } from '@/lib/testimony/committees';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { realName } from '@/lib/auth/profile';
 import { LoginLink } from '@/components/auth/login-link';
 import { LogContactDialog } from '@/components/take-action/log-contact-dialog';
 import { AdvocacyHelpLinks } from '@/components/take-action/advocacy-help-links';
@@ -47,7 +49,7 @@ import { ClampText } from '@/components/ui/clamp-text';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { BillReferencePanel } from '@/components/bills/bill-reference-panel';
-import { BillInfoFab } from '@/components/bills/bill-info-fab';
+import { BillInfoButton } from '@/components/bills/bill-info-button';
 import { FlowWalkthrough } from '@/components/tour/flow-walkthrough';
 import { CONTACT_WALKTHROUGH_KEY, REQUESTS_MATTER, contactWalkthrough, type ContactStage } from '@/lib/tour/flow-walkthroughs';
 import { contactRoundFor } from '@/lib/legislators/contact-stage';
@@ -106,6 +108,7 @@ export default function ContactLegislatorPage() {
   const isMobile = useIsMobile();
   const committeeNames = useCommitteeNames();
   const { user, loading: authLoading } = useAuth();
+  const userName = realName(user) ?? undefined;
   const [logOpen, setLogOpen] = useState(false);
 
   // Back returns to where the user came from: the bill dialog's host page
@@ -205,7 +208,7 @@ export default function ContactLegislatorPage() {
   // Seed the shared scripts once the bill and its current committee are known.
   useEffect(() => {
     if (!bill) return;
-    const input = { billNumber: bill.bill_number, billTitle: bill.bill_title ?? null };
+    const input = { billNumber: bill.bill_number, billTitle: bill.bill_title ?? null, userName };
     // Each stage has its own ask: override (after a final veto), sign/reconsider
     // (Governor), reach agreement (conference), or schedule a hearing (chairs).
     const stage = getGovernorStage(bill.current_bill_status, bill.updates);
@@ -228,7 +231,7 @@ export default function ContactLegislatorPage() {
     setScriptBody(base.body);
     setScriptSubject(base.subject);
     setCallScript(call);
-  }, [bill, currentCommitteeName]);
+  }, [bill, currentCommitteeName, userName]);
 
   const referencePanel = bill ? <BillReferencePanel bill={bill} /> : null;
 
@@ -357,11 +360,12 @@ export default function ContactLegislatorPage() {
             recipients to tour, and running it there would use up the first-visit tour. */}
         {bill && hasContacts && (
           <div className="flex shrink-0 items-center gap-2">
-            <Button size="sm" variant="outline" className="h-8" onClick={() => setLogOpen(true)}>
-              <CheckCircle2 className="h-4 w-4" />
-              <span className="ml-1.5 hidden sm:inline">Mark as contacted</span>
-              <span className="sr-only sm:hidden">Mark as contacted</span>
-            </Button>
+            {!isMobile && (
+              <Button size="sm" variant="outline" className="h-8" onClick={() => setLogOpen(true)}>
+                <CheckCircle2 className="h-4 w-4" />
+                Mark as contacted
+              </Button>
+            )}
             <FlowWalkthrough
               walkthrough={contactWalkthrough({
                 stage: contactStage,
@@ -423,15 +427,9 @@ export default function ContactLegislatorPage() {
             className={[
               'mx-auto space-y-4 px-4 pt-3 sm:px-6 sm:pt-4',
               panelCollapsed ? 'max-w-6xl' : 'max-w-5xl',
-              // Phones: keep the last card clear of the floating Bill info button. Keyed on
-              // isMobile alone (not sm:), which runs past the sm breakpoint.
-              isMobile ? 'pb-20' : 'pb-4 sm:pb-6',
+              'pb-4 sm:pb-6',
             ].join(' ')}
           >
-            {isMobile && referencePanel && <BillInfoFab panel={referencePanel} />}
-
-            {/* Its own wrapper so the fixed Bill info button above isn't inside
-                the transform (a transformed ancestor unpins position: fixed). */}
             <div className={RISE_IN}>
               {governorStage === 'vetoed' ? (
                 <ComposeConference
@@ -488,6 +486,18 @@ export default function ContactLegislatorPage() {
           </div>
         </main>
       </div>
+
+      {/* Phones: a bar of its own, so nothing floats over the Email buttons. */}
+      {isMobile && referencePanel && (
+        <div className="flex shrink-0 gap-2 border-t bg-background px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <BillInfoButton panel={referencePanel} className="flex-1" />
+          {hasContacts && (
+            <Button variant="outline" className="flex-1" onClick={() => setLogOpen(true)}>
+              Mark as contacted
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -602,6 +612,30 @@ function ScriptTabs({
   );
 }
 
+/** What to add before sending: a name if we don't have one, and a personal line. */
+function ScriptTip({ body }: { body: string }) {
+  return (
+    <p className="mt-2 text-[13px] text-muted-foreground">
+      {body.includes(NAME_PLACEHOLDER) && (
+        <>Replace <span className="font-medium text-foreground">{NAME_PLACEHOLDER}</span> with your name. </>
+      )}
+      Add a sentence about why this bill matters to you.
+    </p>
+  );
+}
+
+/** Stops a message leaving with the name placeholder still in it. True when it was stopped. */
+function stopUnsigned(text: string, event?: React.MouseEvent): boolean {
+  if (!text.includes(NAME_PLACEHOLDER)) return false;
+  event?.preventDefault();
+  toast({
+    title: 'Add your name first',
+    description: `Replace ${NAME_PLACEHOLDER} in the message with your name. Add your name in Settings to have it filled in next time.`,
+    variant: 'destructive',
+  });
+  return true;
+}
+
 /* ------------------------------- Compose ------------------------------- */
 
 /** Stable key identifying a chair within the flat list. */
@@ -686,10 +720,7 @@ function Compose({
                   className={SCRIPT_BOX}
                   aria-label="Email message to legislators"
                 />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Tip: replace <span className="font-medium">&lt;your-name&gt;</span> and add a sentence about why this bill
-                  matters to you.
-                </p>
+                <ScriptTip body={body} />
               </>
             }
           />
@@ -793,6 +824,7 @@ function ChairCard({
   const gmail = chair.email ? gmailComposeUrl(chair.email, subject, personalized) : null;
 
   const copyScript = async () => {
+    if (stopUnsigned(personalized)) return;
     try {
       await navigator.clipboard.writeText(personalized);
       setCopied(true);
@@ -837,14 +869,14 @@ function ChairCard({
       <div className="mt-auto flex items-center gap-1 pt-2">
         {mailto && (
           <Button asChild size="xs" className="flex-1 px-2">
-            <a href={mailto}>
+            <a href={mailto} onClick={(e) => stopUnsigned(personalized, e)}>
               <Mail className="mr-1 h-3 w-3" /> Email
             </a>
           </Button>
         )}
         {gmail && (
           <Button asChild size="xs" variant="outline" className="flex-1 px-2">
-            <a href={gmail} target="_blank" rel="noopener noreferrer">
+            <a href={gmail} target="_blank" rel="noopener noreferrer" onClick={(e) => stopUnsigned(personalized, e)}>
               <ExternalLink className="mr-1 h-3 w-3" /> Gmail
               <NewTabHint />
             </a>
@@ -975,10 +1007,7 @@ function ComposeConference({
                   className={SCRIPT_BOX}
                   aria-label={`Email message to ${copy.recipients}s`}
                 />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Tip: replace <span className="font-medium">&lt;your-name&gt;</span> and add a sentence about why this bill
-                  matters to you.
-                </p>
+                <ScriptTip body={body} />
               </>
             }
           />
@@ -1071,6 +1100,7 @@ function ConfereeCard({
   const gmail = conferee.email ? gmailComposeUrl(conferee.email, subject, personalized) : null;
 
   const copyScript = async () => {
+    if (stopUnsigned(personalized)) return;
     try {
       await navigator.clipboard.writeText(personalized);
       setCopied(true);
@@ -1117,14 +1147,14 @@ function ConfereeCard({
           <div className="mt-auto flex items-center gap-1 pt-2">
             {mailto && (
               <Button asChild size="xs" className="flex-1 px-2">
-                <a href={mailto}>
+                <a href={mailto} onClick={(e) => stopUnsigned(personalized, e)}>
                   <Mail className="mr-1 h-3 w-3" /> Email
                 </a>
               </Button>
             )}
             {gmail && (
               <Button asChild size="xs" variant="outline" className="flex-1 px-2">
-                <a href={gmail} target="_blank" rel="noopener noreferrer">
+                <a href={gmail} target="_blank" rel="noopener noreferrer" onClick={(e) => stopUnsigned(personalized, e)}>
                   <ExternalLink className="mr-1 h-3 w-3" /> Gmail
                   <NewTabHint />
                 </a>
@@ -1260,10 +1290,7 @@ function ComposeGovernor({
                   className={SCRIPT_BOX}
                   aria-label="Message to the Governor"
                 />
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Tip: replace <span className="font-medium">&lt;your-name&gt;</span> and add a sentence about why this bill
-                  matters to you.
-                </p>
+                <ScriptTip body={body} />
               </>
             }
           />
@@ -1309,7 +1336,7 @@ function ComposeGovernor({
             size="sm"
             variant="outline"
             className="h-8 w-full text-xs"
-            onClick={() => messageCopy.copy(body, 'Paste the message into the Governor’s form.')}
+            onClick={() => !stopUnsigned(body) && messageCopy.copy(body, 'Paste the message into the Governor’s form.')}
           >
             {messageCopy.copied ? <Check className="mr-1 h-3.5 w-3.5" /> : <Copy className="mr-1 h-3.5 w-3.5" />}
             Copy message

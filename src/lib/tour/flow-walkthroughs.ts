@@ -86,12 +86,12 @@ export function testimonyWalkthrough({ billNumber }: { billNumber: string }): Wa
       {
         target: 'stepper',
         title: 'Three steps',
-        body: 'Write, Review, then Submit on Capitol site. The last step shows you how to submit on capitol.hawaii.gov. You do the submitting there.',
+        body: 'Write it, review it, then send it. The last step shows you how to submit on capitol.hawaii.gov. You do the sending there.',
       },
       {
         target: 'details',
         title: 'Who it’s from',
-        body: 'Your name, your organization (optional), and whether you support, support with amendments, or oppose. These print at the top of the testimony.',
+        body: 'Choose whether you support, support with changes, or oppose. Press Change to edit your name or add an organization. These print at the top of the testimony.',
       },
       {
         target: 'editor',
@@ -106,17 +106,17 @@ export function testimonyWalkthrough({ billNumber }: { billNumber: string }): Wa
       {
         target: 'reference',
         title: 'Bill info',
-        body: `${billNumber}'s summary, status, and hearing date, for reference while you write.`,
+        body: `${billNumber}'s summary, committees, and status updates, for reference while you write.`,
       },
       {
         target: 'next',
         title: 'Review and download',
-        body: 'Opens once you’ve written something. On Review you download a PDF or DOCX (or copy the text). That file is what you submit on capitol.hawaii.gov.',
+        body: 'Opens once you’ve written something. On Review you copy the text, or download it as a PDF or for Word. That’s what you submit on capitol.hawaii.gov.',
       },
       RESOURCES_STEP,
       HELP_STEP,
     ],
-    next: `After you submit on capitol.hawaii.gov, come back and press "I submitted it on the Capitol site" so ${billNumber} shows as done in Testimonies. That's only a note for you. It doesn't send anything.`,
+    next: `After you submit on capitol.hawaii.gov, come back and press "Mark as submitted" so ${billNumber} shows as submitted under Take Action. That's only a note for you. It doesn't send anything.`,
   };
 }
 
@@ -140,7 +140,7 @@ function emailScriptStep(extra = ''): WalkthroughStep {
   return {
     target: 'email',
     title: 'Your message',
-    body: `The Email script tab holds one message for everyone on the list. Replace <your-name> and add a sentence about why the bill matters to you. A personal line carries more weight than a form letter.${extra}`,
+    body: `The Email script tab holds one message for everyone on the list. Check that your name is at the end, and add a sentence about why the bill matters to you. A personal line carries more weight than a form letter.${extra}`,
   };
 }
 
@@ -247,7 +247,7 @@ export function contactWalkthrough({
           {
             target: 'email',
             title: 'Your message',
-            body: 'The Message script tab holds your message. Replace <your-name> and add a sentence about why the bill matters to you, then copy the subject and message from here.',
+            body: 'The Message script tab holds your message. Check that your name is at the end, and add a sentence about why the bill matters to you, then copy the subject and message from here.',
           },
           {
             target: 'contacts',

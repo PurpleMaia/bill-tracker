@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 
 const FONT_OPTIONS = [
-  { label: 'Default', value: 'default' },
+  { label: 'Standard font', value: 'default' },
   { label: 'Arial', value: 'Arial, sans-serif' },
   { label: 'Georgia', value: 'Georgia, serif' },
   { label: 'Times New Roman', value: '"Times New Roman", Times, serif' },
@@ -32,7 +32,7 @@ const FONT_OPTIONS = [
 ];
 
 const HEADING_OPTIONS = [
-  { label: 'Paragraph', value: 'p' },
+  { label: 'Text', value: 'p' },
   { label: 'Heading 1', value: '1' },
   { label: 'Heading 2', value: '2' },
   { label: 'Heading 3', value: '3' },
@@ -42,8 +42,6 @@ interface TestimonyEditorProps {
   /** Tiptap JSON to load once on mount (render only after the draft has loaded). */
   initialContent: unknown | null;
   onChange: (json: unknown) => void;
-  /** Read-only view (a teammate's testimony): no toolbar, no editing. Read at mount. */
-  readOnly?: boolean;
 }
 
 function MarkButton({
@@ -51,12 +49,14 @@ function MarkButton({
   active,
   onClick,
   label,
+  className,
   children,
 }: {
   editor: Editor;
   active: boolean;
   onClick: () => void;
   label: string;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -68,17 +68,16 @@ function MarkButton({
       aria-pressed={active}
       disabled={!editor.isEditable}
       onClick={onClick}
-      className={cn('h-8 w-8 p-0', active && 'bg-accent text-accent-foreground')}
+      className={cn('h-9 w-9 shrink-0 p-0', active && 'bg-ulu-100 text-ulu', className)}
     >
       {children}
     </Button>
   );
 }
 
-export function TestimonyEditor({ initialContent, onChange, readOnly = false }: TestimonyEditorProps) {
+export function TestimonyEditor({ initialContent, onChange }: TestimonyEditorProps) {
   const editor = useEditor({
     extensions: testimonyExtensions,
-    editable: !readOnly,
     content: (initialContent as object) ?? '',
     immediatelyRender: false,
     // v3 stopped re-rendering on every transaction by default; the toolbar reads
@@ -88,7 +87,7 @@ export function TestimonyEditor({ initialContent, onChange, readOnly = false }: 
     editorProps: {
       attributes: {
         class: cn(
-          'min-h-[40vh] px-4 py-3 text-sm leading-relaxed focus:outline-none sm:min-h-[55vh]',
+          'min-h-[45vh] px-4 py-4 text-base leading-relaxed focus:outline-none sm:min-h-[52vh] sm:px-6 sm:py-5',
           '[&_h1]:text-3xl [&_h1]:font-bold [&_h1]:my-3',
           '[&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:my-3',
           '[&_h3]:text-xl [&_h3]:font-semibold [&_h3]:my-2',
@@ -112,18 +111,10 @@ export function TestimonyEditor({ initialContent, onChange, readOnly = false }: 
     FONT_OPTIONS.find((f) => f.value !== 'default' && editor.isActive('textStyle', { fontFamily: f.value }))
       ?.value ?? 'default';
 
-  if (readOnly) {
-    return (
-      <div className="rounded-lg border bg-card">
-        <EditorContent editor={editor} />
-      </div>
-    );
-  }
-
   return (
-    <div className="rounded-lg border bg-card">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5">
+    <div className="rounded-xl border border-rule-strong bg-card focus-within:ring-2 focus-within:ring-ring">
+      {/* Always one row. Phones and small tablets keep style, bold, italic and the lists. */}
+      <div className="flex items-center gap-1 border-b px-2 py-1.5" role="toolbar" aria-label="Formatting">
         <Select
           value={activeFont}
           onValueChange={(value) => {
@@ -131,12 +122,12 @@ export function TestimonyEditor({ initialContent, onChange, readOnly = false }: 
             else editor.chain().focus().setFontFamily(value).run();
           }}
         >
-          <SelectTrigger className="h-8 w-[120px] text-xs sm:w-[150px]" aria-label="Font">
+          <SelectTrigger className="hidden h-9 w-[150px] text-[13px] lg:flex" aria-label="Font">
             <SelectValue placeholder="Font" />
           </SelectTrigger>
           <SelectContent>
             {FONT_OPTIONS.map((font) => (
-              <SelectItem key={font.value} value={font.value} className="text-xs">
+              <SelectItem key={font.value} value={font.value} className="text-sm">
                 {font.label}
               </SelectItem>
             ))}
@@ -150,12 +141,12 @@ export function TestimonyEditor({ initialContent, onChange, readOnly = false }: 
             else editor.chain().focus().toggleHeading({ level: Number(value) as 1 | 2 | 3 }).run();
           }}
         >
-          <SelectTrigger className="h-8 w-[110px] text-xs sm:w-[130px]" aria-label="Text style">
+          <SelectTrigger className="h-9 w-[116px] text-[13px] sm:w-[130px]" aria-label="Text style">
             <SelectValue placeholder="Style" />
           </SelectTrigger>
           <SelectContent>
             {HEADING_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value} className="text-xs">
+              <SelectItem key={option.value} value={option.value} className="text-sm">
                 {option.label}
               </SelectItem>
             ))}
@@ -170,10 +161,10 @@ export function TestimonyEditor({ initialContent, onChange, readOnly = false }: 
         <MarkButton editor={editor} label="Italic" active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}>
           <Italic className="h-4 w-4" />
         </MarkButton>
-        <MarkButton editor={editor} label="Underline" active={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()}>
+        <MarkButton editor={editor} className="hidden sm:inline-flex md:hidden lg:inline-flex" label="Underline" active={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()}>
           <UnderlineIcon className="h-4 w-4" />
         </MarkButton>
-        <MarkButton editor={editor} label="Strikethrough" active={editor.isActive('strike')} onClick={() => editor.chain().focus().toggleStrike().run()}>
+        <MarkButton editor={editor} className="hidden sm:inline-flex md:hidden lg:inline-flex" label="Strikethrough" active={editor.isActive('strike')} onClick={() => editor.chain().focus().toggleStrike().run()}>
           <Strikethrough className="h-4 w-4" />
         </MarkButton>
 
@@ -186,12 +177,12 @@ export function TestimonyEditor({ initialContent, onChange, readOnly = false }: 
           <ListOrdered className="h-4 w-4" />
         </MarkButton>
 
-        <Separator orientation="vertical" className="mx-1 h-6" />
+        <Separator orientation="vertical" className="mx-1 hidden h-6 sm:block md:hidden lg:block" />
 
-        <MarkButton editor={editor} label="Undo" active={false} onClick={() => editor.chain().focus().undo().run()}>
+        <MarkButton editor={editor} className="hidden sm:inline-flex md:hidden lg:inline-flex" label="Undo" active={false} onClick={() => editor.chain().focus().undo().run()}>
           <Undo2 className="h-4 w-4" />
         </MarkButton>
-        <MarkButton editor={editor} label="Redo" active={false} onClick={() => editor.chain().focus().redo().run()}>
+        <MarkButton editor={editor} className="hidden sm:inline-flex md:hidden lg:inline-flex" label="Redo" active={false} onClick={() => editor.chain().focus().redo().run()}>
           <Redo2 className="h-4 w-4" />
         </MarkButton>
       </div>

@@ -23,6 +23,11 @@ export function fullNameOrUsername(
   return full || user.username || '';
 }
 
+/** "First Last" (or whichever is set), or null: for text signed with a real name, never a username. */
+export function realName(user: Pick<User, 'firstName' | 'lastName'> | null | undefined): string | null {
+  return [user?.firstName?.trim(), user?.lastName?.trim()].filter(Boolean).join(' ') || null;
+}
+
 /** Trims a name and collapses blank strings to null, for storage. */
 export function normalizeName(name: string | null | undefined): string | null {
   const trimmed = name?.trim();

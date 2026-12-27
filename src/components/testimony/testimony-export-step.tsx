@@ -4,27 +4,33 @@ import { useEffect, useState } from 'react';
 import type { BillDetails } from '@/types/legislation';
 import type { TestimonyMeta } from '@/lib/testimony-export/blocks';
 import { blocksToPlainText, composeHeaderLines, tiptapToBlocks } from '@/lib/testimony-export/blocks';
+import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 import { downloadBlob } from '@/lib/testimony-export/download';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
 import { useTrack } from '@/hooks/use-track';
 import { TestimonyPreview } from './testimony-preview';
 import type { TestimonyHeaderValue } from './testimony-header-form';
-import { ArrowLeft, ArrowRight, Check, Copy, FileDown, Loader2 } from 'lucide-react';
+import { Check, Copy, FileDown, Loader2 } from 'lucide-react';
 
 interface TestimonyExportStepProps {
   bill: BillDetails;
   form: TestimonyHeaderValue;
   contentJson: unknown;
-  onBack: () => void;
-  /** Omitted for a read-only teammate testimony: there is no submit step to go to. */
-  onNext?: () => void;
+  /** The committee hearing this testimony, for the letterhead. */
+  committee: string | null;
+  /** When it was marked submitted; the letterhead keeps that date. */
+  submittedAt?: string | null;
+  /** What sits above the buttons: what to do here, or that it was already sent. */
+  intro: React.ReactNode;
 }
 
-export function TestimonyExportStep({ bill, form, contentJson, onBack, onNext }: TestimonyExportStepProps) {
+/** The testimony as it will print, with the ways to take it to the Capitol site. */
+export function TestimonyExportStep({ bill, form, contentJson, committee, submittedAt, intro }: TestimonyExportStepProps) {
   const [generating, setGenerating] = useState<'pdf' | 'docx' | null>(null);
   const track = useTrack();
   const [copied, setCopied] = useState(false);
+  const hasFont = JSON.stringify(contentJson ?? null).includes('"fontFamily":"');
 
   useEffect(() => {
     if (!copied) return;
@@ -35,11 +41,13 @@ export function TestimonyExportStep({ bill, form, contentJson, onBack, onNext }:
   const meta: TestimonyMeta = {
     billNumber: bill.bill_number,
     billTitle: bill.bill_title,
-    committee: bill.committee_assignment || null,
+    committee,
     position: form.position,
     authorName: form.authorName || 'Anonymous',
     organization: form.organization,
-    dateStr: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+    dateStr: (submittedAt ? new Date(submittedAt) : new Date()).toLocaleDateString('en-US', {
+      year: 'numeric', month: 'long', day: 'numeric', timeZone: HAWAII_TIME_ZONE,
+    }),
   };
 
   const handleDownload = async (format: 'pdf' | 'docx') => {
@@ -81,40 +89,26 @@ export function TestimonyExportStep({ bill, form, contentJson, onBack, onNext }:
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          Review your testimony, then download a file or copy the text. You&apos;ll upload or paste it on the Capitol website in the next step. The PDF uses a standard font; the DOCX keeps your chosen fonts.
-        </p>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={handleCopy} aria-live="polite">
-            {copied ? <Check className="mr-1.5 h-3.5 w-3.5 text-green-600" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+      <div className="space-y-3">
+        {intro}
+        <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-3 sm:flex sm:flex-wrap">
+          <Button variant="outline" className="px-2 sm:px-4" onClick={handleCopy} aria-live="polite">
+            {copied ? <Check /> : <Copy />}
             {copied ? 'Copied' : 'Copy text'}
           </Button>
-          <Button variant="outline" size="sm" disabled={generating !== null} onClick={() => handleDownload('pdf')}>
-            {generating === 'pdf' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileDown className="mr-1.5 h-3.5 w-3.5" />}
-            Download PDF
+          <Button variant="outline" className="px-2 sm:px-4" disabled={generating !== null} onClick={() => handleDownload('pdf')} aria-label="Download as PDF">
+            {generating === 'pdf' ? <Loader2 className="animate-spin" /> : <FileDown />}
+            PDF
           </Button>
-          <Button variant="outline" size="sm" disabled={generating !== null} onClick={() => handleDownload('docx')}>
-            {generating === 'docx' ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <FileDown className="mr-1.5 h-3.5 w-3.5" />}
-            Download DOCX
+          <Button variant="outline" className="px-2 sm:px-4" disabled={generating !== null} onClick={() => handleDownload('docx')} aria-label="Download for Word">
+            {generating === 'docx' ? <Loader2 className="animate-spin" /> : <FileDown />}
+            Word
           </Button>
         </div>
+        {hasFont && <p className="text-[13px] text-muted-foreground">The Word file keeps the font you picked. The PDF uses a standard one.</p>}
       </div>
 
       <TestimonyPreview meta={meta} contentJson={contentJson} />
-
-      <div className="flex justify-between">
-        <Button variant="outline" onClick={onBack}>
-          <ArrowLeft className="mr-1.5 h-4 w-4" />
-          Back: Write
-        </Button>
-        {onNext && (
-          <Button onClick={onNext}>
-            Next: How to submit
-            <ArrowRight className="ml-1.5 h-4 w-4" />
-          </Button>
-        )}
-      </div>
     </div>
   );
 }

@@ -2,26 +2,42 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import type { BillDetails } from '@/types/legislation';
 import type { TestimonyDraft, TestimonyPosition } from '@/types/testimony';
 import { data } from '@/lib/data-client';
 import { safeReturnPath } from '@/lib/core/safe-return-path';
-import { fullNameOrUsername } from '@/lib/auth/profile';
-import { tiptapHasText } from '@/lib/testimony/tiptap-text';
+import { realName } from '@/lib/auth/profile';
+import { tiptapHasText, tiptapPlainText } from '@/lib/testimony/tiptap-text';
 import { RETURN_TO_PARAM, stripBillParam } from '@/lib/bills/bill-dialog-url';
 import { takeActionBackHref } from '@/lib/take-action/routes';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
-import { canDraftTestimonyNow, coversRound, currentTestimonyRound, opensNewRound, roundLabel, sameRound } from '@/lib/testimony/testimony-round';
+import { canDraftTestimonyNow, coversRound, currentTestimonyRound, opensNewRound, roundLabel, sameRound, testimonyDraftBlockedReason } from '@/lib/testimony/testimony-round';
+import { letterheadCommittee, testimonyCommittee, writerHearing } from '@/lib/testimony/writer-hearing';
+import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { invalidateTestimonies } from '@/hooks/use-testimonies';
+import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
+import { useHeldLoading } from '@/hooks/use-held-loading';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { ClampText } from '@/components/ui/clamp-text';
 import { TestimonyStepper, type TestimonyStep } from '@/components/testimony/testimony-stepper';
 import { BillReferencePanel } from '@/components/bills/bill-reference-panel';
-import { BillInfoFab } from '@/components/bills/bill-info-fab';
+import { BillInfoButton } from '@/components/bills/bill-info-button';
+import { TestimonyHearing } from '@/components/testimony/testimony-hearing';
+import { WriterSkeleton } from '@/components/testimony/writer-skeleton';
+import { LoginLink } from '@/components/auth/login-link';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { TestimonyHeaderForm, type TestimonyHeaderValue } from '@/components/testimony/testimony-header-form';
 import { TestimonyEditor } from '@/components/testimony/testimony-editor';
 import { TestimonyExportStep } from '@/components/testimony/testimony-export-step';
@@ -29,11 +45,11 @@ import { TestimonySubmitGuide } from '@/components/testimony/testimony-submit-gu
 import { TestimonyRoundSwitcher } from '@/components/testimony/testimony-round-switcher';
 import { FlowWalkthrough } from '@/components/tour/flow-walkthrough';
 import { AdvocacyHelpLinks } from '@/components/take-action/advocacy-help-links';
-import { isUntouchedStarter, starterDoc, type StarterInput } from '@/lib/testimony/starter-text';
+import { STARTER_NAME_PLACEHOLDER, isUntouchedStarter, starterDoc, type StarterInput } from '@/lib/testimony/starter-text';
 import { TESTIMONY_WALKTHROUGH_KEY, testimonyWalkthrough } from '@/lib/tour/flow-walkthroughs';
-import { ArrowLeft, ArrowRight, Eye, Loader2, Lock, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
-import { RISE_IN, riseDelay } from '@/lib/core/motion';
+import { APPEAR } from '@/lib/core/motion';
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -55,11 +71,6 @@ function starterInputFor(form: TestimonyHeaderValue, bill: BillDetails): Starter
     billNumber: bill.bill_number,
     billTitle: bill.bill_title,
   };
-}
-
-/** Whether focus landed somewhere that opens the on-screen keyboard. */
-function isTextEntry(target: EventTarget): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || target.matches('input:not([type="radio"]), textarea'));
 }
 
 export default function TestimonyPage() {
@@ -90,22 +101,33 @@ export default function TestimonyPage() {
     position: 'support' as TestimonyPosition,
   });
   const [contentJson, setContentJson] = useState<unknown>(EMPTY_DOC);
-  const [submitted, setSubmitted] = useState(false);
+  const [submittedAt, setSubmittedAt] = useState<string | null>(null);
   // The user's testimonies for this bill, and which one is open (null until the first save creates it).
   const [testimonies, setTestimonies] = useState<TestimonyDraft[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
   // Bumped when a different testimony is loaded, to remount the editor (not when a first save assigns an id).
   const [editorKey, setEditorKey] = useState(0);
+  // Bumped only when another testimony loads: resetting the name fields mid-typing would lose focus.
+  const [formKey, setFormKey] = useState(0);
   const [saveState, setSaveState] = useState<SaveState>('idle');
-  // A text field or the editor has focus — on a phone, the keyboard is up.
-  const [typing, setTyping] = useState(false);
+  // Hearing countdown, kept live while the page sits open.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  const committeeNames = useCommitteeNames();
+  const [reopenAsk, setReopenAsk] = useState(false);
+  const [reopening, setReopening] = useState(false);
   // Set when the open testimony is a teammate's (shared with the org), not the user's own.
   const [teammate, setTeammate] = useState<TestimonyDraft | null>(null);
   const teammateRef = useRef<TestimonyDraft | null>(null);
   teammateRef.current = teammate;
   // Workers can read a teammate's testimony; only its author and org admins can edit it.
-  const readOnly = !!teammate && !teammate.canEdit;
+  const mayEdit = !teammate || teammate.canEdit;
+  // Submitted testimony is the record of what was sent: nobody edits it until it goes back to drafts.
+  const readOnly = !mayEdit || submittedAt !== null;
   const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
 
@@ -124,7 +146,7 @@ export default function TestimonyPage() {
   const authorDefaultRef = useRef('');
   // The loaded bill, for building a new testimony's starter text inside hydrate.
   const billRef = useRef<BillDetails | null>(null);
-  authorDefaultRef.current = user ? fullNameOrUsername(user) : '';
+  authorDefaultRef.current = realName(user) ?? ''; // never a username: this goes to legislators
 
   /** URL of this page with `t` pointing at the given testimony (other params kept). */
   const hrefFor = useCallback(
@@ -151,7 +173,8 @@ export default function TestimonyPage() {
         : EMPTY_DOC;
     setForm(nextForm);
     setContentJson(nextContent);
-    setSubmitted(draft?.submittedAt != null);
+    setSubmittedAt(draft?.submittedAt ?? null);
+    setFormKey((k) => k + 1);
     setActiveId(draft?.id ?? null);
     setStep(1);
     setEditorKey((k) => k + 1);
@@ -310,7 +333,7 @@ export default function TestimonyPage() {
         inFlightRef.current = false;
         dirtyRef.current = true;
         setSaveState('error');
-        toast({ title: 'Save failed', description: 'Your draft could not be saved. Retrying on next edit.', variant: 'destructive' });
+        toast({ title: 'Your draft wasn’t saved', description: 'We’ll try again when you make another change.', variant: 'destructive' });
       }
     })();
     savePromiseRef.current = run;
@@ -396,6 +419,42 @@ export default function TestimonyPage() {
     }
   }, [billId, activeTenant?.tenantId, flushSave, upsertLocal, hydrate, hrefFor, router]);
 
+  /** Records that it was sent on the Capitol site; from then on it is view only. */
+  const handleMarkSubmitted = useCallback(async () => {
+    await flushSave();
+    const id = activeIdRef.current;
+    if (dirtyRef.current || !id) return; // the save failed and said so
+    try {
+      const saved = await data.testimony.markSubmittedById(id, activeTenant?.tenantId ?? null);
+      invalidateTestimonies();
+      setSubmittedAt(saved.submittedAt);
+      if (teammateRef.current) setTeammate(saved);
+      else upsertLocal(saved);
+    } catch {
+      toast({ title: 'Couldn’t mark it as submitted', description: 'Please try again.', variant: 'destructive' });
+    }
+  }, [activeTenant?.tenantId, flushSave, upsertLocal]);
+
+  /** Undoes "Mark as submitted", so it can be edited again. */
+  const handleReopen = async () => {
+    const id = activeIdRef.current;
+    if (!id) return;
+    setReopening(true);
+    try {
+      const saved = await data.testimony.markSubmittedById(id, activeTenant?.tenantId ?? null, false);
+      invalidateTestimonies();
+      if (teammateRef.current) setTeammate(saved);
+      else upsertLocal(saved);
+      hydrate(saved);
+      setSaveState('idle');
+      setReopenAsk(false);
+    } catch {
+      toast({ title: 'Couldn’t move it back to drafts', description: 'Please try again.', variant: 'destructive' });
+    } finally {
+      setReopening(false);
+    }
+  };
+
   // On unmount (e.g. the Back button), flush any pending edits immediately instead
   // of dropping the debounce — the request keeps running after navigation.
   useEffect(
@@ -453,28 +512,19 @@ export default function TestimonyPage() {
     [bill?.bill_number],
   );
 
-  if (authLoading || (user && loading)) {
-    return (
-      <div className="flex h-dvh items-center justify-center">
-        <div className="flex flex-col items-center gap-2">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">Loading testimony writer...</p>
-        </div>
-      </div>
-    );
-  }
+  const showBones = useHeldLoading(authLoading || (!!user && loading));
+  if (showBones) return <WriterSkeleton onBack={() => router.push(backHref)} />;
 
   if (!user) {
     return (
       <div className="flex h-dvh items-center justify-center p-4">
-        <div className={cn('max-w-sm rounded-lg border bg-card p-6 text-center', RISE_IN)}>
-          <Lock className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
-          <h1 className="mb-1 text-lg font-semibold">Login to write testimony</h1>
+        <div className={cn('max-w-sm rounded-xl border bg-card p-6 text-center', APPEAR)}>
+          <h1 className="mb-1 font-display text-xl font-extrabold tracking-[-0.01em]">Log in to write testimony</h1>
           <p className="mb-4 text-sm text-muted-foreground">
-            Testimony drafts are saved to your account so you can come back to them.
+            Drafts are saved to your account so you can come back to them.
           </p>
           <Button asChild>
-            <Link href="/">Go to sign in</Link>
+            <LoginLink>Log in</LoginLink>
           </Button>
         </div>
       </div>
@@ -484,7 +534,7 @@ export default function TestimonyPage() {
   if (!bill) return null;
 
   const saveLabel =
-    saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : saveState === 'error' ? 'Save failed' : '';
+    readOnly ? '' : saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : saveState === 'error' ? 'Not saved' : '';
 
   const currentRound = currentTestimonyRound({
     billNumber: bill.bill_number,
@@ -494,6 +544,26 @@ export default function TestimonyPage() {
     updates: bill.updates,
     dead: bill.dead,
   });
+  const latestStatusText = bill.updates[0]?.statustext ?? null;
+  const testimonyRound = teammate ?? testimonies.find((t) => t.id === activeId) ?? null;
+  const hearingInput = {
+    billStatus: bill.current_bill_status,
+    latestStatusText,
+    currentRound,
+    testimonyRound,
+    closedReason: testimonyDraftBlockedReason({
+      dead: bill.dead,
+      year: bill.year,
+      billStatus: bill.current_bill_status,
+      committeeAssignment: bill.committee_assignment,
+      latestStatusText,
+      deadlines: deadlinesForYear(bill.year),
+      now,
+    }),
+    now,
+  };
+  const hearing = writerHearing(hearingInput);
+  const dueSoon = hearing.kind === 'scheduled' && (hearing.urgent || hearing.late);
   // Offer a new testimony only once one exists, none covers the bill's current
   // committee round, and drafting is allowed (same rule as the bill dialog: open now,
   // or waiting on the next committee's hearing).
@@ -524,143 +594,192 @@ export default function TestimonyPage() {
   ) : null;
 
   const referencePanel = <BillReferencePanel bill={bill} />;
-  const stepper = <TestimonyStepper step={step} onStepChange={goToStep} maxStep={!hasText ? 1 : readOnly ? 2 : 3} />;
-  const nextRow = (
-    <div className="flex items-center justify-end gap-3">
-      {!hasText && !readOnly && <p className="text-xs text-muted-foreground">Write your testimony to continue.</p>}
-      <Button onClick={() => goToStep(2)} disabled={!hasText} data-flow-tour="next">
-        Next: Review
-        <ArrowRight className="ml-1.5 h-4 w-4" />
-      </Button>
+  // What's missing before Review, or null.
+  const todo = !form.authorName.trim()
+    ? 'Add your name, then review it.'
+    : !hasText
+      ? 'Say why this bill matters to you, then review it.'
+      : tiptapPlainText(contentJson).includes(STARTER_NAME_PLACEHOLDER)
+        ? `Replace ${STARTER_NAME_PLACEHOLDER} in your testimony, then review it.`
+        : null;
+  const stepper = readOnly ? null : (
+    <div data-flow-tour="stepper" className="max-md:border-b max-md:px-4">
+      <TestimonyStepper step={step} onStepChange={goToStep} maxStep={todo ? 1 : 3} />
     </div>
   );
+  const owner = teammate ? `${teammate.writtenBy}’s testimony` : null;
+  const doneLabel = takeActionBackHref(searchParams.get('from'), '') ? 'Back to Take Action' : 'Done';
 
   return (
     <div className="flex h-dvh flex-col">
-      {/* Top bar */}
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => router.push(backHref)} aria-label="Back">
-            <ArrowLeft className="h-4 w-4" />
-            <span className="ml-1 hidden sm:inline">Back</span>
-          </Button>
-          <div className="min-w-0" data-flow-tour="versions">
-            <div className="flex min-w-0 items-center gap-2">
-              <h1 className="truncate text-sm font-semibold">Testimony — {bill.bill_number}</h1>
-              {!isMobile && roundSwitcher}
+      <header className="shrink-0 border-b max-md:border-b-0">
+        <div className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 md:py-0">
+          <div className="flex min-w-0 items-center gap-2 md:py-2">
+            <Button variant="ghost" size="sm" className="-ml-2 px-2" onClick={() => router.push(backHref)} aria-label="Back">
+              <ArrowLeft />
+              <span className="hidden sm:inline">Back</span>
+            </Button>
+            <div className="min-w-0" data-flow-tour="versions">
+              <div className="flex min-w-0 items-center gap-2">
+                <h1 className="truncate text-base font-bold">{bill.bill_number} testimony</h1>
+                {!isMobile && roundSwitcher}
+              </div>
+              <ClampText lines={1} className="text-[13px] text-muted-foreground">{bill.bill_title}</ClampText>
+              {isMobile && roundSwitcher && <div className="mt-1">{roundSwitcher}</div>}
             </div>
-            <ClampText lines={1} className="text-xs text-muted-foreground">{bill.bill_title}</ClampText>
-            {isMobile && roundSwitcher && <div className="mt-1">{roundSwitcher}</div>}
+          </div>
+          <div className="flex shrink-0 items-center gap-2 self-stretch">
+            <span className={cn('text-[13px]', saveState === 'error' ? 'font-semibold text-lehua' : 'text-muted-foreground')} aria-live="polite">
+              {saveLabel}
+            </span>
+            {!readOnly && <FlowWalkthrough walkthrough={walkthrough} storageKey={TESTIMONY_WALKTHROUGH_KEY} onStart={startTour} quiet />}
+            {!isMobile && <div className="self-end">{stepper}</div>}
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <span className="hidden text-xs text-muted-foreground sm:inline" aria-live="polite">
-            {saveLabel}
-          </span>
-          <FlowWalkthrough walkthrough={walkthrough} storageKey={TESTIMONY_WALKTHROUGH_KEY} onStart={startTour} />
-          {!isMobile && <div data-flow-tour="stepper">{stepper}</div>}
-        </div>
+        {isMobile && stepper}
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {/* Reference panel — sidebar on desktop, sheet on mobile */}
         {!isMobile && (
-          <aside className={cn('w-[340px] shrink-0 border-r bg-muted/20', RISE_IN)} style={riseDelay(1)} data-flow-tour="reference">{referencePanel}</aside>
+          <aside className="w-[300px] shrink-0 border-r bg-paper-sunk/50 lg:w-[340px]" data-flow-tour="reference">{referencePanel}</aside>
         )}
 
-        <main
-          className="min-w-0 flex-1 overflow-y-auto"
-          onFocus={(e) => setTyping(isTextEntry(e.target))}
-          onBlur={() => setTyping(false)}
-        >
-          {/* On phones, room at the bottom for the fixed stepper bar and the Bill info button above it. */}
-          {/* Bottom padding follows isMobile alone (not sm:), which runs past the sm breakpoint. */}
-          <div className={['mx-auto max-w-3xl space-y-4 px-4 pt-4 sm:px-6 sm:pt-6', isMobile ? 'pb-32' : 'pb-4 sm:pb-6'].join(' ')}>
-
-            {teammate && (
-              <div className="flex items-start gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm">
-                {readOnly ? (
-                  <Eye className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                ) : (
-                  <Users className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                )}
-                <p>
-                  <span className="font-medium">{teammate.writtenBy}&rsquo;s testimony</span>
-                  <span className="text-muted-foreground">
-                    {' '}· {teammate.label} · {teammate.submittedAt ? 'Submitted' : 'Draft'}
-                    {readOnly
-                      ? ' — view only. Only its author and org admins can edit it.'
-                      : ' — you can edit it as an org admin. Changes save to their testimony.'}
-                  </span>
-                </p>
-              </div>
-            )}
-
-            {/* Keyed on the step so each Next/Back mounts fresh and rises in. */}
-            <div key={step} className={cn('space-y-4', RISE_IN)}>
-              {step === 1 && (
-                <>
-                  <div data-flow-tour="details">
-                    <TestimonyHeaderForm value={form} onChange={handleFormChange} disabled={readOnly} />
-                  </div>
-                  {/* Help sits above the editor (on phones, clear of the Bill info button in the
-                      bottom-left corner); the last row is the right-aligned Review button. */}
-                  <AdvocacyHelpLinks />
-                  <div data-flow-tour="editor">
-                    {/* Remounts when switching rounds so the editor shows that round's body. */}
-                    <TestimonyEditor key={editorKey} initialContent={contentJson} onChange={handleContentChange} readOnly={readOnly} />
-                  </div>
-                  {nextRow}
-                </>
-              )}
-
-              {step === 2 && (
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main className="min-h-0 flex-1 overflow-y-auto">
+            {/* Keyed so each step opens fresh, at its top. */}
+            <div key={readOnly ? 'view' : step} className={cn('mx-auto max-w-3xl space-y-4 px-4 py-4 sm:px-6 sm:py-6', APPEAR)}>
+              {readOnly ? (
                 <TestimonyExportStep
                   bill={bill}
                   form={form}
                   contentJson={contentJson}
-                  onBack={() => setStep(1)}
-                  onNext={readOnly ? undefined : () => goToStep(3)}
+                  committee={letterheadCommittee(testimonyCommittee(hearingInput), committeeNames)}
+                  submittedAt={submittedAt}
+                  intro={
+                    <div className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl px-4 py-3', submittedAt ? 'bg-kalo-100' : 'bg-paper-sunk')}>
+                      <div>
+                        <h2 className="text-base font-bold">
+                          {submittedAt ? `${owner ?? 'Marked as'}${owner ? ', ' : ' '}submitted ${formatDay(submittedAt)}` : `${owner}, still a draft`}
+                        </h2>
+                        <p className="text-sm">
+                          {!submittedAt
+                            ? 'Only the person who wrote it and your org’s admins can edit it.'
+                            : 'This is the record of what was sent, so it can’t be edited.'}
+                        </p>
+                      </div>
+                      {submittedAt && mayEdit && (
+                        <Button variant="link" className="px-0" onClick={() => setReopenAsk(true)}>Move back to drafts</Button>
+                      )}
+                    </div>
+                  }
                 />
-              )}
-
-              {step === 3 && (
-                <TestimonySubmitGuide
-                  bill={bill}
-                  testimonyId={activeId}
-                  submitted={submitted}
-                  tenantId={activeTenant?.tenantId ?? null}
-                  ownerLabel={teammate ? `${teammate.writtenBy}’s` : null}
-                  onMarkSubmitted={() => {
-                    setSubmitted(true);
-                    if (teammate) setTeammate({ ...teammate, submittedAt: new Date().toISOString() });
-                    setTestimonies((prev) =>
-                      prev.map((t) => (t.id === activeId ? { ...t, submittedAt: new Date().toISOString() } : t)),
-                    );
-                  }}
-                  onBack={() => setStep(2)}
-                  doneHref={backHref}
-                />
+              ) : (
+                <>
+                  {teammate && (
+                    <p className="text-sm">
+                      You’re editing <b>{owner}</b> as an org admin. Your changes save to their draft.
+                    </p>
+                  )}
+                  {step === 1 && (
+                    <>
+                      <TestimonyHearing hearing={hearing} billNumber={bill.bill_number} now={now} />
+                      <div data-flow-tour="details">
+                        <TestimonyHeaderForm key={`form-${formKey}`} value={form} onChange={handleFormChange} />
+                      </div>
+                      <div data-flow-tour="editor">
+                        {/* Remounts when switching rounds so the editor shows that round's body. */}
+                        <TestimonyEditor key={editorKey} initialContent={contentJson} onChange={handleContentChange} />
+                      </div>
+                      <AdvocacyHelpLinks plain />
+                    </>
+                  )}
+                  {step === 2 && (
+                    <TestimonyExportStep
+                      bill={bill}
+                      form={form}
+                      contentJson={contentJson}
+                      committee={letterheadCommittee(testimonyCommittee(hearingInput), committeeNames)}
+                      intro={
+                        <p className="text-base">
+                          Read it over once more. Then copy the text or download a file to use on the Capitol site.
+                        </p>
+                      }
+                    />
+                  )}
+                  {step === 3 && (
+                    <TestimonySubmitGuide
+                      bill={bill}
+                      hearing={hearing}
+                      position={form.position}
+                      ownerLabel={owner}
+                      canMark={activeId !== null}
+                      onMarkSubmitted={handleMarkSubmitted}
+                    />
+                  )}
+                </>
               )}
             </div>
-            {step !== 1 && <AdvocacyHelpLinks />}
+          </main>
+
+          {/* What to do next, always in the same place. Part of the layout, not floating:
+              on a phone the keyboard simply covers it. */}
+          <div className="shrink-0 border-t bg-background pb-[env(safe-area-inset-bottom)]">
+            <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+              {isMobile && (readOnly || step === 1) ? (
+                <BillInfoButton panel={referencePanel} />
+              ) : !readOnly && step > 1 ? (
+                <Button variant="outline" onClick={() => setStep(step === 3 ? 2 : 1)}>
+                  {step === 3 ? 'Back to review' : 'Keep writing'}
+                </Button>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {!readOnly && todo}
+                </p>
+              )}
+              {readOnly || step === 3 ? (
+                <Button variant="outline" onClick={() => router.push(backHref)}>{doneLabel}</Button>
+              ) : (
+                <Button
+                  variant={dueSoon ? 'act' : 'default'}
+                  onClick={() => goToStep(step === 1 ? 2 : 3)}
+                  disabled={!!todo}
+                  data-flow-tour="next"
+                >
+                  {step === 1 ? 'Next: Review' : 'Next: Send'}
+                  <ArrowRight />
+                </Button>
+              )}
+            </div>
           </div>
-        </main>
+        </div>
       </div>
 
-      {/* Phones: the step progress lives in a bar at the bottom, with Bill info floating above it.
-          Both step aside while typing, so they don't sit on top of the keyboard. */}
-      {isMobile && !typing && (
-        <>
-          <nav
-            className="fixed inset-x-0 bottom-0 z-chrome flex justify-center border-t bg-background px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
-            data-flow-tour="stepper"
-          >
-            {stepper}
-          </nav>
-          <BillInfoFab panel={referencePanel} className="bottom-[4.25rem]" />
-        </>
-      )}
+      <AlertDialog open={reopenAsk} onOpenChange={(open) => !reopening && setReopenAsk(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Move this testimony back to drafts?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {owner ?? 'It'} will no longer show as submitted here, and can be edited. This doesn’t withdraw anything sent on the Capitol site.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={reopening}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={reopening}
+              onClick={(e) => {
+                e.preventDefault();
+                void handleReopen();
+              }}
+            >
+              {reopening ? 'Moving…' : 'Move to drafts'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
+}
+
+function formatDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: HAWAII_TIME_ZONE });
 }
