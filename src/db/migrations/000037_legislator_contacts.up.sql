@@ -1,5 +1,5 @@
 -- One row per legislator (or the Governor's office) a user reached out to about
--- a bill: the Contact legislators tab's history. tenant_id records the org the
+-- a bill: the Contact Legislators tab's history. tenant_id records the org the
 -- user acted for, so teammates see each other's outreach on shared bills.
 CREATE TABLE IF NOT EXISTS legislator_contacts (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
