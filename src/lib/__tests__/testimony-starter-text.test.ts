@@ -12,6 +12,7 @@ describe('starterIntro', () => {
   });
   it('phrases each position', () => {
     expect(starterIntro({ ...base, position: 'oppose' })).toContain('I am in opposition to HB 123');
+    expect(starterIntro({ ...base, position: 'comments' })).toContain('I am offering comments on HB 123');
     expect(starterIntro({ ...base, position: 'support_with_amendments' })).toContain('I am in support, with amendments, of HB 123');
   });
   it('falls back to a placeholder name and the bare bill number', () => {

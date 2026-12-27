@@ -127,6 +127,8 @@ export function positionLabel(position: TestimonyPosition): string {
       return 'Testimony in SUPPORT WITH AMENDMENTS of';
     case 'oppose':
       return 'Testimony in OPPOSITION to';
+    case 'comments':
+      return 'Testimony offering COMMENTS on';
   }
 }
 

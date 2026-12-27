@@ -91,7 +91,7 @@ export function testimonyWalkthrough({ billNumber }: { billNumber: string }): Wa
       {
         target: 'details',
         title: 'Who it’s from',
-        body: 'Choose whether you support, support with changes, or oppose. Press Change to edit your name or add an organization. These print at the top of the testimony.',
+        body: 'Choose whether you support, support with changes, oppose, or only have comments. Press Change to edit your name or add an organization. These print at the top of the testimony.',
       },
       {
         target: 'editor',

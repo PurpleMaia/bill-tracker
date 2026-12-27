@@ -36,7 +36,7 @@ export function TestimonySubmitGuide({ bill, hearing, position, ownerLabel = nul
       {hearing.kind === 'scheduled' ? <> and the hearing on <b>{hearingWhen(hearing.hearingAt)}</b></> : <> and its hearing</>}.
     </>,
     <>
-      Choose <b>{position === 'oppose' ? 'Oppose' : 'Support'}</b>, and whether you’ll speak in person, by video, or in writing only.
+      Choose <b>{position === 'oppose' ? 'Oppose' : position === 'comments' ? 'Comments' : 'Support'}</b>, and whether you’ll speak in person, by video, or in writing only.
     </>,
     <>Paste your text, or upload the PDF or document from Review.</>,
   ];

@@ -24,8 +24,9 @@ interface TestimonyHeaderFormProps {
 
 const POSITIONS: Array<{ value: TestimonyPosition; label: string; good?: boolean; danger?: boolean }> = [
   { value: 'support', label: 'Support', good: true },
-  { value: 'support_with_amendments', label: 'With changes' },
+  { value: 'support_with_amendments', label: 'With changes', good: true },
   { value: 'oppose', label: 'Oppose', danger: true },
+  { value: 'comments', label: 'Comments' },
 ];
 
 /**
@@ -57,7 +58,8 @@ export function TestimonyHeaderForm({ value, onChange, audience, share }: Testim
           value={value.position}
           options={POSITIONS}
           onChange={(position) => onChange({ ...value, position })}
-          className="w-full bg-paper-raised sm:w-auto"
+          // Four options have to fit one row on a phone.
+          className="w-full bg-paper-raised sm:w-auto [&>button]:px-1.5 max-[359px]:[&>button]:px-1 max-[359px]:[&>button]:text-[13px] sm:[&>button]:px-3.5"
         />
         {!editing && (
           <div className="min-w-0 max-w-full sm:text-right">

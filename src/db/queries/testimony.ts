@@ -32,7 +32,7 @@ import type {
   TeamTestimonyStatus,
 } from '@/types/testimony';
 
-const POSITIONS: TestimonyPosition[] = ['support', 'oppose', 'support_with_amendments'];
+const POSITIONS: TestimonyPosition[] = ['support', 'oppose', 'support_with_amendments', 'comments'];
 
 function normalizePosition(value: string): TestimonyPosition {
   return (POSITIONS as string[]).includes(value) ? (value as TestimonyPosition) : 'support';

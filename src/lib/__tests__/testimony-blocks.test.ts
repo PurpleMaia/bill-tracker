@@ -214,6 +214,7 @@ describe('positionLabel', () => {
   it('labels each position', () => {
     expect(positionLabel('support')).toBe('Testimony in SUPPORT of');
     expect(positionLabel('oppose')).toBe('Testimony in OPPOSITION to');
+    expect(positionLabel('comments')).toBe('Testimony offering COMMENTS on');
     expect(positionLabel('support_with_amendments')).toBe('Testimony in SUPPORT WITH AMENDMENTS of');
   });
 });

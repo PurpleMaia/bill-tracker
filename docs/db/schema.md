@@ -472,7 +472,7 @@ Rows from before encryption are converted by `scripts/encrypt-testimony.ts`.
 | committee     | text \| null             | committee acronym for the round           |
 | author_name   | text (Generated)         |                                           |
 | organization  | text (Generated)         |                                           |
-| position      | text (Generated)         | `support` / `oppose` / `support_with_amendments` (default `support`; migration 000044 retired `comments`) |
+| position      | text (Generated)         | `support` / `oppose` / `support_with_amendments` / `comments` (default `support`; 000044 retired `comments`, 000048 brought it back) |
 | content_json  | jsonb (Generated)        | Tiptap document; **encrypted** (see below) |
 | submitted_at  | timestamp \| null (Gen.) | null while a draft                        |
 | created_at    | timestamp (Generated)    |                                           |

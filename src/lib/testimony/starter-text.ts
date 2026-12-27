@@ -29,6 +29,7 @@ const STANCE: Record<TestimonyPosition, string> = {
   support: 'I am in support of',
   oppose: 'I am in opposition to',
   support_with_amendments: 'I am in support, with amendments, of',
+  comments: 'I am offering comments on',
 };
 
 /** "HB 123, Relating to Food Security" — the title without its trailing period. */
