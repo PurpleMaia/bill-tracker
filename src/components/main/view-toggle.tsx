@@ -2,16 +2,17 @@
 
 import { CalendarDaysIcon, KanbanSquareIcon, Table, Users2Icon } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { NewTag } from '@/components/ui/new-tag';
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useTrack } from '@/hooks/use-track';
 import { cn } from '@/lib/core/utils';
 
 const VIEW_META = {
-  kanban: { label: 'Kanban', Icon: KanbanSquareIcon, beta: false },
-  spreadsheet: { label: 'Spreadsheet', Icon: Table, beta: false },
-  calendar: { label: 'Calendar', Icon: CalendarDaysIcon, beta: true },
-  admin: { label: 'Admin', Icon: Users2Icon, beta: false },
+  kanban: { label: 'Kanban', Icon: KanbanSquareIcon, isNew: false },
+  calendar: { label: 'Calendar', Icon: CalendarDaysIcon, isNew: true },
+  admin: { label: 'Admin', Icon: Users2Icon, isNew: false },
+  spreadsheet: { label: 'Spreadsheet', Icon: Table, isNew: false },
 } as const;
 
 type ViewId = keyof typeof VIEW_META;
@@ -28,8 +29,8 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
   const orgRole = activeTenant?.orgRole;
   const views: ViewId[] =
     user && orgRole === 'admin'
-      ? ['kanban', 'spreadsheet', 'calendar', 'admin']
-      : ['kanban', 'spreadsheet', 'calendar'];
+      ? ['kanban', 'calendar', 'admin', 'spreadsheet']
+      : ['kanban', 'calendar', 'spreadsheet'];
 
   return (
     <Tabs
@@ -44,8 +45,8 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
           The Tabs base is an underline style, so every part is set here. */}
       <TabsList className="h-10 items-center gap-0 rounded-md border-0 bg-secondary p-1 shadow-sm">
         {views.map((v) => {
-          const { label, Icon, beta } = VIEW_META[v];
-          const viewName = `${label} view${beta ? ' (beta)' : ''}`;
+          const { label, Icon, isNew } = VIEW_META[v];
+          const viewName = `${label} view${isNew ? ' (new)' : ''}`;
           return (
             <TabsTrigger
               key={v}
@@ -60,11 +61,7 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
             >
               <Icon className={compact ? 'h-5 w-5' : 'mr-1.5 h-4 w-4'} aria-hidden="true" />
               {!compact && label}
-              {!compact && beta && (
-                <span className="ml-1.5 rounded-full border border-current px-1.5 text-[10px] font-semibold uppercase leading-4 tracking-wide opacity-80">
-                  Beta
-                </span>
-              )}
+              {!compact && isNew && <span className="ml-1.5 inline-flex"><NewTag /></span>}
             </TabsTrigger>
           );
         })}
