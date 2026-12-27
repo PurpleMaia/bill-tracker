@@ -10,9 +10,9 @@ import { cn } from '@/lib/core/utils';
 
 const VIEW_META = {
   kanban: { label: 'Kanban', Icon: KanbanSquareIcon, isNew: false },
-  calendar: { label: 'Calendar', Icon: CalendarDaysIcon, isNew: true },
-  admin: { label: 'Admin', Icon: Users2Icon, isNew: false },
   spreadsheet: { label: 'Spreadsheet', Icon: Table, isNew: false },
+  admin: { label: 'Admin', Icon: Users2Icon, isNew: false },
+  calendar: { label: 'Calendar', Icon: CalendarDaysIcon, isNew: true },
 } as const;
 
 type ViewId = keyof typeof VIEW_META;
@@ -29,8 +29,8 @@ export function ViewToggle({ compact = false }: { compact?: boolean }) {
   const orgRole = activeTenant?.orgRole;
   const views: ViewId[] =
     user && orgRole === 'admin'
-      ? ['kanban', 'calendar', 'admin', 'spreadsheet']
-      : ['kanban', 'calendar', 'spreadsheet'];
+      ? ['kanban', 'spreadsheet', 'admin', 'calendar']
+      : ['kanban', 'spreadsheet', 'calendar'];
 
   return (
     <Tabs
