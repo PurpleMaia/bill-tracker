@@ -14,9 +14,8 @@ interface PageIntroProps {
   className?: string;
   /** Heading level for the title; pages with their own (sr-only) h1 pass 'h2'. */
   titleAs?: 'h1' | 'h2';
-  /** Community is Purple (Find Bills' SearchIntro is Olive Green). Take Action's
-   *  follows the list on show: `due` waits on you, `started` isn't finished,
-   *  `done` is. White text on all; a change of tone fades. */
+  /** The section's colour: Take Action is Dark Blue, Community Purple (Find
+   *  Bills' SearchIntro is Olive Green). White text on all. */
   tone?: keyof typeof TONE_BG;
   /** Path to the section's page icon (an SVG in public/icons/pages), shown in
    *  its own colours on a white tile left of the title. */
@@ -26,9 +25,6 @@ interface PageIntroProps {
 const TONE_BG = {
   blue: 'bg-primary',
   purple: 'bg-uala',
-  due: 'bg-alaea',
-  started: 'bg-ochre',
-  done: 'bg-kalo-600',
 } as const;
 
 /**
@@ -67,7 +63,6 @@ export function PageIntro({
       className={cn(
         APPEAR,
         'rounded-xl p-5 text-primary-foreground shadow-[0_1px_3px_hsl(var(--ink)/0.12)] sm:p-6',
-        'transition-colors duration-300 motion-reduce:transition-none',
         TONE_BG[tone],
         className,
       )}
