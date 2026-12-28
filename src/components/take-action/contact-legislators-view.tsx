@@ -79,7 +79,7 @@ export function ContactLegislatorsView() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6 md:py-8">
       <PageIntro
-        tone="blue"
+        tone={filter === 'toContact' ? 'due' : 'done'}
         icon="/icons/pages/take-action.svg"
         title="Contact legislators"
         description={
@@ -98,8 +98,8 @@ export function ContactLegislatorsView() {
           onChange={setChosen}
           className="w-full sm:w-auto"
           options={[
-            { value: 'toContact', label: 'To contact', count: count(toContact.length) },
-            { value: 'contacted', label: 'Contacted', count: count(done) },
+            { value: 'toContact', label: 'To contact', tone: 'due', count: count(toContact.length) },
+            { value: 'contacted', label: 'Contacted', tone: 'good', count: count(done) },
           ]}
         />
       </div>

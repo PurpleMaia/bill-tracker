@@ -155,7 +155,7 @@ export function BulkTagPanel({ onDone }: BulkTagPanelProps) {
               label="Add or remove"
               value={mode}
               onChange={setMode}
-              options={[{ value: 'add', label: 'Add' }, { value: 'remove', label: 'Remove', danger: true }]}
+              options={[{ value: 'add', label: 'Add' }, { value: 'remove', label: 'Remove', tone: 'danger' }]}
             />
           </div>
           {showBones ? (

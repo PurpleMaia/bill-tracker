@@ -37,6 +37,9 @@ import { TestimonyRowMenu } from './testimony-row-menu';
 
 export type TestimoniesFilter = 'toWrite' | 'drafts' | 'submitted';
 
+/** The title panel takes the colour of the list on show. */
+const PANEL_TONE = { toWrite: 'due', drafts: 'started', submitted: 'done' } as const;
+
 const writerHref = (item: TestimonyListItem) => `/bills/${item.billId}/testimony?from=${FROM_TESTIMONY}&t=${item.id}`;
 
 export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFilter }) {
@@ -94,7 +97,7 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6 md:py-8">
       <PageIntro
-        tone="blue"
+        tone={PANEL_TONE[filter]}
         icon="/icons/pages/take-action.svg"
         title="Write testimony"
         description={
@@ -114,9 +117,9 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
             onChange={selectFilter}
             className="w-full sm:w-auto"
             options={[
-              { value: 'toWrite', label: 'To write', count: count(hearingSet.length + waiting.length) },
-              { value: 'drafts', label: 'Drafts', count: count(drafts.length) },
-              { value: 'submitted', label: 'Submitted', count: count(submitted.length) },
+              { value: 'toWrite', label: 'To write', tone: 'due', count: count(hearingSet.length + waiting.length) },
+              { value: 'drafts', label: 'Drafts', tone: 'started', count: count(drafts.length) },
+              { value: 'submitted', label: 'Submitted', tone: 'good', count: count(submitted.length) },
             ]}
           />
         </div>

@@ -162,7 +162,9 @@ the other pages as they are redesigned:
   (`components/take-action/action-list.tsx`): where the bill stands on its phase colour, what
   it is, and one action whose link covers the row. Rows are grouped by what they wait on,
   the most pressing first, and the group's heading says it once. An unfinished draft with a
-  hearing set stays under To write. Help is behind "How it works" in the title panel.
+  hearing set stays under To write. The title panel and the filter that is on share the
+  list's colour, and the panel fades between them: Salmon waits on you (To write, To contact),
+  ochre is begun but unfinished (Drafts), green is done (Submitted, Contacted). Help is behind "How it works" in the title panel.
 - The testimony writer (`app/bills/[id]/testimony`) opens with the hearing: who hears
   the bill, when, and when to send testimony by (`writer-hearing.ts`, `TestimonyHearing`).
   Its three steps are named tabs, and the next step is always at the bottom right. That
@@ -189,7 +191,7 @@ Page sections share these patterns:
 
 - **Title panel** — `PageIntro` (`src/components/main/page-intro.tsx`): a
   panel in the section's colour, matching its page icon (Find Bills Olive Green,
-  Take Action Dark Blue, Community Purple). The icon keeps its original
+  Community Purple; Take Action's follows the list on show). The icon keeps its original
   colours on a white tile (`PageIcon`), then a kicker, a Franklin headline
   and one sentence, centred on the icon (level with its top on phones). The kicker says what the page
   is for in the bigger picture ("Take action · Speak up before the committee
