@@ -29,11 +29,11 @@ const TONE_BG = {
 
 /**
  * The section's page icon in its original colours on a white tile, so it
- * reads on the panel that shares its colour. Decorative: the title names the page.
+ * reads on the panel that shares its colour. Same size as Find Bills' own. Decorative: the title names the page.
  */
 export function PageIcon({ src }: { src: string }) {
   return (
-    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-paper-raised p-1 shadow-[0_1px_2px_hsl(var(--ink)/0.2)] sm:h-[88px] sm:w-[88px] sm:p-1.5">
+    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-paper-raised p-1.5 sm:h-[72px] sm:w-[72px]">
       {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG */}
       <img src={src} alt="" className="h-full w-full object-contain" />
     </span>
