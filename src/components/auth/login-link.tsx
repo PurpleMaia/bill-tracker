@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { setLoginIntent, type LoginIntent } from '@/lib/auth/login-intent';
 import { loginHref } from '@/lib/auth/return-path';
 
 interface LoginLinkProps extends Omit<React.ComponentProps<typeof Link>, 'href'> {
@@ -11,6 +12,8 @@ interface LoginLinkProps extends Omit<React.ComponentProps<typeof Link>, 'href'>
    * destination (e.g. "Login to write a testimony" → the testimony page).
    */
   next?: string;
+  /** What they were doing, so the login page names the bill and the app finishes it. */
+  intent?: LoginIntent;
 }
 
 /**
@@ -22,7 +25,7 @@ interface LoginLinkProps extends Omit<React.ComponentProps<typeof Link>, 'href'>
  * the live query string (e.g. search filters) before navigating; a middle-click
  * or copied link still works, just without it.
  */
-export function LoginLink({ next, onClick, ...props }: LoginLinkProps) {
+export function LoginLink({ next, intent, onClick, ...props }: LoginLinkProps) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -32,6 +35,8 @@ export function LoginLink({ next, onClick, ...props }: LoginLinkProps) {
       href={loginHref(next ?? pathname)}
       onClick={(e) => {
         onClick?.(e);
+        // A plain login forgets any earlier one, so it can't act by surprise.
+        if (!e.defaultPrevented) setLoginIntent(intent ?? null);
         if (next || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
         router.push(loginHref(window.location.pathname + window.location.search));

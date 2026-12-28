@@ -72,7 +72,7 @@ function RecommendationCard({ bill, topic, short, onOpenBill }: CardProps) {
             </button>
           </h3>
           <div className="relative z-10 shrink-0">
-            <TrackButton billId={bill.id} billNumber={bill.bill_number} initialTracked={bill.is_tracked} />
+            <TrackButton bill={bill} billId={bill.id} billNumber={bill.bill_number} initialTracked={bill.is_tracked} />
           </div>
         </div>
         {!short && matched.length > 0 && (

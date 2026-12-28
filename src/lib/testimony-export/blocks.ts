@@ -113,13 +113,14 @@ export interface TestimonyMeta {
   billNumber: string;
   billTitle: string;
   committee: string | null;
-  position: TestimonyPosition;
+  /** Null in a draft whose writer hasn't chosen yet. */
+  position: TestimonyPosition | null;
   authorName: string;
   organization: string;
   dateStr: string;
 }
 
-export function positionLabel(position: TestimonyPosition): string {
+export function positionLabel(position: TestimonyPosition | null): string {
   switch (position) {
     case 'support':
       return 'Testimony in SUPPORT of';
@@ -129,6 +130,8 @@ export function positionLabel(position: TestimonyPosition): string {
       return 'Testimony in OPPOSITION to';
     case 'comments':
       return 'Testimony offering COMMENTS on';
+    default:
+      return 'Testimony on';
   }
 }
 

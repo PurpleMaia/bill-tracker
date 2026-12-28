@@ -11,7 +11,8 @@ import { tiptapPlainText } from '@/lib/testimony/tiptap-text';
 
 export interface StarterInput {
   authorName: string;
-  position: TestimonyPosition;
+  /** Null until the writer chooses. */
+  position: TestimonyPosition | null;
   billNumber: string;
   billTitle?: string | null;
 }
@@ -21,6 +22,9 @@ export const STARTER_GREETING = 'Aloha,';
 
 /** Stands in the intro until the writer gives a name. */
 export const STARTER_NAME_PLACEHOLDER = '[your name]';
+
+/** Stands in the intro until the writer chooses a position. */
+export const STARTER_POSITION_PLACEHOLDER = '[where you stand on]';
 
 /** The closing prompt the writer is meant to finish. */
 export const STARTER_PROMPT = 'This matters because ...';
@@ -41,7 +45,7 @@ function billName(billNumber: string, billTitle?: string | null): string {
 /** The opening sentence, e.g. "My name is Jane Doe. I am in support of HB 123, Relating to Food." */
 export function starterIntro({ authorName, position, billNumber, billTitle }: StarterInput): string {
   const name = authorName.trim() || STARTER_NAME_PLACEHOLDER;
-  return `My name is ${name}. ${STANCE[position]} ${billName(billNumber, billTitle)}.`;
+  return `My name is ${name}. ${position ? STANCE[position] : STARTER_POSITION_PLACEHOLDER} ${billName(billNumber, billTitle)}.`;
 }
 
 /** Tiptap document: the greeting, the intro, then the "This matters because ..." prompt. */
@@ -53,4 +57,18 @@ export function starterDoc(input: StarterInput): { type: 'doc'; content: unknown
 /** Whether a document still reads exactly as the starter text for these inputs. */
 export function isUntouchedStarter(doc: unknown, input: StarterInput): boolean {
   return tiptapPlainText(doc).trim() === tiptapPlainText(starterDoc(input)).trim();
+}
+
+/** The same document with the chosen position written where its placeholder still stands; the rest is the writer's. */
+export function fillPosition(doc: unknown, position: TestimonyPosition): unknown {
+  if (Array.isArray(doc)) return doc.map((node) => fillPosition(node, position));
+  if (!doc || typeof doc !== 'object') return doc;
+  return Object.fromEntries(
+    Object.entries(doc).map(([key, value]) => [
+      key,
+      key === 'text' && typeof value === 'string'
+        ? value.replaceAll(STARTER_POSITION_PLACEHOLDER, STANCE[position])
+        : key === 'content' ? fillPosition(value, position) : value,
+    ]),
+  );
 }

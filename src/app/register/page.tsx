@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useMemo, useSyncExternalStore, Suspense } from "react";
 import { useAuth } from "@/hooks/contexts/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { NameFields } from "@/components/auth/name-fields";
+import { LOGIN_REASON } from "@/components/auth/login-reason";
+import { parseLoginIntent, readLoginIntent } from "@/lib/auth/login-intent";
 import { safeReturnPath, loginHref } from "@/lib/auth/return-path";
+import { spacedNumber } from "@/lib/bills/bill-status-line";
+
+const noSubscribe = () => () => {};
 
 function RegisterForm() {
   const [email, setEmail] = useState("");
@@ -63,6 +68,9 @@ function RegisterForm() {
   }, [searchParams, router]);
 
   const isInviteFlow = !!inviteToken;
+  // What they were doing when they were asked to log in.
+  const stored = useSyncExternalStore(noSubscribe, readLoginIntent, () => null);
+  const intent = useMemo(() => parseLoginIntent(stored, Date.now()), [stored]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,11 +121,13 @@ function RegisterForm() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-4">
-      <div className="w-full max-w-md rounded-lg bg-white p-8 shadow">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4">
+      <div className="w-full max-w-md rounded-xl border bg-card p-6 sm:p-8">
         <h1 className="mb-2 text-2xl font-bold text-center">Create an Account</h1>
         <p className="mb-6 text-sm text-muted-foreground text-center">
-          Register to start tracking Hawai&apos;i State Legislature bills.
+          {intent
+            ? LOGIN_REASON[intent.kind].after(spacedNumber(intent.bill.bill_number))
+            : <>Register to start tracking Hawai&apos;i State Legislature bills.</>}
         </p>
 
         {/* Invite context banner */}
@@ -241,7 +251,7 @@ function RegisterForm() {
                 <span className="w-full border-t border-border" />
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-white px-2 text-xs uppercase tracking-wide text-muted-foreground">
+                <span className="bg-card px-2 text-sm text-muted-foreground">
                   or
                 </span>
               </div>
@@ -278,7 +288,7 @@ export default function RegisterPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-gray-50" />
+        <div className="min-h-screen bg-background" />
       }
     >
       <RegisterForm />

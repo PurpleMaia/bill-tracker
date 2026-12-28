@@ -1,6 +1,7 @@
 import { SCHEDULED_STATUSES } from '@/lib/testimony/testimony-eligibility';
 import { testimonyDraftBlockedReason } from '@/lib/testimony/testimony-round';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
+import type { BillTracker } from '@/types/legislation';
 import type { TestimonyProspect } from '@/types/testimony';
 
 /** The bill fields the prospect list reads (a `Bill` fits). */
@@ -17,6 +18,7 @@ export interface ProspectBill {
   dead: boolean;
   archived: boolean;
   latest_update: { statustext: string } | null;
+  tracked_by?: BillTracker[];
 }
 
 /** The testimony fields the prospect list reads (a `TestimonyListItem` fits). */
@@ -94,6 +96,7 @@ export function buildTestimonyProspects(
       committeeAssignment: bill.committee_assignment ?? null,
       latestStatusText,
       scheduled: SCHEDULED.has(bill.current_bill_status),
+      trackedBy: bill.tracked_by ?? [],
     });
   }
   return prospects;

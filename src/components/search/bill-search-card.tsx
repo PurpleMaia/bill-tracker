@@ -111,7 +111,7 @@ function BillSearchCardComponent({ bill, query, onCardClick, showYear = true }: 
       </div>
 
       <div className={GO}>
-        <TrackButton billId={bill.id} billNumber={bill.bill_number} initialTracked={bill.is_tracked} />
+        <TrackButton bill={bill} billId={bill.id} billNumber={bill.bill_number} initialTracked={bill.is_tracked} />
       </div>
     </article>
   );

@@ -316,7 +316,7 @@ export interface Testimonies {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   organization: Generated<string>;
-  position: Generated<string>;
+  position: string | null;
   submitted_at: Generated<Timestamp | null>;
   tenant_id: string | null;
   updated_at: Generated<Timestamp>;

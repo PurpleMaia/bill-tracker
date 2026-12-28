@@ -168,7 +168,7 @@ const STEPS: Step[] = [
       </>,
       <>
         Open any bill and press{' '}
-        <ButtonLook icon={Landmark} label="Contact Legislator" variant="outline" /> to write to the
+        <ButtonLook icon={Landmark} label="Contact legislator" variant="outline" /> to write to the
         legislators who can act on it. The message is sent from your own email app, not by the
         Hawaiʻi Bill Tracker. Once a bill reaches the Governor, the button becomes{' '}
         <ButtonLook icon={Landmark} label="Contact Governor" variant="outline" />.

@@ -137,6 +137,8 @@ export interface BillTracker {
   id: string;
   email: string | null;
   username: string | null;
+  /** First and last name, else the username. */
+  name?: string;
   adopted_at?: Date | string | null;
 }
 

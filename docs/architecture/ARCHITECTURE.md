@@ -355,6 +355,14 @@ browser. That failure is the safety net, so do not work around it.
 
 ## Authentication and authorization
 
+### Finishing what someone started
+
+A signed-out person who presses Track, Write testimony or Contact goes to
+`/login` through `LoginLink` with an `intent` (`lib/auth/login-intent.ts`). It is
+kept in sessionStorage for an hour, so it survives Google sign-in. The login page
+names the bill, and `FinishAfterLogin` (root layout) then tracks it. Never put a
+"track" intent in the URL: a crafted login link would change someone's board.
+
 ### Sessions
 
 ```
@@ -676,11 +684,12 @@ current view and everything that changes them.
 
 ```
 bills, loadingBills            the current list
-viewMode, toggleViewMode       'my-bills' or 'all-bills'
+viewMode, toggleViewMode       'my-bills' or 'all-bills' ("Tracked by"): one choice for the tracker
+                               and Take Action, kept on the device; always 'my-bills' without an org
 showArchived, toggleShowArchived
 refreshBills, resetBills
 addBill, updateBill, removeBill            local updates after a mutation
-testimonyStatuses, teamTestimony,          your testimony per bill; teammates' (who submitted / is drafting)
+testimonyStatuses, teamTestimony,          your testimony per bill, for its current hearing; teammates' (who submitted / is drafting)
 refreshTestimonyStatuses
 ```
 
@@ -739,7 +748,7 @@ Things to know before changing a card:
 
 The same bills can be shown as a spreadsheet (`kanban-spreadsheet.tsx`, sorted by
 `lib/bills/table-order.ts`; what each bill needs next comes from `lib/bills/next-step.ts`,
-which the cards use too) or a calendar of hearings and deadlines (`components/calendar/calendar-view.tsx`).
+which the cards use too, as does the message after tracking, `lib/bills/track-target.ts`) or a calendar of hearings and deadlines (`components/calendar/calendar-view.tsx`).
 
 ## Feature areas
 

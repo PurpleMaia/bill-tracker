@@ -8,7 +8,7 @@ import type { BillStatus } from '@/db/types';
 import type { CommitteeChair } from '@/db/queries/committee-chairs';
 import type { Conferee } from '@/db/queries/conferees';
 import type { BillDetails } from '@/types/legislation';
-import { LoginLink } from '@/components/auth/login-link';
+import { BillLoginWall } from '@/components/auth/bill-login-wall';
 import { BillInfoButton } from '@/components/bills/bill-info-button';
 import { BillReferencePanel } from '@/components/bills/bill-reference-panel';
 import { ContactMessage, copyText } from '@/components/take-action/contact-message';
@@ -51,7 +51,7 @@ import {
   buildOverrideCallScript,
   personalizeScript,
 } from '@/lib/legislators/contact-script';
-import { contactRoundFor, coversCurrentStage, type ContactRound } from '@/lib/legislators/contact-stage';
+import { contactButtonLabel, contactRoundFor, coversCurrentStage, type ContactRound } from '@/lib/legislators/contact-stage';
 import {
   GOVERNOR_COMMENTS_URL,
   GOVERNOR_CONTACT_URL,
@@ -101,14 +101,6 @@ function stageOf(bill: BillDetails): ContactStage {
   if (governor) return governor === 'intentToVeto' ? 'intentToVeto' : 'governor';
   return isConferenceStatus(bill.current_bill_status) ? 'conference' : 'hearing';
 }
-
-const HEADING: Record<ContactStage, string> = {
-  hearing: 'hearing request',
-  conference: 'conference',
-  governor: 'and the Governor',
-  intentToVeto: 'and the Governor',
-  override: 'veto override',
-};
 
 export default function ContactLegislatorPage() {
   const { id: billId } = useParams<{ id: string }>();
@@ -222,9 +214,9 @@ export default function ContactLegislatorPage() {
 
   if (!user) {
     return (
-      <Closed title="Log in to contact legislators" onBack={goBack} action={<Button asChild><LoginLink>Log in</LoginLink></Button>}>
+      <BillLoginWall billId={billId} kind="contact" onBack={goBack}>
         You’ll get a message ready to send, and a record of who you’ve contacted.
-      </Closed>
+      </BillLoginWall>
     );
   }
   if (!bill || !stage) {
@@ -308,7 +300,7 @@ export default function ContactLegislatorPage() {
             <span className="hidden sm:inline">Back</span>
           </Button>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-bold">{bill.bill_number} {HEADING[stage]}</h1>
+            <h1 className="truncate text-base font-bold">{contactButtonLabel(stage)} about {bill.bill_number}</h1>
             <ClampText lines={1} className="text-[13px] text-muted-foreground">{bill.bill_title}</ClampText>
           </div>
         </div>

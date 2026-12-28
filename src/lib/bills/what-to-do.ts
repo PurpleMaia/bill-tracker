@@ -7,6 +7,8 @@ import type { BriefingFacts, BriefingStep } from '@/lib/bills/bill-briefing-fact
 import { isAwaitingHearing } from '@/lib/bills/kanban-columns';
 import { hasLiveCompanion } from '@/lib/bills/companions';
 import { spacedNumber } from '@/lib/bills/bill-status-line';
+import { testimonyButtonLabel } from '@/lib/bills/next-step';
+import { formatNames } from '@/lib/bills/team-activity';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 
 export interface TodoItem {
@@ -16,6 +18,10 @@ export interface TodoItem {
   /** The detail is a deadline, so it is set in the deadline colour. */
   due?: boolean;
   links?: BriefingStep['links'];
+  /** What the button says, when it isn't the usual thing. */
+  label?: string;
+  /** Nothing waits on it, so it never leads the list. */
+  quiet?: boolean;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -103,4 +109,31 @@ export function deriveWhatToDo(input: {
     items.sort((a, b) => Number(b.kind === 'contact') - Number(a.kind === 'contact'));
   }
   return items;
+}
+
+/** Says what you and your team have already written, and puts testimony last once it is in. */
+export function withTestimonyProgress(
+  todo: readonly TodoItem[],
+  { mine, team }: {
+    /** The viewer's own, for the current hearing. */
+    mine?: 'draft' | 'submitted';
+    /** Teammates who sent theirs. */
+    team: readonly string[];
+  },
+): TodoItem[] {
+  const teamDone = mine === undefined && team.length > 0;
+  const items = todo.map((item): TodoItem => {
+    if (item.kind !== 'testimony') return item;
+    if (mine === 'submitted') return { kind: 'testimony', title: 'You testified', detail: 'It is marked as submitted', label: 'Read it', quiet: true };
+    if (mine === 'draft') return { ...item, label: testimonyButtonLabel({ state: mine, teamDone }) };
+    if (!teamDone) return item;
+    return {
+      kind: 'testimony',
+      title: `${formatNames(team, 2)} testified for your team`,
+      detail: 'You can still add your own',
+      label: testimonyButtonLabel({ teamDone }),
+      quiet: true,
+    };
+  });
+  return items.sort((a, b) => Number(a.quiet ?? false) - Number(b.quiet ?? false));
 }

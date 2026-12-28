@@ -32,6 +32,11 @@ export const CONTACT_STAGE_ACTIONS: Record<ContactStage, string> = {
   override: 'Urge a veto override',
 };
 
+/** The button that starts it, the same everywhere: who to contact, not what to ask. */
+export function contactButtonLabel(stage: ContactStage | null): string {
+  return stage === 'governor' || stage === 'intentToVeto' ? 'Contact Governor' : 'Contact legislator';
+}
+
 export type ContactMethod = 'email' | 'call' | 'form' | 'meeting' | 'other';
 
 export const CONTACT_METHODS: readonly ContactMethod[] = ['email', 'call', 'form', 'meeting', 'other'];

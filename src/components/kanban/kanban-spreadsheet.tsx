@@ -28,13 +28,13 @@ import { cardUpdate, deadlineShort, shortStatusText, spellOutCountdown } from '@
 import { draftSuffix, plainNumber } from '@/lib/bills/companions';
 import { parseCommittees } from '@/lib/bills/dead-bill';
 import { getLegislativePhase, PHASE_LABELS } from '@/lib/bills/kanban-columns';
-import { billNextStep } from '@/lib/bills/next-step';
+import { billNextStep, testimonyButtonLabel } from '@/lib/bills/next-step';
 import { isPastSessionYear } from '@/lib/bills/session-years';
 import { FIRST_DIRECTION, orderTable, type SortDirection, type TableSortKey } from '@/lib/bills/table-order';
 import { APPEAR } from '@/lib/core/motion';
 import { cn, formatBillHeadline, formatRelativeDate } from '@/lib/core/utils';
 import { resolveStatusTerm } from '@/lib/glossary/resolvers';
-import { CONTACT_STAGE_ACTIONS } from '@/lib/legislators/contact-stage';
+import { contactButtonLabel } from '@/lib/legislators/contact-stage';
 import { committeePlainName } from '@/lib/testimony/committees';
 import { currentDraftHint } from '@/lib/versions/bill-versions';
 import { BoardNoMatches } from './board-no-matches';
@@ -69,17 +69,18 @@ function shortDate(iso: string): string {
 
 function rowFacts(
   bill: Bill,
-  { act, contacts, testimonyState, seen, now }: {
+  { act, contacts, testimonyState, teamTestified, seen, now }: {
     act: boolean;
     contacts: Parameters<typeof billNextStep>[1]['contacts'];
     testimonyState: 'draft' | 'submitted' | undefined;
+    teamTestified: boolean;
     seen: number | undefined;
     now: Date;
   },
 ): RowFacts {
   const text = bill.latest_update?.statustext ?? null;
   const input = { bill_number: bill.bill_number, status: bill.current_bill_status, dead: bill.dead, companion: bill.companion };
-  const next = billNextStep(bill, { act, testimonyState, contacts, now });
+  const next = billNextStep(bill, { act, testimonyState, teamTestified, contacts, now });
   const { nextDeadline, deadlineDaysAway, needsHearingBy, testimonyDeadline } = next;
   const news = bill.latest_update
     ? cardUpdate(bill.latest_update, { status: bill.current_bill_status, committeeAssignment: bill.committee_assignment }, now)
@@ -94,7 +95,7 @@ function rowFacts(
       : awaiting ? 'No hearing set' : null;
 
   const left = next.action === 'testimony'
-    ? testimonyDeadline?.countdown ? spellOutCountdown(testimonyDeadline.countdown) : null
+    ? testimonyDeadline?.countdown && !next.teamDone ? spellOutCountdown(testimonyDeadline.countdown) : null
     : needsHearingBy && nextDeadline && deadlineDaysAway !== null && deadlineDaysAway <= 14
       ? deadlineShort(nextDeadline.date, deadlineDaysAway)
       : null;
@@ -112,15 +113,15 @@ function rowFacts(
     action: next.action && {
       kind: next.action,
       label: next.action === 'testimony'
-        ? testimonyState === 'draft' ? 'Finish your draft' : 'Write testimony'
-        : CONTACT_STAGE_ACTIONS[next.contactStage!],
+        ? testimonyButtonLabel({ state: testimonyState, teamDone: next.teamDone })
+        : contactButtonLabel(next.contactStage),
       left,
       soon: next.soon,
     },
     done: next.action
       ? null
       : testimonyState === 'submitted'
-        ? { label: 'Testified', good: true }
+        ? { label: 'You testified', good: true }
         : next.contactCovered
           ? { label: 'Contacted', good: true }
           : hearing && testimonyDeadline?.hearingPassed ? { label: 'Testimony closed', good: false } : null,
@@ -381,7 +382,7 @@ function RowBones() {
  */
 export function KanbanSpreadsheet() {
   const { user } = useAuth();
-  const { bills, seenUpdates, testimonyStatuses, showArchived } = useBills();
+  const { bills, seenUpdates, testimonyStatuses, teamTestimony, showArchived } = useBills();
   const { searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds } = useKanbanBoard();
   const contacts = useContacts();
   const isPhone = useIsMobile();
@@ -404,11 +405,12 @@ export function KanbanSpreadsheet() {
         act: !!user,
         contacts: contacts.items,
         testimonyState: testimonyStatuses[bill.id],
+        teamTestified: (teamTestimony[bill.id]?.submittedBy.length ?? 0) > 0,
         seen: seenUpdates?.[bill.id],
         now,
       }),
     );
-  }, [bills, searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds, sort, user, contacts.items, testimonyStatuses, seenUpdates]);
+  }, [bills, searchQuery, selectedTagIds, selectedYears, deadFilter, newOnlyIds, sort, user, contacts.items, testimonyStatuses, teamTestimony, seenUpdates]);
 
   const act = (billId: string, kind: 'testimony' | 'contact') =>
     router.push(billActionHref(billId, kind, stripBillParam(window.location.pathname + window.location.search)));

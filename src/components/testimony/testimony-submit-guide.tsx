@@ -15,7 +15,7 @@ const SUBMIT_URL = 'https://www.capitol.hawaii.gov/submittestimony.aspx';
 interface TestimonySubmitGuideProps {
   bill: BillDetails;
   hearing: WriterHearing;
-  position: TestimonyPosition;
+  position: TestimonyPosition | null;
   /** Whose testimony this is when it isn't the caller's ("Kai’s"); null for their own. */
   ownerLabel?: string | null;
   /** False until the first save lands: there is nothing to mark yet. */

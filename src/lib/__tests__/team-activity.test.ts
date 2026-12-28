@@ -21,10 +21,10 @@ describe('teamTestimonyChip', () => {
     expect(teamTestimonyChip({ billId: 'b', submittedBy: [], draftingBy: [] })).toBeNull();
   });
 
-  it('shows Team testified once a teammate submitted, naming who is still drafting', () => {
+  it('says who testified once a teammate submitted, naming who is still drafting', () => {
     expect(teamTestimonyChip({ billId: 'b', submittedBy: ['Kai'], draftingBy: ['Lena'] })).toEqual({
       kind: 'submitted',
-      label: 'Team testified',
+      label: 'Kai testified for your team',
       tooltip: 'Submitted by Kai. Lena is still drafting.',
     });
   });

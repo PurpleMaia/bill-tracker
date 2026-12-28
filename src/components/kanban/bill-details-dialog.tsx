@@ -30,11 +30,12 @@ import { billTone, billWhenLine, billWhereLine, spacedNumber } from '@/lib/bills
 import type { BoardMode } from '@/lib/bills/board-display';
 import { getNextDeadline, isEnacted } from '@/lib/bills/dead-bill';
 import { explainDeadBill, REVIVAL_NOTE } from '@/lib/bills/dead-bill-explanation';
-import { deriveWhatToDo, type TodoItem } from '@/lib/bills/what-to-do';
+import { deriveWhatToDo, withTestimonyProgress, type TodoItem } from '@/lib/bills/what-to-do';
 import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 import { APPEAR } from '@/lib/core/motion';
 import { cn, todayHawaii } from '@/lib/core/utils';
 import { data } from '@/lib/data-client';
+import { contactButtonLabel } from '@/lib/legislators/contact-stage';
 import { getGovernorStage } from '@/lib/legislators/governor-contact';
 import { getTestimonyDeadline, HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
@@ -93,7 +94,7 @@ export function BillDetailsDialog({
   allowBoardRemoval = false,
   initialTab,
 }: BillDetailsDialogProps) {
-  const { bills, updateBill, viewMode, markBillSeen } = useBills();
+  const { bills, updateBill, viewMode, markBillSeen, testimonyStatuses, teamTestimony } = useBills();
   const { user, activeTenant } = useAuth();
   const { untrackBill } = useTrackedBills();
   const router = useRouter();
@@ -217,7 +218,10 @@ export function BillDetailsDialog({
   };
 
   const companionTracked = bills.some((b) => b.id === bill?.companion?.id);
-  const view = bill ? describe(bill, loaded, committeeNames, documents, companionTracked) : null;
+  const view = bill ? describe(bill, loaded, committeeNames, documents, companionTracked, {
+    mine: testimonyStatuses[bill.id],
+    team: teamTestimony[bill.id]?.submittedBy ?? [],
+  }) : null;
   const backTo = cameFrom && cameFrom.companionId === shownId ? cameFrom.number : null;
 
   // Remove / Untrack only on the user's own board: not Find Bills, the calendar,
@@ -340,7 +344,7 @@ export function BillDetailsDialog({
                 state={comments}
                 trackButton={
                   canTrack && bill && !isTracked ? (
-                    <TrackButton billId={bill.id} billNumber={bill.bill_number} label="Track this bill" size="default" />
+                    <TrackButton bill={bill} billId={bill.id} billNumber={bill.bill_number} label="Track this bill" size="default" />
                   ) : null
                 }
               />
@@ -381,6 +385,7 @@ export function BillDetailsDialog({
         ) : canTrack && bill ? (
           <TrackButton
             key={bill.id}
+            bill={bill}
             billId={bill.id}
             billNumber={bill.bill_number}
             initialTracked={isTracked}
@@ -414,6 +419,7 @@ function describe(
   committeeNames: ReturnType<typeof useCommitteeNames>,
   documents: ReturnType<typeof buildDocumentTimeline>,
   companionTracked: boolean,
+  progress: Parameters<typeof withTestimonyProgress>[1],
 ) {
   const now = new Date();
   const today = todayHawaii();
@@ -485,7 +491,8 @@ function describe(
       detail: null,
     });
   }
-  const contactItem = todo.find((i) => i.kind === 'contact');
+
+  todo = withTestimonyProgress(todo, progress);
 
   const where = billWhereLine(line, updates, committeeNames, {
     stoppedSummary: stopped?.summary,
@@ -509,11 +516,7 @@ function describe(
         : bill.dead
           ? todo.length === 0 ? 'This bill has stopped, so there is nothing to do right now.' : null
           : draftEligibility.allowed ? null : facts.testimony.message,
-    contactLabel: toGovernor
-      ? 'Contact Governor'
-      : contactItem && /chairs/.test(contactItem.title)
-        ? 'Contact chairs'
-        : 'Contact legislators',
+    contactLabel: contactButtonLabel(toGovernor ? 'governor' : null),
     awaited:
       upcoming && where.lead
         ? {

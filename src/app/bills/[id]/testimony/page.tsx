@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { BillDetails } from '@/types/legislation';
-import type { TestimonyDraft, TestimonyPosition } from '@/types/testimony';
+import type { TestimonyDraft } from '@/types/testimony';
 import { data } from '@/lib/data-client';
 import { safeReturnPath } from '@/lib/core/safe-return-path';
 import { realName } from '@/lib/auth/profile';
@@ -28,7 +28,7 @@ import { BillReferencePanel } from '@/components/bills/bill-reference-panel';
 import { BillInfoButton } from '@/components/bills/bill-info-button';
 import { TestimonyHearing } from '@/components/testimony/testimony-hearing';
 import { WriterSkeleton } from '@/components/testimony/writer-skeleton';
-import { LoginLink } from '@/components/auth/login-link';
+import { BillLoginWall } from '@/components/auth/bill-login-wall';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,7 +46,7 @@ import { TestimonySubmitGuide } from '@/components/testimony/testimony-submit-gu
 import { TestimonyRoundSwitcher } from '@/components/testimony/testimony-round-switcher';
 import { FlowWalkthrough } from '@/components/tour/flow-walkthrough';
 import { AdvocacyHelpLinks } from '@/components/take-action/advocacy-help-links';
-import { STARTER_NAME_PLACEHOLDER, isUntouchedStarter, starterDoc, type StarterInput } from '@/lib/testimony/starter-text';
+import { STARTER_NAME_PLACEHOLDER, STARTER_POSITION_PLACEHOLDER, fillPosition, isUntouchedStarter, starterDoc, type StarterInput } from '@/lib/testimony/starter-text';
 import { TESTIMONY_WALKTHROUGH_KEY, testimonyWalkthrough } from '@/lib/tour/flow-walkthroughs';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
@@ -99,7 +99,7 @@ export default function TestimonyPage() {
   const [form, setForm] = useState<TestimonyHeaderValue>({
     authorName: '',
     organization: '',
-    position: 'support' as TestimonyPosition,
+    position: null, // theirs to choose, never assumed
   });
   const [contentJson, setContentJson] = useState<unknown>(EMPTY_DOC);
   const [submittedAt, setSubmittedAt] = useState<string | null>(null);
@@ -167,7 +167,7 @@ export default function TestimonyPage() {
   const hydrate = useCallback((draft: TestimonyDraft | null) => {
     const nextForm: TestimonyHeaderValue = draft
       ? { authorName: draft.authorName, organization: draft.organization, position: draft.position }
-      : { authorName: authorDefaultRef.current, organization: '', position: 'support' };
+      : { authorName: authorDefaultRef.current, organization: '', position: null };
     // A new testimony opens on starter text ("My name is … I am in support of …").
     const nextContent = draft
       ? draftContent(draft)
@@ -507,6 +507,12 @@ export default function TestimonyPage() {
       setContentJson(nextContent);
       contentRef.current = nextContent;
       setEditorKey((k) => k + 1);
+    } else if (next.position && next.position !== formRef.current.position && tiptapPlainText(contentRef.current).includes(STARTER_POSITION_PLACEHOLDER)) {
+      // Theirs now, but it still has a gap only this answer can fill.
+      const nextContent = fillPosition(contentRef.current, next.position);
+      setContentJson(nextContent);
+      contentRef.current = nextContent;
+      setEditorKey((k) => k + 1);
     }
     setForm(next);
     formRef.current = next;
@@ -538,17 +544,9 @@ export default function TestimonyPage() {
 
   if (!user) {
     return (
-      <div className="flex h-dvh items-center justify-center p-4">
-        <div className={cn('max-w-sm rounded-xl border bg-card p-6 text-center', APPEAR)}>
-          <h1 className="mb-1 font-display text-xl font-extrabold tracking-[-0.01em]">Log in to write testimony</h1>
-          <p className="mb-4 text-sm text-muted-foreground">
-            Drafts are saved to your account so you can come back to them.
-          </p>
-          <Button asChild>
-            <LoginLink>Log in</LoginLink>
-          </Button>
-        </div>
-      </div>
+      <BillLoginWall billId={billId} kind="testimony" onBack={() => router.push(backHref)}>
+        Drafts are saved to your account so you can come back to them.
+      </BillLoginWall>
     );
   }
 
@@ -616,13 +614,16 @@ export default function TestimonyPage() {
 
   const referencePanel = <BillReferencePanel bill={bill} />;
   // What's missing before Review, or null.
-  const todo = !form.authorName.trim()
-    ? 'Add your name, then review it.'
-    : !hasText
-      ? 'Say why this bill matters to you, then review it.'
-      : tiptapPlainText(contentJson).includes(STARTER_NAME_PLACEHOLDER)
-        ? `Replace ${STARTER_NAME_PLACEHOLDER} in your testimony, then review it.`
-        : null;
+  const gap = [STARTER_NAME_PLACEHOLDER, STARTER_POSITION_PLACEHOLDER].find((text) => tiptapPlainText(contentJson).includes(text));
+  const todo = !form.position
+    ? 'Choose where you stand to continue.'
+    : !form.authorName.trim()
+      ? 'Add your name, then review it.'
+      : !hasText
+        ? 'Say why this bill matters to you, then review it.'
+        : gap
+          ? `Replace ${gap} in your testimony, then review it.`
+          : null;
   const stepper = readOnly ? null : (
     <div data-flow-tour="stepper" className="max-md:border-b max-md:px-4">
       <TestimonyStepper step={step} onStepChange={goToStep} maxStep={todo ? 1 : 3} />
@@ -707,6 +708,7 @@ export default function TestimonyPage() {
                           key={`form-${formKey}`}
                           value={form}
                           onChange={handleFormChange}
+                          billNumber={bill.bill_number}
                           // Not saved yet: it will be shared with the org that is open now.
                           audience={teammate ? undefined : audienceLabel(testimonyRound ? testimonyRound.sharedWith : activeTenant?.name)}
                           share={

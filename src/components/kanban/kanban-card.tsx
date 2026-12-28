@@ -19,10 +19,10 @@ function ChipTooltip({ content, children }: { content: React.ReactNode; children
     </TooltipProvider>
   );
 }
-import { X, UserPlus, Info, Loader2, Mail, PenLine, Plus } from 'lucide-react';
+import { Check, X, UserPlus, Info, Loader2, Mail, PenLine, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useContacts } from '@/hooks/use-contacts';
-import { CONTACT_STAGE_ACTIONS, coversCurrentStage } from '@/lib/legislators/contact-stage';
+import { CONTACT_STAGE_ACTIONS, contactButtonLabel, coversCurrentStage } from '@/lib/legislators/contact-stage';
 import { contactedByNames, teamTestimonyChip } from '@/lib/bills/team-activity';
 import { billActionHref, stripBillParam, withBillParam } from '@/lib/bills/bill-dialog-url';
 import { hasLiveCompanion } from '@/lib/bills/companions';
@@ -60,7 +60,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { billNextStep } from '@/lib/bills/next-step';
+import { billNextStep, testimonyButtonLabel } from '@/lib/bills/next-step';
 import { cardVisibility } from '@/lib/bills/board-display';
 
 /** The button at a failed card's lower right that explains what happened. */
@@ -263,9 +263,12 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const testimonyState = boardMode === 'active-boards' ? orgTestimonyState : testimonyStatuses[bill.id]; // undefined | 'draft' | 'submitted'
     // Buttons only on your own board while signed in: the testimony and contact flows
     // need an account, and another org's board is read-only.
+    // Teammates' testimony (your own board, in an org): who submitted or is drafting.
+    const teamChip = vis.showTestimonyAlert ? teamTestimonyChip(teamTestimony[bill.id]) : null;
     const next = billNextStep(bill, {
       act: !!user && vis.showTestimonyAlert,
       testimonyState,
+      teamTestified: teamChip?.kind === 'submitted',
       contacts: contacts.items,
       now,
     });
@@ -273,14 +276,14 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
       nextDeadline, deadlineDaysAway, needsHearingBy: showDeadlineCountdown,
       testimonyDeadline, hearingAt, recommended, testimonyOpen,
       contactStage, billContacts, contactCovered,
-      testimony: testimonyCta, contact: contactCta,
+      testimony: testimonyCta, contact: contactCta, teamDone,
     } = next;
     const testimonyDue = !testimonyState && testimonyOpen;
     // Hearing has passed (by date) or the committee has reported the bill out:
     // show a muted "Testimony closed" chip instead.
     const testimonyClosed =
       !testimonyState && (!!testimonyDeadline?.hearingPassed || recommended);
-    const countdownLabel = testimonyDeadline?.countdown ? spellOutCountdown(testimonyDeadline.countdown) : null;
+    const countdownLabel = !teamDone && testimonyDeadline?.countdown ? spellOutCountdown(testimonyDeadline.countdown) : null;
 
     const deadlineTier = deadlineDaysAway !== null ? getDeadlineTier(deadlineDaysAway) : null;
     const testimonyChipTitle = hearingAt
@@ -295,8 +298,6 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
             billContacts.filter((c) => coversCurrentStage([c], contactStage, bill.latest_update?.date)),
           )
         : '';
-    // Teammates' testimony (your own board, in an org): who submitted or is drafting.
-    const teamChip = vis.showTestimonyAlert ? teamTestimonyChip(teamTestimony[bill.id]) : null;
     const testifiedTitle =
       boardMode === 'active-boards'
         ? 'Someone in this organization submitted testimony for this bill'
@@ -534,7 +535,10 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     )}
                     {testimonyState === 'submitted' && (
                       <ChipTooltip content={testifiedTitle}>
-                        <span className={cn(FACT, 'text-kalo')}>Testified</span>
+                        <span className={cn(FACT, 'inline-flex items-center gap-1 text-kalo')}>
+                          <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          {boardMode === 'active-boards' ? 'Testified' : 'You testified'}
+                        </span>
                       </ChipTooltip>
                     )}
                     {testimonyState === 'draft' && !testimonyCta && (
@@ -655,15 +659,15 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                   <ChipTooltip content={testimonyChipTitle}>
                     <Button
                       size="xs"
-                      variant={testimonyDeadline?.urgent ? 'act' : 'act-outline'}
+                      variant={next.soon ? 'act' : teamDone ? 'outline' : 'act-outline'}
                       className={CARD_CTA}
                       disabled={navigatingTo !== null}
                       onClick={(e) => goTo(e, 'testimony')}
-                      aria-label={`${testimonyState === 'draft' ? 'Finish testimony draft' : 'Write testimony'} for ${bill.bill_number}`}
+                      aria-label={`${testimonyButtonLabel({ state: testimonyState, teamDone })} for ${bill.bill_number}`}
                     >
                       <span className="flex min-w-0 items-center gap-2">
                         <PenLine aria-hidden="true" />
-                        <span className="truncate">{testimonyState === 'draft' ? 'Finish your draft' : 'Write testimony'}</span>
+                        <span className="truncate">{testimonyButtonLabel({ state: testimonyState, teamDone })}</span>
                       </span>
                       {navigatingTo === 'testimony'
                         ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
@@ -679,11 +683,11 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     disabled={navigatingTo !== null}
                     onClick={(e) => goTo(e, 'contact')}
                     title={showDeadlineCountdown && nextDeadline && deadlineDaysAway !== null ? formatDeadlineStanding(nextDeadline, deadlineDaysAway, true) : undefined}
-                    aria-label={`${CONTACT_STAGE_ACTIONS[contactStage]} for ${bill.bill_number}`}
+                    aria-label={`${contactButtonLabel(contactStage)} for ${bill.bill_number}`}
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <Mail aria-hidden="true" />
-                      <span className="truncate">{CONTACT_STAGE_ACTIONS[contactStage]}</span>
+                      <span className="truncate">{contactButtonLabel(contactStage)}</span>
                     </span>
                     {navigatingTo === 'contact'
                       ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />

@@ -5,17 +5,20 @@ import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/ui/choice';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { spacedNumber } from '@/lib/bills/bill-status-line';
 import type { TestimonyPosition } from '@/types/testimony';
 
 export interface TestimonyHeaderValue {
   authorName: string;
   organization: string;
-  position: TestimonyPosition;
+  /** Null until the writer chooses. */
+  position: TestimonyPosition | null;
 }
 
 interface TestimonyHeaderFormProps {
   value: TestimonyHeaderValue;
   onChange: (value: TestimonyHeaderValue) => void;
+  billNumber: string;
   /** Who can see this testimony ("Only you can see this"). */
   audience?: string;
   /** Offers to share a private testimony with the org that is open. */
@@ -33,7 +36,7 @@ const POSITIONS: Array<{ value: TestimonyPosition; label: string; tone?: 'good' 
  * Position, then who the testimony is from. The name is nearly always already
  * right, so it reads as a sentence until "Change" opens the fields.
  */
-export function TestimonyHeaderForm({ value, onChange, audience, share }: TestimonyHeaderFormProps) {
+export function TestimonyHeaderForm({ value, onChange, billNumber, audience, share }: TestimonyHeaderFormProps) {
   const [editing, setEditing] = useState(!value.authorName.trim());
 
   const visibility = audience && (
@@ -52,6 +55,7 @@ export function TestimonyHeaderForm({ value, onChange, audience, share }: Testim
 
   return (
     <div className="space-y-3">
+      {!value.position && <h2 className="font-display text-lg font-bold tracking-[-0.01em]">Where do you stand on {spacedNumber(billNumber)}?</h2>}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <Choice
           label="Your position"

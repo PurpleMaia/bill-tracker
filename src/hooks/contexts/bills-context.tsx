@@ -17,6 +17,7 @@ import type { SeenUpdates } from '@/lib/bills/bill-views';
 import type { TeamTestimonyStatus } from '@/types/testimony';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { data } from '@/lib/data-client';
+import { CONTACT_HREF, TESTIMONY_FILTER_HREFS } from '@/lib/take-action/routes';
 import { takeJoinedOrgNote } from '@/lib/tenants/join-org';
 import { toast } from '@/hooks/use-toast';
 import { useBillCrud } from '@/hooks/bills/use-bill-crud';
@@ -66,8 +67,20 @@ export interface BillsContextType {
   markBillSeen: (billId: string, updates: number) => void;
 }
 
-/** Pages that render bill cards with testimony chips. */
-const BOARD_PATHS = new Set(['/', '/find-bills', '/tracker']);
+/** Pages that say who has testified. */
+const BOARD_PATHS = new Set(['/', '/find-bills', '/tracker', ...Object.values(TESTIMONY_FILTER_HREFS), CONTACT_HREF]);
+
+type ViewMode = 'my-bills' | 'all-bills';
+/** "Tracked by": remembered on this device, for the board and Take Action alike. */
+const SCOPE_KEY = 'trackedByScope';
+
+function savedScope(): ViewMode {
+  try {
+    return localStorage.getItem(SCOPE_KEY) === 'all-bills' ? 'all-bills' : 'my-bills';
+  } catch {
+    return 'my-bills';
+  }
+}
 
 export const BillsContext = createContext<BillsContextType | undefined>(undefined);
 
@@ -76,7 +89,19 @@ export function BillsProvider({ children }: { children: ReactNode }) {
   const [bills, setBills] = useState<Bill[]>([]);
   const [, setError] = useState<string | null>(null);
   const [loadingBills, setLoadingBills] = useState(false);
-  const [viewMode, setViewMode] = useState<'my-bills' | 'all-bills'>('my-bills');
+  const { user, loading: userLoading, activeTenant } = useAuth();
+  // Without an org there is only your own list, whatever was chosen in one before.
+  // (That also keeps the first render the same on the server, which can't know.)
+  const [scope, setScope] = useState<ViewMode>(savedScope);
+  const viewMode: ViewMode = activeTenant ? scope : 'my-bills';
+  const setViewMode = useCallback((mode: ViewMode) => {
+    setScope(mode);
+    try {
+      localStorage.setItem(SCOPE_KEY, mode);
+    } catch {
+      // Storage blocked: it lasts until the page is reloaded.
+    }
+  }, []);
 
   // Just joined an org (openJoinedOrg reloaded into the board): open on its
   // bills, not the new member's empty My Bills, and say hello once.
@@ -88,9 +113,8 @@ export function BillsProvider({ children }: { children: ReactNode }) {
       title: joined.orgName ? `Welcome to ${joined.orgName}` : 'Welcome to your organization',
       description: "You've joined the organization. These are the bills it's tracking.",
     });
-  }, []);
+  }, [setViewMode]);
   const [showArchived, setShowArchived] = useState(false);
-  const { user, loading: userLoading, activeTenant } = useAuth();
   const pathname = usePathname();
 
   /**
@@ -169,29 +193,11 @@ export function BillsProvider({ children }: { children: ReactNode }) {
     }
   }, [fetchBillsWithTags]);
 
-  /**
-   * Toggles between 'my-bills' and 'all-bills' view modes
-   * Automatically fetches the appropriate bills for the new mode
-   */
-  const toggleViewMode = useCallback(() => {
-    if (!user) return;
-
-    const newMode = viewMode === 'my-bills' ? 'all-bills' : 'my-bills';
-    setViewMode(newMode);
-
-    (async () => {
-      setLoadingBills(true);
-      try {
-        const billsWithTags = await fetchBillsWithTags(newMode);
-        setBills(billsWithTags);
-      } catch (err) {
-        console.error('Error refreshing bills on toggle:', err);
-        setError('Failed to refresh bills.');
-      } finally {
-        setLoadingBills(false);
-      }
-    })();
-  }, [user, viewMode, fetchBillsWithTags]);
+  /** Switches between your own bills and your org's; the load effect below fetches them. */
+  const toggleViewMode = useCallback(
+    () => setViewMode(viewMode === 'my-bills' ? 'all-bills' : 'my-bills'),
+    [viewMode, setViewMode],
+  );
 
   /**
    * Toggles between showing and hiding archived bills

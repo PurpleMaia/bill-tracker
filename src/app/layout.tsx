@@ -10,6 +10,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/core/react-query';
 import { Providers } from '@/lib/core/providers';
 import { getInitialAuth } from '@/lib/auth/initial-auth';
+import { FinishAfterLogin } from '@/components/auth/finish-after-login';
 import { AuthErrorToast } from '@/components/auth/auth-error-toast';
 import { PageViewTracker } from '@/components/analytics/page-view-tracker';
 
@@ -85,6 +86,7 @@ export default async function RootLayout({
           <Suspense fallback={null}>
             <AuthErrorToast />
           </Suspense>
+          <FinishAfterLogin />
           <Suspense fallback={null}>
             <PageViewTracker />
           </Suspense>

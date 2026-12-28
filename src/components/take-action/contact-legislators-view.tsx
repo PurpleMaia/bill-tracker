@@ -26,15 +26,17 @@ import { toast } from '@/hooks/use-toast';
 import { committeeName, currentChamber } from '@/lib/bills/bill-status-line';
 import { BILL_PARAM } from '@/lib/bills/bill-dialog-url';
 import { billNextStep } from '@/lib/bills/next-step';
+import { trackedByTeammates } from '@/lib/bills/team-activity';
 import { APPEAR } from '@/lib/core/motion';
 import { cn } from '@/lib/core/utils';
-import { CONTACT_STAGE_ACTIONS, contactLine, type ContactOpportunity, type ContactStage } from '@/lib/legislators/contact-stage';
+import { CONTACT_STAGE_ACTIONS, contactButtonLabel, contactLine, type ContactOpportunity, type ContactStage } from '@/lib/legislators/contact-stage';
 import { GOVERNOR_OFFICE_RECIPIENT } from '@/lib/legislators/governor-contact';
 import { FROM_CONTACT } from '@/lib/take-action/routes';
 import type { LegislatorContact } from '@/types/contacts';
 import type { Bill } from '@/types/legislation';
 import { ActionRow, EmptyNote, RowBones, RowGroup, TakeActionLogin } from './action-list';
 import { HelpSteps, HowItWorks } from './how-it-works';
+import { ListBar } from './list-bar';
 import { LogContactDialog } from './log-contact-dialog';
 
 type Opportunity = ContactOpportunity<Bill, LegislatorContact>;
@@ -91,7 +93,8 @@ export function ContactLegislatorsView() {
           </>
         }
       />
-      <div data-page-tour="contact-pills">
+      <ListBar>
+        <div data-page-tour="contact-pills" className="w-full sm:w-auto">
         <Choice
           label="Show"
           value={filter}
@@ -102,7 +105,8 @@ export function ContactLegislatorsView() {
             { value: 'contacted', label: 'Contacted', tone: 'good', count: count(done) },
           ]}
         />
-      </div>
+        </div>
+      </ListBar>
 
       {pending ? (
         <RowBones />
@@ -164,10 +168,12 @@ export function ContactLegislatorsView() {
 
 function OpportunityItem({ item }: { item: Opportunity }) {
   const { bill, stage, contacts, covered, round } = item;
+  const { user } = useAuth();
   const names = useCommitteeNames();
   const [logOpen, setLogOpen] = useState(false);
   // Same deadline and "due soon" rule as the bill's card on the board.
   const next = useMemo(() => billNextStep(bill, { act: true, contacts, now: new Date() }), [bill, contacts]);
+  const trackedBy = trackedByTeammates(bill.tracked_by, user?.id);
   const toGovernor = stage === 'governor' || stage === 'intentToVeto';
 
   return (
@@ -185,7 +191,7 @@ function OpportunityItem({ item }: { item: Opportunity }) {
         stage
           ? {
               href: `/bills/${bill.id}/contact?from=${FROM_CONTACT}`,
-              label: covered ? 'Contact again' : 'Contact',
+              label: covered ? 'Contact again' : contactButtonLabel(stage),
               variant: covered ? 'outline' : next.needsHearingBy && (next.deadlineDaysAway ?? 99) <= 2 ? 'act' : 'act-outline',
             }
           : { href: `/tracker?${BILL_PARAM}=${bill.id}`, label: 'See the bill', variant: 'outline' }
@@ -229,6 +235,7 @@ function OpportunityItem({ item }: { item: Opportunity }) {
           )}
         </p>
       )}
+      {trackedBy && <p className="text-muted-foreground">Tracked by {trackedBy}</p>}
       {contacts.length > 0 && <History contacts={contacts} billNumber={bill.bill_number} />}
     </ActionRow>
   );

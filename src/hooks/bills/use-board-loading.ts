@@ -8,7 +8,7 @@ const CONTACTS_WAIT_MS = 2000;
 
 /**
  * Whether the tracker is still loading. Logged contacts decide which bills get a
- * "Request a hearing" step, so wait for them too, or those bills would grow a
+ * "Contact legislator" step, so wait for them too, or those bills would grow a
  * moment after they show. Not for long, and not when they fail: the bills are
  * what people came for.
  */

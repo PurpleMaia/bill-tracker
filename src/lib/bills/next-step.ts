@@ -40,6 +40,8 @@ export interface NextStep {
   contact: boolean;
   /** `action` is due within two days. */
   soon: boolean;
+  /** The team has already testified, so the viewer's own would be an extra one. */
+  teamDone: boolean;
 }
 
 type NextStepBill = Pick<
@@ -47,12 +49,21 @@ type NextStepBill = Pick<
   'id' | 'bill_number' | 'year' | 'dead' | 'current_bill_status' | 'committee_assignment' | 'latest_update' | 'final_veto' | 'conferees_named'
 >;
 
+/** What the testimony button says, wherever it is. */
+export function testimonyButtonLabel({ state, teamDone }: { state?: 'draft' | 'submitted'; teamDone: boolean }): string {
+  if (state === 'draft') return 'Finish your draft';
+  return teamDone ? 'Add your own testimony' : 'Write testimony';
+}
+
 export function billNextStep(
   bill: NextStepBill,
-  { act, testimonyState, contacts, now }: {
+  { act, testimonyState, teamTestified = false, contacts, now }: {
     /** The viewer can act on this bill: signed in, on their own board. */
     act: boolean;
+    /** The viewer's own testimony for the current hearing. */
     testimonyState?: 'draft' | 'submitted';
+    /** A teammate has sent theirs for it. Unless the viewer has begun their own, nothing is late. */
+    teamTestified?: boolean;
     /** Null while they load: no contact step then, so it doesn't flash. */
     contacts: LegislatorContact[] | null;
     now: Date;
@@ -104,13 +115,14 @@ export function billNextStep(
   const contactCovered = !!contactStage && coversCurrentStage(billContacts, contactStage, bill.latest_update?.date);
   const contact = !!contactStage && contacts !== null && !contactCovered;
 
+  const teamDone = testimony && teamTestified && testimonyState !== 'draft';
   const action = testimony ? 'testimony' : contact ? 'contact' : null;
   const contactSoon = needsHearingBy && deadlineDaysAway !== null && deadlineDaysAway <= DUE_SOON_DAYS;
   return {
     nextDeadline, deadlineDaysAway, needsHearingBy,
     testimonyDeadline, hearingAt, recommended, testimonyOpen,
     contactStage, billContacts, contactCovered,
-    action, testimony, contact,
-    soon: action === 'testimony' ? !!testimonyDeadline?.urgent : action === 'contact' && contactSoon,
+    action, testimony, contact, teamDone,
+    soon: action === 'testimony' ? !!testimonyDeadline?.urgent && !teamDone : action === 'contact' && contactSoon,
   };
 }

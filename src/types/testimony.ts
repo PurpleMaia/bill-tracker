@@ -1,3 +1,4 @@
+import type { BillTracker } from '@/types/legislation';
 import type { TestimonyChamber } from '@/lib/testimony/testimony-round';
 
 /**
@@ -24,7 +25,8 @@ export interface TestimonyDraft extends TestimonyRoundFields {
   billId: string;
   authorName: string;
   organization: string;
-  position: TestimonyPosition;
+  /** Null until the writer says where they stand. */
+  position: TestimonyPosition | null;
   /** Tiptap document JSON ({ type: 'doc', content: [...] }). */
   contentJson: unknown;
   updatedAt: string | null;
@@ -40,16 +42,16 @@ export interface TestimonyDraft extends TestimonyRoundFields {
   sharedWith: string | null;
 }
 
-/** Per-bill testimony progress for the current user (board badges). */
+/** Per-bill testimony progress for the current user, for the bill's current hearing round (board badges). */
 export interface TestimonyStatus {
   billId: string;
   submitted: boolean;
 }
 
 /**
- * Per-bill testimony from the caller's org teammates (not the caller), for
- * board badges. A teammate is listed once per bill: under `submittedBy` when
- * all of their testimonies for it are submitted, else under `draftingBy`.
+ * Per-bill testimony from the caller's org teammates (not the caller), for the
+ * bill's current hearing round (board badges). A teammate is listed once per bill: under `submittedBy` when
+ * it is submitted, else under `draftingBy`.
  */
 export interface TeamTestimonyStatus {
   billId: string;
@@ -75,6 +77,8 @@ export interface TestimonyProspect {
   latestStatusText: string | null;
   /** A hearing is scheduled (and still ahead); false while the bill waits for one. */
   scheduled: boolean;
+  /** Who in the org tracks it, on an org's list. */
+  trackedBy?: BillTracker[];
 }
 
 /**
@@ -94,7 +98,8 @@ export interface TestimonyListItem extends TestimonyRoundFields {
   billStatus: string;
   committeeAssignment: string | null;
   dead: boolean;
-  position: TestimonyPosition;
+  /** Null until the writer says where they stand. */
+  position: TestimonyPosition | null;
   authorName: string;
   organization: string;
   /** Plain-text preview of the testimony body ('' when the draft is empty). */
@@ -128,7 +133,7 @@ export interface TestimonyDraftInput {
   tenantId?: string | null;
   authorName: string;
   organization: string;
-  position: TestimonyPosition;
+  position: TestimonyPosition | null;
   contentJson: unknown;
 }
 

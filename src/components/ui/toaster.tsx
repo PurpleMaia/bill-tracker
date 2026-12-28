@@ -11,14 +11,13 @@ import {
   ToastViewport,
 } from "@/components/ui/toast"
 
-/** Below `sm` the toast viewport sits at the top of the screen. */
 const PHONE_QUERY = "(max-width: 639px)"
 
 export function Toaster() {
   const { toasts } = useToast()
 
-  // Phones flick a top banner up to dismiss it; on larger screens toasts sit
-  // bottom-right and swipe off to the right.
+  // Along the bottom on phones, where a flick down dismisses it; bottom right
+  // on larger screens, swiping off to the right.
   const [isPhone, setIsPhone] = useState(false)
   useEffect(() => {
     const mql = window.matchMedia(PHONE_QUERY)
@@ -29,15 +28,16 @@ export function Toaster() {
   }, [])
 
   return (
-    <ToastProvider swipeDirection={isPhone ? "up" : "right"}>
-      {toasts.map(function ({ id, title, description, action, ...props }) {
+    <ToastProvider swipeDirection={isPhone ? "down" : "right"}>
+      {toasts.map(function ({ id, title, description, action, actions, ...props }) {
         return (
           <Toast key={id} {...props}>
-            <div className="grid gap-1">
+            <div className="grid min-w-0 gap-1">
               {title && <ToastTitle>{title}</ToastTitle>}
               {description && (
                 <ToastDescription>{description}</ToastDescription>
               )}
+              {actions && <div className="mt-2 flex flex-wrap gap-2">{actions}</div>}
             </div>
             {action}
             <ToastClose />

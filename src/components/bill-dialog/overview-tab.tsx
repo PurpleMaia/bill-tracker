@@ -12,6 +12,9 @@ import { Button } from '@/components/ui/button';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { billTone, type LeadSentence } from '@/lib/bills/bill-status-line';
+import { safeReturnPath } from '@/lib/auth/return-path';
+import { billActionHref, stripBillParam } from '@/lib/bills/bill-dialog-url';
+import { trackTarget } from '@/lib/bills/track-target';
 import { plainNumber } from '@/lib/bills/companions';
 import type { TodoItem } from '@/lib/bills/what-to-do';
 import { APPEAR } from '@/lib/core/motion';
@@ -182,9 +185,9 @@ function WhatToDo({
 }: OverviewTabProps) {
   const current = documents.entries.find((e) => e.kind === 'draft');
 
-  // Reading an old draft is never urgent, so on a bill that is law or has
-  // stopped, where it is all that is left, it gets no highlight.
-  const leads = !(todo.length === 1 && todo[0].kind === 'compare');
+  // Reading a draft is never urgent, and neither is testimony your team has
+  // already sent: when one of those comes first, nothing is highlighted.
+  const leads = todo.length > 0 && todo[0].kind !== 'compare' && !todo[0].quiet;
   const button = (item: TodoItem, first: boolean) => {
     const look = { variant: first ? 'act' : 'outline', size: first ? 'default' : 'xs', className: first ? undefined : 'px-3 text-sm' } as const;
     if (item.kind === 'compare') {
@@ -213,7 +216,7 @@ function WhatToDo({
       );
     }
     const action = item.kind;
-    const label = action === 'testimony' ? 'Write testimony' : contactLabel;
+    const label = action === 'testimony' ? item.label ?? 'Write testimony' : contactLabel;
     const Icon = action === 'testimony' ? PenLine : Mail;
     return signedIn ? (
       <Button {...look} disabled={busy} onClick={() => onAction(action)}>
@@ -222,7 +225,14 @@ function WhatToDo({
       </Button>
     ) : (
       <Button {...look} asChild>
-        <LoginLink next={`/bills/${bill.id}/${action}`}>
+        <LoginLink
+          // Without the way back when a long search would make it too long to carry.
+          next={safeReturnPath(
+            billActionHref(bill.id, action, stripBillParam(window.location.pathname + window.location.search)),
+            billActionHref(bill.id, action),
+          )}
+          intent={{ kind: action, bill: trackTarget(bill) }}
+        >
           <Icon aria-hidden="true" />
           {label}
         </LoginLink>

@@ -17,6 +17,7 @@ import { expandStagesToStatuses } from '@/lib/bills/detailed-stages';
 import { db } from '@/db/kysely/client';
 import { StatusUpdates } from '@/db/types';
 import { Selectable, sql } from 'kysely';
+import { fullNameOrUsername } from '@/lib/auth/profile';
 import { getBatchBillTags } from '@/db/queries/tags';
 import { getCompanions, hasCompanionExpr } from '@/db/queries/companions';
 import { mapBillDataToBillClient, convertDataToBillShape, mapVersionRow, mapReportRow, toBillSearchResult } from '@/db/queries/bill-mappers';
@@ -451,6 +452,8 @@ async function getTrackedByForBills(billIds: string[], tenantId?: string): Promi
       'u.id as user_id',
       'u.email as user_email',
       'u.username as user_username',
+      'u.first_name as first_name',
+      'u.last_name as last_name',
       'ub.adopted_at as adopted_at',
     ])
     .where('ub.bill_id', 'in', billIds);
@@ -474,6 +477,7 @@ async function getTrackedByForBills(billIds: string[], tenantId?: string): Promi
       id: row.user_id as string,
       email: row.user_email ?? null,
       username: row.user_username ?? null,
+      name: fullNameOrUsername({ firstName: row.first_name, lastName: row.last_name, username: row.user_username ?? '' }) || undefined,
       adopted_at: row.adopted_at ?? null,
     });
   });

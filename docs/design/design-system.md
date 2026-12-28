@@ -123,6 +123,9 @@ the other pages as they are redesigned:
 - On phones, Filters is a solid Dark Blue button with the white sliders icon.
 - Cards in a column go nearest deadline first (`lib/bills/board-order.ts`), stopped bills last.
 - "Tracked by" shows only to members of an org. Everyone else gets the search box there.
+  Take Action has the same switch and shares the choice, which is remembered ("Written by"
+  on Drafts and Submitted).
+- The board opens on the first column that has bills.
 - Tags use one component (`tags/tag-chip.tsx`): `TagChip` to show one, `TagToggle` to
   switch one on or off. Offered colors and readable text come from `lib/tags/tag-colors.ts`.
 - Every dialog is a bottom sheet on phones (swipe down, tap the handle or tap outside
@@ -157,7 +160,13 @@ the other pages as they are redesigned:
   come first. A change saves without reloading the page; one that takes something away is
   confirmed first, naming who or what it affects.
 - A card and a row get what a bill needs next from `billNextStep` (`lib/bills/next-step.ts`),
-  so they always agree.
+  so they always agree. Once a teammate has testified for a hearing, their name says so in
+  green and the button becomes a plain "Add your own testimony", with no countdown.
+- The contact button reads "Contact legislator" everywhere, or "Contact Governor" while the
+  bill is with the Governor (`contactButtonLabel`). What to ask for is said beside it.
+- Tracking a bill answers with what comes next: its hearing, and "Write testimony" when
+  that is open (`useTrackBill`). Messages sit at the bottom of the screen on phones.
+- A login page someone was sent to says what they were doing and on which bill.
 - Both Take Action lists (Testimony, Contact legislators) use one row, `ActionRow`
   (`components/take-action/action-list.tsx`): where the bill stands on its phase colour, what
   it is, and one action whose link covers the row. Rows are grouped by what they wait on,
@@ -170,6 +179,7 @@ the other pages as they are redesigned:
   Its three steps are named tabs, and the next step is always at the bottom right. That
   button is Salmon only when testimony is due within two days. The last step's main
   button opens the Capitol site; "Mark as submitted" stays quiet.
+- The writer never assumes a side: it asks "Where do you stand?" and Review waits for the answer.
 - The writer always says who can see the testimony ("Only you can see this", "Shared with …").
 - The contact page (`app/bills/[id]/contact`) opens the same way (`LeadLine`): who to ask,
   for what, and by when. The people come next (`contact-people.tsx`), then the message

@@ -17,7 +17,8 @@ const ON = {
 /** Two or more options side by side, one of them on. */
 export function Choice<T extends string>({ label, value, options, onChange, className }: {
   label: string;
-  value: T;
+  /** Null while nothing is chosen. */
+  value: T | null;
   /** `count` sits after the label. */
   options: { value: T; label: string; count?: number; icon?: LucideIcon; tone?: keyof typeof ON }[];
   onChange: (value: T) => void;

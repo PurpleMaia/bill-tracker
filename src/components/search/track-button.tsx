@@ -1,21 +1,20 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { Check, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LoginLink } from '@/components/auth/login-link';
 import { useAuth } from '@/hooks/contexts/auth-context';
-import { useBills } from '@/hooks/contexts/bills-context';
-import { useToast } from '@/hooks/use-toast';
-import { useViewOnBoard } from '@/hooks/use-view-on-board';
-import { ToastAction } from '@/components/ui/toast';
-import { data } from '@/lib/data-client';
+import { useTrackBill } from '@/hooks/use-track-bill';
+import { trackTarget } from '@/lib/bills/track-target';
+import type { Bill, BillSearchResult } from '@/types/legislation';
 import { cn } from '@/lib/core/utils';
 
 interface TrackButtonProps {
   billId: string;
   billNumber: string;
+  /** The bill itself, when it is at hand: the message then says what to do next. */
+  bill?: Bill | BillSearchResult;
   /**
    * Seeds the tracked state so a bill the user already tracks shows "Tracked"
    * on mount, rather than only after a click. Comes from BillSearchResult.
@@ -34,22 +33,21 @@ interface TrackButtonProps {
 
 /**
  * Tracks a bill to the user's active org board. For logged-out visitors the
- * same button links to /login, which returns them to these search results.
+ * same button links to /login, which tracks it and returns them here.
  */
 export function TrackButton({
   billId,
   billNumber,
+  bill,
   initialTracked = false,
   label = 'Track',
   variant = 'outline',
   size = 'xs',
   className,
 }: TrackButtonProps) {
-  const { user, activeTenant } = useAuth();
-  const { toast } = useToast();
-  const { refreshBills } = useBills();
-  const queryClient = useQueryClient();
-  const viewOnBoard = useViewOnBoard();
+  const { user } = useAuth();
+  const trackBill = useTrackBill();
+  const target = bill ? trackTarget(bill) : { id: billId, bill_number: billNumber };
   const [isTracking, setIsTracking] = useState(false);
   const [isTracked, setIsTracked] = useState(initialTracked);
   // The button becomes plain text once tracked; keep keyboard focus on it.
@@ -75,7 +73,7 @@ export function TrackButton({
   if (!user) {
     return (
       <Button asChild size={size} variant={variant} className={box}>
-        <LoginLink aria-label={`Track ${billNumber}`}>
+        <LoginLink intent={{ kind: 'track', bill: target }} aria-label={`Track ${billNumber}`}>
           <Plus aria-hidden="true" />
           {label}
         </LoginLink>
@@ -85,50 +83,11 @@ export function TrackButton({
 
   const handleTrack = async () => {
     setIsTracking(true);
-    try {
-      const result = await data.bills.trackBillById({
-        billId,
-        tenantId: activeTenant?.tenantId,
-      });
+    if (await trackBill(target)) {
       justTracked.current = true;
       setIsTracked(true);
-      // The cached search pages still hold is_tracked:false for this bill, so a
-      // "Not tracked" list would keep showing it and a second button (e.g. the
-      // dialog's) would still read Track. Invalidate the search cache so every
-      // instance re-derives from a fresh is_tracked.
-      queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
-      // A tracked bill is excluded from recommendations, so drop it from that row.
-      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
-      // The board ("Your Bills") reads from BillsProvider, a separate app-level
-      // context that this React Query key does not touch — so without this the
-      // board stays stale until a full reload. BillsProvider is mounted once at
-      // the root layout, so refreshing here refetches the same state the board
-      // renders, and the newly tracked bill shows up when the user navigates to
-      // it. Fire-and-forget: the search UI already reflects the track locally.
-      void refreshBills();
-      toast({
-        title: result.tracked ? `${billNumber} tracked` : `${billNumber} was already tracked`,
-        description: result.tracked
-          ? activeTenant
-            ? `Added to ${activeTenant.name}'s board.`
-            : 'Added to your bills.'
-          : undefined,
-        // Either way the bill is on the board now — offer to jump to it.
-        action: (
-          <ToastAction altText={`View ${billNumber} on your board`} onClick={() => viewOnBoard(billId)}>
-            View on board
-          </ToastAction>
-        ),
-      });
-    } catch (error) {
-      toast({
-        title: 'Could not track bill',
-        description: error instanceof Error ? error.message : 'Please try again.',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsTracking(false);
     }
+    setIsTracking(false);
   };
 
   if (isTracked) {

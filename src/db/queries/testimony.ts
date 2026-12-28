@@ -34,8 +34,9 @@ import type {
 
 const POSITIONS: TestimonyPosition[] = ['support', 'oppose', 'support_with_amendments', 'comments'];
 
-function normalizePosition(value: string): TestimonyPosition {
-  return (POSITIONS as string[]).includes(value) ? (value as TestimonyPosition) : 'support';
+/** Null when the writer hasn't chosen: never a side they didn't take. */
+function normalizePosition(value: string | null): TestimonyPosition | null {
+  return POSITIONS.find((position) => position === value) ?? null;
 }
 
 // ---- Encryption at rest: every testimony body is stored encrypted, drafts
@@ -254,7 +255,7 @@ export async function createTestimonyForCurrentRound(
         committee: round.committee,
         author_name: source?.authorName ?? input.authorName ?? '',
         organization: source?.organization ?? '',
-        position: source?.position ?? 'support',
+        position: source?.position ?? null,
         content_json: sealContent(source?.contentJson ?? {}, id),
         created_at: now,
         updated_at: now,
@@ -341,9 +342,16 @@ export async function markTestimonySubmittedById(
         ? eb.or([eb('user_id', '=', userId), eb('tenant_id', '=', org.tenantId)])
         : eb('user_id', '=', userId),
     )
+    // What was sent took a position; one without can't have been.
+    .$if(submitted, (qb) => qb.where('position', 'is not', null))
     .returning('id')
     .executeTakeFirst();
-  if (!row) throw NOT_FOUND();
+  if (!row) {
+    if (submitted && (await reload(userId, testimonyId, org)).position === null) {
+      throw new ApiError('POSITION_REQUIRED', 409, 'Choose where you stand before marking this as submitted.');
+    }
+    throw NOT_FOUND();
+  }
   return reload(userId, testimonyId, org);
 }
 
@@ -712,21 +720,46 @@ export async function listTeamTestimonies(
 }
 
 /**
- * Per bill, which teammates (not the caller) wrote testimony for the org, and
- * whether each has submitted all of theirs. `tenantId` must come from a
+ * Of these testimonies, the ones written for their bill's current hearing. One
+ * sent to the House says nothing about the Senate hearing that comes after it.
+ */
+async function forCurrentRound<T extends { bill_id: string; user_id: string; chamber: string | null; committee: string | null }>(
+  rows: T[],
+): Promise<T[]> {
+  if (rows.length === 0) return [];
+  const bills = await db
+    .selectFrom('bills')
+    .select(['id', 'bill_number', 'bill_status', 'current_committee', 'committee_assignment', 'dead'])
+    .where('id', 'in', [...new Set(rows.map((row) => row.bill_id))])
+    .execute();
+  const rounds = await currentRoundsForBills(bills);
+  return rows.filter((row) => {
+    const round = rounds.get(row.bill_id);
+    if (!round) return false;
+    if (sameRound(toRound(row), round)) return true;
+    // Written before rounds existed: counts only while it is all that person has.
+    return coversRound(rows.filter((r) => r.bill_id === row.bill_id && r.user_id === row.user_id).map(toRound), round)
+      && isCurrentRoundTestimony(toRound(row), round);
+  });
+}
+
+/**
+ * Per bill, which teammates (not the caller) wrote testimony for the org for
+ * its current hearing, and whether each has submitted it. `tenantId` must come from a
  * membership check.
  */
 export async function getTeamTestimonyStatuses(
   userId: string,
   tenantId: string,
 ): Promise<TeamTestimonyStatus[]> {
-  const rows = await db
+  const written = await db
     .selectFrom('testimonies as t')
     .innerJoin('user as u', 'u.id', 't.user_id')
-    .select(['t.bill_id', 't.user_id', 't.submitted_at', 'u.first_name', 'u.last_name', 'u.username'])
+    .select(['t.bill_id', 't.user_id', 't.chamber', 't.committee', 't.submitted_at', 'u.first_name', 'u.last_name', 'u.username'])
     .where('t.tenant_id', '=', tenantId)
     .where('t.user_id', '!=', userId)
     .execute();
+  const rows = await forCurrentRound(written);
 
   // bill -> writer -> { name, all submitted }
   const byBill = new Map<string, Map<string, { name: string; submitted: boolean }>>();
@@ -750,15 +783,16 @@ export async function getTeamTestimonyStatuses(
 }
 
 /**
- * Per-bill testimony progress for the user — one entry per bill. A bill is
- * 'submitted' only when every one of its hearing-round testimonies is.
+ * Per-bill testimony progress for the user — for each bill with testimony
+ * written for its current hearing round.
  */
 export async function getTestimonyStatuses(userId: string): Promise<TestimonyStatus[]> {
-  const rows = await db
+  const written = await db
     .selectFrom('testimonies')
-    .select(['bill_id', 'submitted_at'])
+    .select(['bill_id', 'user_id', 'chamber', 'committee', 'submitted_at'])
     .where('user_id', '=', userId)
     .execute();
+  const rows = await forCurrentRound(written);
 
   const submittedByBill = new Map<string, boolean>();
   for (const row of rows) {

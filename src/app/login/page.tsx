@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useMemo, useSyncExternalStore, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, MailCheck } from "lucide-react";
@@ -9,8 +9,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
+import { LOGIN_REASON, LoginReason } from "@/components/auth/login-reason";
+import { parseLoginIntent, readLoginIntent } from "@/lib/auth/login-intent";
 import { safeReturnPath, registerHref } from "@/lib/auth/return-path";
 import { data } from "@/lib/data-client";
+
+const noSubscribe = () => () => {};
 
 function LoginForm() {
   const router = useRouter();
@@ -20,6 +24,10 @@ function LoginForm() {
   // Every login prompt in the app links here with ?next=<where they were>.
   const next = safeReturnPath(searchParams.get("next"));
   const signUpHref = registerHref(next);
+
+  // What they pressed to get here, so the page can say why it asks.
+  const stored = useSyncExternalStore(noSubscribe, readLoginIntent, () => null);
+  const intent = useMemo(() => parseLoginIntent(stored, Date.now()), [stored]);
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -90,8 +98,8 @@ function LoginForm() {
   };
 
   const errorBanner = error && (
-    <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 p-3">
-      <p className="text-sm text-red-800">
+    <div role="alert" className="mb-4 rounded-md bg-lehua-50 p-3">
+      <p className="text-sm text-lehua">
         {error.message}
         {error.suggestSignUp && (
           <>
@@ -106,11 +114,11 @@ function LoginForm() {
   );
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-4">
-      <div className="w-full max-w-md rounded-lg bg-white p-8 shadow">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4">
+      <div className="w-full max-w-md rounded-xl border bg-card p-6 sm:p-8">
         {view === "forgot" ? (
           <>
-            <h1 className="mb-2 text-2xl font-bold text-center">Reset your password</h1>
+            <h1 className="mb-2 text-center text-2xl">Reset your password</h1>
             <p className="mb-6 text-sm text-muted-foreground text-center">
               We&apos;ll email you a link to choose a new one.
             </p>
@@ -161,10 +169,11 @@ function LoginForm() {
           </>
         ) : (
           <>
-            <h1 className="mb-2 text-2xl font-bold text-center">Log in</h1>
-            <p className="mb-6 text-sm text-muted-foreground text-center">
-              Welcome back to Bill Tracker.
-            </p>
+            {intent ? (
+              <LoginReason intent={intent} />
+            ) : (
+              <h1 className="mb-6 text-center text-2xl">Log in</h1>
+            )}
             {errorBanner}
 
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -189,7 +198,7 @@ function LoginForm() {
                   <button
                     type="button"
                     onClick={() => { setError(null); setView("forgot"); }}
-                    className="rounded-sm text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    className="rounded-sm text-[13px] font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
                     Forgot password?
                   </button>
@@ -206,7 +215,7 @@ function LoginForm() {
               </div>
 
               <Button type="submit" className="w-full" disabled={isLoading}>
-                {isLoading ? "Logging in…" : "Log in"}
+                {isLoading ? "Logging in…" : intent ? LOGIN_REASON[intent.kind].button : "Log in"}
               </Button>
             </form>
 
@@ -215,7 +224,7 @@ function LoginForm() {
                 <span className="w-full border-t border-border" />
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-white px-2 text-xs uppercase tracking-wide text-muted-foreground">
+                <span className="bg-card px-2 text-sm text-muted-foreground">
                   or
                 </span>
               </div>
@@ -229,9 +238,9 @@ function LoginForm() {
       {/* Below the card, not inside it: a first-time visitor should spot the way
           to sign up before they start filling in the login form. */}
       <p className="text-sm text-muted-foreground">
-        New to Bill Tracker?{" "}
+        New here?{" "}
         <Link href={signUpHref} className="font-medium text-primary underline-offset-4 hover:underline">
-          Sign up
+          Create an account
         </Link>
       </p>
     </div>
@@ -244,7 +253,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-gray-50" />
+        <div className="min-h-screen bg-background" />
       }
     >
       <LoginForm />

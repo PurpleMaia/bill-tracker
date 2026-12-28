@@ -61,7 +61,9 @@ Notes on the matrix:
   is the public one and the user cannot change it.
 - **Org member, "My Bills":** bills that member tracks, with the organization's
   status for each.
-- **Org member, "All Bills":** every bill anyone in the organization tracks.
+- **Org member, "All Bills":** every bill anyone in the organization tracks. The
+  same choice applies to Take Action, where each row names who tracks a bill the
+  viewer doesn't. On the board itself only org admins see who tracks a card.
 - **Community → an organization's board:** that organization's tracked bills
   and statuses, read-only, if the organization set `public_board`.
 

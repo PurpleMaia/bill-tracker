@@ -16,6 +16,8 @@ type ToasterToast = ToastProps & {
   title?: React.ReactNode
   description?: React.ReactNode
   action?: ToastActionElement
+  /** Buttons under the text, when there is more than one thing to do next. */
+  actions?: React.ReactNode
 }
 
 /* eslint-disable @typescript-eslint/no-unused-vars*/

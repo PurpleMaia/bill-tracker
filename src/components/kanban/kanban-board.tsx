@@ -16,6 +16,7 @@ import { DragDropContext, Droppable, type DropResult } from '@hello-pangea/dnd';
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
 import { useToast } from '@/hooks/use-toast';
+import { useTrackedToast } from '@/hooks/use-track-bill';
 import { useQueryClient } from '@tanstack/react-query';
 import { UrlBillDetailsDialog } from './url-bill-details-dialog';
 import { useBills } from '@/hooks/contexts/bills-context';
@@ -68,6 +69,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   const boardStatusById = useMemo(() => new Map(bills.map((b) => [b.id, b.current_bill_status])), [bills]);
   const { refreshBills } = useBills();
   const queryClient = useQueryClient();
+  const trackedToast = useTrackedToast();
   // "Track SB 456" on a dead bill's companion chip. Own boards only. Tracking seeds
   // the org's status from the companion's own public status (never the dead twin's);
   // the dead bill's tags are copied when this user may tag.
@@ -89,7 +91,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
       // Same as TrackButton: Find Bills / recommendations cache tracked state.
       queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
       queryClient.invalidateQueries({ queryKey: ['recommendations'] });
-      toast({ title: `Now tracking ${companion.bill_number}` });
+      trackedToast(companion);
     } catch (err) {
       toast({
         title: `Couldn't track ${companion.bill_number}`,
@@ -97,7 +99,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
         variant: 'destructive',
       });
     }
-  }, [activeTenant?.tenantId, activeTenant?.orgRole, refreshBills, toast, queryClient]);
+  }, [activeTenant?.tenantId, activeTenant?.orgRole, refreshBills, toast, trackedToast, queryClient]);
   const onTrackCompanion = boardMode === 'own' && user ? trackCompanion : undefined;
   const filteredBills = useMemo<Bill[] | null>(
     () => (searchQuery.trim() ? searchBillsLocal(bills, searchQuery) : null),
@@ -221,7 +223,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
   // Tear down listeners/rAF if a drag is interrupted by unmount.
   useEffect(() => stopAutoPan, [stopAutoPan]);
 
-  const handleScrollTo = (ref: React.RefObject<HTMLDivElement>) => {
+  const handleScrollTo = (ref: React.RefObject<HTMLDivElement>, behavior: ScrollBehavior = 'smooth') => {
     if (ref.current && viewportRef.current) {
       const container = viewportRef.current;
       const target = ref.current;
@@ -239,17 +241,17 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
       // to 'auto' and may leave there.
       container.scrollTo({
         left: container.scrollLeft + (targetRect.left - containerRect.left) - inset,
-        behavior: 'smooth',
+        behavior,
       });
     }
   };
 
-  const scrollToColumnByIndex = useCallback((columnIndex: number) => {
+  const scrollToColumnByIndex = useCallback((columnIndex: number, behavior?: ScrollBehavior) => {
     if (columnIndex >= 0 && columnIndex < columnRefs.current.length) {
       const element = columnRefs.current[columnIndex];
       if (element) {
         const ref = { current: element };
-        handleScrollTo(ref);
+        handleScrollTo(ref, behavior);
       }
     } else {
       console.warn('Invalid column index:', columnIndex);
@@ -573,6 +575,20 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     // churn would re-scroll after the param is already gone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusBillId, loading, billsByColumn, bills, searchQuery, selectedTagIds, selectedYears, newOnlyIds, activeColumns, scrollToColumnByIndex, scrollCardIntoColumn]);
+
+  // Your own board opens where your bills are, not on empty columns to their left.
+  // Once, before anyone has scrolled; a column already on screen stays put.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || loading || boardMode !== 'own') return;
+    const first = activeColumns.findIndex((c) => billsByColumn[c.id]?.length > 0);
+    const column = columnRefs.current[first];
+    const viewport = viewportRef.current;
+    if (!column || !viewport) return; // the bills aren't in yet
+    opened.current = true;
+    if (focusBillId || narrowed || column.getBoundingClientRect().right <= viewport.getBoundingClientRect().right) return;
+    scrollToColumnByIndex(first, 'instant');
+  }, [loading, boardMode, activeColumns, billsByColumn, focusBillId, narrowed, scrollToColumnByIndex]);
 
   // The highlight clears once its three pulses (3 × 1.6s) have played.
   useEffect(() => {

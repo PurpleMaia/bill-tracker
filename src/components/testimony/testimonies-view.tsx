@@ -6,13 +6,17 @@ import { PageIntro } from '@/components/main/page-intro';
 import { ScrollToTopButton } from '@/components/main/scroll-to-top-button';
 import { ActionRow, EmptyNote, RowBones, RowGroup, TakeActionLogin, type RowBill } from '@/components/take-action/action-list';
 import { HowItWorks } from '@/components/take-action/how-it-works';
+import { ListBar } from '@/components/take-action/list-bar';
 import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/ui/choice';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { useBills } from '@/hooks/contexts/bills-context';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { useHeldLoading } from '@/hooks/use-held-loading';
 import { useTestimonyOpportunities } from '@/hooks/use-testimony-opportunities';
 import { spellOutCountdown } from '@/lib/bills/card-facts';
+import { testimonyButtonLabel } from '@/lib/bills/next-step';
+import { formatNames, trackedByTeammates } from '@/lib/bills/team-activity';
 import { APPEAR } from '@/lib/core/motion';
 import { cn } from '@/lib/core/utils';
 import { data } from '@/lib/data-client';
@@ -59,10 +63,12 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
 
   const { prospects, ready, testimonies } = useTestimonyOpportunities(now);
   const { items, error, refetch, removeItem } = testimonies;
+  // The whole org's, or only the viewer's: the same choice as on the board.
+  const forOrg = useBills().viewMode === 'all-bills';
   const team = useTeamTestimonies(user?.id ?? null, tenantId);
 
   const { hearingSet, waiting, drafts, submitted } = useMemo(() => {
-    const everyone = [...(items ?? []), ...(team.items ?? [])];
+    const everyone = [...(items ?? []), ...(forOrg ? team.items ?? [] : [])];
     const drafts = everyone.filter((t) => t.submittedAt === null).map((t) => draftRow(t, now)).sort(byDraftUrgency);
     const toStart = prospects.map((p) => prospectRow(p, now)).filter((p): p is ProspectRow => p !== null);
     return {
@@ -77,9 +83,9 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
       ].sort(byHearing),
       waiting: toStart.filter((p) => !p.item.scheduled).sort(byNextDeadline),
     };
-  }, [items, team.items, prospects, now]);
+  }, [items, team.items, forOrg, prospects, now]);
 
-  const teamPending = !!tenantId && team.items === null && !team.error;
+  const teamPending = forOrg && team.items === null && !team.error;
   const pending = useHeldLoading(authLoading || (!!user && !error && (!ready || teamPending)));
 
   if (!authLoading && !user) {
@@ -106,7 +112,7 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
           </>
         }
       />
-      <div className="flex items-center justify-between gap-3">
+      <ListBar by={filter === 'toWrite' ? 'tracked' : 'written'}>
         <div data-page-tour="testimony-pills" className="w-full sm:w-auto">
           <Choice
             label="Show"
@@ -122,7 +128,7 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
         </div>
         {/* On phones the rows themselves are the way in. */}
         <span className="hidden sm:block"><NewTestimonyButton /></span>
-      </div>
+      </ListBar>
 
       {pending ? (
         <RowBones />
@@ -132,7 +138,7 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
         </EmptyNote>
       ) : (
         <div key={filter} className={cn('space-y-8', APPEAR)}>
-          {filter !== 'toWrite' && team.error && (
+          {filter !== 'toWrite' && forOrg && team.error && (
             <p className="text-sm">
               Your organization’s testimony didn’t load, so this shows only yours.{' '}
               <Button variant="link" className="h-auto p-0" onClick={team.refetch}>Try again</Button>
@@ -144,7 +150,7 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
           {filter === 'drafts' && (
             drafts.length === 0 ? (
               <EmptyNote title="No drafts yet" action={<Button variant="outline" onClick={() => selectFilter('toWrite')}>See bills to write for</Button>}>
-                {tenantId ? 'Drafts you or your organization start show up here.' : 'Drafts you start show up here.'}
+                {forOrg ? 'Drafts you or your organization start show up here.' : 'Drafts you start show up here.'}
               </EmptyNote>
             ) : (
               <ul className="space-y-2.5">
@@ -225,6 +231,11 @@ function ToWriteList({ hearingSet, waiting }: { hearingSet: (ProspectRow | Draft
 
 function ProspectItem({ row }: { row: ProspectRow }) {
   const { item, urgent, nextDeadline } = row;
+  const { user } = useAuth();
+  const { teamTestimony } = useBills();
+  const trackedBy = trackedByTeammates(item.trackedBy, user?.id);
+  // A teammate has sent theirs for this hearing: another is welcome, but nothing is late.
+  const testified = item.scheduled ? teamTestimony[item.billId]?.submittedBy ?? [] : [];
   return (
     <ActionRow
       bill={{
@@ -237,16 +248,18 @@ function ProspectItem({ row }: { row: ProspectRow }) {
       }}
       action={{
         href: `/bills/${item.billId}/testimony?from=${FROM_TESTIMONY}&round=current`,
-        label: item.scheduled ? 'Write testimony' : 'Start early',
-        variant: !item.scheduled ? 'outline' : urgent ? 'act' : 'act-outline',
+        label: item.scheduled ? testimonyButtonLabel({ teamDone: testified.length > 0 }) : 'Start early',
+        variant: !item.scheduled || testified.length > 0 ? 'outline' : urgent ? 'act' : 'act-outline',
       }}
     >
       <Excerpt text={item.description ?? ''} />
+      {testified.length > 0 && <p className="font-bold text-kalo">{formatNames(testified, 2)} testified for your team</p>}
       {item.scheduled ? (
-        <HearingFacts row={row} latestStatusText={item.latestStatusText} />
+        <HearingFacts row={testified.length > 0 ? { ...row, countdown: null } : row} latestStatusText={item.latestStatusText} />
       ) : (
         nextDeadline && <p>Needs a hearing by <b>{shortDate(`${nextDeadline.date}T00:00:00`)}</b></p>
       )}
+      {trackedBy && <p className="text-muted-foreground">Tracked by {trackedBy}</p>}
     </ActionRow>
   );
 }
@@ -307,7 +320,9 @@ const POSITIONS: Record<TestimonyPosition, { label: string; className: string }>
   comments: { label: 'Comments', className: 'text-ulu' },
 };
 
-function Position({ position }: { position: TestimonyPosition }) {
+/** Nothing for a draft whose writer hasn't chosen yet. */
+function Position({ position }: { position: TestimonyPosition | null }) {
+  if (!position) return null;
   const { label, className } = POSITIONS[position];
   return <b className={className}>{label}</b>;
 }

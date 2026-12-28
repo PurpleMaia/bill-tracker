@@ -17,8 +17,9 @@ export interface TeamTestimonyChip {
 }
 
 /**
- * The bill card's chip for teammates' testimony: "Team testified" once anyone
- * else in the org submitted, else "Team drafting" while someone is writing.
+ * The bill card's chip for teammates' testimony: who testified, once anyone
+ * else in the org submitted for the current hearing, else "Team drafting" while
+ * someone is writing.
  * Null when no teammate has written testimony for the bill.
  */
 export function teamTestimonyChip(team: TeamTestimonyStatus | undefined): TeamTestimonyChip | null {
@@ -28,7 +29,7 @@ export function teamTestimonyChip(team: TeamTestimonyStatus | undefined): TeamTe
     const drafting = draftingBy.length > 0 ? ` ${formatNames(draftingBy)} ${draftingBy.length === 1 ? 'is' : 'are'} still drafting.` : '';
     return {
       kind: 'submitted',
-      label: 'Team testified',
+      label: `${formatNames(submittedBy, 2)} testified for your team`,
       tooltip: `Submitted by ${formatNames(submittedBy)}.${drafting}`,
     };
   }
@@ -40,6 +41,15 @@ export function teamTestimonyChip(team: TeamTestimonyStatus | undefined): TeamTe
     };
   }
   return null;
+}
+
+/** Who on the team tracks a bill the viewer doesn't ("Kai and Lena"), or null when the viewer does. */
+export function trackedByTeammates(
+  trackers: readonly { id: string; name?: string; username: string | null }[] | undefined,
+  viewerId: string | null | undefined,
+): string | null {
+  if (!trackers?.length || trackers.some((t) => t.id === viewerId)) return null;
+  return formatNames(trackers.map((t) => t.name ?? t.username ?? ''), 2) || null;
 }
 
 /** Who logged the contacts behind a "Contacted" chip, the user first as "you". */

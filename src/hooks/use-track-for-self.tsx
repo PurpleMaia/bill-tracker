@@ -4,14 +4,14 @@ import { useCallback } from 'react';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { toast } from '@/hooks/use-toast';
-import { useViewOnBoard } from '@/hooks/use-view-on-board';
-import { ToastAction } from '@/components/ui/toast';
+import { useTrackedToast } from '@/hooks/use-track-bill';
+import { trackTarget } from '@/lib/bills/track-target';
 import type { Bill } from '@/types/legislation';
 
 /**
  * "Track this bill" from someone else's board (Following or a public board):
- * copies the bill onto the viewer's own board, then toasts a "View on board"
- * link. Must be called outside the board's bills bridge, so useBills() is the
+ * copies the bill onto the viewer's own board, then says what comes
+ * next. Must be called outside the board's bills bridge, so useBills() is the
  * viewer's own board.
  *
  * Stable identity so the KanbanCard memo comparator (which compares
@@ -19,7 +19,7 @@ import type { Bill } from '@/types/legislation';
  */
 export function useTrackForSelf(markBillTracked: (billId: string) => void) {
   const { activeTenant } = useAuth();
-  const viewOnBoard = useViewOnBoard();
+  const trackedToast = useTrackedToast();
   const { refreshBills } = useBills();
 
   return useCallback(
@@ -34,19 +34,9 @@ export function useTrackForSelf(markBillTracked: (billId: string) => void) {
         markBillTracked(bill.id);
         // markBillTracked only updates this view. Your Bills reads the root
         // BillsProvider, which doesn't refetch on navigation — refresh it so
-        // "View on board" lands on a board that actually has the bill.
+        // "See your board" lands on a board that actually has the bill.
         void refreshBills();
-        toast({
-          title: 'Bill tracked',
-          description: `${bill.bill_number} added to your board.`,
-          // Longer than the 4s default: long enough to reach the action.
-          duration: 6000,
-          action: (
-            <ToastAction altText={`View ${bill.bill_number} on your board`} onClick={() => viewOnBoard(bill.id)}>
-              View on board
-            </ToastAction>
-          ),
-        });
+        trackedToast(trackTarget(bill));
       } catch {
         toast({
           title: 'Could not track bill',
@@ -56,6 +46,6 @@ export function useTrackForSelf(markBillTracked: (billId: string) => void) {
         });
       }
     },
-    [activeTenant?.tenantId, markBillTracked, refreshBills, viewOnBoard],
+    [activeTenant?.tenantId, markBillTracked, refreshBills, trackedToast],
   );
 }
