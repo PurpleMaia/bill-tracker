@@ -157,9 +157,10 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
             // Room for the last card to clear the fade below.
             className={cn('flex flex-col gap-2', bills.length > 0 && 'pb-4')}
             ref={(el) => {
-              // Get the viewport element (parent of this div) and store it in the shared map
-              if (el && el.parentElement && columnScrollViewportRefs && columnIndex !== undefined) {
-                columnScrollViewportRefs.current.set(columnIndex, el.parentElement as HTMLDivElement);
+              // The part that scrolls. Not this div's parent: Radix puts a wrapper between.
+              const viewport = el?.closest<HTMLDivElement>('[data-radix-scroll-area-viewport]');
+              if (viewport && columnScrollViewportRefs && columnIndex !== undefined) {
+                columnScrollViewportRefs.current.set(columnIndex, viewport);
               }
             }}
           >
