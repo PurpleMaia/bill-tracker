@@ -22,7 +22,7 @@ function ChipTooltip({ content, children }: { content: React.ReactNode; children
 import { Check, X, UserPlus, Info, Loader2, Mail, PenLine, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useContacts } from '@/hooks/use-contacts';
-import { CONTACT_STAGE_ACTIONS, contactButtonLabel, coversCurrentStage } from '@/lib/legislators/contact-stage';
+import { contactButtonLabel, coversCurrentStage } from '@/lib/legislators/contact-stage';
 import { contactedByNames, teamTestimonyChip } from '@/lib/bills/team-activity';
 import { billActionHref, stripBillParam, withBillParam } from '@/lib/bills/bill-dialog-url';
 import { hasLiveCompanion } from '@/lib/bills/companions';
@@ -566,7 +566,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                     )}
                     {contactCovered && contactStage && (
                       <ChipTooltip
-                        content={`${contactedBy ? `Contacted by ${contactedBy}` : 'Your team logged a contact'} for this stage (${CONTACT_STAGE_ACTIONS[contactStage].toLowerCase()})`}
+                        content={`${contactedBy ? `Contacted by ${contactedBy}` : 'Your team logged a contact'} for this stage`}
                       >
                         <span className={cn(FACT, 'text-kalo')}>Contacted</span>
                       </ChipTooltip>

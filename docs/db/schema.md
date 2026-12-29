@@ -32,7 +32,7 @@ gen_random_uuid()`, `DEFAULT now()`), so inserts may omit them.
 - [Bill versions & reports](#bill-versions--reports): `bill_versions`, `committee_reports`
 - [Legislators & committees](#legislators--committees): `legislators`, `committees`, `committee_chairs`, `bill_introducers`, `legislator_contacts`
 - [Testimony](#testimony): `testimonies`
-- [Comments & notifications](#comments--notifications): `bill_comments`, `bill_views`, `notifications`
+- [Comments & notifications](#comments--notifications): `bill_comments`, `bill_views`, `bill_positions`, `notifications`
 - [Operational](#operational): `usage_events`, `scraping_stats`, `archived_current_committee_backup`, `schema_migrations`
 - [Foreign keys summary](#foreign-keys-summary)
 - [Enumerated types](#enumerated-types)
@@ -514,6 +514,20 @@ shows no marks.
 | bill_id      | uuid PK, FK             | → `bills.id` (CASCADE)             |
 | seen_updates | integer                 | CHECK ≥ 0                          |
 | seen_at      | timestamptz (Generated) |                                    |
+
+### bill_positions
+Where each person stands on a bill (000050): one private answer per person per
+bill, set in the bill details, on the contact page or in the testimony writer, and
+read by all three. No row means they haven't said. Personal, not per org, and never
+shown to teammates or admins. The migration starts it from testimony already
+submitted. Until it is run the app works but forgets the answer on reload.
+
+| Column     | Type                    | Notes                                                        |
+| ---------- | ----------------------- | ------------------------------------------------------------ |
+| user_id    | uuid PK, FK             | → `user.id` (CASCADE)                                        |
+| bill_id    | uuid PK, FK             | → `bills.id` (CASCADE)                                       |
+| position   | text                    | CHECK `support`, `support_with_amendments`, `oppose`, `comments` |
+| updated_at | timestamptz (Generated) |                                                              |
 
 ### notifications
 In-app notifications, listed in the avatar (account) menu; one row per

@@ -85,8 +85,8 @@ describe('contactWalkthrough', () => {
   });
 
   it('distinguishes intent-to-veto from awaiting signature', () => {
-    expect(contactWalkthrough({ stage: 'intentToVeto', billNumber: 'SB45' }).title).toMatch(/reconsider/);
-    expect(contactWalkthrough({ stage: 'governor', billNumber: 'SB45' }).title).toMatch(/sign/);
+    expect(contactWalkthrough({ stage: 'intentToVeto', billNumber: 'SB45' }).title).toMatch(/before a veto/);
+    expect(contactWalkthrough({ stage: 'governor', billNumber: 'SB45' }).goal).toMatch(/sign it or veto it/);
   });
 });
 

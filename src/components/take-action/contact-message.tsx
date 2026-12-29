@@ -14,7 +14,9 @@ import { NAME_PLACEHOLDER } from '@/lib/legislators/contact-script';
 interface ContactMessageProps {
   /** "Email", or "Message" for the Governor's form. */
   writtenLabel: string;
-  /** Said under the message, after the reminder to make it personal. */
+  /** What to add to make it their own. */
+  reminder: string;
+  /** Said under the message, after the reminder. */
   tip?: string;
   subject: string;
   body: string;
@@ -23,13 +25,14 @@ interface ContactMessageProps {
   onCallScriptChange: (value: string) => void;
   /** Focused when someone tries to send before adding their name. */
   nameRef: RefObject<HTMLInputElement>;
+  onSign: (name: string) => void;
   /** Stops an unsigned message; true when it did. */
   blocked: () => boolean;
 }
 
 /** The message everyone on the list gets, and what to say on the phone. */
 export function ContactMessage({
-  writtenLabel, tip, subject, body, onBodyChange, callScript, onCallScriptChange, nameRef, blocked,
+  writtenLabel, reminder, tip, subject, body, onBodyChange, callScript, onCallScriptChange, nameRef, onSign, blocked,
 }: ContactMessageProps) {
   const [tab, setTab] = useState('written');
   const [name, setName] = useState('');
@@ -37,9 +40,7 @@ export function ContactMessage({
 
   const sign = () => {
     const value = name.trim();
-    if (!value) return;
-    onBodyChange(body.replaceAll(NAME_PLACEHOLDER, value));
-    onCallScriptChange(callScript.replaceAll(NAME_PLACEHOLDER, value));
+    if (value) onSign(value);
   };
 
   return (
@@ -75,7 +76,7 @@ export function ContactMessage({
           </div>
           <ScriptBox label={`${writtenLabel} text`} value={body} onChange={onBodyChange} />
           <div className="mt-2 flex items-start justify-between gap-3">
-            <p className="text-sm">Add a sentence about why this matters to you.{tip && ` ${tip}`}</p>
+            <p className="text-sm">{reminder}{tip && ` ${tip}`}</p>
             <CopyButton label="Copy message" text={body} blocked={blocked} />
           </div>
         </TabsContent>

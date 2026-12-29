@@ -106,6 +106,13 @@ export interface BillVersions {
   updated_at: Generated<Timestamp | null>;
 }
 
+export interface BillPositions {
+  bill_id: string;
+  position: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+}
+
 export interface BillViews {
   bill_id: string;
   seen_at: Generated<Timestamp>;
@@ -387,6 +394,7 @@ export interface DB {
   auth_key: AuthKey;
   bill_comments: BillComments;
   bill_introducers: BillIntroducers;
+  bill_positions: BillPositions;
   bill_tags: BillTags;
   bill_versions: BillVersions;
   bill_views: BillViews;

@@ -21,12 +21,6 @@ export const GOVERNOR_GREETING = 'Dear Governor,';
 /** How a contact with the Governor is recorded in the contact log. */
 export const GOVERNOR_OFFICE_RECIPIENT = "Governor's office";
 
-/** The two contact routes, in display order. Shared by the briefing and the contact page. */
-export const GOVERNOR_CONTACT_OPTIONS = [
-  { label: 'commenting on this legislation', href: GOVERNOR_COMMENTS_URL },
-  { label: 'contacting the Governor directly', href: GOVERNOR_CONTACT_URL },
-] as const;
-
 /**
  * Where a bill sits in the governor phase:
  * - `awaitingGovernor` — transmitted; the Governor can sign, veto, or let it pass.

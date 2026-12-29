@@ -6,6 +6,7 @@ import { BillBadges } from '@/components/bills/bill-badges';
 import { MiniTrack } from '@/components/bills/mini-track';
 import { Bone, Bones } from '@/components/ui/bone';
 import { billStatusPhrase, billTone, companionNote, TONE_CLASS } from '@/lib/bills/bill-status-line';
+import { formatNames } from '@/lib/bills/team-activity';
 import { currentDraftHint } from '@/lib/versions/bill-versions';
 import { draftSuffix, plainNumber } from '@/lib/bills/companions';
 import { cn, formatBillHeadline } from '@/lib/core/utils';
@@ -62,6 +63,8 @@ function BillSearchCardComponent({ bill, query, onCardClick, showYear = true }: 
   const kind = billTone(where);
   const tone = TONE_CLASS[kind];
   const note = companionNote(where);
+  // The button already says when it is only you.
+  const team = bill.tracked_by_team?.length ? formatNames([...(bill.is_tracked ? ['you'] : []), ...bill.tracked_by_team]) : null;
   const drafts = bill.drafts || draftSuffix(bill.bill_number);
 
   return (
@@ -103,10 +106,11 @@ function BillSearchCardComponent({ bill, query, onCardClick, showYear = true }: 
             className="mt-1.5 shrink-0 lg:mt-1 lg:flex-nowrap lg:[@container(min-width:380px)]:mt-0"
           />
         </div>
-        <p className={cn('mt-1 text-sm', note ? 'truncate' : 'line-clamp-2 lg:line-clamp-1 lg:[@container(min-width:380px)]:line-clamp-2')}>
+        <p className={cn('mt-1 text-sm', note || team ? 'truncate' : 'line-clamp-2 lg:line-clamp-1 lg:[@container(min-width:380px)]:line-clamp-2')}>
           {officialTitle && <>{highlight(officialTitle, query)}. </>}
           {highlight(bill.description, query)}
         </p>
+        {team && <p className="truncate text-sm text-ink-muted">Tracked by {team}</p>}
         {note && <p className="text-sm font-semibold text-alaea-800 lg:hidden lg:[@container(min-width:380px)]:line-clamp-1">{note}</p>}
       </div>
 

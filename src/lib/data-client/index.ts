@@ -10,6 +10,7 @@ import { authClient } from './auth.client';
 import { billViewsClient } from './bill-views.client';
 import { billsClient } from './bills.client';
 import { accessClient } from './access.client';
+import { positionsClient } from './positions.client';
 import { preferencesClient } from './preferences.client';
 import { profileClient } from './profile.client';
 import { testimonyClient } from './testimony.client';
@@ -29,6 +30,7 @@ export const data = {
   bills: billsClient,
   billViews: billViewsClient,
   access: accessClient,
+  positions: positionsClient,
   preferences: preferencesClient,
   profile: profileClient,
   testimony: testimonyClient,

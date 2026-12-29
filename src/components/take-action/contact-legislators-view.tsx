@@ -22,6 +22,7 @@ import { useAuth } from '@/hooks/contexts/auth-context';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { useContactOpportunities, useContacts } from '@/hooks/use-contacts';
 import { useHeldLoading } from '@/hooks/use-held-loading';
+import { usePositions } from '@/hooks/use-positions';
 import { toast } from '@/hooks/use-toast';
 import { committeeName, currentChamber } from '@/lib/bills/bill-status-line';
 import { BILL_PARAM } from '@/lib/bills/bill-dialog-url';
@@ -29,9 +30,11 @@ import { billNextStep } from '@/lib/bills/next-step';
 import { trackedByTeammates } from '@/lib/bills/team-activity';
 import { APPEAR } from '@/lib/core/motion';
 import { cn } from '@/lib/core/utils';
-import { CONTACT_STAGE_ACTIONS, contactButtonLabel, contactLine, type ContactOpportunity, type ContactStage } from '@/lib/legislators/contact-stage';
+import { contactAsk, contactSide } from '@/lib/legislators/contact-ask';
+import { contactButtonLabel, contactLine, type ContactOpportunity, type ContactStage } from '@/lib/legislators/contact-stage';
 import { GOVERNOR_OFFICE_RECIPIENT } from '@/lib/legislators/governor-contact';
 import { FROM_CONTACT } from '@/lib/take-action/routes';
+import { POSITION_SENTENCE } from '@/lib/testimony/positions';
 import type { LegislatorContact } from '@/types/contacts';
 import type { Bill } from '@/types/legislation';
 import { ActionRow, EmptyNote, RowBones, RowGroup, TakeActionLogin } from './action-list';
@@ -174,6 +177,9 @@ function OpportunityItem({ item }: { item: Opportunity }) {
   // Same deadline and "due soon" rule as the bill's card on the board.
   const next = useMemo(() => billNextStep(bill, { act: true, contacts, now: new Date() }), [bill, contacts]);
   const trackedBy = trackedByTeammates(bill.tracked_by, user?.id);
+  const positions = usePositions();
+  const position = positions.positions[bill.id] ?? null;
+  const side = stage && contactSide(position, stage);
   const toGovernor = stage === 'governor' || stage === 'intentToVeto';
 
   return (
@@ -222,17 +228,18 @@ function OpportunityItem({ item }: { item: Opportunity }) {
       {stage && !covered && (
         <p>
           <b>
-            {stage === 'hearing' && round
-              ? `Ask ${committeeName(round.committee, names, currentChamber(bill.bill_number, bill.current_bill_status))} for a hearing`
-              : stage === 'conference'
-                ? 'Ask the conferees to agree'
-                : stage === 'override'
-                  ? 'Ask legislators to override the veto'
-                  : CONTACT_STAGE_ACTIONS[stage]}
+            {contactAsk(stage, side, {
+              committee: round ? committeeName(round.committee, names, currentChamber(bill.bill_number, bill.current_bill_status)) : undefined,
+            })}
           </b>
           {next.needsHearingBy && next.nextDeadline && (
-            <> by {new Date(`${next.nextDeadline.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</>
+            <>. It needs a hearing by {new Date(`${next.nextDeadline.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</>
           )}
+        </p>
+      )}
+      {stage && !covered && !positions.loading && (
+        <p className={side === 'oppose' ? 'text-lehua' : side ? 'text-kalo' : 'text-muted-foreground'}>
+          {position ? POSITION_SENTENCE[position] : 'You haven’t said where you stand'}
         </p>
       )}
       {trackedBy && <p className="text-muted-foreground">Tracked by {trackedBy}</p>}

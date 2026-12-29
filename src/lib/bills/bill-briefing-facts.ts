@@ -11,13 +11,11 @@ import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { sortVersions, latestReport, parseVersionLabelFromReport } from '@/lib/versions/bill-versions';
 import { parseCommitteeCodes } from '@/lib/testimony/committees';
 import { parseConferees, isConferenceStatus, type ParsedConferee } from '@/lib/testimony/conferees';
-import { GOVERNOR_CONTACT_OPTIONS, getGovernorStage } from '@/lib/legislators/governor-contact';
+import { getGovernorStage, type GovernorStage } from '@/lib/legislators/governor-contact';
 
 export interface BriefingStep {
   text: string;
   action: 'testimony' | 'diff' | 'reports' | 'contact';
-  /** External links rendered after `text`, joined with "or" (e.g. the Governor's forms). */
-  links?: ReadonlyArray<{ label: string; href: string }>;
 }
 
 export interface BriefingFacts {
@@ -29,6 +27,8 @@ export interface BriefingFacts {
   latestVersionHtml: string | null;
   /** Flattened, de-duped codes — used for counts and next-step gating. */
   committeeCodes: string[];
+  /** Where it is with the Governor, or null when it isn't. */
+  governorStage: GovernorStage | null;
   /** True at the conference contact stages — swaps committee display for conferees. */
   atConference: boolean;
   /** Conferees parsed from status updates; only populated at conference stage. */
@@ -164,7 +164,7 @@ export function deriveBriefingFacts(bill: BillDetails, today: string): BriefingF
     nextSteps.push(
       governorStage === 'vetoed'
         ? { text: "Urge legislators to override the Governor's veto.", action: 'contact' }
-        : { text: 'Contact the Governor by either', action: 'contact', links: GOVERNOR_CONTACT_OPTIONS },
+        : { text: 'Tell the Governor where you stand.', action: 'contact' },
     );
   }
   // Only urge the conferees once some have actually been appointed (parsed from
@@ -208,6 +208,7 @@ export function deriveBriefingFacts(bill: BillDetails, today: string): BriefingF
     latestVersionLabel: latest?.label ?? null,
     latestVersionHtml: latest?.htmlLink ?? null,
     committeeCodes,
+    governorStage,
     atConference,
     conferees,
     committeeReferrals,

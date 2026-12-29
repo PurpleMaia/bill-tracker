@@ -2,6 +2,7 @@
 
 import { GitCompare, Mail, PenLine } from 'lucide-react';
 import { LoginLink } from '@/components/auth/login-link';
+import { PositionPicker } from '@/components/bills/position-picker';
 import { StageTrack } from '@/components/kanban/stage-track';
 import { CheckForUpdates } from '@/components/scraper/scrape-updates-button';
 import { TrackButton } from '@/components/search/track-button';
@@ -9,7 +10,6 @@ import { TagChip } from '@/components/tags/tag-chip';
 import { TagSelector } from '@/components/tags/tag-selector';
 import { Bone, Bones } from '@/components/ui/bone';
 import { Button } from '@/components/ui/button';
-import { NewTabHint } from '@/components/ui/new-tab-hint';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { billTone, type LeadSentence } from '@/lib/bills/bill-status-line';
 import { safeReturnPath } from '@/lib/auth/return-path';
@@ -23,6 +23,7 @@ import { committeePlainName, parseCommitteeCodes } from '@/lib/testimony/committ
 import { groupConfereesByRole, type ParsedConferee } from '@/lib/testimony/conferees';
 import type { DocumentTimeline } from '@/lib/versions/document-timeline';
 import type { Bill, BillDetails, StatusUpdate } from '@/types/legislation';
+import type { TestimonyPosition } from '@/types/testimony';
 import { LINK, PANEL, SectionTitle, shortDay, Timeline, TimelineItem } from './parts';
 
 const SECTION_GAP = 'mt-10';
@@ -36,6 +37,11 @@ export interface OverviewTabProps {
   where: LeadSentence;
   /** Extra sentence under the progress bar (e.g. how a stopped bill can return). */
   whereNote: string | null;
+  /** Where the viewer stands on it; null until they say. */
+  position: TestimonyPosition | null;
+  onPosition: (position: TestimonyPosition | null) => void;
+  /** There is still something to be for or against. */
+  canTakeSide: boolean;
   todo: TodoItem[];
   /** Said under the steps, or instead of them when there are none. */
   todoNote: string | null;
@@ -56,7 +62,7 @@ export interface OverviewTabProps {
 }
 
 export function OverviewTab(props: OverviewTabProps) {
-  const { bill, details, loading, where, whereNote, documents, signedIn, onOpenDocument, onRefresh } = props;
+  const { bill, details, loading, where, whereNote, documents, signedIn, position, canTakeSide, onOpenDocument, onRefresh } = props;
   const draft = documents.entries.find((e) => e.kind === 'draft');
   const report = documents.entries.find((e) => e.kind === 'report') ?? documents.other[0];
   const text = details?.description || bill.description;
@@ -90,6 +96,8 @@ export function OverviewTab(props: OverviewTabProps) {
             )
           )}
         </section>
+
+        {signedIn && (canTakeSide || position) && <WhereYouStand {...props} />}
 
         <section className={SECTION_GAP} data-bill-tour="actions">
           <SectionTitle>What to do</SectionTitle>
@@ -170,6 +178,34 @@ function DocumentLink(props: { onClick: () => void; children: React.ReactNode })
   );
 }
 
+/** The viewer's own answer, which the letters and testimony start from. */
+function WhereYouStand({ loading, position, onPosition }: OverviewTabProps) {
+  return (
+    <section className={SECTION_GAP}>
+      <SectionTitle>Where you stand</SectionTitle>
+      {loading ? (
+        <Bones>
+          <Bone className="h-10 w-full rounded-md sm:w-[360px] md:h-9" />
+          <Bone className="mb-[3px] mt-[11px] h-3 w-64 max-w-full" />
+        </Bones>
+      ) : (
+        <div className={APPEAR}>
+          <PositionPicker value={position} onChange={onPosition} />
+          <p className="mt-2 text-[13px] leading-[18px] text-ink-muted">
+            Your messages and testimony start from this. Only you can see it.
+            {position && (
+              <>
+                {' '}
+                <button type="button" className={LINK} onClick={() => onPosition(null)}>Clear</button>
+              </>
+            )}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function WhatToDo({
   bill,
   todo,
@@ -187,9 +223,14 @@ function WhatToDo({
 
   // Reading a draft is never urgent, and neither is testimony your team has
   // already sent: when one of those comes first, nothing is highlighted.
+  // The first step is Salmon, and filled only when it is due within two days.
   const leads = todo.length > 0 && todo[0].kind !== 'compare' && !todo[0].quiet;
   const button = (item: TodoItem, first: boolean) => {
-    const look = { variant: first ? 'act' : 'outline', size: first ? 'default' : 'xs', className: first ? undefined : 'px-3 text-sm' } as const;
+    const look = {
+      variant: first ? (item.soon ? 'act' : 'act-outline') : 'outline',
+      size: first && item.soon ? 'default' : 'xs',
+      className: first && item.soon ? undefined : 'px-3 text-sm',
+    } as const;
     if (item.kind === 'compare') {
       return (
         <Button {...look} onClick={() => current && onOpenDocument(current.id)}>
@@ -245,14 +286,14 @@ function WhatToDo({
       {todo.length > 0 && (
         <ol>
           {todo.map((item, i) => {
-            const lead = leads && i === 0;
+            const lead = leads && i === 0 && !!item.soon;
             return (
             <li
               key={`${item.kind}-${item.title}`}
               className={cn(
                 'grid grid-cols-[28px_minmax(0,1fr)] items-center gap-3 sm:grid-cols-[28px_minmax(0,1fr)_auto]',
                 lead ? 'rounded-lg bg-sand p-4' : 'px-4 py-3',
-                i > 1 && 'border-t border-rule',
+                i > (todo[0].soon && leads ? 1 : 0) && 'border-t border-rule',
               )}
             >
               <span
@@ -268,21 +309,8 @@ function WhatToDo({
                     {item.detail}
                   </p>
                 )}
-                {item.links && item.links.length > 0 && (
-                  <p className="text-sm">
-                    {item.links.map((link, j) => (
-                      <span key={link.href}>
-                        {j > 0 && ' or '}
-                        <a href={link.href} target="_blank" rel="noopener noreferrer" className={LINK}>
-                          {link.label}
-                          <NewTabHint />
-                        </a>
-                      </span>
-                    ))}
-                  </p>
-                )}
               </div>
-              <div className="col-start-2 justify-self-start sm:col-start-3">{button(item, lead)}</div>
+              <div className="col-start-2 justify-self-start sm:col-start-3">{button(item, leads && i === 0)}</div>
             </li>
             );
           })}
@@ -381,13 +409,13 @@ function TodoSkeleton() {
   return (
     <Bones>
       {[0, 1, 2].map((i) => (
-        <div key={i} className={cn('flex items-center gap-3', i === 0 ? 'rounded-lg bg-paper-sunk p-4' : 'px-4 py-3', i > 1 && 'border-t border-rule')}>
+        <div key={i} className={cn('flex items-center gap-3 px-4 py-3', i > 0 && 'border-t border-rule')}>
           <Bone className="h-6 w-7" />
           <div className="flex-1">
             <Bone className="my-1 h-3 w-2/3" />
             <Bone className="my-2 h-3 w-1/2" />
           </div>
-          <Bone className={cn('hidden w-32 sm:block', i === 0 ? 'h-10' : 'h-8')} />
+          <Bone className="hidden h-8 w-32 sm:block" />
         </div>
       ))}
     </Bones>

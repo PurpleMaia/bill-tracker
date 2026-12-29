@@ -612,6 +612,37 @@ export async function findExistingBillByURL(billURl: string): Promise<BillDetail
   }
 }
 
+/** Which of the viewer's teammates track each bill, by name. Empty unless the viewer belongs to the org. */
+export async function getTeammateTrackers(
+  billIds: string[],
+  userId: string | null | undefined,
+  tenantId: string | null | undefined,
+): Promise<Record<string, string[]>> {
+  if (!userId || !tenantId || !isUuid(tenantId) || billIds.length === 0) return {};
+  const rows = await db
+    .selectFrom('user_bills as ub')
+    // The viewer has to belong to the org too: tenantId comes from the browser.
+    .innerJoin('members as viewer', (join) =>
+      join.onRef('viewer.tenant_id', '=', 'ub.tenant_id').on('viewer.user_id', '=', userId),
+    )
+    .innerJoin('members as m', (join) =>
+      join.onRef('m.tenant_id', '=', 'ub.tenant_id').onRef('m.user_id', '=', 'ub.user_id'),
+    )
+    .innerJoin('user as u', 'u.id', 'ub.user_id')
+    .select(['ub.bill_id', 'u.first_name', 'u.last_name', 'u.username'])
+    .where('ub.tenant_id', '=', tenantId)
+    .where('ub.user_id', '!=', userId)
+    .where('ub.bill_id', 'in', billIds)
+    .orderBy('u.first_name')
+    .execute();
+  const names: Record<string, string[]> = {};
+  for (const row of rows) {
+    const name = fullNameOrUsername({ firstName: row.first_name, lastName: row.last_name, username: row.username ?? '' });
+    if (name && row.bill_id) (names[row.bill_id] ??= []).push(name);
+  }
+  return names;
+}
+
 /**
  * Latest status update per bill, in ONE batched DISTINCT ON query — never one
  * query per bill, which would make a 40-card page cost 41 round trips.
@@ -918,17 +949,19 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
 
   // Latest status update per bill, for the card's activity line (one batched query).
   const pageIds = page.map((r: any) => r.id);
-  const [updateByBillId, companions, drafts] = await Promise.all([
+  const [updateByBillId, companions, drafts, teammates] = await Promise.all([
     getLatestStatusUpdates(pageIds),
     // Each bill's companion (one batched lookup), for the card's companion chip.
     getCompanions(pageIds),
     getBatchDrafts(pageIds),
+    getTeammateTrackers(pageIds, userId, tenantId),
   ]);
 
   const items: BillSearchResult[] = page.map((r: any) => ({
     ...toBillSearchResult(r, updateByBillId.get(r.id), Boolean(r.is_tracked)),
     companion: companions[r.id] ?? null,
     drafts: drafts[r.id],
+    tracked_by_team: teammates[r.id],
   }));
 
   const last: any = page[page.length - 1];

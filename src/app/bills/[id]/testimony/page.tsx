@@ -2,26 +2,30 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import type { BillDetails } from '@/types/legislation';
-import type { TestimonyDraft } from '@/types/testimony';
+import type { TestimonyDraft, TestimonyPosition } from '@/types/testimony';
 import { data } from '@/lib/data-client';
 import { safeReturnPath } from '@/lib/core/safe-return-path';
 import { realName } from '@/lib/auth/profile';
 import { tiptapHasText, tiptapPlainText } from '@/lib/testimony/tiptap-text';
-import { RETURN_TO_PARAM, stripBillParam } from '@/lib/bills/bill-dialog-url';
-import { takeActionBackHref } from '@/lib/take-action/routes';
+import { RETURN_TO_PARAM } from '@/lib/bills/bill-dialog-url';
+import { TESTIMONY_HREF, takeActionBackHref } from '@/lib/take-action/routes';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { canDraftTestimonyNow, coversRound, currentTestimonyRound, opensNewRound, roundLabel, sameRound, testimonyDraftBlockedReason } from '@/lib/testimony/testimony-round';
 import { audienceLabel } from '@/lib/testimony/testimony-access';
 import { letterheadCommittee, testimonyCommittee, writerHearing } from '@/lib/testimony/writer-hearing';
+import type { TestimonyMeta } from '@/lib/testimony-export/blocks';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { invalidateTestimonies } from '@/hooks/use-testimonies';
+import { POSITIONS_KEY } from '@/hooks/use-positions';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { useHeldLoading } from '@/hooks/use-held-loading';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
+import { NoteCard } from '@/components/ui/note-card';
 import { ClampText } from '@/components/ui/clamp-text';
 import { TestimonyStepper, type TestimonyStep } from '@/components/testimony/testimony-stepper';
 import { BillReferencePanel } from '@/components/bills/bill-reference-panel';
@@ -77,6 +81,7 @@ function starterInputFor(form: TestimonyHeaderValue, bill: BillDetails): Starter
 export default function TestimonyPage() {
   const { id: billId } = useParams<{ id: string }>();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   // Which of the user's testimonies for this bill (one per hearing round) to open.
@@ -95,6 +100,8 @@ export default function TestimonyPage() {
 
   const [bill, setBill] = useState<BillDetails | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [step, setStep] = useState<TestimonyStep>(1);
   const [form, setForm] = useState<TestimonyHeaderValue>({
     authorName: '',
@@ -147,6 +154,8 @@ export default function TestimonyPage() {
   const requestedIdRef = useRef(requestedId); // read once on load; switching updates the URL itself
   const startCurrentRoundRef = useRef(searchParams.get('round') === 'current');
   const authorDefaultRef = useRef('');
+  // Where they already said they stand on this bill, for a testimony that doesn't say yet.
+  const standRef = useRef<TestimonyPosition | null>(null);
   // The loaded bill, for building a new testimony's starter text inside hydrate.
   const billRef = useRef<BillDetails | null>(null);
   authorDefaultRef.current = realName(user) ?? ''; // never a username: this goes to legislators
@@ -165,12 +174,14 @@ export default function TestimonyPage() {
 
   /** Loads one testimony (or a fresh blank one when null) into the editor state. */
   const hydrate = useCallback((draft: TestimonyDraft | null) => {
+    const stand = standRef.current;
+    const fills = !!draft && draft.mine && !draft.submittedAt && !draft.position && !!stand;
     const nextForm: TestimonyHeaderValue = draft
-      ? { authorName: draft.authorName, organization: draft.organization, position: draft.position }
-      : { authorName: authorDefaultRef.current, organization: '', position: null };
+      ? { authorName: draft.authorName, organization: draft.organization, position: fills ? stand : draft.position }
+      : { authorName: authorDefaultRef.current, organization: '', position: stand };
     // A new testimony opens on starter text ("My name is … I am in support of …").
     const nextContent = draft
-      ? draftContent(draft)
+      ? fills ? fillPosition(draftContent(draft), stand) : draftContent(draft)
       : billRef.current
         ? starterDoc(starterInputFor(nextForm, billRef.current))
         : EMPTY_DOC;
@@ -184,7 +195,8 @@ export default function TestimonyPage() {
     formRef.current = nextForm;
     contentRef.current = nextContent;
     activeIdRef.current = draft?.id ?? null;
-    dirtyRef.current = false;
+    dirtyRef.current = fills;
+    if (fills) saveTimer.current = setTimeout(() => void performSaveRef.current(), 1500);
   }, []);
 
   /** Replaces (or adds) a testimony in the local list after a save/create/submit. */
@@ -201,13 +213,18 @@ export default function TestimonyPage() {
   useEffect(() => {
     if (!billId || authLoading || !user || tenantPending) return;
     let cancelled = false;
+    setLoading(true);
+    setLoadFailed(false);
     (async () => {
       try {
-        const [details, fetched] = await Promise.all([
+        const [details, fetched, positions] = await Promise.all([
           data.bills.getBillDetails({ billId }),
           data.testimony.listForBill(billId),
+          // Only a head start: without it they choose here, as before.
+          data.positions.list().catch(() => null),
         ]);
         if (cancelled) return;
+        standRef.current = positions?.[billId] ?? null;
         details.updates = [...(details.updates ?? [])].sort(
           (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
         );
@@ -274,11 +291,7 @@ export default function TestimonyPage() {
         if (picked && picked.id !== requestedIdRef.current) router.replace(hrefForRef.current(picked.id));
         hydrated.current = true;
       } catch {
-        if (!cancelled) {
-          toast({ title: 'Error', description: 'Failed to load this bill.', variant: 'destructive' });
-          // Drop `?bill=` so the host doesn't reopen a dialog for the bill that just failed to load.
-          router.replace(stripBillParam(backHref));
-        }
+        if (!cancelled) setLoadFailed(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -289,7 +302,7 @@ export default function TestimonyPage() {
     // activeTenant is read once at load (like the rest of the load); later tenant
     // switches don't reload the writer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [billId, authLoading, user, tenantPending, router, backHref, hydrate]);
+  }, [billId, authLoading, user, tenantPending, router, hydrate, attempt]);
 
   // Serialized save: only one saveDraft request runs at a time, so slow responses
   // can never complete out of order and overwrite newer content. Edits that arrive
@@ -324,7 +337,13 @@ export default function TestimonyPage() {
           contentJson: c,
         });
         if (teammateRef.current) setTeammate(saved);
-        else upsertLocal(saved);
+        else {
+          // A side chosen here is where they stand on the bill everywhere.
+          if (testimoniesRef.current.find((t) => t.id === targetId)?.position !== saved.position) {
+            void queryClient.invalidateQueries({ queryKey: POSITIONS_KEY });
+          }
+          upsertLocal(saved);
+        }
         inFlightRef.current = false;
         invalidateTestimonies();
         if (dirtyRef.current) {
@@ -341,7 +360,7 @@ export default function TestimonyPage() {
     })();
     savePromiseRef.current = run;
     await run;
-  }, [billId, activeTenant?.tenantId, upsertLocal, router]);
+  }, [billId, activeTenant?.tenantId, upsertLocal, router, queryClient]);
 
   const performSaveRef = useRef(performSave);
   performSaveRef.current = performSave;
@@ -550,7 +569,34 @@ export default function TestimonyPage() {
     );
   }
 
-  if (!bill) return null;
+  if (loadFailed || !bill) {
+    return (
+      <div className="flex h-dvh flex-col">
+        <header className="flex min-h-14 shrink-0 items-center gap-2 border-b px-4">
+          <Button variant="ghost" size="sm" className="-ml-2 px-2" onClick={() => router.push(backHref)} aria-label="Back">
+            <ArrowLeft />
+            <span className="hidden sm:inline">Back</span>
+          </Button>
+          <h1 className="text-base font-bold">Testimony</h1>
+        </header>
+        <main className={cn('flex justify-center px-4 py-16 sm:py-24', APPEAR)}>
+          <NoteCard
+            title="We couldn’t open your testimony"
+            actions={
+              <>
+                <Button onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
+                <Button variant="outline" onClick={() => router.push(backHref)}>
+                  {backHref === TESTIMONY_HREF ? 'Back to Write testimony' : 'Go back'}
+                </Button>
+              </>
+            }
+          >
+            Nothing was changed. Check your connection, then try again.
+          </NoteCard>
+        </main>
+      </div>
+    );
+  }
 
   const saveLabel =
     readOnly ? '' : saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : saveState === 'error' ? 'Not saved' : '';
@@ -630,7 +676,19 @@ export default function TestimonyPage() {
     </div>
   );
   const owner = teammate ? `${teammate.writtenBy}’s testimony` : null;
-  const doneLabel = takeActionBackHref(searchParams.get('from'), '') ? 'Back to Take Action' : 'Done';
+  const meta: TestimonyMeta = {
+    billNumber: bill.bill_number,
+    billTitle: bill.bill_title,
+    committee: letterheadCommittee(testimonyCommittee(hearingInput), committeeNames),
+    position: form.position,
+    authorName: form.authorName || 'Anonymous',
+    organization: form.organization,
+    // Once sent, the letterhead keeps that date.
+    dateStr: (submittedAt ? new Date(submittedAt) : now).toLocaleDateString('en-US', {
+      year: 'numeric', month: 'long', day: 'numeric', timeZone: HAWAII_TIME_ZONE,
+    }),
+  };
+  const doneLabel = !readOnly ? 'Finish later' : takeActionBackHref(searchParams.get('from'), '') ? 'Back to Take Action' : 'Done';
 
   return (
     <div className="flex h-dvh flex-col">
@@ -672,11 +730,8 @@ export default function TestimonyPage() {
             <div key={readOnly ? 'view' : step} className={cn('mx-auto max-w-3xl space-y-4 px-4 py-4 sm:px-6 sm:py-6', APPEAR)}>
               {readOnly ? (
                 <TestimonyExportStep
-                  bill={bill}
-                  form={form}
+                  meta={meta}
                   contentJson={contentJson}
-                  committee={letterheadCommittee(testimonyCommittee(hearingInput), committeeNames)}
-                  submittedAt={submittedAt}
                   intro={
                     <div className={cn('flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl px-4 py-3', submittedAt ? 'bg-kalo-100' : 'bg-paper-sunk')}>
                       <div>
@@ -727,13 +782,11 @@ export default function TestimonyPage() {
                   )}
                   {step === 2 && (
                     <TestimonyExportStep
-                      bill={bill}
-                      form={form}
+                      meta={meta}
                       contentJson={contentJson}
-                      committee={letterheadCommittee(testimonyCommittee(hearingInput), committeeNames)}
                       intro={
                         <p className="text-base">
-                          Read it over once more. Then copy the text or download a file to use on the Capitol site.
+                          Read it over once more. This is what the committee will see.
                         </p>
                       }
                     />
@@ -743,6 +796,9 @@ export default function TestimonyPage() {
                       bill={bill}
                       hearing={hearing}
                       position={form.position}
+                      meta={meta}
+                      contentJson={contentJson}
+                      shared={!!(testimonyRound ? testimonyRound.sharedWith : activeTenant)}
                       ownerLabel={owner}
                       canMark={activeId !== null}
                       onMarkSubmitted={handleMarkSubmitted}

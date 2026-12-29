@@ -8,7 +8,7 @@ import {
 
 /**
  * Server-action arm for data.recommendations.get. Caller's own recommendations;
- * tenantId only scopes which of the caller's own tracked bills are left out.
+ * tenantId leaves out what that org tracks too; the query checks membership.
  */
 export async function getRecommendationsAction(
   params: { tenantId?: string | null } = {},

@@ -8,8 +8,10 @@ import type { BillStatus } from '@/db/types';
 import type { CommitteeChair } from '@/db/queries/committee-chairs';
 import type { Conferee } from '@/db/queries/conferees';
 import type { BillDetails } from '@/types/legislation';
+import type { TestimonyPosition } from '@/types/testimony';
 import { BillLoginWall } from '@/components/auth/bill-login-wall';
 import { BillInfoButton } from '@/components/bills/bill-info-button';
+import { PositionPicker } from '@/components/bills/position-picker';
 import { BillReferencePanel } from '@/components/bills/bill-reference-panel';
 import { ContactMessage, copyText } from '@/components/take-action/contact-message';
 import {
@@ -25,6 +27,16 @@ import { LeadLine } from '@/components/take-action/lead-line';
 import { LogContactDialog } from '@/components/take-action/log-contact-dialog';
 import { WriterSkeleton } from '@/components/testimony/writer-skeleton';
 import { FlowWalkthrough } from '@/components/tour/flow-walkthrough';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { ClampText } from '@/components/ui/clamp-text';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
@@ -32,33 +44,27 @@ import { useAuth } from '@/hooks/contexts/auth-context';
 import { useContacts } from '@/hooks/use-contacts';
 import { useHeldLoading } from '@/hooks/use-held-loading';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { usePositions } from '@/hooks/use-positions';
 import { toast } from '@/hooks/use-toast';
 import { realName } from '@/lib/auth/profile';
 import { RETURN_TO_PARAM } from '@/lib/bills/bill-dialog-url';
 import { getNextDeadline, isEnacted } from '@/lib/bills/dead-bill';
 import { isAwaitingHearing } from '@/lib/bills/kanban-columns';
+import { spacedNumber } from '@/lib/bills/bill-status-line';
 import { APPEAR } from '@/lib/core/motion';
 import { safeReturnPath } from '@/lib/core/safe-return-path';
 import { cn, todayHawaii } from '@/lib/core/utils';
 import { data } from '@/lib/data-client';
+import { buildContactMessage, contactAsk, contactSide, contactSideChoices, type ContactSide } from '@/lib/legislators/contact-ask';
 import {
   NAME_PLACEHOLDER,
-  buildBaseScript,
-  buildCallScript,
-  buildConferenceBaseScript,
-  buildConferenceCallScript,
-  buildOverrideBaseScript,
-  buildOverrideCallScript,
   personalizeScript,
 } from '@/lib/legislators/contact-script';
 import { contactButtonLabel, contactRoundFor, coversCurrentStage, type ContactRound } from '@/lib/legislators/contact-stage';
 import {
   GOVERNOR_COMMENTS_URL,
-  GOVERNOR_CONTACT_URL,
   GOVERNOR_OFFICE_RECIPIENT,
   GOVERNOR_PHONE,
-  buildGovernorBaseScript,
-  buildGovernorCallScript,
   getGovernorStage,
   parseIntroducers,
 } from '@/lib/legislators/governor-contact';
@@ -126,6 +132,8 @@ export default function ContactLegislatorPage() {
   // "Mark as contacted": closed, open for one person, or for someone not listed here (null).
   const [logFor, setLogFor] = useState<{ person: ContactPerson | null } | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const sideRef = useRef<HTMLDivElement>(null);
+  const { positions, loading: loadingPositions, setPosition } = usePositions();
 
   // One message for everyone on the page, the user's to edit once the bill loads.
   const [subject, setSubject] = useState('');
@@ -178,38 +186,66 @@ export default function ContactLegislatorPage() {
   // The committee furthest along names the ask; the cards show the same name.
   const committeeName = current.at(-1)?.name;
 
+  // Where they stand decides what the message asks for. Nothing is written until they say.
+  const position = bill ? positions[bill.id] ?? null : null;
+  const side = stage ? contactSide(position, stage) : null;
+  // The message as we wrote it, to tell whether it has been changed since.
+  const written = useRef({ body: '', call: '' });
+  // A name typed on the page, for someone whose account has none.
+  const typedName = useRef<string>();
+  // The last "do this first" message, cleared once they have done it.
+  const blockedToast = useRef<ReturnType<typeof toast>>();
+  const [askSide, setAskSide] = useState<TestimonyPosition | null>(null);
+
   useEffect(() => {
-    if (!bill || loading) return;
-    const input = { billNumber: bill.bill_number, billTitle: bill.bill_title ?? null, userName };
-    const scripts: Record<ContactStage, () => [{ subject: string; body: string }, string]> = {
-      hearing: () => [buildBaseScript({ ...input, committeeName }), buildCallScript({ ...input, committeeName })],
-      conference: () => [buildConferenceBaseScript(input), buildConferenceCallScript(input)],
-      governor: () => [
-        buildGovernorBaseScript({ ...input, intentToVeto: false }),
-        buildGovernorCallScript({ ...input, intentToVeto: false }),
-      ],
-      intentToVeto: () => [
-        buildGovernorBaseScript({ ...input, intentToVeto: true }),
-        buildGovernorCallScript({ ...input, intentToVeto: true }),
-      ],
-      override: () => [buildOverrideBaseScript(input), buildOverrideCallScript(input)],
-    };
-    const [written, call] = scripts[stageOf(bill)]();
-    setSubject(written.subject);
-    setBody(written.body);
-    setCallScript(call);
-  }, [bill, loading, committeeName, userName]);
+    if (!bill || loading || !side) return;
+    const message = buildContactMessage({
+      stage: stageOf(bill),
+      side,
+      billNumber: bill.bill_number,
+      billTitle: bill.bill_title ?? null,
+      userName: userName ?? typedName.current,
+      committeeName,
+      hearingSet: isTestimonyUrgent(bill.current_bill_status as BillStatus),
+    });
+    written.current = { body: message.body, call: message.call };
+    setSubject(message.subject);
+    setBody(message.body);
+    setCallScript(message.call);
+  }, [bill, loading, committeeName, userName, side]);
 
-  /** Stops a message going out with "<your-name>" still in it. True when it did. */
+  /** Fills in a name without counting it as a change to the message. */
+  const sign = (name: string) => {
+    typedName.current = name;
+    blockedToast.current?.dismiss();
+    const fill = (text: string) => text.replaceAll(NAME_PLACEHOLDER, name);
+    written.current = { body: fill(written.current.body), call: fill(written.current.call) };
+    setBody(fill);
+    setCallScript(fill);
+  };
+
+  const chooseSide = (next: TestimonyPosition) => {
+    if (!bill) return;
+    blockedToast.current?.dismiss();
+    // Their own words would be lost, so ask first.
+    if (side && (body !== written.current.body || callScript !== written.current.call)) setAskSide(next);
+    else void setPosition(bill.id, next);
+  };
+
+  /** Stops a message going out before they say where they stand, or unsigned. True when it did. */
   const blocked = useCallback(() => {
-    if (!body.includes(NAME_PLACEHOLDER)) return false;
-    toast({ title: 'Add your name first', description: 'It goes at the end of your message.', variant: 'destructive' });
-    nameRef.current?.scrollIntoView({ block: 'center' });
-    nameRef.current?.focus({ preventScroll: true });
-    return true;
-  }, [body]);
+    const stop = (title: string, description: string, field: HTMLElement | null | undefined) => {
+      blockedToast.current = toast({ title, description, variant: 'destructive' });
+      field?.scrollIntoView({ block: 'center' });
+      field?.focus({ preventScroll: true });
+      return true;
+    };
+    if (!side) return stop('Say where you stand first', 'We’ll start the message for you.', sideRef.current?.querySelector('button'));
+    if (body.includes(NAME_PLACEHOLDER)) return stop('Add your name first', 'It goes at the end of your message.', nameRef.current);
+    return false;
+  }, [body, side]);
 
-  const showBones = useHeldLoading(authLoading || (!!user && loading));
+  const showBones = useHeldLoading(authLoading || (!!user && (loading || loadingPositions)));
   if (showBones) return <WriterSkeleton title="Contact" onBack={goBack} />;
 
   if (!user) {
@@ -321,8 +357,21 @@ export default function ContactLegislatorPage() {
 
         <main className="min-w-0 flex-1 overflow-y-auto">
           <div className={cn('mx-auto max-w-3xl space-y-5 px-4 py-4 sm:px-6 sm:py-6 xl:max-w-6xl', APPEAR)}>
+            {hasContacts && (
+              <section ref={sideRef} aria-labelledby="side-title">
+                <h2 id="side-title" className="mb-2.5 font-display text-xl font-extrabold tracking-[-0.01em]">
+                  Where do you stand on {spacedNumber(bill.bill_number)}?
+                </h2>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <PositionPicker value={side} onChange={chooseSide} choices={contactSideChoices(stage)} />
+                  <p className="text-sm text-muted-foreground">
+                    {side ? 'Only you can see this.' : 'Choose one and we’ll start the message for you.'}
+                  </p>
+                </div>
+              </section>
+            )}
             <div data-flow-tour="goal">
-              <Ask bill={bill} stage={stage} committees={current.map((g) => g.name)} hasContacts={hasContacts} />
+              <Ask bill={bill} stage={stage} side={side} committees={current.map((g) => g.name)} hasContacts={hasContacts} />
             </div>
 
             {hasContacts && (
@@ -348,20 +397,6 @@ export default function ContactLegislatorPage() {
                                   </a>
                                 </Button>
                                 <CallButton phone={GOVERNOR_PHONE} onClick={() => started('call')} />
-                                <p className="basis-full text-sm">
-                                  Paste your message into the form on the Governor’s site. You can also use the{' '}
-                                  <a
-                                    href={GOVERNOR_CONTACT_URL}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    onClick={openForm}
-                                    className="font-semibold text-primary underline underline-offset-[3px]"
-                                  >
-                                    general contact form
-                                    <NewTabHint />
-                                  </a>
-                                  .
-                                </p>
                               </>
                             );
                           }}
@@ -399,8 +434,9 @@ export default function ContactLegislatorPage() {
                 </div>
 
                 <div className="min-w-0 xl:sticky xl:top-6">
-                  <ContactMessage
+                  {side && <ContactMessage
                     writtenLabel={toGovernor ? 'Message' : 'Email'}
+                    reminder={side === 'support_with_amendments' ? 'Say what you’d change, and why.' : 'Add a sentence about why this matters to you.'}
                     tip={toGovernor ? undefined : 'Each person is greeted by name.'}
                     subject={subject}
                     body={body}
@@ -408,8 +444,9 @@ export default function ContactLegislatorPage() {
                     callScript={callScript}
                     onCallScriptChange={setCallScript}
                     nameRef={nameRef}
+                    onSign={sign}
                     blocked={blocked}
-                  />
+                  />}
                 </div>
               </div>
             )}
@@ -423,6 +460,21 @@ export default function ContactLegislatorPage() {
           <BillInfoButton panel={referencePanel} className="flex-1" />
         </div>
       )}
+
+      <AlertDialog open={askSide !== null} onOpenChange={(open) => !open && setAskSide(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Start the message over?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Changing where you stand writes a new message, and the changes you made to this one will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep this message</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void setPosition(bill.id, askSide)}>Start over</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <LogContactDialog
         open={logFor !== null}
@@ -441,14 +493,17 @@ export default function ContactLegislatorPage() {
 }
 
 /** What to ask for and why now: the first thing on the page. */
-function Ask({ bill, stage, committees, hasContacts }: {
+function Ask({ bill, stage, side, committees, hasContacts }: {
   bill: BillDetails;
   stage: ContactStage;
+  /** Null until they say where they stand. */
+  side: ContactSide | null;
   /** Names of the committees holding the bill (more than one for a joint hearing). */
   committees: string[];
   hasContacts: boolean;
 }) {
   const number = bill.bill_number;
+  const ask = side && contactAsk(stage, side, { committee: committees.join(' and '), bill: number });
   switch (stage) {
     case 'hearing': {
       if (!hasContacts) {
@@ -477,22 +532,23 @@ function Ask({ bill, stage, committees, hasContacts }: {
         <LeadLine
           label="What to ask"
           tone={daysAway !== null && daysAway <= DUE_SOON_DAYS ? 'soon' : 'set'}
-          title={`Ask ${committees.join(' and ')} to hear ${number}`}
+          title={ask ?? `${committees.join(' and ')} ${committees.length > 1 ? 'have' : 'has'} ${number}`}
         >
           {deadline && (
             <>
               It needs a hearing by{' '}
-              <b>{new Date(`${deadline.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</b>, or it fails.{' '}
+              <b>{new Date(`${deadline.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}</b>, or it stops here.{' '}
             </>
           )}
+          {!deadline && (side === 'oppose' ? 'Without a hearing, the bill stops here. ' : 'It needs a hearing to move forward. ')}
           {committees.length > 1 && 'Both committees hear it together, so contact both. '}
-          {REQUESTS_MATTER}
+          {side && side !== 'oppose' && REQUESTS_MATTER}
         </LeadLine>
       );
     }
     case 'conference':
       return hasContacts ? (
-        <LeadLine label="What to ask" tone="set" title={`Ask the conferees to agree on ${number}`}>
+        <LeadLine label="What to ask" tone="set" title={ask ?? `The conferees are settling ${number}`}>
           The House and Senate passed different versions. These members have to settle on one, or the bill stops here.
         </LeadLine>
       ) : (
@@ -502,20 +558,20 @@ function Ask({ bill, stage, committees, hasContacts }: {
       );
     case 'governor':
       return (
-        <LeadLine label="What to ask" tone="set" title={`Ask the Governor to sign ${number}`}>
+        <LeadLine label="What to ask" tone="set" title={ask ?? `The Governor has ${number}`}>
           It passed the Legislature. The Governor decides what happens next.
         </LeadLine>
       );
     case 'intentToVeto':
       return (
-        <LeadLine label="What to ask" tone="set" title={`Ask the Governor to reconsider ${number}`}>
+        <LeadLine label="What to ask" tone="set" title={ask ?? `The Governor may veto ${number}`}>
           It’s on the list of bills the Governor may veto. That isn’t final yet.
         </LeadLine>
       );
     case 'override':
       return (
-        <LeadLine label="What to ask" tone="set" title={`Ask legislators to override the veto of ${number}`}>
-          It takes a two-thirds vote in each chamber. The people who introduced the bill are the most likely to lead it.
+        <LeadLine label="What to ask" tone="set" title={ask ?? `The Governor vetoed ${number}`}>
+          Overriding it takes a two-thirds vote in each chamber. The people who introduced the bill are the most likely to lead that.
         </LeadLine>
       );
   }

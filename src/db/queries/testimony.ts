@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { db } from '@/db/kysely/client';
+import { saveBillPosition } from '@/db/queries/bill-positions';
 import { tiptapExcerpt } from '@/lib/testimony/tiptap-text';
 import { SCHEDULED_STATUSES } from '@/lib/testimony/testimony-eligibility';
 import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
+import { testimonyCommittee } from '@/lib/testimony/writer-hearing';
+import { toPosition } from '@/lib/testimony/positions';
 import { ApiError } from '@/lib/core/errors';
 import { fullNameOrUsername } from '@/lib/auth/profile';
 import { testimonyAccess, type TestimonyOrgContext } from '@/lib/testimony/testimony-access';
@@ -26,18 +29,10 @@ import type {
   TestimonyDraftInput,
   TestimonyUpdateInput,
   TestimonyListItem,
-  TestimonyPosition,
   TestimonyProspect,
   TestimonyStatus,
   TeamTestimonyStatus,
 } from '@/types/testimony';
-
-const POSITIONS: TestimonyPosition[] = ['support', 'oppose', 'support_with_amendments', 'comments'];
-
-/** Null when the writer hasn't chosen: never a side they didn't take. */
-function normalizePosition(value: string | null): TestimonyPosition | null {
-  return POSITIONS.find((position) => position === value) ?? null;
-}
 
 // ---- Encryption at rest: every testimony body is stored encrypted, drafts
 // and submitted alike (see lib/testimony/testimony-crypto). ----
@@ -128,7 +123,7 @@ function toDraft(row: DraftRow, viewerId: string, org?: TestimonyOrgContext): Te
     label: roundLabel(round),
     authorName: row.author_name,
     organization: row.organization,
-    position: normalizePosition(row.position),
+    position: toPosition(row.position),
     contentJson: openContent(row),
     updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
     submittedAt: row.submitted_at ? new Date(row.submitted_at).toISOString() : null,
@@ -288,12 +283,18 @@ export async function updateTestimony(
   const fields = {
     author_name: input.authorName,
     organization: input.organization,
-    position: normalizePosition(input.position),
+    position: toPosition(input.position),
     content_json: sealContent(input.contentJson ?? {}, testimonyId),
     updated_at: new Date(),
   };
   // A submitted testimony is the record of what was sent: it must go back to
   // drafts before it can change (a late autosave from another tab included).
+  const before = await db
+    .selectFrom('testimonies')
+    .select(['bill_id', 'position'])
+    .where('id', '=', testimonyId)
+    .where('user_id', '=', userId)
+    .executeTakeFirst();
   const own = await db
     .updateTable('testimonies')
     .set(fields)
@@ -317,6 +318,11 @@ export async function updateTestimony(
       .returning('id')
       .executeTakeFirst();
     if (!teammate) throw NOT_FOUND();
+  }
+  // Choosing a side here is saying where they stand on the bill. Only a change
+  // counts, so saving an old draft never undoes a newer answer.
+  if (own && before && fields.position && fields.position !== before.position) {
+    await saveBillPosition(userId, before.bill_id, fields.position);
   }
   return reload(userId, testimonyId, org);
 }
@@ -683,7 +689,7 @@ async function listTestimonyItems(
       billStatus: row.bill_status ?? 'unassigned',
       committeeAssignment: row.committee_assignment,
       dead: row.dead,
-      position: normalizePosition(row.position),
+      position: toPosition(row.position),
       authorName: row.author_name,
       organization: row.organization,
       excerpt: listExcerpt(row),
@@ -874,7 +880,13 @@ export async function listTestimonyBillOptions(userId: string): Promise<Testimon
         billTitle: row.bill_title,
         nickname: row.nickname,
         billStatus: row.bill_status ?? 'unassigned',
-        roundLabel: roundLabel(round),
+        committee: testimonyCommittee({
+          billStatus: row.bill_status ?? 'unassigned',
+          latestStatusText: latestByBillId[row.id] ?? null,
+          currentRound: round,
+          testimonyRound: null,
+        }),
+        latestStatusText: latestByBillId[row.id] ?? null,
         // A scheduled status on an open bill means its hearing is still ahead.
         scheduled: closedReason === null && row.bill_status !== null && scheduled.has(row.bill_status),
         written: covered,

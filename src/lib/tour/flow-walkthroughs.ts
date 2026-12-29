@@ -180,7 +180,7 @@ export function contactWalkthrough({
       return {
         title: 'How requesting a hearing works',
         caveat: EMAIL_CAVEAT,
-        goal: `The goal is to get legislators to act. Here that means asking the chair of ${committee} to schedule a hearing for ${billNumber}, or to meet with you about it. A bill that never gets a hearing can't move forward this session.`,
+        goal: `The goal is to get legislators to act. Here that means telling the chair of ${committee} whether ${billNumber} should get a hearing, or asking to meet with you about it. A bill that never gets a hearing can't move forward this session.`,
         emphasis: REQUESTS_MATTER,
         steps: [
           {
@@ -229,14 +229,14 @@ export function contactWalkthrough({
     case 'intentToVeto': {
       const veto = stage === 'intentToVeto';
       return {
-        title: veto ? 'How asking the Governor to reconsider works' : 'How asking the Governor to sign works',
+        title: veto ? 'How contacting the Governor before a veto works' : 'How contacting the Governor works',
         caveat: {
           title: `The ${APP} does not send anything for you`,
           body: 'Your message only reaches the Governor once you paste it into their form and submit it there yourself.',
         },
         goal: veto
-          ? `The goal is to get the Governor to act. The Governor plans to veto ${billNumber}, and your message asks them to reconsider and let it become law.`
-          : `The goal is to get the Governor to act. ${billNumber} passed the Legislature, and your message asks the Governor to sign it.`,
+          ? `The goal is to get the Governor to act. The Governor plans to veto ${billNumber}, and your message says whether you agree.`
+          : `The goal is to get the Governor to act. ${billNumber} passed the Legislature, and your message asks the Governor to sign it or veto it.`,
         steps: [
           {
             target: 'goal',
@@ -267,9 +267,9 @@ export function contactWalkthrough({
     }
     case 'override':
       return {
-        title: 'How urging a veto override works',
+        title: 'How contacting legislators about a veto works',
         caveat: EMAIL_CAVEAT,
-        goal: `The goal is to get legislators to act. The Governor vetoed ${billNumber}, and the Legislature can still override the veto with a two-thirds vote in each chamber. Your message asks them to hold that vote and vote yes.`,
+        goal: `The goal is to get legislators to act. The Governor vetoed ${billNumber}, and the Legislature can still override the veto with a two-thirds vote in each chamber. Your message tells them which way you want that vote to go.`,
         steps: [
           {
             target: 'goal',

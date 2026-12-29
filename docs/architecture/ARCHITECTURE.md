@@ -303,7 +303,7 @@ const bills = await data.bills.getBills({ viewMode, showArchived, tenantId });
 Domains (`src/lib/data-client/index.ts`): `auth`, `bills`,
 `access`, `preferences`, `profile`, `testimony`, `boards`, `summaries`,
 `legislators`, `committees`, `calendar`, `contacts`, `comments`, `notifications`, `billViews`,
-`recommendations`, `analytics`.
+`positions`, `recommendations`, `analytics`.
 
 **Choosing the transport** (`transport.ts`). The global default comes from
 `NEXT_PUBLIC_DATA_TRANSPORT` (`fetch` or `action`, defaulting to `fetch`).
@@ -764,6 +764,7 @@ calls to the query file.
 | Bill dialog | `components/kanban/bill-details-dialog.tsx` (loading and state), `components/bill-dialog/` (frame, header, the three tabs) | `lib/bills/bill-status-line.ts`, `what-to-do.ts`, `bill-briefing-facts.ts`, `bill-standing.ts`, `lib/glossary/` | `bills-read.ts` |
 | Bill comments / notes (dialog Comments tab) | `components/bill-dialog/comments-tab.tsx` | `lib/comments/bill-comments.ts` | `bill-comments.ts` |
 | "New" marks, counts and filter on the board | `components/kanban/kanban-card.tsx`, `phase-bar.tsx`, `kanban-header.tsx`, `hooks/bills/use-bill-views.ts` (what was seen), `use-new-bills.ts` (what is new, the filter) | `lib/bills/bill-views.ts` | `bill-views.ts` |
+| Where you stand on a bill | `components/bills/position-picker.tsx` (bill details, contact page, testimony writer), `hooks/use-positions.ts` | `lib/testimony/positions.ts`, `lib/legislators/contact-ask.ts` (the ask and the letter for each side) | `bill-positions.ts`; `testimony.ts` saves a side changed in the writer |
 | Notifications (avatar menu, comment emails) | `components/auth/user-menu.tsx`, `hooks/use-notifications.tsx`, `services/comment-notifications.ts` | `lib/notifications/notification-text.ts`, `lib/bills/bill-dialog-url.ts` (`billTab`, `billOrg`) | `notifications.ts` |
 | Versions and reports | `components/bill-dialog/versions-tab.tsx` | `lib/versions/` (`document-timeline.ts` pairs each report with the draft it made), `services/bill-diff.ts`, `services/bill-html.ts` | `bills-read.ts` |
 | AI summaries (report and bill summaries are saved and shared; summaries of changes are not saved) | `components/bill-dialog/summary.tsx` | `lib/ai/summary-prompts.ts`, `services/llm.ts` | `summaries.ts` |

@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { NoteCard } from '@/components/ui/note-card';
 import { SEARCH_TRACK_HREF } from '@/lib/bills/track-bill-links';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { KanbanBoard } from './kanban-board';
@@ -58,22 +59,13 @@ export function ProtectedKanbanBoardOrSpreadsheet() {
     return (
       <>
         <KanbanHeader />
-        <div className="flex flex-col items-center justify-center h-full space-y-6 p-8">
-          <div className="text-center space-y-4">
-            <h2 className="text-2xl font-semibold">No tracked bills yet</h2>
-            <p className="text-muted-foreground max-w-md">
-              Search for bills in Find Bills and track them to build your board.
-            </p>
-          </div>
-          {/* The action lives here, not in the header: with no bills there are
-              no column "Track bills" footers, and phones have no header
-              Track Bill button. */}
-          <Button asChild>
-            <Link href={SEARCH_TRACK_HREF}>
-              <Search className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              Find bills to track
-            </Link>
-          </Button>
+        <div className="flex justify-center px-4 py-16 sm:py-24">
+          <NoteCard
+            title="No bills on your board yet"
+            actions={<Button asChild><Link href={SEARCH_TRACK_HREF}>Find bills to track</Link></Button>}
+          >
+            Track a bill and it shows up here, with its hearings and what to do next.
+          </NoteCard>
         </div>
       </>
     );

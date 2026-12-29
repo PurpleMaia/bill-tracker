@@ -18,6 +18,7 @@ import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { useBillComments } from '@/hooks/use-bill-comments';
 import { BoneText } from '@/components/ui/bone';
 import { useHeldLoading } from '@/hooks/use-held-loading';
+import { usePositions } from '@/hooks/use-positions';
 import { useTrack } from '@/hooks/use-track';
 import { draftSuffix } from '@/lib/bills/companions';
 import { currentDrafts } from '@/lib/versions/bill-versions';
@@ -30,7 +31,7 @@ import { billTone, billWhenLine, billWhereLine, spacedNumber } from '@/lib/bills
 import type { BoardMode } from '@/lib/bills/board-display';
 import { getNextDeadline, isEnacted } from '@/lib/bills/dead-bill';
 import { explainDeadBill, REVIVAL_NOTE } from '@/lib/bills/dead-bill-explanation';
-import { deriveWhatToDo, withTestimonyProgress, type TodoItem } from '@/lib/bills/what-to-do';
+import { START_EARLY, deriveWhatToDo, withTestimonyProgress, type TodoItem } from '@/lib/bills/what-to-do';
 import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 import { APPEAR } from '@/lib/core/motion';
 import { cn, todayHawaii } from '@/lib/core/utils';
@@ -42,6 +43,7 @@ import { deadlinesForYear } from '@/lib/testimony/session-deadlines';
 import { getDraftEligibility } from '@/lib/testimony/testimony-eligibility';
 import { buildDocumentTimeline } from '@/lib/versions/document-timeline';
 import type { Bill, BillDetails, StatusUpdate } from '@/types/legislation';
+import type { TestimonyPosition } from '@/types/testimony';
 import { BillBreakdownButton } from './bill-breakdown';
 import { RemoveFromBoardDialog } from './remove-from-board-dialog';
 
@@ -78,6 +80,7 @@ type TabId = 'overview' | 'versions' | 'comments';
 
 /** The dialog keeps its content while it fades out, then forgets it. */
 const CLOSE_RESET_MS = 300;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const newestFirst = (updates: StatusUpdate[]) =>
   [...updates].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -97,6 +100,7 @@ export function BillDetailsDialog({
   const { bills, updateBill, viewMode, markBillSeen, testimonyStatuses, teamTestimony } = useBills();
   const { user, activeTenant } = useAuth();
   const { untrackBill } = useTrackedBills();
+  const { positions, loading: loadingPositions, setPosition } = usePositions();
   const router = useRouter();
   const pathname = usePathname();
   const track = useTrack();
@@ -218,7 +222,7 @@ export function BillDetailsDialog({
   };
 
   const companionTracked = bills.some((b) => b.id === bill?.companion?.id);
-  const view = bill ? describe(bill, loaded, committeeNames, documents, companionTracked, {
+  const view = bill ? describe(bill, loaded, committeeNames, documents, companionTracked, positions[bill.id] ?? null, {
     mine: testimonyStatuses[bill.id],
     team: teamTestimony[bill.id]?.submittedBy ?? [],
   }) : null;
@@ -298,7 +302,10 @@ export function BillDetailsDialog({
                   key={shownId}
                   bill={bill}
                   details={loaded}
-                  loading={loading}
+                  loading={loading || loadingPositions}
+                  position={positions[bill.id] ?? null}
+                  onPosition={(position) => void setPosition(bill.id, position)}
+                  canTakeSide={view.canContact}
                   where={view.where}
                   whereNote={view.whereNote}
                   todo={view.todo}
@@ -419,6 +426,7 @@ function describe(
   committeeNames: ReturnType<typeof useCommitteeNames>,
   documents: ReturnType<typeof buildDocumentTimeline>,
   companionTracked: boolean,
+  position: TestimonyPosition | null,
   progress: Parameters<typeof withTestimonyProgress>[1],
 ) {
   const now = new Date();
@@ -475,6 +483,8 @@ function describe(
     companionTracked,
     latestDraftName: latestDraft?.name ?? null,
     hearingAt: hearing.hearingAt,
+    position,
+    deadlineDaysAway: deadline ? Math.ceil((new Date(`${deadline.date}T00:00:00`).getTime() - now.getTime()) / DAY_MS) : null,
     now,
   });
   // Writing and contacting stay within reach whenever they are possible, and
@@ -482,7 +492,7 @@ function describe(
   todo = todo.filter((item) =>
     item.kind === 'testimony' ? draftEligibility.allowed : item.kind === 'contact' ? canContact : true);
   if (draftEligibility.allowed && !todo.some((i) => i.kind === 'testimony')) {
-    todo.push({ kind: 'testimony', title: 'Get your testimony ready', detail: 'You can send it once a hearing is set' });
+    todo.push(START_EARLY);
   }
   if (canContact && !todo.some((i) => i.kind === 'contact')) {
     todo.push({
@@ -503,6 +513,7 @@ function describe(
 
   return {
     status,
+    canContact,
     when: billWhenLine(line, updates, committeeNames, now, stopped?.summary),
     where,
     // With a companion still moving, that is the better news.

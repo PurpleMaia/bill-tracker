@@ -163,7 +163,15 @@ the other pages as they are redesigned:
   so they always agree. Once a teammate has testified for a hearing, their name says so in
   green and the button becomes a plain "Add your own testimony", with no countdown.
 - The contact button reads "Contact legislator" everywhere, or "Contact Governor" while the
-  bill is with the Governor (`contactButtonLabel`). What to ask for is said beside it.
+  bill is with the Governor (`contactButtonLabel`). What to ask for is said beside it,
+  and follows where the person stands (`contactAsk`). Never word an ask for a side nobody took:
+  until they say, it is "Tell the Governor where you stand".
+- "Where you stand" is one private answer per person per bill (`usePositions`, `PositionPicker`).
+  Ask for it with that picker, and read it from there, never from a draft.
+- In the bill details the first step under What to do is a Salmon outline; it is filled, on
+  sand, only when due within two days.
+- Writing before a hearing is set is called "Start early" everywhere.
+- A page with nothing to show uses `NoteCard`: what that means in one line, and the way on.
 - Tracking a bill answers with what comes next: its hearing, and "Write testimony" when
   that is open (`useTrackBill`). Messages sit at the bottom of the screen on phones.
 - A login page someone was sent to says what they were doing and on which bill.
@@ -178,7 +186,8 @@ the other pages as they are redesigned:
   the bill, when, and when to send testimony by (`writer-hearing.ts`, `TestimonyHearing`).
   Its three steps are named tabs, and the next step is always at the bottom right. That
   button is Salmon only when testimony is due within two days. The last step's main
-  button opens the Capitol site; "Mark as submitted" stays quiet.
+  button opens the Capitol site, and pressing it brings up "Did you send it?". Until then
+  "Mark as submitted" stays quiet.
 - The writer never assumes a side: it asks "Where do you stand?" and Review waits for the answer.
 - The writer always says who can see the testimony ("Only you can see this", "Shared with …").
 - The contact page (`app/bills/[id]/contact`) opens the same way (`LeadLine`): who to ask,
@@ -211,8 +220,9 @@ Page sections share these patterns:
   Action and Community use it; Find Bills' `SearchIntro` matches it with the
   search box inside. Counts go on the filters below it, not in the panel.
 - **Calls to action** — starting or finishing something (new testimony, start
-  testimony, contact, follow, log in) uses the Salmon `act` button; the quieter
-  next step stays a Dark Blue text link. Org cards on Community open with a
+  testimony, contact) uses the Salmon `act` button; the quieter
+  next step stays a Dark Blue text link. Follow is a teal outline and log in is
+  teal: neither has a deadline. Org cards on Community open with a
   Light Blue band instead of a phase tint.
 
 ## Avoid

@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { PositionPicker } from '@/components/bills/position-picker';
 import { Button } from '@/components/ui/button';
-import { Choice } from '@/components/ui/choice';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { spacedNumber } from '@/lib/bills/bill-status-line';
@@ -24,13 +24,6 @@ interface TestimonyHeaderFormProps {
   /** Offers to share a private testimony with the org that is open. */
   share?: { orgName: string; onShare: () => void };
 }
-
-const POSITIONS: Array<{ value: TestimonyPosition; label: string; tone?: 'good' | 'danger' }> = [
-  { value: 'support', label: 'Support', tone: 'good' },
-  { value: 'support_with_amendments', label: 'With changes', tone: 'good' },
-  { value: 'oppose', label: 'Oppose', tone: 'danger' },
-  { value: 'comments', label: 'Comments' },
-];
 
 /**
  * Position, then who the testimony is from. The name is nearly always already
@@ -57,14 +50,7 @@ export function TestimonyHeaderForm({ value, onChange, billNumber, audience, sha
     <div className="space-y-3">
       {!value.position && <h2 className="font-display text-lg font-bold tracking-[-0.01em]">Where do you stand on {spacedNumber(billNumber)}?</h2>}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <Choice
-          label="Your position"
-          value={value.position}
-          options={POSITIONS}
-          onChange={(position) => onChange({ ...value, position })}
-          // Four options have to fit one row on a phone.
-          className="w-full bg-paper-raised sm:w-auto [&>button]:px-1.5 max-[359px]:[&>button]:px-1 max-[359px]:[&>button]:text-[13px] sm:[&>button]:px-3.5"
-        />
+        <PositionPicker value={value.position} onChange={(position) => onChange({ ...value, position })} />
         {!editing && (
           <div className="min-w-0 max-w-full sm:text-right">
             <p className="flex min-w-0 max-w-full items-center gap-1 text-sm sm:justify-end">

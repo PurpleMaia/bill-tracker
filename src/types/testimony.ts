@@ -158,8 +158,10 @@ export interface TestimonyBillOption {
   billTitle: string | null;
   nickname: string | null;
   billStatus: string;
-  /** Label of the bill's current hearing round ("Senate · AGL"). */
-  roundLabel: string;
+  /** Who hears it: the committee the hearing notice names, else the one holding the bill. */
+  committee: string | null;
+  /** Its latest status line, which carries the hearing's date and time. */
+  latestStatusText: string | null;
   /** A hearing is scheduled and its submission window hasn't closed — testimony can be submitted now. */
   scheduled: boolean;
   /** The user already has a testimony covering the current round (picking it opens that one). */

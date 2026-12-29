@@ -6,12 +6,13 @@ import { currentTestimonyRound } from '@/lib/testimony/testimony-round';
 import type { StatusLine } from '@/lib/testimony/committees';
 
 /**
- * What a contact asks for, by where the bill is:
- * - `hearing`      — waiting on a committee: ask the chair to schedule a hearing.
- * - `conference`   — in conference: ask the conferees to reach agreement.
- * - `governor`     — with the Governor: ask them to sign.
- * - `intentToVeto` — on the intent-to-veto list: ask them to reconsider.
- * - `override`     — vetoed: ask legislators to override.
+ * Who a contact goes to, by where the bill is. What it asks for also depends on
+ * where the person stands: see contact-ask.ts.
+ * - `hearing`      — waiting on a committee, whose chair decides on a hearing.
+ * - `conference`   — in conference, for the conferees to settle.
+ * - `governor`     — with the Governor, to sign or veto.
+ * - `intentToVeto` — on the Governor's intent-to-veto list.
+ * - `override`     — vetoed, for legislators to override or leave.
  */
 export type ContactStage = 'hearing' | 'conference' | 'governor' | 'intentToVeto' | 'override';
 
@@ -22,15 +23,6 @@ export const CONTACT_STAGES: readonly ContactStage[] = [
   'intentToVeto',
   'override',
 ];
-
-/** The ask, phrased as the action the user takes. */
-export const CONTACT_STAGE_ACTIONS: Record<ContactStage, string> = {
-  hearing: 'Request a hearing',
-  conference: 'Contact conferees',
-  governor: 'Ask the Governor to sign',
-  intentToVeto: 'Ask the Governor to reconsider',
-  override: 'Urge a veto override',
-};
 
 /** The button that starts it, the same everywhere: who to contact, not what to ask. */
 export function contactButtonLabel(stage: ContactStage | null): string {

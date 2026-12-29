@@ -261,6 +261,7 @@ interface RecommendedBillsProps {
  */
 export function RecommendedBills({ recs, onOpenBill, onHide, className }: RecommendedBillsProps) {
   const { signedIn, names, items, loading, isError, refetch, hasBills } = recs;
+  const { activeTenant } = useAuth();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [allTopics, setAllTopics] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -288,7 +289,7 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
               {isError
                 ? 'We could not load your recommendations.'
                 : noMatch
-                  ? 'No bills match your topics yet.'
+                  ? 'No untracked bills match your topics right now.'
                   : 'Choose the topics you care about and we will match bills to them.'}
             </p>
           </div>
@@ -324,6 +325,7 @@ export function RecommendedBills({ recs, onOpenBill, onHide, className }: Recomm
           {hide}
         </div>
       </div>
+      {activeTenant && <p className="-mt-1 mb-2 shrink-0 text-sm text-ink-muted">Bills no one on your team tracks yet</p>}
       {/* Pressing a topic narrows the panel to it; pressing it again shows everything. */}
       <div role="group" aria-label="Your topics" className={cn('-m-1 mb-2 mt-0 flex shrink-0 gap-1.5 p-1', allTopics && 'always-scrollbar flex-wrap min-[1240px]:max-h-[146px] min-[1240px]:overflow-y-auto')}>
         {listed.map((name) => (

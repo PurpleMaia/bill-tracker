@@ -23,8 +23,8 @@ interface TrackButtonProps {
   initialTracked?: boolean;
   /** Wording before the bill is tracked, e.g. "Track this bill". */
   label?: string;
-  /** Filled, for the first step of What to do. */
-  variant?: 'outline' | 'act';
+  /** Salmon, for the first step of What to do. */
+  variant?: 'outline' | 'act' | 'act-outline';
   /** 32px beside a card or step, 40px on its own. */
   size?: 'xs' | 'default';
   /** Extra classes, merged last. */

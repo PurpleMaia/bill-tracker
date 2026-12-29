@@ -3,12 +3,15 @@
 // this list); this file only orders them and words each as a title plus the one
 // fact that makes it worth doing.
 import type { BillCompanion } from '@/types/legislation';
-import type { BriefingFacts, BriefingStep } from '@/lib/bills/bill-briefing-facts';
+import type { BriefingFacts } from '@/lib/bills/bill-briefing-facts';
 import { isAwaitingHearing } from '@/lib/bills/kanban-columns';
 import { hasLiveCompanion } from '@/lib/bills/companions';
 import { spacedNumber } from '@/lib/bills/bill-status-line';
+import type { TestimonyPosition } from '@/types/testimony';
 import { testimonyButtonLabel } from '@/lib/bills/next-step';
 import { formatNames } from '@/lib/bills/team-activity';
+import { contactAsk, contactSide } from '@/lib/legislators/contact-ask';
+import type { ContactStage } from '@/lib/legislators/contact-stage';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
 
 export interface TodoItem {
@@ -17,7 +20,8 @@ export interface TodoItem {
   detail: string | null;
   /** The detail is a deadline, so it is set in the deadline colour. */
   due?: boolean;
-  links?: BriefingStep['links'];
+  /** Due within two days: the only thing the filled button is for. */
+  soon?: boolean;
   /** What the button says, when it isn't the usual thing. */
   label?: string;
   /** Nothing waits on it, so it never leads the list. */
@@ -25,6 +29,23 @@ export interface TodoItem {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const DUE_SOON_DAYS = 2;
+
+/** Writing before a hearing is set. "Start early" is what it is called everywhere. */
+export const START_EARLY: TodoItem = {
+  kind: 'testimony',
+  title: 'Get your testimony ready',
+  detail: 'You can send it once a hearing is set',
+  label: 'Start early',
+};
+
+const CONTACT_DETAIL: Record<ContactStage, string> = {
+  hearing: 'Without a hearing, the bill stops here',
+  conference: 'They are settling one final version of the bill',
+  governor: 'It passed the Legislature, and the Governor decides what happens next',
+  intentToVeto: 'It’s on the list of bills the Governor may veto',
+  override: 'Overriding a veto takes a two-thirds vote in each chamber',
+};
 
 /** "Due Thursday, Feb 11 at 9:00 AM, 24 hours from now" — testimony closes a day before the hearing. */
 export function testimonyDueLine(hearingAt: Date, now: Date): string {
@@ -42,7 +63,7 @@ export function testimonyDueLine(hearingAt: Date, now: Date): string {
 }
 
 export function deriveWhatToDo(input: {
-  facts: Pick<BriefingFacts, 'nextSteps' | 'testimony' | 'atConference'>;
+  facts: Pick<BriefingFacts, 'nextSteps' | 'testimony' | 'atConference' | 'governorStage'>;
   status: string | null | undefined;
   dead: boolean;
   companion?: BillCompanion | null;
@@ -51,9 +72,13 @@ export function deriveWhatToDo(input: {
   /** Plain name of the newest draft ("House Draft 1"). */
   latestDraftName: string | null;
   hearingAt: Date | null;
+  /** Where the viewer stands, once they have said. */
+  position?: TestimonyPosition | null;
+  /** Days until the bill fails without a hearing. */
+  deadlineDaysAway?: number | null;
   now: Date;
 }): TodoItem[] {
-  const { facts, status, dead, companion, companionTracked, latestDraftName, hearingAt, now } = input;
+  const { facts, status, dead, companion, companionTracked, latestDraftName, hearingAt, position, deadlineDaysAway, now } = input;
   const items: TodoItem[] = [];
 
   if (companion && hasLiveCompanion({ dead, companion })) {
@@ -72,11 +97,15 @@ export function deriveWhatToDo(input: {
   for (const step of facts.nextSteps) {
     if (step.action === 'testimony') {
       items.push(
-        hearingAt && facts.testimony.urgent
-          ? { kind: 'testimony', title: 'Testimony is open', detail: testimonyDueLine(hearingAt, now), due: true }
-          : facts.testimony.urgent
-            ? { kind: 'testimony', title: 'Testimony is open', detail: 'It is due 24 hours before the hearing', due: true }
-            : { kind: 'testimony', title: 'Get your testimony ready', detail: 'You can send it once a hearing is set' },
+        !facts.testimony.urgent
+          ? START_EARLY
+          : {
+              kind: 'testimony',
+              title: 'Testimony is open',
+              detail: hearingAt ? testimonyDueLine(hearingAt, now) : 'It is due 24 hours before the hearing',
+              due: true,
+              soon: !!hearingAt && hearingAt.getTime() - DAY_MS - now.getTime() <= DUE_SOON_DAYS * DAY_MS,
+            },
       );
     } else if (step.action === 'diff') {
       items.push({
@@ -89,16 +118,22 @@ export function deriveWhatToDo(input: {
             : 'The newest draft, compared with the one before',
       });
     } else if (step.action === 'contact') {
-      if (step.links) {
-        items.push({ kind: 'contact', title: 'Tell the Governor where you stand', detail: null, links: step.links });
-      } else if (/override/i.test(step.text)) {
-        items.push({ kind: 'contact', title: 'Ask your legislators to override the veto', detail: 'It takes a two-thirds vote in each chamber' });
-      } else if (facts.atConference) {
-        items.push({ kind: 'contact', title: 'Ask the conferees to agree', detail: 'They are settling one final version of the bill' });
-      } else if (isAwaitingHearing(status) || !facts.testimony.urgent) {
-        items.push({ kind: 'contact', title: 'Ask the committee chairs for a hearing', detail: 'Without one, the bill stops here' });
-      } else {
+      const stage: ContactStage =
+        facts.governorStage === 'vetoed' ? 'override'
+          : facts.governorStage === 'intentToVeto' ? 'intentToVeto'
+            : facts.governorStage ? 'governor'
+              : facts.atConference ? 'conference' : 'hearing';
+      const side = contactSide(position, stage);
+      if (stage === 'hearing' && facts.testimony.urgent && !isAwaitingHearing(status)) {
+        // The hearing is set, so there is none to ask for.
         items.push({ kind: 'contact', title: 'Tell the committee chairs where you stand', detail: 'A call or email before the hearing' });
+      } else {
+        items.push({
+          kind: 'contact',
+          title: contactAsk(stage, side),
+          detail: CONTACT_DETAIL[stage],
+          soon: isAwaitingHearing(status) && deadlineDaysAway != null && deadlineDaysAway <= DUE_SOON_DAYS,
+        });
       }
     }
     // 'reports' is not a step of its own: the latest report sits right below the list.

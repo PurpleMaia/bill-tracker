@@ -56,9 +56,8 @@ async function getHearingNotices(billIds: string[]): Promise<Map<string, string[
 
 /**
  * Bills in the current session matching the user's interests. Excludes bills the
- * user already tracks in the active org (`tenantId`), or anywhere when there is
- * no org: the same rule Find Bills uses for is_tracked, so the two never
- * disagree. A term matches by phrase FTS or as a word-anchored regex on
+ * user already tracks: with an active org (`tenantId`), any bill they or a
+ * teammate tracks there; with none, any bill of their own. A term matches by phrase FTS or as a word-anchored regex on
  * title/description (never per-token).
  */
 export async function getRecommendedBills(
@@ -70,7 +69,12 @@ export async function getRecommendedBills(
   if (groups.length === 0) return { hasInterests: false, items: [] };
 
   const trackedExpr = tenantId
-    ? sql<boolean>`exists (select 1 from user_bills ub where ub.bill_id = bills.id and ub.user_id = ${userId} and ub.tenant_id = ${tenantId})`
+    ? sql<boolean>`exists (select 1 from user_bills ub where ub.bill_id = bills.id and ub.tenant_id = ${tenantId} and (
+        ub.user_id = ${userId}
+        or (
+          exists (select 1 from members m where m.tenant_id = ub.tenant_id and m.user_id = ${userId})
+          and exists (select 1 from members m where m.tenant_id = ub.tenant_id and m.user_id = ub.user_id)
+        )))`
     : sql<boolean>`exists (select 1 from user_bills ub where ub.bill_id = bills.id and ub.user_id = ${userId})`;
 
   // One match flag per topic or keyword, computed once in the inner query. OFFSET 0

@@ -205,6 +205,8 @@ export interface BillSearchResult {
    * user is resolved (logged-out search), since tracking is user-scoped.
    */
   is_tracked: boolean;
+  /** Names of the viewer's teammates who track it, in the organization they have open. */
+  tracked_by_team?: string[];
   /** The bill's companion, if any (live one preferred), named on the card. */
   companion?: BillCompanion | null;
 }

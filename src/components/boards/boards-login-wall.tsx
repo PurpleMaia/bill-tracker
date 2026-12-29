@@ -29,7 +29,7 @@ export function BoardsLoginWall() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col items-center gap-3">
-          <Button asChild variant="act">
+          <Button asChild>
             <LoginLink>
               <LogIn className="mr-1" />
               Login

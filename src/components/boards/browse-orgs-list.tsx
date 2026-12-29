@@ -389,7 +389,7 @@ function OrgCard({
             relative z-10 lifts it above the card-wide link so it stays clickable. */}
         <div className="relative z-10 flex shrink-0 gap-2" data-page-tour={featured ? 'featured-follow' : undefined}>
           {isLoggedOut ? (
-            <Button asChild size="sm" variant="act">
+            <Button asChild size="sm" variant="outline" className="border-ulu text-ulu">
               <LoginLink>
                 <LogIn className="mr-1 h-4 w-4" />
                 Login to follow
@@ -397,8 +397,9 @@ function OrgCard({
             </Button>
           ) : (
             <Button
-              variant={org.isFollowing ? 'outline' : 'act'}
+              variant="outline"
               size="sm"
+              className={org.isFollowing ? undefined : 'border-ulu text-ulu'}
               disabled={busy}
               onClick={onToggle}
               aria-pressed={org.isFollowing}

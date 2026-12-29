@@ -29,6 +29,8 @@ organization is `activeTenant` in `AuthContext`.
 | Follow a public organization | | ✓ | ✓ | ✓ | Server: `requireSession` |
 | Write testimony, log legislator contacts | | ✓ | ✓ | ✓ | Server: `requireSession`, plus `requireMembership` when in an org |
 | See teammates' testimony and contacts (who is drafting or submitted in Take Action → Drafts and Submitted, who contacted, bill-card chips) | | | ✓ | ✓ | Server: `requireMembership`; only rows stamped with that org's `tenant_id` (`db/queries/testimony.ts`, `legislator-contacts.ts`) |
+| Say where you stand on a bill (private: no teammate or admin can see it) | | ✓ | ✓ | ✓ | Server: `requireSession`; every query is by the session's own user id |
+| See which teammates track a bill in Find Bills; have Recommended leave those bills out | | | ✓ | ✓ | Server, inside the queries (`getTeammateTrackers`, `getRecommendedBills`): the viewer must be in `members` |
 | Edit a teammate's testimony or mark it submitted | | | | ✓ | Server: `testimonyAccess` (`lib/testimony/testimony-access.ts`) in `updateTestimony` / `markTestimonySubmittedById`. Submitted testimony can't be edited by anyone until its author or an org admin moves it back to drafts. Deleting stays author-only. Testimony started with no org active stays private to its author, even after they join one; the writer says who can see it, and only the author can share it (`shareTestimony`, one way) |
 | Turn on AI summaries | | ✓ | ✓ | ✓ | Server: `requireAiOptIn()` reads the saved preference |
 | See the organization's bills ("All Bills") and tags | | | ✓ | ✓ | Server: `requireMembership` |
