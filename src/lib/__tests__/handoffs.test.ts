@@ -11,7 +11,7 @@ import { composeHeaderLines } from '@/lib/testimony-export/blocks';
 
 const NOW = new Date('2026-02-10T19:00:00Z'); // Tue 9:00 AM in Hawaiʻi
 const scheduled = (date: string): TrackTarget => ({
-  id: 'b1', bill_number: 'SB2118', year: 2026, dead: false, current_bill_status: 'scheduled1', committee_assignment: 'AGR, WAM',
+  id: 'b1', bill_number: 'SB2118', year: 2027, dead: false, current_bill_status: 'scheduled1', committee_assignment: 'AGR, WAM',
   latest_update: { statustext: `The committee(s) on AGR has scheduled a public hearing on ${date} 8:45AM; Conference Room 224.`, date: '2/8/2026' },
 });
 const message = (bill: TrackTarget, extra = {}) =>

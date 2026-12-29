@@ -31,6 +31,7 @@ import { billTone, billWhenLine, billWhereLine, spacedNumber } from '@/lib/bills
 import type { BoardMode } from '@/lib/bills/board-display';
 import { getNextDeadline, isEnacted } from '@/lib/bills/dead-bill';
 import { explainDeadBill, REVIVAL_NOTE } from '@/lib/bills/dead-bill-explanation';
+import { isSessionOver, sessionOverTitle } from '@/lib/bills/session-years';
 import { START_EARLY, deriveWhatToDo, withTestimonyProgress, type TodoItem } from '@/lib/bills/what-to-do';
 import { toPublicCapitolUrl } from '@/lib/core/capitol-url';
 import { APPEAR } from '@/lib/core/motion';
@@ -470,7 +471,9 @@ function describe(
     billYear: bill.year,
   });
 
-  const canContact = !bill.dead && !isEnacted(status as DBBillStatus);
+  const sessionOver = isSessionOver(bill);
+  const canContact = !sessionOver && !bill.dead && !isEnacted(status as DBBillStatus);
+  const canWrite = !sessionOver && draftEligibility.allowed;
   const governorStage = getGovernorStage(status, details?.updates);
   const toGovernor = governorStage === 'awaitingGovernor' || governorStage === 'intentToVeto';
 
@@ -490,8 +493,11 @@ function describe(
   // Writing and contacting stay within reach whenever they are possible, and
   // never show when they are not.
   todo = todo.filter((item) =>
-    item.kind === 'testimony' ? draftEligibility.allowed : item.kind === 'contact' ? canContact : true);
-  if (draftEligibility.allowed && !todo.some((i) => i.kind === 'testimony')) {
+    item.kind === 'testimony' ? canWrite
+      : item.kind === 'contact' ? canContact
+        // A companion from the same past session is not moving either; a law is still worth reading.
+        : item.kind === 'companion' ? !sessionOver || !!bill.companion?.enacted : true);
+  if (canWrite && !todo.some((i) => i.kind === 'testimony')) {
     todo.push(START_EARLY);
   }
   if (canContact && !todo.some((i) => i.kind === 'contact')) {
@@ -526,7 +532,8 @@ function describe(
         ? 'This bill is now law, so there is nothing left to ask for.'
         : bill.dead
           ? todo.length === 0 ? 'This bill has stopped, so there is nothing to do right now.' : null
-          : draftEligibility.allowed ? null : facts.testimony.message,
+          : sessionOver ? `${sessionOverTitle(bill.year)}, so there is nothing left to ask for.`
+          : canWrite ? null : facts.testimony.message,
     contactLabel: contactButtonLabel(toGovernor ? 'governor' : null),
     awaited:
       upcoming && where.lead

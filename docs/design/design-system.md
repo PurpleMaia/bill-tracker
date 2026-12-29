@@ -166,6 +166,8 @@ the other pages as they are redesigned:
   bill is with the Governor (`contactButtonLabel`). What to ask for is said beside it,
   and follows where the person stands (`contactAsk`). Never word an ask for a side nobody took:
   until they say, it is "Tell the Governor where you stand".
+- A bill from a past session (`isSessionOver`) never offers to contact anyone or write testimony.
+  Its details say "The 2026 session is over" instead.
 - "Where you stand" is one private answer per person per bill (`usePositions`, `PositionPicker`).
   Ask for it with that picker, and read it from there, never from a draft.
 - In the bill details the first step under What to do is a Salmon outline; it is filled, on

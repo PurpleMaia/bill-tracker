@@ -60,6 +60,7 @@ import {
   NAME_PLACEHOLDER,
   personalizeScript,
 } from '@/lib/legislators/contact-script';
+import { isSessionOver, sessionOverTitle } from '@/lib/bills/session-years';
 import { contactButtonLabel, contactRoundFor, coversCurrentStage, type ContactRound } from '@/lib/legislators/contact-stage';
 import {
   GOVERNOR_COMMENTS_URL,
@@ -260,6 +261,9 @@ export default function ContactLegislatorPage() {
   }
   if (isEnacted(bill.current_bill_status)) {
     return <Closed title={`${bill.bill_number} is law`} onBack={goBack}>There’s no one left to ask about it.</Closed>;
+  }
+  if (isSessionOver(bill)) {
+    return <Closed title={sessionOverTitle(bill.year)} onBack={goBack}>There’s no one left to ask about {bill.bill_number}.</Closed>;
   }
   if (bill.dead) {
     return <Closed title={`${bill.bill_number} failed`} onBack={goBack}>There’s no one left to ask about it this session.</Closed>;

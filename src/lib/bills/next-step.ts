@@ -5,6 +5,7 @@ import type { Bill } from '@/types/legislation';
 import type { LegislatorContact } from '@/types/contacts';
 import { getNextDeadline, type DeadlineEntry } from '@/lib/bills/dead-bill';
 import { isAwaitingHearing } from '@/lib/bills/kanban-columns';
+import { isSessionOver } from '@/lib/bills/session-years';
 import { todayHawaii } from '@/lib/core/utils';
 import { coversCurrentStage, getContactStage, type ContactStage } from '@/lib/legislators/contact-stage';
 import { getTestimonyDeadline, type TestimonyDeadline } from '@/lib/testimony/hearing-schedule';
@@ -47,7 +48,7 @@ export interface NextStep {
 type NextStepBill = Pick<
   Bill,
   'id' | 'bill_number' | 'year' | 'dead' | 'current_bill_status' | 'committee_assignment' | 'latest_update' | 'final_veto' | 'conferees_named'
->;
+> & Partial<Pick<Bill, 'archived'>>;
 
 /** What the testimony button says, wherever it is. */
 export function testimonyButtonLabel({ state, teamDone }: { state?: 'draft' | 'submitted'; teamDone: boolean }): string {
@@ -104,7 +105,7 @@ export function billNextStep(
       billYear: bill.year,
     }).allowed;
 
-  const canAct = act && !bill.dead;
+  const canAct = act && !bill.dead && !isSessionOver(bill);
   const testimony = canAct && testimonyOpen && testimonyState !== 'submitted';
   // Somewhere a contact can move the bill, and nobody on the team has made one for
   // this stage yet (same rule as Take Action's "Need to contact").

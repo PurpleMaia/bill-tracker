@@ -1,4 +1,5 @@
 import { isEnacted } from '@/lib/bills/dead-bill';
+import { isSessionOver } from '@/lib/bills/session-years';
 import { getGovernorStage } from '@/lib/legislators/governor-contact';
 import { isConferenceStatus } from '@/lib/testimony/conferees';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
@@ -76,15 +77,18 @@ export interface ContactStageInput {
   finalVeto?: boolean;
   /** False while neither chamber has appointed conferees: there is no one to ask yet. */
   confereesNamed?: boolean;
+  /** The bill's session: nobody is left to ask once it is over. */
+  year?: number | null;
+  archived?: boolean;
 }
 
 /**
  * Where contacting someone can move this bill right now, or null when there
- * is no one useful to contact: enacted, failed, or between stages (e.g. a
+ * is no one useful to contact: enacted, failed, from a past session, or between stages (e.g. a
  * hearing is already scheduled, or conferees aren't appointed yet).
  */
-export function getContactStage({ status, dead, latestStatusText, finalVeto, confereesNamed }: ContactStageInput): ContactStage | null {
-  if (isEnacted(status)) return null;
+export function getContactStage({ status, dead, latestStatusText, finalVeto, confereesNamed, year, archived }: ContactStageInput): ContactStage | null {
+  if (isEnacted(status) || isSessionOver({ year, archived })) return null;
   const governor =
     finalVeto && status === 'vetoList'
       ? 'vetoed'
@@ -248,6 +252,7 @@ export function contactSentence(
 export interface ContactableBill {
   id: string;
   bill_number: string;
+  year?: number | null;
   current_bill_status: string;
   dead: boolean;
   committee_assignment?: string | null;
@@ -313,6 +318,7 @@ export function buildContactOpportunities<B extends ContactableBill, C extends C
       latestStatusText: bill.latest_update?.statustext ?? null,
       finalVeto: bill.final_veto,
       confereesNamed: bill.conferees_named,
+      year: bill.year,
     });
     const billContacts = byBill.get(bill.id) ?? [];
     if (!stage) {

@@ -3,10 +3,10 @@ import { billNextStep } from '@/lib/bills/next-step';
 import type { Bill } from '@/types/legislation';
 import type { LegislatorContact } from '@/types/contacts';
 
-// 2026: a session with a real deadline calendar.
+// The live session, which borrows the 2026 deadline calendar until its own is published.
 const NOW = new Date('2026-02-10T19:00:00Z');
 const bill = (over: Partial<Bill> = {}) => ({
-  id: 'b', bill_number: 'SB1', year: 2026, dead: false, current_bill_status: 'introduced', committee_assignment: 'HHS, WAM',
+  id: 'b', bill_number: 'SB1', year: 2027, dead: false, current_bill_status: 'introduced', committee_assignment: 'HHS, WAM',
   latest_update: { date: '2026-02-01', statustext: 'Referred to HHS, WAM.' }, final_veto: false, ...over,
 }) as Bill;
 const scheduled = (day: string) => bill({
@@ -31,6 +31,12 @@ describe('billNextStep', () => {
     expect(next(bill(), { contacts: null }).action).toBeNull();
     const contact = { billId: 'b', stage: 'hearing', contactedAt: '2026-02-05T00:00:00Z', createdAt: '2026-02-05T00:00:00Z' } as unknown as LegislatorContact;
     expect(next(bill(), { contacts: [{ ...contact, billId: 'other' }] }).action).toBe('contact');
+  });
+  it('asks nothing about a bill from a past session', () => {
+    expect(next(bill({ year: 2026 }))).toMatchObject({ action: null, contact: false, contactStage: null });
+    expect(next(bill({ archived: true })).action).toBeNull();
+    expect(next({ ...scheduled('02-20-26'), year: 2026 })).toMatchObject({ action: null, testimony: false });
+    expect(next(bill({ year: 2026, current_bill_status: 'transmittedGovernor' })).action).toBeNull();
   });
   it('asks nothing of someone who cannot act, or about a failed bill', () => {
     expect(next(bill(), { act: false }).action).toBeNull();
