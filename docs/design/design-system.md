@@ -158,7 +158,8 @@ the other pages as they are redesigned:
   confirmed first, naming who or what it affects.
 - A card and a row get what a bill needs next from `billNextStep` (`lib/bills/next-step.ts`),
   so they always agree.
-- Motion only fades (`APPEAR` in `src/lib/core/motion.ts`), so nothing jumps.
+- Motion only fades (`APPEAR` in `src/lib/core/motion.ts`), so nothing jumps. The one exception:
+  a page's blocks rise 8px into place, one after another, when you arrive (`RISE_IN`; Find Bills, Community).
   Loading shows `Bones` in the place and size of what is coming; `useHeldLoading`
   skips them when the answer is quick and stops them flickering.
 - `olive-dark` is the help button's colour, and the Tags button on hover; nothing else's.
@@ -184,6 +185,29 @@ Page sections share three patterns:
   testimony, contact, follow, log in) uses the Salmon `act` button; the quieter
   next step stays a Dark Blue text link. Org cards on Community open with a
   Light Blue band instead of a phase tint.
+
+### Public pages (`/` and `/learn`)
+
+Built in `src/components/landing/` and `src/components/learn/` from the same tokens, at a
+larger scale. Shared widths and the headline style are in `landing/layout.ts`.
+
+- The first and last panels fill the window from 801px wide, so no neighbor peeks in. The landing
+  opening and the beta panel sit on `ulu-900` (#15343d) for contrast; the header stays `primary`.
+- Links down the page glide there (the one motion that isn't a fade), and moving between the
+  signed-out pages (these two, Find Bills, Community, login) fades everything under the header
+  (`main/page-fade.tsx`, `data-fades`). Both are off with reduced motion.
+- `SiteHeader` is the header for signed-out visitors everywhere, Find Bills and Community
+  included; members get `components/main/header.tsx`. Both take their look from
+  `main/header-style.ts`, full width with the logo at the left edge.
+- Example screens (`example-bits.tsx`, `stage-examples.tsx`, `board-example.tsx`) are drawn
+  to look like the tracker but hold no data. Bills are always "HB 000" and labeled as examples.
+  When the real component changes its look, update its example.
+- Learn's six basics each have a picture to try (`learn/basics-explorer.tsx`), and its six stages
+  are one panel under a progress bar (`learn/stage-stepper.tsx`). The bill sliding along that bar
+  is movement on purpose: it shows progress. It jumps with reduced motion.
+- Learn's questions and words open with a short drop and fade (`learn/disclosure.tsx`), instant with
+  reduced motion.
+- Say it in plain words: "negotiators" (conferees), "board" (Kanban), "needs a hearing".
 
 ## Avoid
 

@@ -219,7 +219,8 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 
 | URL | What it is |
 |---|---|
-| `/` and `/find-bills` | Find Bills: search, filters, recommendations. `/` re-exports the same page |
+| `/` | Public landing page for beta signups (`src/app/page.tsx`, `components/landing/`). Signed-in people, and old `/?bill=<id>` links, are redirected to `/find-bills`. The beta form is UI only: nothing is saved yet |
+| `/find-bills` | Find Bills: search, filters, recommendations |
 | `/tracker` | Your Tracker: the board, with spreadsheet and calendar views, plus the Admin page (People, Bills) and the supervisor dashboard |
 | `/take-action` | Take Action landing |
 | `/take-action/testimony`, `/hearings`, `/drafts`, `/submitted` | Testimony lists (Drafts and Submitted include teammates' testimony for the active org) |
@@ -231,7 +232,7 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | `/embed/[slug]` | The same board for iframes. The only path other sites may frame |
 | `/bills/[id]/testimony`, `/bills/[id]/contact` | Full-page editor and contact flow for one bill |
 | `/guide` | Getting-started guide |
-| `/learn` | "How a bill becomes law" walkthrough |
+| `/learn` | Public "How a bill becomes law" page: basics, six stages, questions, words. `?bill=<id>` marks where that bill is. Stage ids come from `PROGRESS_STAGES`, because glossary "Learn more" links land on them |
 | `/analytics` | Usage dashboard. Sysadmin only; everyone else gets a 404 |
 | `/login`, `/register`, `/verify-email`, `/reset-password` | Auth pages |
 | `/invite/[token]` | Accepts an org invite for someone who already has an account |

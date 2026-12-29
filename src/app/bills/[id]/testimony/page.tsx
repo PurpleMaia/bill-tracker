@@ -17,6 +17,7 @@ import { useAuth } from '@/hooks/contexts/auth-context';
 import { invalidateTestimonies } from '@/hooks/use-testimonies';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { toast } from '@/hooks/use-toast';
+import { LoginLink } from '@/components/auth/login-link';
 import { Button } from '@/components/ui/button';
 import { ClampText } from '@/components/ui/clamp-text';
 import { TestimonyStepper, type TestimonyStep } from '@/components/testimony/testimony-stepper';
@@ -474,7 +475,7 @@ export default function TestimonyPage() {
             Testimony drafts are saved to your account so you can come back to them.
           </p>
           <Button asChild>
-            <Link href="/">Go to sign in</Link>
+            <LoginLink>Go to sign in</LoginLink>
           </Button>
         </div>
       </div>

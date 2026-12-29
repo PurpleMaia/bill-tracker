@@ -22,8 +22,8 @@ describe('sectionForPath', () => {
     expect(sectionForPath('/learn')).toBe('learn');
     expect(sectionForPath('/bills/abc/contact')).toBe('bill');
   });
-  it('maps / to find-bills (the root re-exports Find Bills)', () => {
-    expect(sectionForPath('/')).toBe('find-bills');
+  it('does not count the public landing page as Find Bills', () => {
+    expect(sectionForPath('/')).toBeNull();
   });
   it('never tracks the analytics page or auth pages', () => {
     expect(sectionForPath('/analytics')).toBeNull();

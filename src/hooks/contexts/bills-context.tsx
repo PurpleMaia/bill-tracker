@@ -67,7 +67,7 @@ export interface BillsContextType {
 }
 
 /** Pages that render bill cards with testimony chips. */
-const BOARD_PATHS = new Set(['/', '/find-bills', '/tracker']);
+const BOARD_PATHS = new Set(['/find-bills', '/tracker']);
 
 export const BillsContext = createContext<BillsContextType | undefined>(undefined);
 

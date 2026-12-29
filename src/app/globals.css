@@ -28,6 +28,7 @@
     --ink-muted: 210 8% 40%; /* #5e666e secondary text — 5.5:1 on cream, ≥4.5:1 on every tint */
     --ulu: 193 46% 29%; /* #285d6c brand Dark Blue: structure, links, focus — white text 7.3:1 */
     --ulu-600: 193 46% 33.9%; /* #2f6d7e Dark Blue hover — white text 5.8:1 */
+    --ulu-900: 193.5 49% 16.1%; /* #15343d deep Dark Blue: the public pages' opening and beta panels only — white text 13.2:1 */
     --sky: 197 33% 81.4%; /* #c0d6df brand Light Blue — Dark Blue text 4.9:1 */
     --ulu-300: 193 26% 60%; /* #7ea9b4 soft Dark Blue: progress bar steps already passed, behind the bold ulu point */
     --ulu-100: 200 32% 90.8%; /* #e0eaef brand Light Blue (#c0d6df) lightened: first-chamber tint — Dark Blue text 6.0:1, ink-muted 4.8:1 */
@@ -137,3 +138,26 @@
 /* crossFade() in lib/core/motion.ts */
 ::view-transition-old(root),
 ::view-transition-new(root) { animation-duration: 300ms; animation-timing-function: ease-in-out; }
+
+/* `#links` on the landing and Learn pages glide to their place instead of jumping. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-public-page]) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Moving between public pages: all but the header fades (components/main/page-fade.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  [data-page-fade='out'] [data-fades] {
+    opacity: 0;
+    transition: opacity 0.15s ease-in;
+  }
+  [data-page-fade='in'] [data-fades] {
+    animation: page-fade-in 0.3s ease-out;
+  }
+}
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+}

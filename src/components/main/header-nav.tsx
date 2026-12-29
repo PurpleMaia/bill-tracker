@@ -6,6 +6,7 @@ import { KanbanSquareIcon, Megaphone, Search, Users } from 'lucide-react';
 import { cn } from '@/lib/core/utils';
 import { TAKE_ACTION_ROOT, isTakeActionPath } from '@/lib/take-action/routes';
 import { isActiveBoardsPath } from '@/lib/boards/board-routes';
+import { HEADER_LINK, HEADER_LINK_CURRENT, HEADER_LINK_IDLE } from './header-style';
 
 export const NAV_ITEMS = [
   // `image` is the section's brand icon (also on its page title panel), shown in
@@ -25,8 +26,6 @@ export const NAV_ITEMS = [
 ] as const;
 
 export function isNavItemActive(href: string, pathname: string) {
-  // '/' is Find Bills (the landing page), so the bare root highlights that tab.
-  if (href === '/find-bills') return pathname === '/' || pathname.startsWith('/find-bills');
   // Community owns the whole /community tree, org boards included, so the tab
   // stays highlighted on Following and shared board links too.
   if (href === '/community') return isActiveBoardsPath(pathname);
@@ -49,13 +48,7 @@ export function HeaderNav() {
             href={href}
             data-tour={`nav-${href}`}
             aria-current={active ? 'page' : undefined}
-            className={cn(
-              'whitespace-nowrap text-sm font-medium underline-offset-8 transition-colors duration-150',
-              'rounded-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
-              active
-                ? 'font-semibold underline decoration-olive decoration-[3px]'
-                : 'hover:underline hover:decoration-white/60 hover:decoration-2'
-            )}
+            className={cn(HEADER_LINK, 'text-sm font-medium', active ? HEADER_LINK_CURRENT : HEADER_LINK_IDLE)}
           >
             {label}
           </Link>

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { fadeOutThen, isPlainClick } from '@/components/main/page-fade';
 import { loginHref } from '@/lib/auth/return-path';
 
 interface LoginLinkProps extends Omit<React.ComponentProps<typeof Link>, 'href'> {
@@ -32,9 +33,10 @@ export function LoginLink({ next, onClick, ...props }: LoginLinkProps) {
       href={loginHref(next ?? pathname)}
       onClick={(e) => {
         onClick?.(e);
-        if (next || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        if (!isPlainClick(e)) return;
         e.preventDefault();
-        router.push(loginHref(window.location.pathname + window.location.search));
+        const target = loginHref(next ?? window.location.pathname + window.location.search);
+        fadeOutThen(() => router.push(target));
       }}
     />
   );

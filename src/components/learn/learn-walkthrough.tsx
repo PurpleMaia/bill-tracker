@@ -1,43 +1,64 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft, Check, XCircle } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { cn, todayHawaii } from '@/lib/core/utils';
 import { PROGRESS_STAGES } from '@/lib/bills/progress-stages';
 import { deriveBillStanding, type BillStanding } from '@/lib/bills/bill-standing';
 import { getBillChamber } from '@/lib/bills/dead-bill';
 import { data } from '@/lib/data-client';
-import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { useAuth } from '@/hooks/contexts/auth-context';
+import { BetaSection, SourceLine } from '@/components/landing/beta-section';
+import { HEADLINE, NEXT_SESSION, PAGE_WIDTH, TWO_COLUMNS } from '@/components/landing/layout';
+import { SiteHeader, SiteNavRow } from '@/components/landing/site-header';
+import { BasicsExplorer } from './basics-explorer';
+import { Disclosure } from './disclosure';
+import { MORE_WORDS, QUESTIONS, WORDS, learnStages, type Chamber, type Word } from './learn-content';
+import { StageStepper } from './stage-stepper';
 
-export function LearnWalkthrough() {
-  const searchParams = useSearchParams();
-  const billId = searchParams.get('bill');
-  const [currentStageId, setCurrentStageId] = useState<string | null>(null);
-  const [billNumber, setBillNumber] = useState<string | null>(null);
-  const [billDead, setBillDead] = useState(false);
-  const [standing, setStanding] = useState<BillStanding | null>(null);
-  // Originating chamber for THIS bill: HB starts in the House, SB in the Senate.
-  // Drives the House/Senate badges on the two chamber stages.
-  const [homeChamber, setHomeChamber] = useState<'House' | 'Senate' | null>(null);
+const SECTION_HEADLINE = cn(HEADLINE, 'text-[clamp(38px,4.6vw,56px)] leading-[1.05]');
+const LEAD = 'text-pretty text-xl leading-[31px]';
+const SECTION = 'py-14 min-[801px]:py-20';
+/** Clears the sticky header when a link lands here. */
+const ANCHOR = 'scroll-mt-16 md:scroll-mt-[75px]';
 
-  // "You are here" enrichment. Failure is silent on purpose: the walkthrough is
-  // the point, position is a bonus, and an error banner on an explainer page
-  // would be noise for a reader who just wanted the definition.
+/** The bill a reader came from (`/learn?bill=<id>`), and where it is now. */
+interface FollowedBill {
+  number: string;
+  dead: boolean;
+  /** A PROGRESS_STAGES id, or null when its status fits none of them. */
+  stageId: string | null;
+  standing: BillStanding | null;
+  startsIn: Chamber;
+}
+
+/**
+ * Failure is silent on purpose: the page explains the process either way, and an
+ * error would only be noise for a reader who came for a definition.
+ */
+function useFollowedBill(): FollowedBill | null {
+  const billId = useSearchParams().get('bill');
+  const [bill, setBill] = useState<FollowedBill | null>(null);
+
   useEffect(() => {
+    setBill(null);
     if (!billId) return;
     let cancelled = false;
-    data.bills.getBillDetails({ billId })
-      .then((bill) => {
-        if (cancelled || !bill) return;
-        setBillNumber(bill.bill_number || null);
-        setBillDead(Boolean(bill.dead));
-        setStanding(deriveBillStanding(bill, todayHawaii()));
-        setHomeChamber(getBillChamber(bill.bill_number || '') === 'SB' ? 'Senate' : 'House');
-        const status = bill.current_bill_status || '';
-        const stage = PROGRESS_STAGES.find((s) => s.statuses.includes(status));
-        setCurrentStageId(stage?.id ?? null);
+    data.bills
+      .getBillDetails({ billId })
+      .then((found) => {
+        if (cancelled || !found?.bill_number) return;
+        const status = found.current_bill_status || '';
+        setBill({
+          // Without its draft codes: "SB2999 SD1 HD2" is SB2999.
+          number: found.bill_number.split(' ')[0],
+          dead: Boolean(found.dead),
+          stageId: PROGRESS_STAGES.find((s) => s.statuses.includes(status))?.id ?? null,
+          standing: deriveBillStanding(found, todayHawaii()),
+          startsIn: getBillChamber(found.bill_number) === 'SB' ? 'Senate' : 'House',
+        });
       })
       .catch(() => {});
     return () => {
@@ -45,173 +66,204 @@ export function LearnWalkthrough() {
     };
   }, [billId]);
 
+  return bill;
+}
+
+const stageIndex = (id: string | null | undefined) => PROGRESS_STAGES.findIndex((s) => s.id === id);
+
+function YourBill({ bill, onSeeStage }: { bill: FollowedBill; onSeeStage: () => void }) {
+  const { number, dead, stageId, standing } = bill;
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
-      {/* Explicit back affordance: on touch, arriving here means leaving the
-          board and losing scroll position, so the browser back button should
-          not be the only exit. */}
-      <Link
-        href="/"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to bills
-      </Link>
-
-      <h1 className="mt-6 text-2xl font-semibold tracking-tight sm:text-3xl">
-        How a bill becomes law in Hawaiʻi
-      </h1>
-      <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-        Most bills never become law. They usually die because a deadline passed or a committee
-        chair never scheduled a hearing, not because anyone voted them down. Here is the path a
-        bill has to survive, stage by stage.
+    <div className={cn('mt-4 max-w-[46em] rounded-xl border bg-paper-raised p-5 text-[17px] leading-[26px]', dead ? 'border-lehua/40' : 'border-rule')}>
+      <p className="font-bold">
+        {dead ? `${number} has stopped` : `Where ${number} is now`}
       </p>
-
-      {billNumber && (
-        <div
-          className={cn(
-            'mt-6 flex items-start gap-2.5 rounded-lg border px-4 py-3.5 text-sm leading-relaxed',
-            billDead ? 'border-destructive/30 bg-destructive/5' : 'bg-muted/40'
-          )}
-        >
-          {billDead && <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />}
-          <div className={cn('space-y-2.5', billDead && 'text-destructive')}>
-            {billDead ? (
-              <p>
-                <span className="font-semibold">{billNumber}</span> failed
-                {currentStageId ? ' at the stage marked below' : ''}. Most bills fail
-                because a deadline passed or a chair never scheduled a hearing. It never reached the
-                stages after that point. Also, the committee could have ultimately voted to defer the measure.
-              </p>
-            ) : (
-              <>
-                <p>
-                  You came from <span className="font-semibold">{billNumber}</span>
-                  {currentStageId
-                    ? '. Its current stage is highlighted below.'
-                    : '. Its current stage could not be placed on this path.'}
-                </p>
-                {homeChamber && (
-                  <p>
-                    It starts in the{' '}
-                    <span className="font-semibold text-foreground">{homeChamber}</span> (its
-                    first chamber) and must then pass the{' '}
-                    <span className="font-semibold text-foreground">
-                      {homeChamber === 'Senate' ? 'House' : 'Senate'}
-                    </span>{' '}
-                    before it can become law.
-                  </p>
-                )}
-                {standing && (
-                  <div className="space-y-1.5 rounded-md border bg-background/60 px-3 py-2.5">
-                    <p>
-                      <span className="font-semibold text-foreground">Right now: </span>
-                      <span className="text-muted-foreground">{standing.reason}</span>
-                    </p>
-                    {standing.action && (
-                      <p>
-                        <span className="font-semibold text-foreground">Next: </span>
-                        <span className="text-muted-foreground">{standing.action}</span>
-                      </p>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </div>
+      {!dead && standing && (
+        <>
+          <p>{standing.reason}</p>
+          {standing.action && <p><strong>Next:</strong> {standing.action}</p>}
+        </>
       )}
-
-      <ol className="mt-8 space-y-4">
-        {PROGRESS_STAGES.map((stage, i) => {
-          const isCurrent = stage.id === currentStageId;
-          const markedIndex = currentStageId
-            ? PROGRESS_STAGES.findIndex((s) => s.id === currentStageId)
-            : -1;
-          // For a failed bill, stages past the failure point never happened —
-          // dimming them says that without needing a sentence.
-          const isUnreached = billDead && markedIndex !== -1 && i > markedIndex;
-          const isFailPoint = isCurrent && billDead;
-
-          // Make the abstract chamber stages concrete for THIS bill: an HB is
-          // heard in the House first, then crosses to the Senate (SB reversed).
-          const otherChamber = homeChamber === 'Senate' ? 'House' : 'Senate';
-          const chamberBadge =
-            !homeChamber
-              ? null
-              : stage.id === 'orig-chamber'
-                ? homeChamber
-                : stage.id === 'non-orig-chamber'
-                  ? otherChamber
-                  : null;
-
-          return (
-            <li
-              key={stage.id}
-              id={stage.id}
-              className={cn(
-                'scroll-mt-20 rounded-lg border p-4 transition-colors',
-                isFailPoint && 'border-destructive/40 bg-destructive/5',
-                isCurrent && !billDead && 'border-primary bg-primary/5',
-                !isCurrent && 'bg-card',
-                isUnreached && 'opacity-50'
-              )}
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={cn(
-                    'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                    isFailPoint && 'bg-destructive text-destructive-foreground',
-                    isCurrent && !billDead && 'bg-primary text-primary-foreground',
-                    !isCurrent && 'bg-muted text-muted-foreground'
-                  )}
-                >
-                  {isFailPoint ? (
-                    <XCircle className="h-3.5 w-3.5" />
-                  ) : isCurrent ? (
-                    <Check className="h-3.5 w-3.5" />
-                  ) : (
-                    i + 1
-                  )}
-                </span>
-                <h2 className="font-semibold">{stage.name}</h2>
-                {chamberBadge && (
-                  <span className="rounded-full border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                    {chamberBadge}
-                  </span>
-                )}
-                {isFailPoint && (
-                  <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
-                    The bill failed here
-                  </span>
-                )}
-                {isCurrent && !billDead && (
-                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                    Your bill is here
-                  </span>
-                )}
-              </div>
-              <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
-                {stage.description}
-              </p>
-            </li>
-          );
-        })}
-      </ol>
-
-      <p className="mt-8 text-xs leading-relaxed text-muted-foreground">
-        Official records live at{' '}
-        <a
-          href="https://www.capitol.hawaii.gov"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline underline-offset-2"
-        >
-          capitol.hawaii.gov
-          <NewTabHint />
+      {/* A bill the Governor vetoed did none of these. */}
+      {dead && stageId !== 'governor' && <p>Most bills stop because a deadline passed, a chair never scheduled a hearing, or the committee put off its vote.</p>}
+      {stageId ? (
+        <a href={`#${stageId}`} onClick={onSeeStage} className="mt-2 inline-block font-bold text-ulu underline underline-offset-4">
+          {dead ? 'See where it stopped' : 'Go to its stage'}
         </a>
-        . Always read the bill text before relying on it or testifying.
-      </p>
+      ) : (
+        <p className="mt-2 text-ink-muted">We couldn’t match it to one of the stages below.</p>
+      )}
+    </div>
+  );
+}
+
+function Answers({ items, openFirst, small }: { items: Word[]; openFirst?: boolean; small?: boolean }) {
+  return (
+    <div className="border-b border-rule-strong/50">
+      {items.map(({ term, meaning }, i) => (
+        <Disclosure
+          key={term}
+          startOpen={openFirst && i === 0}
+          className="border-t border-rule-strong/50"
+          buttonClassName={cn('flex w-full justify-between gap-4 py-3.5', small ? 'text-lg leading-[26px]' : 'text-xl leading-7')}
+          label={term}
+        >
+          <p className={cn('text-pretty pb-5 pr-9', small ? 'text-[17px] leading-[26px]' : 'text-lg leading-7')}>{meaning}</p>
+        </Disclosure>
+      ))}
+    </div>
+  );
+}
+
+const ON_THIS_PAGE = [
+  { href: '#basics', label: 'The basics' },
+  { href: '#stages', label: 'The six stages' },
+  { href: '#questions', label: 'Common questions' },
+  { href: '#words', label: 'Words to know' },
+];
+
+/**
+ * How a bill becomes law, and what a reader can do at each stage. Each stage's id
+ * comes from PROGRESS_STAGES, because the glossary's "Learn more" links open it.
+ */
+export function LearnWalkthrough() {
+  const { user } = useAuth();
+  const bill = useFollowedBill();
+  const first = bill?.startsIn ?? 'House';
+  const second = first === 'House' ? 'Senate' : 'House';
+  const stages = learnStages(first, second);
+
+  const [stage, setStage] = useState(0);
+  /** Set once the reader, or their link, has picked a stage. */
+  const picked = useRef(false);
+  const goToStage = (i: number) => {
+    picked.current = true;
+    setStage(i);
+  };
+
+  // A link to a #stage opens that stage. The page streams in after the browser has
+  // already looked for the link's place, so a fresh load has to go there itself.
+  useEffect(() => {
+    const openLinkedStage = () => {
+      const i = stageIndex(window.location.hash.slice(1));
+      if (i >= 0) goToStage(i);
+    };
+    openLinkedStage();
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView({ behavior: 'instant' });
+    window.addEventListener('hashchange', openLinkedStage);
+    return () => window.removeEventListener('hashchange', openLinkedStage);
+  }, []);
+
+  // Coming from a bill, start where that bill is.
+  const billStage = stageIndex(bill?.stageId);
+  useEffect(() => {
+    if (billStage >= 0 && !picked.current) setStage(billStage);
+  }, [billStage]);
+
+  return (
+    <div data-public-page className="bg-paper text-ink">
+      <SiteHeader />
+      <SiteNavRow />
+      <main data-fades>
+        <section className={cn(PAGE_WIDTH, 'flex flex-col gap-6 pb-14 pt-10 min-[801px]:pb-[72px] min-[801px]:pt-20')}>
+          {(user || bill) && (
+            <Link href="/find-bills" className="inline-flex items-center gap-1.5 self-start font-semibold text-ulu underline-offset-4 hover:underline">
+              <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+              Back to bills
+            </Link>
+          )}
+          <h1 className={cn(HEADLINE, 'text-[clamp(42px,5.6vw,74px)] leading-none tracking-[-0.035em]')}>
+            <span className="block">How a bill becomes law,</span> <span className="block">and where you come in.</span>
+          </h1>
+          <p className="max-w-[32em] text-pretty text-[21px] leading-8">
+            You don’t need to be an expert, or go to the Capitol. Start with six basic words, then follow a bill from start to finish.
+          </p>
+          <nav aria-label="On this page" className="flex flex-wrap gap-x-7 gap-y-1">
+            {ON_THIS_PAGE.map(({ href, label }) => (
+              <a key={href} href={href} className="py-2 text-lg font-bold text-ulu underline underline-offset-4 hover:decoration-2">
+                {label}
+              </a>
+            ))}
+          </nav>
+          {bill && <YourBill bill={bill} onSeeStage={() => goToStage(billStage)} />}
+        </section>
+
+        <section id="basics" className={cn('bg-paper-sunk', ANCHOR)}>
+          <div className={cn(PAGE_WIDTH, SECTION, 'flex flex-col gap-10')}>
+            <h2 className={SECTION_HEADLINE}>The basics</h2>
+            <BasicsExplorer />
+          </div>
+        </section>
+
+        <section id="stages" className={ANCHOR}>
+          <StageStepper
+            stages={stages}
+            at={stage}
+            onGo={goToStage}
+            bill={bill}
+            heading={
+              <div className={cn(TWO_COLUMNS, 'items-end gap-y-5')}>
+                <h2 className={SECTION_HEADLINE}>The six stages</h2>
+                <p className={LEAD}>
+                  {bill
+                    ? `Follow the path of ${bill.number}, which started in the ${first}.`
+                    : 'Move a House bill forward, one stage at a time. Senate bills take the same path, starting in the Senate.'}
+                </p>
+              </div>
+            }
+          />
+        </section>
+
+        <section id="questions" className={cn('bg-paper-sunk', ANCHOR)}>
+          <div className={cn(PAGE_WIDTH, TWO_COLUMNS, SECTION, 'items-start gap-y-8')}>
+            <div className="flex flex-col gap-4">
+              <h2 className={SECTION_HEADLINE}>New to this? So was everyone else.</h2>
+              <p className={LEAD}>Common questions before a first testimony.</p>
+            </div>
+            <Answers items={QUESTIONS} openFirst />
+          </div>
+        </section>
+
+        <section id="words" className={ANCHOR}>
+          <div className={cn(PAGE_WIDTH, SECTION, 'flex flex-col gap-10')}>
+            <div className={cn(TWO_COLUMNS, 'items-end gap-y-5')}>
+              <h2 className={SECTION_HEADLINE}>Learn the words as you meet them.</h2>
+              <p className={LEAD}>These are the ones you’ll see most. In the tracker, many are explained right where they appear.</p>
+            </div>
+            <div className={cn(TWO_COLUMNS, 'items-start')}>
+              <Answers items={WORDS.slice(0, 4)} openFirst />
+              <Answers items={WORDS.slice(4)} />
+            </div>
+            <Disclosure
+              buttonClassName="inline-flex gap-3 rounded border border-rule-strong bg-paper-raised px-5 py-3"
+              label={`${MORE_WORDS.reduce((count, group) => count + group.words.length, 0)} more words`}
+            >
+              <div className="grid items-start gap-x-12 gap-y-10 pt-9 md:grid-cols-3">
+                {MORE_WORDS.map(({ title, words }) => (
+                  <div key={title}>
+                    <h3 className="pb-3.5 font-display text-2xl font-extrabold tracking-[-0.015em]">{title}</h3>
+                    <Answers items={words} small />
+                  </div>
+                ))}
+              </div>
+            </Disclosure>
+          </div>
+        </section>
+      </main>
+
+      {user ? (
+        <SourceLine className="text-ink-muted" />
+      ) : (
+        <BetaSection>
+          <h2 className={cn(HEADLINE, 'text-[clamp(40px,4.4vw,56px)] leading-[1.02]')}>
+            <span className="block">Anyone can do this.</span> <span className="block">Try it this session.</span>
+          </h2>
+          <p className="max-w-[26em] text-pretty text-[21px] leading-8">
+            {NEXT_SESSION} Join the beta, pick a bill you care about, and learn as you follow it.
+          </p>
+        </BetaSection>
+      )}
     </div>
   );
 }

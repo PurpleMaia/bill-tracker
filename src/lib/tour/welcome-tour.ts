@@ -113,25 +113,19 @@ export const TOUR_STEPS: readonly TourStep[] = [
 /**
  * The page a step walks the user to, so the tour shows each feature in place:
  * a step's target doubles as its page. Null when the step has no page or the
- * user is already on it (including a sub-page, or '/' for Discover), so we
+ * user is already on it (including a sub-page), so we
  * never navigate needlessly.
  */
 export function tourStepPath(step: TourStep, pathname: string): string | null {
   const page = step.target;
   if (!page) return null;
-  const onPage =
-    pathname === page ||
-    pathname.startsWith(`${page}/`) ||
-    (page === '/find-bills' && pathname === '/');
+  const onPage = pathname === page || pathname.startsWith(`${page}/`);
   return onPage ? null : page;
 }
 
-/** Paths that count as "initial landing" for auto-starting the tour. */
-const LANDING_PATHS: ReadonlySet<string> = new Set(['/', '/find-bills']);
-
-/** Auto-start only on the landing pages, and only if the user hasn't finished or skipped it. */
+/** Auto-start only on Find Bills, where people arrive in the app, and only if the user hasn't finished or skipped it. */
 export function shouldAutoStartTour(pathname: string, seen: boolean): boolean {
-  return !seen && LANDING_PATHS.has(pathname);
+  return !seen && pathname === '/find-bills';
 }
 
 /**

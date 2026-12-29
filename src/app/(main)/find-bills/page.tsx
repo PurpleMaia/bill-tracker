@@ -3,7 +3,6 @@ import { Suspense } from 'react';
 import { BillSearchView } from '@/components/search/bill-search-view';
 
 export const metadata: Metadata = {
-  title: 'Hawaiʻi Bill Tracker',
   description: 'Track every bill in the Hawaii legislature.',
 };
 

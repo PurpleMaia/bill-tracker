@@ -84,7 +84,7 @@ export function EmbedBoardView({ slug }: { slug: string }) {
         <h1 className="mt-1 text-base font-semibold">This board isn&rsquo;t public</h1>
         <p className="text-sm text-muted-foreground">
           See bills on{' '}
-          <a href="/" target="_blank" rel="noopener" className="font-medium text-olive-dark underline">
+          <a href="/find-bills" target="_blank" rel="noopener" className="font-medium text-olive-dark underline">
             Hawaiʻi Bill Tracker
           </a>
           .
