@@ -16,7 +16,7 @@ import { ViewToggle } from './view-toggle';
  * /take-action renders its Testimony/Contact legislators tabs (logged-in only
  * — both tabs sit behind a login wall). /community renders its Browse/Following tabs
  * for everyone, since browsing public orgs needs no account; the Following
- * tab itself gates. '/' and /find-bills render nothing yet; their sub-nav lands here later.
+ * tab itself gates. /find-bills renders nothing yet; its sub-nav lands here later.
  */
 export function HeaderSubNav() {
   const pathname = usePathname();

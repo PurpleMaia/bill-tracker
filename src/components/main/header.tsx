@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { AuthHeader } from '../auth/auth-header';
+import { cn } from '@/lib/core/utils';
 import { HeaderNav } from './header-nav';
+import { HEADER_BAR } from './header-style';
 import { HeaderSubNav } from './header-subnav';
 import { MobileHamburgerMenu } from './mobile-hamburger-menu';
 
@@ -19,7 +21,7 @@ export function Header() {
     // below ~1500px and ran over the sub-nav.) Between md and xl there isn't
     // room for all three on one line, so the sub-nav drops to its own centered
     // row under the brand and nav; mobile keeps it inline, icon-only.
-    <header className="sticky top-0 z-chrome grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:gap-x-4 md:gap-y-3 px-3 md:px-8 py-3 md:py-4 border-b-[3px] border-olive bg-primary text-white shadow-[0_1px_3px_hsl(var(--ink)/0.12)]">
+    <header className={cn(HEADER_BAR, 'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 md:gap-x-4 md:gap-y-3')}>
       {/* Brand — logo only on mobile, logo + name on md+. The build credit now
           lives in the Discover hero (the landing page), not under the logo.
           A div, not an h1: the brand repeats on every page, so each page owns

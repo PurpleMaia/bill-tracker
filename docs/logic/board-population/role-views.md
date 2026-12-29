@@ -23,6 +23,8 @@ organization is `activeTenant` in `AuthContext`.
 
 | Action | Signed out | No organization | Org worker | Org admin | Enforced by |
 |---|:-:|:-:|:-:|:-:|---|
+| Open Find Bills, Community (Browse and public boards), `/` and `/learn` | ✓ | ✓ | ✓ | ✓ | Public pages. Signed out, they carry the public header (`SiteHeader`) |
+| Open Your Tracker, Take Action, Following, the Guide, a bill's testimony or contact page | | ✓ | ✓ | ✓ | Server: `MembersOnly` in each section's `layout.tsx` sends signed-out visitors to login and back. Data is guarded separately |
 | Search bills and open a bill | ✓ | ✓ | ✓ | ✓ | Public endpoints |
 | Browse public organization boards | ✓ | ✓ | ✓ | ✓ | Server: only tenants with `public_board` |
 | Track a bill | | ✓ (for themselves) | ✓ | ✓ | Server: `requireSession`, plus `requireMembership` when in an org |

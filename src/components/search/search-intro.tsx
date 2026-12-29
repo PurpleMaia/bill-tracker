@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { NewTabHint } from '@/components/ui/new-tab-hint';
+import { useAuth } from '@/hooks/contexts/auth-context';
 import { cn } from '@/lib/core/utils';
 
 // The subjects bills most often cover, food-system ones
@@ -26,6 +27,7 @@ interface SearchIntroProps {
  * white: the olive only holds 5.0:1, so no translucent white here.
  */
 export function SearchIntro({ onSuggestionClick, children, showSuggestions }: SearchIntroProps) {
+  const { user } = useAuth();
   return (
     <div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-x-3 gap-y-4 rounded-xl bg-olive-deep p-6 text-paper-raised max-sm:p-5 sm:gap-x-5 sm:grid-cols-[72px_minmax(0,1fr)]">
       {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG */}
@@ -39,8 +41,9 @@ export function SearchIntro({ onSuggestionClick, children, showSuggestions }: Se
         <h1 className="font-display text-2xl font-bold leading-7 sm:text-[28px] sm:leading-[34px] tracking-[-0.02em]">Search Hawai&#699;i legislation</h1>
         <p className="col-span-2 text-sm sm:mt-1.5">
           Find a bill, follow it, and speak up before the vote.{' '}
-          <Link href="/guide" className={PANEL_LINK}>
-            Read the quick guide
+          {/* The guide is for members; Learn is open to everyone. */}
+          <Link href={user ? '/guide' : '/learn'} className={PANEL_LINK}>
+            {user ? 'Read the quick guide' : 'Learn how a bill becomes law'}
           </Link>
         </p>
       </div>

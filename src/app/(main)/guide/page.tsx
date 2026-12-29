@@ -21,7 +21,6 @@ import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/core/utils';
 
 export const metadata: Metadata = {
-  title: 'Getting started | Hawaiʻi Bill Tracker',
   description:
     'A quick guide to finding, tracking, and speaking up on Hawaiʻi legislation with the Bill Tracker.',
 };

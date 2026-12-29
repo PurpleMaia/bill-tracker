@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import { LearnWalkthrough } from '@/components/learn/learn-walkthrough';
 
 export const metadata: Metadata = {
-  title: 'How a bill becomes law | Hawaiʻi Bill Tracker',
   description:
     'A plain-language walkthrough of how a bill moves through the Hawaiʻi State Legislature, and why most bills never become law.',
 };
@@ -12,7 +11,7 @@ export const metadata: Metadata = {
 // src/app/register/.
 export default function LearnPage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-2xl px-4 py-12" />}>
+    <Suspense fallback={<div className="min-h-screen bg-paper" />}>
       <LearnWalkthrough />
     </Suspense>
   );

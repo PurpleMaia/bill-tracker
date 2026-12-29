@@ -68,7 +68,7 @@ export interface BillsContextType {
 }
 
 /** Pages that say who has testified. */
-const BOARD_PATHS = new Set(['/', '/find-bills', '/tracker', ...Object.values(TESTIMONY_FILTER_HREFS), CONTACT_HREF]);
+const BOARD_PATHS = new Set(['/find-bills', '/tracker', ...Object.values(TESTIMONY_FILTER_HREFS), CONTACT_HREF]);
 
 type ViewMode = 'my-bills' | 'all-bills';
 /** "Tracked by": remembered on this device, for the board and Take Action alike. */

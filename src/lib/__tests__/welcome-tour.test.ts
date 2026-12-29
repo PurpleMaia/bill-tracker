@@ -9,13 +9,14 @@ import {
 } from '../tour/welcome-tour';
 
 describe('shouldAutoStartTour', () => {
-  it('starts on the landing pages for a first-time visitor', () => {
-    expect(shouldAutoStartTour('/', false)).toBe(true);
+  it('starts on Find Bills for a first-time visitor', () => {
     expect(shouldAutoStartTour('/find-bills', false)).toBe(true);
   });
   it('does not start once the tour has been seen', () => {
-    expect(shouldAutoStartTour('/', true)).toBe(false);
     expect(shouldAutoStartTour('/find-bills', true)).toBe(false);
+  });
+  it('does not run on the public landing page', () => {
+    expect(shouldAutoStartTour('/', false)).toBe(false);
   });
   it('does not interrupt deep links', () => {
     expect(shouldAutoStartTour('/tracker', false)).toBe(false);
@@ -57,7 +58,7 @@ describe('tourStepPath', () => {
   it('stays put when already on that page or a sub-page', () => {
     expect(tourStepPath(step('your-bills'), '/tracker')).toBeNull();
     expect(tourStepPath(step('boards'), '/community/following')).toBeNull();
-    expect(tourStepPath(step('discover'), '/')).toBeNull();
+    expect(tourStepPath(step('discover'), '/find-bills')).toBeNull();
   });
   it('does not treat a shared prefix as the same page', () => {
     expect(tourStepPath({ id: 'x', title: '', body: '', target: '/bill' }, '/bills')).toBe('/bill');

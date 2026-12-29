@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { boardMetadata } from '@/lib/boards/board-metadata';
 
 describe('boardMetadata', () => {
-  it('titles a public board with the org and product name', () => {
+  it('previews a public board with its name, leaving the tab title alone', () => {
     const m = boardMetadata({ name: 'Food+', description: 'We grow food.' });
-    expect(m.title).toBe('Food+’s Tracker · Hawaiʻi Bill Tracker');
+    expect(m.title).toBeUndefined();
     expect(m.description).toBe('We grow food.');
     expect(m.openGraph?.title).toBe('Food+’s Tracker · Hawaiʻi Bill Tracker');
   });
@@ -15,7 +15,7 @@ describe('boardMetadata', () => {
     );
   });
 
-  it('gives private or unknown boards a generic title', () => {
-    expect(boardMetadata(null)).toEqual({ title: 'Board not found · Hawaiʻi Bill Tracker' });
+  it('says nothing about private or unknown boards', () => {
+    expect(boardMetadata(null)).toEqual({});
   });
 });

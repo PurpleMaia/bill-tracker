@@ -100,13 +100,16 @@ src/
   app/
     api/            # API routes (REST). One transport arm of the data-client (see below).
     actions/        # Server actions ('use server'). The other transport arm + the live admin domain.
-    (main)/         # Pages sharing the header: find-bills (also `/`), tracker, take-action/, community/, guide, analytics
+    (main)/         # Pages sharing the header: find-bills, tracker, take-action/, community/, guide, analytics.
+                    #   Signed out: only find-bills and community (public header); a section that
+                    #   needs an account wraps its layout.tsx in `MembersOnly` → login and back
+    page.tsx        # `/`: the public landing page (signed-in people are redirected to /find-bills)
     bills/[id]/     # Full-page testimony editor + contact flow for one bill
     embed/[slug]/   # Public org board for iframes (the only path other sites may frame)
     login/ register/ reset-password/ verify-email/ learn/
                     # (useSearchParams must be wrapped in Suspense — see register/)
   components/       # React components, grouped by area (kanban/ bill-dialog/ search/ testimony/ take-action/ boards/
-                    #   recommendations/ calendar/ analytics/ tour/ learn/ settings/ admin/ supervisor/
+                    #   recommendations/ calendar/ analytics/ tour/ learn/ landing/ settings/ admin/ supervisor/
                     #   auth/ tags/ main/ bills/ llm/ scraper/ ui/)
   hooks/
     contexts/       # React contexts (auth-context, bills-context, kanban-board-context,

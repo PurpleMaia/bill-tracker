@@ -12,6 +12,7 @@ import { Providers } from '@/lib/core/providers';
 import { getInitialAuth } from '@/lib/auth/initial-auth';
 import { FinishAfterLogin } from '@/components/auth/finish-after-login';
 import { AuthErrorToast } from '@/components/auth/auth-error-toast';
+import { PageFade } from '@/components/main/page-fade';
 import { PageViewTracker } from '@/components/analytics/page-view-tracker';
 
 
@@ -42,6 +43,7 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  // The browser tab says this on every page, so pages don't set a title of their own.
   title: 'Hawaiʻi Bill Tracker',
   description: 'Track Hawaiʻi\'s bills. Stay informed, stay engaged, and make your voice heard.',
   manifest: '/manifest.webmanifest',
@@ -74,11 +76,12 @@ export default async function RootLayout({
   const initialAuth = await getInitialAuth();
 
   return (
-    <html lang="en" suppressHydrationWarning={true}>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning={true}>
       {/* Add suppressHydrationWarning to body to ignore extension-injected attributes */}
       <body className={`${atkinson.variable} ${franklin.variable} ${plexMono.variable} antialiased`} suppressHydrationWarning={true}>
         <Providers initialAuth={initialAuth}>
           {children}
+          <PageFade />
           {/* App-wide, not in the header: OAuth redirects land on /login or on
               whatever page the user was returning to, including pages outside
               the (main) layout. Suspense because useSearchParams suspends

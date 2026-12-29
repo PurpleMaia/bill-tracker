@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { fadeOutThen, isPlainClick } from '@/components/main/page-fade';
 import { setLoginIntent, type LoginIntent } from '@/lib/auth/login-intent';
 import { loginHref } from '@/lib/auth/return-path';
 
@@ -37,9 +38,10 @@ export function LoginLink({ next, intent, onClick, ...props }: LoginLinkProps) {
         onClick?.(e);
         // A plain login forgets any earlier one, so it can't act by surprise.
         if (!e.defaultPrevented) setLoginIntent(intent ?? null);
-        if (next || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        if (!isPlainClick(e)) return;
         e.preventDefault();
-        router.push(loginHref(window.location.pathname + window.location.search));
+        const target = loginHref(next ?? window.location.pathname + window.location.search);
+        fadeOutThen(() => router.push(target));
       }}
     />
   );

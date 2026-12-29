@@ -40,7 +40,7 @@ import {
 } from '@/lib/bills/search-params';
 import { loadSearchFilters, saveSearchFilters } from '@/lib/bills/search-filter-storage';
 import { cn } from '@/lib/core/utils';
-import { APPEAR, crossFade } from '@/lib/core/motion';
+import { APPEAR, crossFade, RISE_IN, riseDelay } from '@/lib/core/motion';
 
 export function BillSearchView() {
   const { user, activeTenant } = useAuth();
@@ -179,6 +179,23 @@ export function BillSearchView() {
   // Only bills earn the wide layout's column; an invitation is a slim row.
   const recsColumn = recs.hasBills && !recsHidden;
   const showSkeleton = useHeldLoading(isLoading);
+
+  // The page rises into place once, on arrival, like Community. After that,
+  // new results and the recommendations change in place and only fade.
+  const recsToggled = useRef(false);
+  const toggleRecs = (hidden: boolean) => {
+    recsToggled.current = true;
+    crossFade(() => setRecsHidden(hidden));
+  };
+  const resultsIn = !isLoading && !showSkeleton;
+  const firstSet = useRef<string | null>(null);
+  const listArrived = useRef(false);
+  useEffect(() => {
+    if (!resultsIn) return;
+    if (firstSet.current === null) firstSet.current = resultSetKey;
+    else if (firstSet.current !== resultSetKey) listArrived.current = true;
+  }, [resultsIn, resultSetKey]);
+  const listRises = !listArrived.current && (firstSet.current === null || firstSet.current === resultSetKey);
   const sort = resolveSortMode(filters);
   // With nothing typed there is nothing to match, so the same order (rank, then
   // newest change) is simply the most recently updated first.
@@ -208,12 +225,15 @@ export function BillSearchView() {
           taller than the screen. Phones open the same controls from Filters. */}
       <aside
         aria-label="Filters"
-        className="always-scrollbar sticky top-8 hidden max-h-[calc(100dvh-136px)] self-start overflow-y-auto pb-1 pl-1 pr-3 [grid-area:filters] md:-ml-1 md:-mr-3 md:block"
+        className={cn(
+          'always-scrollbar sticky top-8 hidden max-h-[calc(100dvh-136px)] self-start overflow-y-auto pb-1 pl-1 pr-3 [grid-area:filters] md:-ml-1 md:-mr-3 md:block',
+          RISE_IN,
+        )}
       >
         <SearchFilterRail filters={filters} onChange={setFilters} onClear={handleClear} loggedIn={isLoggedIn} />
       </aside>
 
-      <div className="min-w-0 [grid-area:top]">
+      <div className={cn('min-w-0 [grid-area:top]', RISE_IN)}>
         <SearchIntro onSuggestionClick={(term) => setFilters({ ...filters, q: term })} showSuggestions={!hasQuery}>
           <label htmlFor="bill-search" className="sr-only">
             Search bills by number, title or topic
@@ -247,15 +267,18 @@ export function BillSearchView() {
         <RecommendedBills
           recs={recs}
           onOpenBill={handleRecommendationOpen}
-          onHide={() => crossFade(() => setRecsHidden(true))}
-          className={cn('mt-4 min-w-0 self-start [grid-area:recs]', recsColumn && 'min-[1240px]:sticky min-[1240px]:top-8 min-[1240px]:mt-0 min-[1240px]:max-h-[calc(100dvh-120px)]')}
+          onHide={() => toggleRecs(true)}
+          className={cn('mt-4 min-w-0 self-start [grid-area:recs]', !recsToggled.current && RISE_IN, recsColumn && 'min-[1240px]:sticky min-[1240px]:top-8 min-[1240px]:mt-0 min-[1240px]:max-h-[calc(100dvh-120px)]')}
         />
       )}
 
       <div ref={resultsRef} className="min-w-0 [grid-area:list]" aria-busy={showSkeleton || undefined}>
         {/* On phones the Recommendations button takes the first line with the count,
             and Sort and Filters share the next. */}
-        <div className={cn('mb-3 mt-6 flex min-h-8 items-center justify-between gap-x-4 gap-y-1.5 max-md:gap-x-3', recsHidden && 'max-md:flex-wrap')}>
+        <div
+          className={cn('mb-3 mt-6 flex min-h-8 items-center justify-between gap-x-4 gap-y-1.5 max-md:gap-x-3', RISE_IN, recsHidden && 'max-md:flex-wrap')}
+          style={riseDelay(1)}
+        >
           <p className="min-w-0 flex-1 text-sm" aria-live="polite">
             {showSkeleton ? (
               'Loading bills'
@@ -266,7 +289,7 @@ export function BillSearchView() {
             )}
           </p>
           {recsHidden && (
-            <Button size="xs" className="px-3 text-sm max-md:h-10" onClick={() => crossFade(() => setRecsHidden(false))}>
+            <Button size="xs" className="px-3 text-sm max-md:h-10" onClick={() => toggleRecs(false)}>
               <Lightbulb aria-hidden="true" />
               Recommendations
               <NewTag />
@@ -327,9 +350,9 @@ export function BillSearchView() {
           />
         ) : (
           // Keyed by result set, so a new set fades in as one.
-          <ul key={resultSetKey} className={cn('grid gap-3', APPEAR)}>
-            {bills.map((bill) => (
-              <li key={bill.id}>
+          <ul key={resultSetKey} className={cn('grid gap-3', !listRises && APPEAR)}>
+            {bills.map((bill, i) => (
+              <li key={bill.id} className={cn(listRises && RISE_IN)} style={listRises ? riseDelay(2 + i) : undefined}>
                 <BillSearchCard bill={bill} query={debouncedQuery} onCardClick={handleCardClick} showYear={filters.years.length !== 1} />
               </li>
             ))}

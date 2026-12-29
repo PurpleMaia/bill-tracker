@@ -1,0 +1,252 @@
+'use client';
+
+import { useState } from 'react';
+import { ArrowUp, CircleHelp, KanbanSquare, Mail, PenLine, Plus, Table2, type LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/core/utils';
+import { BillNumber, CardAction, ExampleCard, FakeButton, WhyButton } from './example-bits';
+import styles from './landing.module.css';
+
+interface ExampleBill {
+  title: string;
+  number: 'HB 000' | 'SB 000';
+  summary: string;
+  column: string;
+  status: string;
+  /** The stage's color, the same on its column and its label. */
+  tint: string;
+  next?: string;
+  action?: { label: string; icon: LucideIcon; urgent?: boolean; left?: string };
+  contacted?: boolean;
+  failed?: boolean;
+  news: [when: string, what: string];
+}
+
+/** Made-up bills, in the spreadsheet's order: closest deadline first. */
+const BILLS: ExampleBill[] = [
+  {
+    title: 'Soil Health', number: 'HB 000', summary: 'Pays farmers who build healthy soil.',
+    column: 'Crossover', status: 'Waiting for 1st hearing', tint: 'bg-sand text-alaea-800', next: 'Needs a hearing',
+    action: { label: 'Request a hearing', icon: Mail, urgent: true, left: '2 days left' }, news: ['5d ago', 'Sent to committee'],
+  },
+  {
+    title: 'School Meals', number: 'HB 000', summary: 'Requires free breakfast and lunch for all public school students.',
+    column: 'First chamber', status: '1st hearing set', tint: 'bg-ulu-100 text-ulu', next: 'Hearing Wed, Feb 10, 9:30 AM',
+    action: { label: 'Write testimony', icon: PenLine, left: 'due in 3 days' }, news: ['Today', 'Hearing set by the Education Committee'],
+  },
+  {
+    title: 'Fishponds', number: 'SB 000', summary: 'Simplifies permits to restore loko iʻa.',
+    column: 'Crossover', status: 'Waiting for 1st hearing', tint: 'bg-sand text-alaea-800', next: 'No hearing set',
+    contacted: true, news: ['1w ago', 'Sent to committee'],
+  },
+  {
+    title: 'Kalo Farming', number: 'HB 000', summary: 'Protects land and water for growing kalo.',
+    column: 'Conference', status: 'In conference', tint: 'bg-uala-100 text-uala',
+    action: { label: 'Contact negotiators', icon: Mail }, news: ['Yesterday', 'Negotiators named'],
+  },
+  {
+    title: 'Food Hubs', number: 'HB 000', summary: 'Funds places where small farms pack and sell together.',
+    column: 'Governor', status: 'With the Governor', tint: 'bg-alaea-100 text-alaea-800',
+    action: { label: 'Ask the Governor to sign', icon: Mail }, news: ['3d ago', 'Sent to the Governor'],
+  },
+  {
+    title: 'Senior Produce', number: 'SB 000', summary: 'Gives kūpuna vouchers for local produce.',
+    column: 'Governor', status: 'With the Governor', tint: 'bg-alaea-100 text-alaea-800', contacted: true, news: ['4d ago', 'Sent to the Governor'],
+  },
+  {
+    title: 'Food Waste', number: 'SB 000', summary: 'Creates grants for community composting.',
+    column: 'First chamber', status: 'Failed in committee', tint: 'bg-lehua-100 text-lehua', failed: true, news: ['2d ago', 'Set aside by the committee'],
+  },
+];
+
+const COLUMNS = [
+  { phase: 'First chamber', step: '1st hearing set', ground: 'bg-ulu-100' },
+  { phase: 'Crossover', step: 'Needs a hearing', ground: 'bg-sand' },
+  { phase: 'Conference', step: 'Negotiating', ground: 'bg-uala-100' },
+  { phase: 'Governor', step: 'On the desk', ground: 'bg-alaea-100' },
+];
+
+function BoardCard({ bill }: { bill: ExampleBill }) {
+  const { action } = bill;
+  return (
+    <ExampleCard
+      number={bill.number}
+      title={bill.title}
+      summary={bill.summary}
+      tone={bill.failed ? 'failed' : 'plain'}
+      status={bill.failed ? bill.status : undefined}
+      news={
+        bill.next?.startsWith('Hearing') ? (
+          <><strong>{bill.next}</strong> with the Education Committee</>
+        ) : (
+          <><strong>{bill.news[0]}</strong> · {bill.news[1]}</>
+        )
+      }
+      note={
+        bill.failed ? <WhyButton /> : bill.contacted ? <span className="mt-2 text-[13px] font-semibold text-kalo">Contacted</span> : null
+      }
+      action={action && <CardAction variant={action.urgent ? 'act' : 'act-outline'} icon={action.icon} label={action.label} left={action.left} />}
+    />
+  );
+}
+
+function Board() {
+  return (
+    <div
+      role="group"
+      aria-label="Example bills on a board. Scroll sideways to see every stage."
+      tabIndex={0}
+      className={cn(
+        'grid auto-cols-[minmax(286px,1fr)] grid-flow-col gap-3 overflow-x-auto rounded-[18px] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive',
+        styles.fade
+      )}
+    >
+      {COLUMNS.map(({ phase, step, ground }) => {
+        const bills = BILLS.filter((b) => b.column === phase);
+        return (
+          <div key={phase} className={cn('flex flex-col overflow-hidden rounded-[18px]', ground)}>
+            <div className="flex justify-between gap-2 px-4 pb-1 pt-3">
+              <span>
+                <span className="block text-[13px] font-semibold leading-[18px] text-ink-muted">{phase}</span>
+                <strong className="font-display text-lg font-extrabold leading-[22px] tracking-[-0.01em]">{step}</strong>
+              </span>
+              <span className="flex h-7 items-center gap-1.5">
+                <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-white text-[13px] font-semibold">{bills.length}</span>
+                <CircleHelp aria-hidden="true" className="m-1.5 h-4 w-4 text-ink-muted" />
+              </span>
+            </div>
+            <div className="flex flex-1 flex-col gap-2 p-2">
+              {bills.map((bill) => <BoardCard key={bill.title} bill={bill} />)}
+            </div>
+            <div className="px-2 pb-2 pt-1">
+              <span className="flex h-10 items-center justify-center gap-1.5 rounded-b-xl rounded-t bg-white text-sm font-semibold text-ulu">
+                <Plus aria-hidden="true" className="h-4 w-4" />
+                Track bills at this stage
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function StageLabel({ bill }: { bill: ExampleBill }) {
+  return (
+    <span className={cn('inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-semibold leading-[18px]', bill.tint)}>
+      {bill.status}
+    </span>
+  );
+}
+
+function News({ bill }: { bill: ExampleBill }) {
+  return <><strong>{bill.news[0]}</strong> · {bill.news[1]}</>;
+}
+
+function Next({ bill }: { bill: ExampleBill }) {
+  const { next, action, contacted } = bill;
+  return (
+    <>
+      {next && <span className={cn('block', contacted ? 'text-ink-muted' : 'font-bold')}>{next}</span>}
+      {action && (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          {action.urgent ? (
+            <FakeButton variant="act" className="h-7 px-2.5 text-[13px]">{action.label}</FakeButton>
+          ) : (
+            <span className="font-semibold text-alaea-800 underline underline-offset-[3px]">{action.label}</span>
+          )}
+          {action.left && <span className="text-[13px]">{action.left}</span>}
+        </span>
+      )}
+      {contacted && <span className="block text-[13px] font-semibold text-kalo">Contacted</span>}
+    </>
+  );
+}
+
+function Spreadsheet() {
+  const head = 'border-b border-rule bg-paper px-3 py-2 text-left text-[13px] font-bold text-ink-muted';
+  const cell = 'border-b border-rule px-3 py-2.5 text-left align-top';
+  return (
+    <div className={cn('overflow-hidden rounded-xl bg-paper-raised text-sm text-ink', styles.fade)}>
+      <table aria-label="The same example bills as a spreadsheet" className="hidden w-full table-fixed border-separate border-spacing-0 min-[901px]:table">
+        <thead>
+          <tr>
+            <th scope="col" className={cn(head, 'w-[116px] pl-4')}>Number</th>
+            <th scope="col" className={head}>{BILLS.length} bills</th>
+            <th scope="col" className={cn(head, 'w-[196px]')}>Stage</th>
+            <th scope="col" aria-sort="ascending" className={cn(head, 'w-[252px] text-ink')}>
+              <span className="inline-flex items-center gap-1">What’s next<ArrowUp aria-hidden="true" className="h-3.5 w-3.5" /></span>
+            </th>
+            <th scope="col" className={cn(head, 'w-[220px]')}>Latest update</th>
+          </tr>
+        </thead>
+        <tbody>
+          {BILLS.map((bill) => (
+            <tr key={bill.title} className={bill.failed ? 'bg-lehua-50' : undefined}>
+              <td className={cn(cell, 'pl-4')}><BillNumber className="text-ulu">{bill.number}</BillNumber></td>
+              <th scope="row" className={cn(cell, 'font-normal')}>
+                <strong className={cn('font-display text-base font-bold leading-[21px] tracking-[-0.01em]', bill.failed && 'text-ink-muted')}>{bill.title}</strong>
+                <span className="block truncate text-[13px] text-ink-muted">{bill.summary}</span>
+              </th>
+              <td className={cell}>
+                <StageLabel bill={bill} />
+                {bill.column !== 'Governor' && <span className="mt-0.5 block pl-2.5 text-[13px] text-ink-muted">{bill.column}</span>}
+              </td>
+              <td className={cell}><Next bill={bill} /></td>
+              <td className={cn(cell, 'pr-4')}><News bill={bill} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="min-[901px]:hidden">
+        <p className="border-b border-rule px-4 py-2.5 font-bold">{BILLS.length} bills</p>
+        <ul>
+          {BILLS.map((bill) => (
+            <li key={bill.title} className={cn('border-b border-rule px-4 py-3', bill.failed && 'bg-lehua-50')}>
+              <span className="flex items-center justify-between gap-2">
+                <BillNumber className="text-ulu">{bill.number}</BillNumber>
+                <StageLabel bill={bill} />
+              </span>
+              <strong className={cn('mb-1 mt-0.5 block font-display text-[17px] font-bold leading-[22px]', bill.failed && 'text-ink-muted')}>{bill.title}</strong>
+              {bill.failed ? <News bill={bill} /> : <Next bill={bill} />}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+const VIEWS = [
+  { id: 'board', label: 'Board', Icon: KanbanSquare },
+  { id: 'spreadsheet', label: 'Spreadsheet', Icon: Table2 },
+] as const;
+
+/** The tracker's two views of the same example bills, with a working switch. */
+export function BoardExample() {
+  const [view, setView] = useState<(typeof VIEWS)[number]['id']>('board');
+  return (
+    <div className="flex flex-col gap-4 rounded-[18px] bg-ulu p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="View your bills as" className="flex rounded bg-ulu-100 p-1">
+          {VIEWS.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={view === id}
+              onClick={() => setView(id)}
+              className={cn(
+                'flex h-9 items-center gap-1.5 rounded-sm px-3.5 text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ulu focus-visible:ring-offset-2',
+                view === id ? 'bg-ulu text-white' : 'text-ink'
+              )}
+            >
+              <Icon aria-hidden="true" className="h-4 w-4" />
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="text-[15px] text-white">Example bills. HB is a House bill, SB is a Senate bill.</p>
+      </div>
+      {view === 'board' ? <Board /> : <Spreadsheet />}
+    </div>
+  );
+}

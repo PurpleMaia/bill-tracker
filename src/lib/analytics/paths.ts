@@ -16,8 +16,6 @@ export function normalizePath(pathname: string): string {
 /** Which tracked section a path belongs to, or null if it is never page-view tracked. */
 export function sectionForPath(pathname: string): Section | null {
   const first = normalizePath(pathname).split('/')[1] ?? '';
-  // `/` re-exports Find Bills (see src/app/(main)/page.tsx).
-  if (first === '') return 'find-bills';
   if (first === 'tracker') return 'tracker';
   if (first === 'bills') return 'bill';
   return FIRST_SEGMENT_SECTIONS.has(first) ? (first as Section) : null;
