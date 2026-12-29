@@ -1,4 +1,4 @@
-import { APPEAR } from '@/lib/core/motion';
+import { RISE_IN } from '@/lib/core/motion';
 import { cn } from '@/lib/core/utils';
 
 interface PageIntroProps {
@@ -61,7 +61,7 @@ export function PageIntro({
   return (
     <div
       className={cn(
-        APPEAR,
+        RISE_IN,
         'rounded-xl p-5 text-primary-foreground shadow-[0_1px_3px_hsl(var(--ink)/0.12)] sm:p-6',
         TONE_BG[tone],
         className,

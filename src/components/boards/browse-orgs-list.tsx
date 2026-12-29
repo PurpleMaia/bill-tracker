@@ -101,7 +101,7 @@ function BrowseIntro({ children }: { children?: React.ReactNode }) {
     { icon: Plus, title: 'Track this bill', text: 'Track any of their bills onto your own board with one click.' },
   ];
   return (
-    <div className={cn('mb-6', RISE_IN)}>
+    <div className="mb-6">
       <PageIntro
         tone="purple"
         icon="/icons/pages/community.svg"

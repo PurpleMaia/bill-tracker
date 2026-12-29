@@ -202,7 +202,7 @@ the other pages as they are redesigned:
   it can't be emailed or copied until they add it.
 - On phones, page tools ("Bill info") sit in a bottom bar, never floating over content.
 - Motion only fades (`APPEAR` in `src/lib/core/motion.ts`), so nothing jumps. The one exception:
-  a page's blocks rise 8px into place, one after another, when you arrive (`RISE_IN`; Find Bills, Community).
+  a page's blocks rise 8px into place, one after another, when you arrive (`RISE_IN`; Find Bills, Your Tracker, Take Action, Community).
   Loading shows `Bones` in the place and size of what is coming; `useHeldLoading`
   skips them when the answer is quick and stops them flickering.
 - `olive-dark` is the help button's colour, and the Tags button on hover; nothing else's.

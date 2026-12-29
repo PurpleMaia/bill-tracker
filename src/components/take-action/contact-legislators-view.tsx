@@ -21,6 +21,7 @@ import { Choice } from '@/components/ui/choice';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
 import { useContactOpportunities, useContacts } from '@/hooks/use-contacts';
+import { useFirstArrival } from '@/hooks/use-first-arrival';
 import { useHeldLoading } from '@/hooks/use-held-loading';
 import { usePositions } from '@/hooks/use-positions';
 import { toast } from '@/hooks/use-toast';
@@ -28,7 +29,7 @@ import { committeeName, currentChamber } from '@/lib/bills/bill-status-line';
 import { BILL_PARAM } from '@/lib/bills/bill-dialog-url';
 import { billNextStep } from '@/lib/bills/next-step';
 import { trackedByTeammates } from '@/lib/bills/team-activity';
-import { APPEAR } from '@/lib/core/motion';
+import { APPEAR, RISE_IN, riseDelay } from '@/lib/core/motion';
 import { cn } from '@/lib/core/utils';
 import { contactAsk, contactSide } from '@/lib/legislators/contact-ask';
 import { contactButtonLabel, contactLine, type ContactOpportunity, type ContactStage } from '@/lib/legislators/contact-stage';
@@ -70,6 +71,12 @@ export function ContactLegislatorsView() {
   const [showEarlier, setShowEarlier] = useState(false);
   const pending = useHeldLoading(authLoading || (!!user && !ready && !contacts.error));
 
+  const done = contacted.length + earlier.length;
+  const filter = chosen ?? (ready && toContact.length === 0 && done > 0 ? 'contacted' : 'toContact');
+  // The list rises in with the page once; after that, filters only fade it.
+  const listKey = filter;
+  const arriving = useFirstArrival(pending ? null : listKey);
+
   if (!authLoading && !user) {
     return (
       <TakeActionLogin title="Log in to contact legislators">
@@ -78,8 +85,6 @@ export function ContactLegislatorsView() {
     );
   }
 
-  const done = contacted.length + earlier.length;
-  const filter = chosen ?? (ready && toContact.length === 0 && done > 0 ? 'contacted' : 'toContact');
   const count = (n: number) => (pending || contacts.error ? undefined : n);
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6 md:py-8">
@@ -118,7 +123,7 @@ export function ContactLegislatorsView() {
           Check your connection and try again.
         </EmptyNote>
       ) : (
-        <div key={filter} className={cn('space-y-8', APPEAR)}>
+        <div key={listKey} className={cn('space-y-8', arriving ? RISE_IN : APPEAR)} style={arriving ? riseDelay(2) : undefined}>
           {filter === 'toContact' && (
             toContact.length === 0 ? (
               <EmptyNote title="No one to contact right now" action={<Button asChild variant="outline"><Link href="/find-bills">Find bills to track</Link></Button>}>

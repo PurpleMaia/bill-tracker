@@ -18,6 +18,8 @@ export function PageLoading({
       aria-live="polite"
       className={cn(
         'flex h-full min-h-[50dvh] flex-1 flex-col items-center justify-center gap-3 text-muted-foreground',
+        // Waits a beat, so a quick page change doesn't flash a spinner.
+        'animate-bone-in motion-reduce:animate-none',
         className
       )}
     >

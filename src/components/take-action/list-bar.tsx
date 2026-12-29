@@ -3,6 +3,8 @@
 import type { ReactNode } from 'react';
 import { ViewScopeToggle } from '@/components/kanban/view-scope-toggle';
 import { useAuth } from '@/hooks/contexts/auth-context';
+import { RISE_IN, riseDelay } from '@/lib/core/motion';
+import { cn } from '@/lib/core/utils';
 
 /**
  * Above a Take Action list: whose it is on the left (the same choice as on the
@@ -11,7 +13,7 @@ import { useAuth } from '@/hooks/contexts/auth-context';
 export function ListBar({ by = 'tracked', children }: { by?: 'tracked' | 'written'; children: ReactNode }) {
   const { activeTenant } = useAuth();
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className={cn('flex flex-wrap items-center justify-between gap-3', RISE_IN)} style={riseDelay(1)}>
       {activeTenant && (
         <div className="flex min-w-0 items-center gap-2.5 max-md:w-full">
           <span className="shrink-0 text-sm font-bold" aria-hidden="true">{by === 'written' ? 'Written by' : 'Tracked by'}</span>

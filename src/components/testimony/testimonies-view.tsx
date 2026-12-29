@@ -12,12 +12,13 @@ import { Choice } from '@/components/ui/choice';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
+import { useFirstArrival } from '@/hooks/use-first-arrival';
 import { useHeldLoading } from '@/hooks/use-held-loading';
 import { useTestimonyOpportunities } from '@/hooks/use-testimony-opportunities';
 import { spellOutCountdown } from '@/lib/bills/card-facts';
 import { testimonyButtonLabel } from '@/lib/bills/next-step';
 import { formatNames, trackedByTeammates } from '@/lib/bills/team-activity';
-import { APPEAR } from '@/lib/core/motion';
+import { APPEAR, RISE_IN, riseDelay } from '@/lib/core/motion';
 import { cn } from '@/lib/core/utils';
 import { data } from '@/lib/data-client';
 import { FROM_TESTIMONY, TESTIMONY_FILTER_HREFS } from '@/lib/take-action/routes';
@@ -88,6 +89,10 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
   const teamPending = forOrg && team.items === null && !team.error;
   const pending = useHeldLoading(authLoading || (!!user && !error && (!ready || teamPending)));
 
+  // The list rises in with the page once; after that, filters only fade it.
+  const listKey = `${filter} ${forOrg}`;
+  const arriving = useFirstArrival(pending ? null : listKey);
+
   if (!authLoading && !user) {
     return (
       <TakeActionLogin title="Log in to write testimony">
@@ -137,7 +142,7 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
           Check your connection and try again.
         </EmptyNote>
       ) : (
-        <div key={filter} className={cn('space-y-8', APPEAR)}>
+        <div key={listKey} className={cn('space-y-8', arriving ? RISE_IN : APPEAR)} style={arriving ? riseDelay(2) : undefined}>
           {filter !== 'toWrite' && forOrg && team.error && (
             <p className="text-sm">
               Your organization’s testimony didn’t load, so this shows only yours.{' '}

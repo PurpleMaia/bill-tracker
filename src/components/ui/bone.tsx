@@ -6,7 +6,7 @@ import { cn } from '@/lib/core/utils';
  * readers; the area it fills carries `aria-busy`.
  */
 export function Bone({ className }: { className?: string }) {
-  return <span className={cn('block rounded-sm bg-rule animate-pulse motion-reduce:animate-none', className)} />;
+  return <span className={cn('block rounded-sm bg-rule animate-pulse [animation-delay:calc(-1*var(--bone-age,0ms))] motion-reduce:animate-none', className)} />;
 }
 
 // A 12px bar per line of text. A radius would round the taller text box, not the
