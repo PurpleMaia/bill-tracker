@@ -36,7 +36,7 @@ export function useTrackForSelf(markBillTracked: (billId: string) => void) {
         // BillsProvider, which doesn't refetch on navigation — refresh it so
         // "See your board" lands on a board that actually has the bill.
         void refreshBills();
-        trackedToast(trackTarget(bill));
+        trackedToast(trackTarget(bill), { archived: bill.archived });
       } catch {
         toast({
           title: 'Could not track bill',

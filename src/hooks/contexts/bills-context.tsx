@@ -10,6 +10,7 @@ import React, {
   useEffect,
   useMemo,
   useCallback,
+  useRef,
 } from 'react';
 import { usePathname } from 'next/navigation';
 import type { Bill } from '@/types/legislation';
@@ -134,6 +135,11 @@ export function BillsProvider({ children }: { children: ReactNode }) {
 
     return results;
   }, [activeTenant, viewMode, showArchived]);
+  // The board's current view. A refresh begun before it changed must not land after.
+  const latestFetch = useRef(fetchBillsWithTags);
+  useEffect(() => {
+    latestFetch.current = fetchBillsWithTags;
+  }, [fetchBillsWithTags]);
 
   // ---------------------------------------------------------------------------
   // OPERATION GROUPS (extracted to hooks/bills/*)
@@ -183,13 +189,14 @@ export function BillsProvider({ children }: { children: ReactNode }) {
 
     try {
       const billsWithTags = await fetchBillsWithTags();
+      if (latestFetch.current !== fetchBillsWithTags) return;
       setBills(billsWithTags);
       console.log('Bills refreshed successfully:', billsWithTags.length);
     } catch (err) {
       console.error('Error refreshing bills:', err);
       setError('Failed to refresh bills.');
     } finally {
-      setLoadingBills(false);
+      if (latestFetch.current === fetchBillsWithTags) setLoadingBills(false);
     }
   }, [fetchBillsWithTags]);
 

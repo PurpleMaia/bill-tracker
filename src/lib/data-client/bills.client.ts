@@ -85,7 +85,7 @@ async function searchBillsFetch(params: SearchBillsParams): Promise<BillSearchRe
 async function trackBillByIdFetch(params: {
   billId: string;
   tenantId?: string;
-}): Promise<{ tracked: boolean }> {
+}): Promise<{ tracked: boolean; archived: boolean }> {
   const res = await fetch('/api/bills/track', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -95,7 +95,7 @@ async function trackBillByIdFetch(params: {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || 'Failed to track bill');
   }
-  return (await res.json()) as { tracked: boolean };
+  return (await res.json()) as { tracked: boolean; archived: boolean };
 }
 
 async function trackBillByUrlFetch(params: {

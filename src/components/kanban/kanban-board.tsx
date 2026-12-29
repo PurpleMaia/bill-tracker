@@ -78,7 +78,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     if (!companion) return;
     const tenantId = activeTenant?.tenantId;
     try {
-      await dataClient.bills.trackBillById({ billId: companion.id, tenantId });
+      const { archived } = await dataClient.bills.trackBillById({ billId: companion.id, tenantId });
       const copyIds = (bill.tags ?? []).map((t) => t.id);
       if (tenantId && copyIds.length > 0 && canApplyTags(activeTenant?.orgRole)) {
         // Merge, not replace: a teammate may already have tagged the companion
@@ -91,7 +91,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
       // Same as TrackButton: Find Bills / recommendations cache tracked state.
       queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
       queryClient.invalidateQueries({ queryKey: ['recommendations'] });
-      trackedToast(companion);
+      trackedToast(companion, { archived });
     } catch (err) {
       toast({
         title: `Couldn't track ${companion.bill_number}`,
@@ -549,8 +549,8 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
     if (columnIndex === -1) {
       // On the board but hidden by the search/tag/year filters: clear them so
       // the bill can show (this effect re-runs on the new columns), and say so.
-      // A just-tracked bill is never archived, and the failed/active filter only
-      // applies to the spreadsheet, so these three are what can hide it.
+      // Archived bills are already on (useViewOnBoard), and the failed/active
+      // filter only applies to the spreadsheet, so these are what can hide it.
       // Only when a filter is actually on — resetting already-empty filters
       // would hand out fresh [] refs, re-run this effect, and loop.
       const filtersActive = searchQuery.trim() !== '' || selectedTagIds.length > 0 || selectedYears.length > 0 || newOnlyIds !== null;

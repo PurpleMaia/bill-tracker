@@ -122,7 +122,7 @@ export async function searchBillsAction(params: SearchBillsParams): Promise<Bill
 export async function trackBillByIdAction(params: {
   billId: string;
   tenantId?: string;
-}): Promise<{ tracked: boolean }> {
+}): Promise<{ tracked: boolean; archived: boolean }> {
   const { user } = await requireSession.fromAction();
   if (params.tenantId) {
     await requireMembership.fromAction(params.tenantId);

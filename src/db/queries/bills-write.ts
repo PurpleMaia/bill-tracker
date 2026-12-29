@@ -355,14 +355,16 @@ export async function trackBillById(
   userId: string,
   billId: string,
   tenantId?: string,
-): Promise<{ tracked: boolean }> {
+): Promise<{ tracked: boolean; archived: boolean }> {
   const bill = await db
     .selectFrom('bills')
-    .select(['id', 'bill_status', 'ai_status'])
+    .select(['id', 'bill_status', 'ai_status', 'archived'])
     .where('id', '=', billId)
     .executeTakeFirst();
 
   if (!bill) throw new Error('Bill not found');
+  // The board hides archived bills until asked, so callers need to know.
+  const archived = bill.archived ?? false;
 
   // Tenant-scoped, matching searchBills' is_tracked EXISTS: tracking is
   // per-org, so a bill tracked in tenant A must still be trackable in tenant B.
@@ -378,7 +380,7 @@ export async function trackBillById(
     : trackedInScope.where('tenant_id', 'is', null);
   const alreadyTracked = await trackedInScope.executeTakeFirst();
 
-  if (alreadyTracked) return { tracked: false };
+  if (alreadyTracked) return { tracked: false, archived };
 
   // onConflict do-nothing over the 000032 unique indexes closes the race the
   // check above cannot: two concurrent requests can both pass the SELECT, but
@@ -395,7 +397,7 @@ export async function trackBillById(
     .onConflict((oc) => oc.doNothing())
     .executeTakeFirst();
 
-  if (!inserted.numInsertedOrUpdatedRows) return { tracked: false };
+  if (!inserted.numInsertedOrUpdatedRows) return { tracked: false, archived };
 
   if (tenantId) {
     const existingOrgBill = await db
@@ -420,7 +422,7 @@ export async function trackBillById(
     }
   }
 
-  return { tracked: true };
+  return { tracked: true, archived };
 }
 
 /**

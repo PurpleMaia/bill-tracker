@@ -23,7 +23,7 @@ export function useTrackedToast() {
   const router = useRouter();
   const viewOnBoard = useViewOnBoard();
   return useCallback(
-    (bill: TrackTarget, isNew = true) => {
+    (bill: TrackTarget, { isNew = true, archived }: { isNew?: boolean; archived: boolean }) => {
       const { title, hearing, next, write } = trackedMessage(bill, {
         orgName: activeTenant?.name ?? null,
         isNew,
@@ -54,7 +54,7 @@ export function useTrackedToast() {
               </ToastAction>
             )}
             <ToastAction asChild altText={`See ${bill.bill_number} on the board`}>
-              <Button size="sm" variant="outline" onClick={() => viewOnBoard(bill.id)}>See your board</Button>
+              <Button size="sm" variant="outline" onClick={() => viewOnBoard(bill.id, archived)}>See your board</Button>
             </ToastAction>
           </>
         ),
@@ -79,7 +79,7 @@ export function useTrackBill() {
         queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
         queryClient.invalidateQueries({ queryKey: ['recommendations'] });
         void refreshBills();
-        trackedToast(bill, result.tracked);
+        trackedToast(bill, { isNew: result.tracked, archived: result.archived });
         return true;
       } catch (error) {
         toast({
