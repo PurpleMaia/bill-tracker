@@ -78,7 +78,7 @@ function Panel({ query, onQuery }: { query: string; onQuery: (q: string) => void
       title="Community"
       description="See what other organizations are tracking, and add their bills to your board."
     >
-      <div className="relative mt-4 sm:ml-[92px]">
+      <div className="relative mt-4 sm:mt-5">
         <Search className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-ink-muted" aria-hidden="true" />
         <Input
           type="text"

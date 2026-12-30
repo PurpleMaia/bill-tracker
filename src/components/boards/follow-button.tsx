@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { LoginLink } from '@/components/auth/login-link';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -24,6 +24,7 @@ export function FollowButton({ org, following, onChange }: {
     return (
       <Button asChild size="sm" variant="outline" className={box}>
         <LoginLink intent={{ kind: 'follow', org: { tenantId: org.tenantId, name: org.name } }} aria-label={`Follow ${org.name}`}>
+          <Star aria-hidden="true" />
           Follow
         </LoginLink>
       </Button>
@@ -43,7 +44,8 @@ export function FollowButton({ org, following, onChange }: {
         setBusy(false);
       }}
     >
-      {following && <Check aria-hidden="true" />}
+      {/* The Following tab's star, filled once you follow. */}
+      <Star aria-hidden="true" className={following ? 'fill-current' : undefined} />
       {following ? 'Following' : 'Follow'}
     </Button>
   );
