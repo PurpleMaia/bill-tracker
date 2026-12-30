@@ -97,7 +97,7 @@ function RegisterForm() {
           description: inviteOrgName
             ? `Account created. You've joined ${inviteOrgName}.`
             : createOrg
-              ? `Your account and organization "${orgName.trim()}" have been created.`
+              ? `Your account and team "${orgName.trim()}" have been created.`
               : "Your account has been created.",
         });
         router.push(next);
@@ -190,15 +190,15 @@ function RegisterForm() {
           {!isInviteFlow && (
             <div className="border-t pt-4 mt-4 space-y-3">
               <p className="text-sm text-muted-foreground">
-                If you&apos;d like to work with a team, you can also create an organization.
+                If you&apos;d like to work with others, you can also create a team.
               </p>
               <div className="flex items-center justify-between">
                 <div>
                   <Label htmlFor="create-org" className="text-sm font-medium cursor-pointer">
-                    Create an organization
+                    Create a team
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    Start a new org and become its admin
+                    You’ll be its admin and can invite others
                   </p>
                 </div>
                 <Switch
@@ -210,7 +210,7 @@ function RegisterForm() {
 
               {createOrg && (
                 <div className="space-y-2">
-                  <Label htmlFor="org-name">Organization Name</Label>
+                  <Label htmlFor="org-name">Team name</Label>
                   <Input
                     id="org-name"
                     type="text"
@@ -235,7 +235,7 @@ function RegisterForm() {
               : isInviteFlow
                 ? `Register & Join ${inviteOrgName || 'Organization'}`
                 : createOrg
-                  ? "Register & Create Org"
+                  ? "Register and create team"
                   : "Register"}
           </Button>
         </form>

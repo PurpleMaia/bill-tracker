@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Bell, Building2, CircleHelp, FileSpreadsheet, Heart, Loader2, LogOut, MailPlus, MessageSquare, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus, X } from 'lucide-react';
+import { BarChart3, Bell, Building2, Users, CircleHelp, FileSpreadsheet, Heart, Loader2, LogOut, MailPlus, MessageSquare, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus, X } from 'lucide-react';
 import { FEEDBACK_FORM_URL } from '@/lib/core/feedback';
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useState, useCallback } from 'react';
@@ -264,8 +264,8 @@ export function UserMenu() {
 
           {isPublicUser && (
             <DropdownMenuItem onSelect={openCreateOrgDialog} className='cursor-pointer'>
-              <Building2 className="mr-2 h-4 w-4" />
-              <span>Create Organization</span>
+              <Users className="mr-2 h-4 w-4" />
+              <span>Create a team</span>
             </DropdownMenuItem>
           )}
 

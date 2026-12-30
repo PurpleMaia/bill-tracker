@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Building2, Compass, Star, type LucideIcon } from 'lucide-react';
+import { Compass, Star, Users, type LucideIcon } from 'lucide-react';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { cn } from '@/lib/core/utils';
 import {
@@ -35,7 +35,7 @@ export function ActiveBoardsSubNav({
   // share, so they can check how it looks to others (even while private).
   const ownSlug = activeTenant?.orgRole === 'admin' ? activeTenant.slug : null;
   const tabs = ownSlug
-    ? [...TABS, { id: 'your-organization' as const, href: publicBoardPath(ownSlug), label: 'Your team', icon: Building2 }]
+    ? [...TABS, { id: 'your-organization' as const, href: publicBoardPath(ownSlug), label: 'Your team', icon: Users }]
     : TABS;
   const activeTab = communityTab(pathname, ownSlug);
 

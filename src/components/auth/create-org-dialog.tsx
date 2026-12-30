@@ -12,7 +12,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Building2 } from 'lucide-react';
+import { Users } from 'lucide-react';
 
 interface CreateOrgDialogProps {
   open: boolean;
@@ -41,15 +41,15 @@ export function CreateOrgDialog({ open, onOpenChange }: CreateOrgDialogProps) {
 
       if (response.ok) {
         toast({
-          title: 'Organization created',
-          description: `${trimmed} is ready. You're now its admin.`,
+          title: 'Your team is ready',
+          description: `${trimmed} is set up, and you’re its admin.`,
         });
         // Full reload so the server re-seeds memberships and the user lands as
         // admin of the new org.
         window.location.href = '/';
       } else {
         toast({
-          title: 'Failed to create organization',
+          title: 'Couldn’t create your team',
           description: data.error || 'Please try again.',
           variant: 'destructive',
         });
@@ -69,15 +69,15 @@ export function CreateOrgDialog({ open, onOpenChange }: CreateOrgDialogProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="md:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Create Organization</DialogTitle>
+          <DialogTitle>Create a team</DialogTitle>
           <DialogDescription>
-            Start your own organization to track bills with a team. You&apos;ll
+            Start your own team to track bills together. You&apos;ll
             become its admin and can invite others.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="org-name">Organization name</Label>
+            <Label htmlFor="org-name">Team name</Label>
             <Input
               id="org-name"
               type="text"
@@ -90,8 +90,8 @@ export function CreateOrgDialog({ open, onOpenChange }: CreateOrgDialogProps) {
           </div>
 
           <Button type="submit" className="w-full" disabled={isLoading}>
-            <Building2 className="mr-2 h-4 w-4" />
-            {isLoading ? 'Creating...' : 'Create Organization'}
+            <Users className="mr-2 h-4 w-4" />
+            {isLoading ? 'Creating…' : 'Create team'}
           </Button>
         </form>
       </DialogContent>
