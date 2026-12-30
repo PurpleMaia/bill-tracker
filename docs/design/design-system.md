@@ -210,6 +210,8 @@ larger scale. Shared widths and the headline style are in `landing/layout.ts`.
 - Example screens (`example-bits.tsx`, `stage-examples.tsx`, `board-example.tsx`) are drawn
   to look like the tracker but hold no data. Bills are always "HB 000" and labeled as examples.
   When the real component changes its look, update its example.
+- The landing page's example board uses the tracker's own phase bar (`kanban/phase-bar.tsx`), and its
+  board and spreadsheet views are always the same height.
 - Learn's six basics each have a picture to try (`learn/basics-explorer.tsx`), and its six stages
   are one panel under a progress bar (`learn/stage-stepper.tsx`). The bill sliding along that bar
   is movement on purpose: it shows progress. It jumps with reduced motion.

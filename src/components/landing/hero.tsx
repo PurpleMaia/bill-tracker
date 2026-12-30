@@ -32,7 +32,7 @@ const SECONDS_ON_LAW = 2.5;
 
 function Wall({ from, to, stage, className }: { from: number; to: number; stage: number; className: string }) {
   return (
-    <div aria-hidden="true" className={cn(PAGE_WIDTH, styles.wallSpace)}>
+    <div aria-hidden="true" className={PAGE_WIDTH}>
       <div className={cn('grid gap-px overflow-hidden border border-white/20 bg-white/20', styles.wall, className)}>
         {SUBJECTS.slice(from, to).map((subject, n) => {
           const i = from + n;
@@ -92,7 +92,7 @@ export function Hero() {
       <div
         className={cn(
           PAGE_WIDTH,
-          'flex flex-col justify-center gap-3.5 pb-[22px] pt-4 sm:gap-7 sm:py-14 min-[801px]:gap-[clamp(16px,2.8vh,28px)] min-[801px]:py-[22px]',
+          'flex flex-col justify-center gap-3.5 py-3.5 max-sm:flex-auto max-sm:justify-evenly sm:gap-7 sm:py-14 min-[801px]:gap-[clamp(16px,2.8vh,28px)] min-[801px]:py-[22px]',
           styles.openingText
         )}
       >
@@ -100,7 +100,7 @@ export function Hero() {
           <span className="block">You know your community.</span>{' '}
           <span className="block">Help shape its laws.</span>
         </h1>
-        <div className="flex flex-wrap items-center justify-between gap-x-12 gap-y-4 sm:gap-y-6">
+        <div className="flex flex-wrap items-center justify-between max-sm:contents gap-x-12 gap-y-4 sm:gap-y-6">
           <p className="max-w-[33em] text-pretty min-[1000px]:flex-1 text-[clamp(21px,1.85vw,24px)] leading-[1.4] max-sm:text-[17px]">
             Most bills fade out before they become law. The Hawaiʻi Bill Tracker helps you follow the ones you care about and have your say before it’s too late.
           </p>

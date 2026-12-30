@@ -48,7 +48,7 @@ export function LandingPage() {
 
         <StageJourney id="six-stages" />
 
-        <section className={cn(PHONE_PANEL, 'mx-auto flex max-w-[1344px] flex-col gap-5 px-3 sm:gap-10 sm:px-8 sm:py-16 min-[801px]:py-28')}>
+        <section className={cn(PHONE_PANEL, 'mx-auto flex max-w-[1344px] flex-col gap-4 px-3 max-sm:py-4 sm:gap-10 sm:px-8 sm:py-16 min-[801px]:py-28')}>
           <FadeIn className={cn(TWO_COLUMNS, 'mx-auto w-full max-w-[1200px] items-end gap-y-3 px-2 sm:gap-y-6 sm:px-0')}>
             <h2 className={SECTION_HEADLINE}>All your bills, and what each one needs next.</h2>
             <p className={LEAD}>
@@ -58,18 +58,18 @@ export function LandingPage() {
               <span className="sm:hidden">See them on a board, sorted by stage, or as a spreadsheet.</span>
             </p>
           </FadeIn>
-          <FadeIn>
+          <FadeIn className="max-sm:flex max-sm:flex-1 max-sm:flex-col">
             <BoardExample />
           </FadeIn>
         </section>
 
-        <section className="bg-paper-sunk">
-          <FadeIn className={cn(PAGE_WIDTH, 'grid items-start gap-x-14 gap-y-8 py-12 sm:gap-y-10 sm:py-16 md:grid-cols-3 min-[801px]:py-[104px]')}>
+        <section className={cn(PHONE_PANEL, 'bg-paper-sunk')}>
+          <FadeIn className={cn(PAGE_WIDTH, 'grid items-start gap-x-14 gap-y-8 sm:gap-y-10 sm:py-16 md:grid-cols-3 min-[801px]:py-[104px]')}>
             <h2 className={cn(HEADLINE, 'text-[clamp(36px,3.6vw,44px)] leading-[1.14] max-sm:text-[32px]')}>More voices are harder to ignore.</h2>
             {TOGETHER.map(({ icon, title, text }) => (
-              <div key={title} className="flex gap-4 sm:flex-col sm:gap-3.5">
+              <div key={title} className="flex flex-col gap-3 sm:gap-3.5">
                 {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset */}
-                <img src={icon} alt="" className="h-14 w-14 shrink-0 sm:h-16 sm:w-16" />
+                <img src={icon} alt="" className="h-16 w-16" />
                 <div className="flex flex-col gap-1 sm:gap-3.5">
                   <h3 className="font-display text-2xl font-extrabold leading-[30px] max-sm:text-xl max-sm:leading-6">{title}</h3>
                   <p className="text-lg leading-7 max-sm:text-base max-sm:leading-6">{text}</p>
