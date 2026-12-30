@@ -193,6 +193,8 @@ larger scale. Shared widths and the headline style are in `landing/layout.ts`.
 
 - The first and last panels fill the window from 801px wide, so no neighbor peeks in. The landing
   opening and the beta panel sit on `ulu-900` (#15343d) for contrast; the header stays `primary`.
+- The opening's wall of bills thins out stage by stage once, then rests with every bill lit at
+  Introduced. With reduced motion it starts, and stays, that way.
 - Links down the page glide there (the one motion that isn't a fade), and moving between the
   signed-out pages (these two, Find Bills, Community, login) fades everything under the header
   (`main/page-fade.tsx`, `data-fades`). Both are off with reduced motion.

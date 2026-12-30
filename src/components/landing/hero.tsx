@@ -27,6 +27,8 @@ const STAGES = [
 ];
 
 const SECONDS_PER_STAGE = 1.5;
+/** Long enough to see how few bills are left before the wall lights back up. */
+const SECONDS_ON_LAW = 2.5;
 
 function Wall({ from, to, stage, className }: { from: number; to: number; stage: number; className: string }) {
   return (
@@ -55,24 +57,29 @@ function Wall({ from, to, stage, className }: { from: number; to: number; stage:
   );
 }
 
-/** The opening: a wall of bills that thins out, stage by stage, around the headline. */
+/**
+ * The opening: a wall of bills that thins out, stage by stage, around the headline.
+ * It plays once, then rests on the whole wall lit, as if a new session is starting.
+ */
 export function Hero() {
   const [stage, setStage] = useState(0);
   const timer = useRef<number | undefined>(undefined);
-  const stop = useCallback(() => window.clearInterval(timer.current), []);
+  const stop = useCallback(() => window.clearTimeout(timer.current), []);
 
   useEffect(() => {
-    // Nothing plays with reduced motion: show the wall partway through.
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setStage(3);
-      return;
-    }
-    let next = 1;
-    timer.current = window.setInterval(() => {
-      setStage(next);
-      if (next === STAGES.length - 1) stop();
-      next += 1;
-    }, SECONDS_PER_STAGE * 1000);
+    // Nothing plays with reduced motion: the wall is already how the animation ends.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const play = (next: number) => {
+      const last = next === STAGES.length;
+      timer.current = window.setTimeout(
+        () => {
+          setStage(last ? 0 : next);
+          if (!last) play(next + 1);
+        },
+        (last ? SECONDS_ON_LAW : SECONDS_PER_STAGE) * 1000
+      );
+    };
+    play(1);
     return stop;
   }, [stop]);
 
@@ -90,12 +97,12 @@ export function Hero() {
         )}
       >
         <h1 className={cn(HEADLINE, 'text-[clamp(42px,5.6vw,74px)] font-extrabold leading-[0.98] tracking-[-0.035em]')}>
-          <span className="block">Legislation shapes our community.</span>{' '}
-          <span className="block">Don’t let a bill slip by.</span>
+          <span className="block">You know your community.</span>{' '}
+          <span className="block">Help shape its laws.</span>
         </h1>
         <div className="flex flex-wrap items-center justify-between gap-x-12 gap-y-6">
-          <p className="text-pretty text-[clamp(21px,1.85vw,24px)] leading-[1.4]">
-            See where every bill stands, and know when to speak up.
+          <p className="max-w-[33em] text-pretty min-[1000px]:flex-1 text-[clamp(21px,1.85vw,24px)] leading-[1.4]">
+            Most bills fade out before they become law. The Hawaiʻi Bill Tracker helps you follow the ones you care about and have your say before it’s too late.
           </p>
           <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
             <a
@@ -108,7 +115,7 @@ export function Hero() {
               href="#helps"
               className="rounded-sm py-2.5 font-bold underline underline-offset-4 hover:text-sky focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-olive"
             >
-              See how the Hawaiʻi Bill Tracker helps
+              See how it works
             </a>
           </div>
         </div>
