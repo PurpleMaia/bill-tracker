@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Compass, Star, Users, type LucideIcon } from 'lucide-react';
+import { Building2, Star, type LucideIcon } from 'lucide-react';
+import { TeamIcon } from '@/components/ui/team-icon';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { cn } from '@/lib/core/utils';
 import {
@@ -14,7 +15,7 @@ import {
 } from '@/lib/boards/board-routes';
 
 const TABS: { id: CommunityTab; href: string; label: string; icon: LucideIcon }[] = [
-  { id: 'browse', href: COMMUNITY_BROWSE, label: 'Browse', icon: Compass },
+  { id: 'browse', href: COMMUNITY_BROWSE, label: 'Browse', icon: Building2 },
   { id: 'following', href: COMMUNITY_FOLLOWING, label: 'Following', icon: Star },
 ];
 
@@ -35,7 +36,7 @@ export function ActiveBoardsSubNav({
   // share, so they can check how it looks to others (even while private).
   const ownSlug = activeTenant?.orgRole === 'admin' ? activeTenant.slug : null;
   const tabs = ownSlug
-    ? [...TABS, { id: 'your-organization' as const, href: publicBoardPath(ownSlug), label: 'Your team', icon: Users }]
+    ? [...TABS, { id: 'your-organization' as const, href: publicBoardPath(ownSlug), label: 'Your team', icon: TeamIcon }]
     : TABS;
   const activeTab = communityTab(pathname, ownSlug);
 

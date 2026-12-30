@@ -12,7 +12,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Users } from 'lucide-react';
+import { TeamIcon } from '@/components/ui/team-icon';
 
 interface CreateOrgDialogProps {
   open: boolean;
@@ -90,7 +90,7 @@ export function CreateOrgDialog({ open, onOpenChange }: CreateOrgDialogProps) {
           </div>
 
           <Button type="submit" className="w-full" disabled={isLoading}>
-            <Users className="mr-2 h-4 w-4" />
+            <TeamIcon className="mr-2 h-4 w-4" />
             {isLoading ? 'Creating…' : 'Create team'}
           </Button>
         </form>

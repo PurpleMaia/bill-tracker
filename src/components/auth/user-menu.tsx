@@ -18,7 +18,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Bell, Users, CircleHelp, FileSpreadsheet, Heart, Loader2, LogOut, MailPlus, MessageSquare, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus, X } from 'lucide-react';
+import { BarChart3, Bell, CircleHelp, FileSpreadsheet, Heart, Loader2, LogOut, MailPlus, MessageSquare, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus, X } from 'lucide-react';
+import { TeamIcon } from '@/components/ui/team-icon';
 import { FEEDBACK_FORM_URL } from '@/lib/core/feedback';
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useState, useCallback } from 'react';
@@ -264,7 +265,7 @@ export function UserMenu() {
 
           {isPublicUser && (
             <DropdownMenuItem onSelect={openCreateOrgDialog} className='cursor-pointer'>
-              <Users className="mr-2 h-4 w-4" />
+              <TeamIcon className="mr-2 h-4 w-4" />
               <span>Create a team</span>
             </DropdownMenuItem>
           )}
@@ -322,7 +323,7 @@ export function UserMenu() {
                   openOrganization('settings');
                 }}
               >
-                <Users />
+                <TeamIcon />
                 <span>Team</span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="w-48">
