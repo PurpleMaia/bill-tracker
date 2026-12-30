@@ -82,7 +82,7 @@ export async function createCommentNotifications(opts: {
     authorName: author
       ? fullNameOrUsername({ firstName: author.first_name, lastName: author.last_name, username: author.username })
       : 'A teammate',
-    orgName: org?.name ?? 'your organization',
+    orgName: org?.name ?? 'your team',
     billNumber: bill?.bill_number ?? null,
     billTitle: bill?.bill_title ?? null,
   };

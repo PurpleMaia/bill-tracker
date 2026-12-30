@@ -739,7 +739,7 @@ export default function TestimonyPage() {
                           {submittedAt ? `${owner ?? 'Marked as'}${owner ? ', ' : ' '}submitted ${formatDay(submittedAt)}` : `${owner}, still a draft`}
                         </h2>
                         {!submittedAt && (
-                          <p className="text-sm">Only the person who wrote it and your org’s admins can edit it.</p>
+                          <p className="text-sm">Only the person who wrote it and your team’s admins can edit it.</p>
                         )}
                       </div>
                       {submittedAt && mayEdit && (

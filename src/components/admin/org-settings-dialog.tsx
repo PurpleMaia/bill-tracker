@@ -192,7 +192,7 @@ export function OrgSettingsPanel() {
           rows={5}
           maxLength={DESCRIPTION_MAX}
           disabled={!loaded || savingDescription}
-          placeholder="A short line about what your org does. This is shown when people browse through active boards & organizations."
+          placeholder="A short line about what your team does. This is shown when people browse through active boards & organizations."
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           onBlur={handleDescriptionBlur}
@@ -200,7 +200,7 @@ export function OrgSettingsPanel() {
         <p className="text-xs text-muted-foreground">
           {loaded && savedDescription === ''
             ? 'Your card under Browse says “No description yet.” until you add one.'
-            : 'Shown on your organization’s card under Browse.'}
+            : 'Shown on your team’s card under Browse.'}
         </p>
       </section>
     </div>

@@ -69,7 +69,7 @@ export function BillPeopleDialog({ admin, bill, onClose }: { admin: AdminData; b
             />
           ))}
         </div>
-        {comesOff && <p className="rounded-md bg-lehua-100 px-3 py-2 text-sm text-lehua" role="status">With no one on it, {number} comes off your organization’s board.</p>}
+        {comesOff && <p className="rounded-md bg-lehua-100 px-3 py-2 text-sm text-lehua" role="status">With no one on it, {number} comes off your team’s board.</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
           <Button variant={comesOff ? 'destructive' : 'default'} onClick={save} disabled={saving || added.length + removed.length === 0}>

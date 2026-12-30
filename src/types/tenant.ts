@@ -64,7 +64,7 @@ export interface PublicOrg {
 }
 
 /**
- * The viewer's own org, for the "Your Organization" card. Like PublicOrg but
+ * The viewer's own org, for the "Your team" card. Like PublicOrg but
  * carries publicBoard (the card shows a public/private badge) and is returned
  * regardless of public visibility.
  */

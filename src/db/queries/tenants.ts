@@ -312,7 +312,7 @@ async function getSampleBillsForTenants(
 }
 
 /**
- * Stats for one org the viewer is a member of, for the "Your Organization" card
+ * Stats for one org the viewer is a member of, for the "Your team" card
  * on the Browse page. Same shape as listPublicTenants, but scoped to a single
  * tenant and NOT gated on public_board — a member of a private org still sees
  * their own stats. Caller must have verified membership.

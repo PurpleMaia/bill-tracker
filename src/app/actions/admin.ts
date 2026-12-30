@@ -293,7 +293,7 @@ export async function assignMultipleBillsToUsers(
     // Verify all users are active, and members of this organization
     const users = await adminQueries.selectActiveUsersByIds(userIds, tenantId);
     if (users.length !== userIds.length) {
-      return { success: false, error: 'Some people are not active members of your organization' };
+      return { success: false, error: 'Some people are not active members of your team' };
     }
 
     // Get existing assignments to avoid duplicates

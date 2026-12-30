@@ -347,9 +347,9 @@ export function CommentsTab({
             <AlertDialogTitle>Delete this {noun}?</AlertDialogTitle>
             <AlertDialogDescription>
               {pendingDelete && !pendingDelete.mine
-                ? `This removes ${pendingDelete.author}'s ${noun} for everyone in your org.`
+                ? `This removes ${pendingDelete.author}'s ${noun} for everyone on your team.`
                 : inOrg
-                  ? `This removes your ${noun} for everyone in your org.`
+                  ? `This removes your ${noun} for everyone on your team.`
                   : 'This cannot be undone.'}
             </AlertDialogDescription>
           </AlertDialogHeader>

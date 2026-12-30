@@ -126,7 +126,7 @@ function PreferencesPanel() {
           />
         </div>
         <p className="text-xs text-muted-foreground">
-          When a teammate comments on a bill you track in your organization. You&apos;ll
+          When a teammate comments on a bill you track with your team. You&apos;ll
           still see it in your account menu either way.
         </p>
       </section>

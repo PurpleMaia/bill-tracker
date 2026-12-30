@@ -113,7 +113,7 @@ function OwnOrg({ mine }: { mine: NonNullable<Community['mine']> }) {
   const followers = mine.followerCount === 0 ? 'no followers yet' : `${mine.followerCount} ${mine.followerCount === 1 ? 'follower' : 'followers'}`;
   return (
     <section
-      aria-label="Your organization"
+      aria-label="Your team"
       className={cn('mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-olive-soft px-4 py-3.5 sm:px-5', RISE_IN)}
       style={riseDelay(1)}
     >
@@ -124,7 +124,7 @@ function OwnOrg({ mine }: { mine: NonNullable<Community['mine']> }) {
           <VisibilityPill isPublic={mine.publicBoard} />
         </div>
         <p className="text-sm">
-          Your organization. {bills(mine.billCount)}, {mine.publicBoard ? followers : 'and only members can see them'}
+          Your team. {bills(mine.billCount)}, {mine.publicBoard ? followers : 'and only members can see them'}
         </p>
       </div>
       <div className="flex flex-wrap gap-2 max-md:w-full max-md:[&>*]:flex-auto max-md:[&>*]:px-2.5 max-md:[&_svg]:hidden">

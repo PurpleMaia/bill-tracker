@@ -7,7 +7,7 @@ import KanbanBoardSkeleton from '@/components/kanban/skeletons/skeleton-board';
 import { COMMUNITY_BROWSE, publicBoardPath } from '@/lib/boards/board-routes';
 
 /**
- * Old/bookmarked "Your Organization" address. An org's board lives at its own
+ * Old/bookmarked "Your team" address. An org's board lives at its own
  * /community/<slug>, which depends on who's signed in, so this can't be a
  * static redirect: forward admins to their org's board, everyone else to Browse.
  */

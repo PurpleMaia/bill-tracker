@@ -145,7 +145,7 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
         <div key={listKey} className={cn('space-y-8', arriving ? RISE_IN : APPEAR)} style={arriving ? riseDelay(2) : undefined}>
           {filter !== 'toWrite' && forOrg && team.error && (
             <p className="text-sm">
-              Your organization’s testimony didn’t load, so this shows only yours.{' '}
+              Your team’s testimony didn’t load, so this shows only yours.{' '}
               <Button variant="link" className="h-auto p-0" onClick={team.refetch}>Try again</Button>
             </p>
           )}
@@ -155,7 +155,7 @@ export function TestimoniesView({ filter: routeFilter }: { filter: TestimoniesFi
           {filter === 'drafts' && (
             drafts.length === 0 ? (
               <EmptyNote title="No drafts yet" action={<Button variant="outline" onClick={() => selectFilter('toWrite')}>See bills to write for</Button>}>
-                {forOrg ? 'Drafts you or your organization start show up here.' : 'Drafts you start show up here.'}
+                {forOrg ? 'Drafts you or your team start show up here.' : 'Drafts you start show up here.'}
               </EmptyNote>
             ) : (
               <ul className="space-y-2.5">

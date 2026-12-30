@@ -193,7 +193,7 @@ export function TagManagementPanel() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{pendingDelete?.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              This takes the tag off every bill for everyone in your organization. The bills stay.
+              This takes the tag off every bill for everyone on your team. The bills stay.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

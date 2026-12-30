@@ -87,7 +87,7 @@ export function RemoveFromBoardDialog({
           <AlertDialogTitle>Remove Bill from Board?</AlertDialogTitle>
           <AlertDialogDescription>
             {activeTenant
-              ? `This bill will be removed from your organization's list, including for anyone else in ${activeTenant.name} tracking it. You can track it again anytime using the Track Bill button.`
+              ? `This bill will be removed from your team's list, including for anyone else in ${activeTenant.name} tracking it. You can track it again anytime using the Track Bill button.`
               : 'This bill will no longer be tracked on your list, and it will be removed for anyone else tracking it. You can track it again anytime using the Track Bill button.'}
           </AlertDialogDescription>
         </AlertDialogHeader>

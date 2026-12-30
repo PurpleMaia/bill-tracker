@@ -56,7 +56,7 @@ async function listFollowedOrgsFetch(): Promise<PublicOrg[]> {
 async function getMyOrgStatsFetch(params: MyOrgStatsParams): Promise<MyOrg | null> {
   const qs = new URLSearchParams({ scope: 'mine', tenantId: params.tenantId });
   const res = await fetch(`/api/boards?${qs.toString()}`);
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to load your org');
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to load your team');
   return (((await res.json()).org ?? null) as MyOrg | null);
 }
 

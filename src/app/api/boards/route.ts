@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
     const scope = searchParams.get('scope'); // 'public' | 'followed' | 'mine'
 
     // scope=mine: the viewer's own org stats (not gated on public_board), for
-    // the "Your Organization" card. Requires membership of the given tenant.
+    // the "Your team" card. Requires membership of the given tenant.
     if (scope === 'mine') {
       const tenantId = searchParams.get('tenantId');
       if (!tenantId) {

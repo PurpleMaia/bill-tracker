@@ -91,7 +91,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     target: '/tracker',
     subnav: 'Use the tabs at the top to switch between the **Kanban**, **Spreadsheet**, and **Calendar** views.',
     title: 'Your Tracker',
-    body: 'Bills you track show up here, on your organization’s board. See them as a Kanban board, a spreadsheet, or a calendar of key dates.',
+    body: 'Bills you track show up here, on your team’s board. See them as a Kanban board, a spreadsheet, or a calendar of key dates.',
   },
   {
     // id kept as 'testimonies': it names the tutorial video file.

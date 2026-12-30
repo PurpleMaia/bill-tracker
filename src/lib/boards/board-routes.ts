@@ -2,7 +2,7 @@ import { getAppUrl } from '@/lib/core/app-url';
 
 /**
  * Routes for the Community section. Every org's board lives at
- * /community/<slug> — the link an org shares and its admins' Your Organization
+ * /community/<slug> — the link an org shares and its admins' Your team
  * tab alike — beside the fixed Browse (/community) and Following pages. Slugs
  * that would collide with those are reserved (see isReservedSlug).
  */
@@ -29,7 +29,7 @@ export type CommunityTab = 'browse' | 'following' | 'your-organization';
 
 /**
  * Which sub-nav tab a path belongs to. Your own org's board is Your
- * Organization; any other org's board counts as Browse, since that's where it
+ * team; any other org's board counts as Browse, since that's where it
  * was opened from.
  */
 export function communityTab(pathname: string, ownSlug: string | null): CommunityTab | null {

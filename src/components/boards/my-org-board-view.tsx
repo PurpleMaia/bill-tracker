@@ -71,7 +71,7 @@ export function MyOrgBoardView() {
         }
         whenEmpty={
           <BoardNote title="Nothing on your board yet" actions={<Button asChild><Link href="/find-bills">Find bills</Link></Button>}>
-            Bills your organization tracks show up here.
+            Bills your team tracks show up here.
           </BoardNote>
         }
       />

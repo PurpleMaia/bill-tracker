@@ -111,7 +111,7 @@ export function BillsProvider({ children }: { children: ReactNode }) {
     if (!joined) return;
     setViewMode('all-bills');
     toast({
-      title: joined.orgName ? `Welcome to ${joined.orgName}` : 'Welcome to your organization',
+      title: joined.orgName ? `Welcome to ${joined.orgName}` : 'Welcome to your team',
       description: "You've joined the organization. These are the bills it's tracking.",
     });
   }, [setViewMode]);
@@ -200,7 +200,7 @@ export function BillsProvider({ children }: { children: ReactNode }) {
     }
   }, [fetchBillsWithTags]);
 
-  /** Switches between your own bills and your org's; the load effect below fetches them. */
+  /** Switches between your own bills and your team's; the load effect below fetches them. */
   const toggleViewMode = useCallback(
     () => setViewMode(viewMode === 'my-bills' ? 'all-bills' : 'my-bills'),
     [viewMode, setViewMode],

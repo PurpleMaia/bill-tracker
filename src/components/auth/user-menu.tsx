@@ -269,7 +269,7 @@ export function UserMenu() {
             </DropdownMenuItem>
           )}
 
-          {/* Settings are grouped by what they act on — you, or your org — in
+          {/* Settings are grouped by what they act on — you, or your team — in
               hover submenus, so the top level stays short. */}
           <DropdownMenuSub>
             {/* Hover reveals the submenu; a click opens the dialog on its first
