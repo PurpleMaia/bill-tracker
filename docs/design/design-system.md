@@ -193,6 +193,10 @@ larger scale. Shared widths and the headline style are in `landing/layout.ts`.
 
 - The first and last panels fill the window from 801px wide, so no neighbor peeks in. The landing
   opening and the beta panel sit on `ulu-900` (#15343d) for contrast; the header stays `primary`.
+- On phones (under 640px) each landing panel fits one screen under the header or the stage bar, so
+  an example plays in view with its words. The words are the same as on a laptop, only
+  smaller; examples drop the parts the story doesn't need (`max-sm:hidden`, `trim`). Check new content
+  at 390×664, a common iPhone with Safari's bars showing.
 - The opening's wall of bills thins out stage by stage once, then rests with every bill lit at
   Introduced. With reduced motion it starts, and stays, that way.
 - Links down the page glide there (the one motion that isn't a fade), and moving between the

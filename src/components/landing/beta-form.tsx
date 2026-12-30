@@ -34,13 +34,13 @@ export function BetaForm() {
     id: `beta-${id}`,
     name: id,
     autoComplete: id,
-    className: 'h-12 text-base',
+    className: 'h-11 text-base sm:h-12',
     'aria-invalid': error?.field === id || undefined,
     'aria-describedby': error?.field === id ? 'beta-error' : undefined,
   });
 
   return (
-    <div className="rounded-xl bg-paper-raised p-6 text-base text-ink sm:p-8">
+    <div className="rounded-xl bg-paper-raised p-4 text-base text-ink sm:p-8">
       {sent ? (
         <div role="status" className="flex flex-col items-start gap-3.5">
           <h3 className="font-display text-2xl font-extrabold text-kalo">You’re on the list, {name.trim().split(' ')[0]}.</h3>
@@ -54,21 +54,21 @@ export function BetaForm() {
           </Button>
         </div>
       ) : (
-        <form onSubmit={submit} noValidate className="flex flex-col gap-5">
-          <h3 className="font-display text-2xl font-extrabold">Join the beta</h3>
-          <div className="flex flex-col gap-1.5">
+        <form onSubmit={submit} noValidate className="flex flex-col gap-3 sm:gap-5">
+          <h3 className="font-display text-2xl font-extrabold max-sm:sr-only">Join the beta</h3>
+          <div className="flex flex-col gap-1 sm:gap-1.5">
             <label htmlFor="beta-name" className="text-[15px] font-bold">
               Your name
             </label>
             <Input {...field('name')} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1 sm:gap-1.5">
             <label htmlFor="beta-email" className="text-[15px] font-bold">
               Email
             </label>
             <Input {...field('email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
-          <fieldset className="flex flex-col gap-1">
+          <fieldset className="flex gap-x-6 sm:flex-col sm:gap-1">
             <legend className="text-[15px] font-bold">I follow bills</legend>
             {['On my own', 'With an organization'].map((label) => (
               <label key={label} className="flex min-h-11 cursor-pointer items-center gap-2.5">
@@ -82,7 +82,7 @@ export function BetaForm() {
               {error.message}
             </p>
           )}
-          <Button type="submit" variant="act" className="h-[52px] text-[17px]">
+          <Button type="submit" variant="act" className="h-12 text-[17px] sm:h-[52px]">
             Request beta access
           </Button>
           <p className="text-sm text-ink-muted">We’ll only email you about the beta.</p>

@@ -6,7 +6,11 @@ import { cn } from '@/lib/core/utils';
 import { BillNumber, CardAction, ExampleCard, FakeButton, Swap, WhyButton, delay } from './example-bits';
 import styles from './landing.module.css';
 
-/** One short example of the tracker per stage. The times are seconds from the start. */
+/**
+ * One short example of the tracker per stage. The times are seconds from the start.
+ * Phones leave out the parts the story doesn't need (`max-sm:hidden`), so that each
+ * example fits one screen with its words.
+ */
 
 const PANEL = 'rounded-xl border border-rule bg-paper-raised text-sm text-ink';
 
@@ -36,14 +40,13 @@ function Track() {
 export function SearchExample() {
   return (
     <div className="flex flex-col gap-3 text-sm">
-      <div className="flex flex-col gap-4 rounded-xl bg-olive-deep p-5 text-white sm:p-6">
-        <div className="flex items-center gap-5">
+      <div className="flex flex-col gap-3 rounded-xl bg-olive-deep p-4 text-white sm:gap-4 sm:p-6">
+        <div className="flex items-center gap-3 sm:gap-5">
           {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset */}
-          <img src="/icons/pages/find-bills.svg" alt="" className="h-[72px] w-[72px] shrink-0 rounded-xl bg-white p-1.5" />
+          <img src="/icons/pages/find-bills.svg" alt="" className="h-[72px] w-[72px] shrink-0 rounded-xl bg-white p-1.5 max-sm:h-11 max-sm:w-11 max-sm:p-1" />
           <div>
-            <strong className="font-display text-[clamp(22px,2.2vw,28px)] font-bold leading-tight tracking-[-0.02em]">Search Hawaiʻi legislation</strong>
-            <br />
-            Find a bill, follow it, and speak up before the vote.
+            <strong className="font-display text-[clamp(20px,2.2vw,28px)] font-bold leading-tight tracking-[-0.02em]">Search Hawaiʻi legislation</strong>
+            <span className="block max-sm:hidden">Find a bill, follow it, and speak up before the vote.</span>
           </div>
         </div>
         <div className="flex h-11 items-center gap-3 rounded border border-b-2 border-rule-strong bg-white px-4 text-[15px] text-ink">
@@ -103,7 +106,8 @@ export function TestimonyExample() {
   return (
     <div className="flex flex-col gap-3.5 text-sm">
       <ExampleCard
-        className="w-full max-w-80"
+        className="w-full max-w-80 max-sm:max-w-none"
+        trim={['summary']}
         number="HB 000"
         title="School Meals"
         summary="Requires free breakfast and lunch for all public school students."
@@ -122,8 +126,8 @@ export function TestimonyExample() {
           />
         }
       />
-      <div className={cn(PANEL, 'flex flex-col gap-3 p-3.5', styles.in)} style={delay(2.2)}>
-        <div className="flex flex-wrap items-center gap-1">
+      <div className={cn(PANEL, 'flex flex-col gap-3 p-3.5 max-sm:p-2.5', styles.in)} style={delay(2.2)}>
+        <div className="flex flex-wrap items-center gap-1 max-sm:hidden">
           <Step n={1} label="Write" on />
           <Step n={2} label="Review" />
           <Step n={3} label="Submit on Capitol site" />
@@ -145,7 +149,7 @@ export function TestimonyExample() {
             <span className={cn('block', styles.type)} style={delay(3.9)}>no child should learn hungry.</span>
           </div>
         </div>
-        <FakeButton variant="default" className="h-10 self-end px-4">
+        <FakeButton variant="default" className="h-10 self-end px-4 max-sm:hidden">
           Next: Review
           <ArrowRight />
         </FakeButton>
@@ -156,19 +160,19 @@ export function TestimonyExample() {
 
 export function ChangesExample() {
   return (
-    <div className={cn(PANEL, 'p-5 text-[15px] sm:p-6')}>
+    <div className={cn(PANEL, 'p-3.5 text-[15px] sm:p-6')}>
       <strong className="font-display text-lg font-extrabold leading-6 tracking-[-0.01em]">What changed in Senate Draft 1</strong>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2 max-sm:hidden">
         Compared with
         <span className="flex h-8 items-center gap-1.5 rounded border border-rule-strong px-3 text-sm font-semibold">
           House Draft 1
           <ChevronDown className="h-4 w-4" />
         </span>
       </div>
-      <p className="mt-3">One section changed: it was edited.</p>
+      <p className="mt-3 max-sm:hidden">One section changed: it was edited.</p>
       <Swap
         at={3.4}
-        className="mt-4"
+        className="mt-2 sm:mt-4"
         from={
           <span className="flex flex-col gap-3.5 pt-1.5">
             <span className="h-3 w-full rounded bg-rule" />
@@ -177,20 +181,20 @@ export function ChangesExample() {
         }
         to={
           <>
-            <span className="block text-[17px] leading-[26px]">
+            <span className="block text-[17px] leading-[26px] max-sm:text-[15px] max-sm:leading-[21px]">
               Fewer students would get free meals. Only those who qualify for reduced prices are covered now.
             </span>
             <span className="text-[13px] text-ink-muted">Written by AI. Check the draft itself before you testify.</span>
           </>
         }
       />
-      <div className="mt-4 flex flex-wrap gap-3">
+      <div className="mt-4 flex flex-wrap gap-3 max-sm:hidden">
         <FakeButton variant="act" icon={FileText}>Read the report</FakeButton>
         <span className={cn('hidden sm:block', styles.out)} style={delay(2.6)}>
           <FakeButton variant="act-outline" icon={Sparkles}>Summarize changes</FakeButton>
         </span>
       </div>
-      <p className="mt-6 leading-[25px]">
+      <p className="mt-3 leading-[21px] max-sm:text-sm sm:mt-6 sm:leading-[25px]">
         <strong>Section 2, edited</strong>
         <br />
         The department shall provide breakfast and lunch at no cost to{' '}
@@ -200,7 +204,7 @@ export function ChangesExample() {
         </ins>{' '}
         in public schools.
       </p>
-      <p className="mt-5 text-[13px] leading-[18px] text-ink-muted">Underlined words were added and struck words were removed.</p>
+      <p className="mt-5 text-[13px] leading-[18px] text-ink-muted max-sm:hidden">Underlined words were added and struck words were removed.</p>
     </div>
   );
 }
@@ -208,9 +212,9 @@ export function ChangesExample() {
 function Negotiator({ chamber, name }: { chamber: string; name: string }) {
   return (
     <div className="min-w-0">
-      <div className="mb-2 flex justify-between border-b border-rule pb-1.5">
+      <div className="mb-2 flex justify-between border-b border-rule pb-1.5 max-sm:text-[13px]">
         <strong>{chamber} negotiators</strong>
-        <span className="rounded-full bg-ulu-100 px-2 text-[13px] font-medium text-ulu">1</span>
+        <span className="rounded-full bg-ulu-100 px-2 text-[13px] font-medium text-ulu max-sm:hidden">1</span>
       </div>
       <div className="rounded border border-rule bg-white p-2.5 text-[13px] leading-[17px]">
         <div className="flex items-center gap-1.5">
@@ -223,7 +227,7 @@ function Negotiator({ chamber, name }: { chamber: string; name: string }) {
             <span className="text-ink-muted">Lead negotiator</span>
           </span>
         </div>
-        <div className="mt-2.5 grid grid-cols-2 gap-1">
+        <div className="mt-2.5 grid grid-cols-2 gap-1 max-sm:hidden">
           <FakeButton variant="default" icon={Mail} className="px-1.5 text-[13px]">Email</FakeButton>
           <FakeButton variant="outline" icon={ExternalLink} className="px-1.5 text-[13px]">Gmail</FakeButton>
         </div>
@@ -250,7 +254,7 @@ export function ContactExample() {
       <div className="grid">
         <div
           className={cn(
-            'col-start-1 row-start-1 flex flex-col items-center justify-center gap-2 rounded border border-dashed border-rule-strong/50 bg-white p-6 font-medium',
+            'col-start-1 row-start-1 flex flex-col items-center justify-center gap-2 rounded border border-dashed border-rule-strong/50 bg-white p-6 font-medium max-sm:p-3',
             styles.out
           )}
           style={delay(0.8)}
@@ -258,7 +262,7 @@ export function ContactExample() {
           <Gavel className="h-8 w-8 text-ink-muted" />
           Negotiators not named yet
         </div>
-        <div className={cn('col-start-1 row-start-1 grid gap-3.5 rounded-xl bg-paper p-4 sm:grid-cols-2', styles.in)} style={delay(0.8)}>
+        <div className={cn('col-start-1 row-start-1 grid gap-3.5 grid-cols-2 rounded-xl bg-paper p-4 max-sm:gap-2.5 max-sm:p-3', styles.in)} style={delay(0.8)}>
           <Negotiator chamber="House" name="Rep. Example" />
           <Negotiator chamber="Senate" name="Sen. Example" />
         </div>
@@ -284,7 +288,7 @@ export function ContactExample() {
             <Reached name="Rep. Example" how="Email" at={2.2} />
             <Reached name="Sen. Example" how="Phone call" at={3.2} />
           </div>
-          <div className="flex items-center justify-between gap-3 border-t border-dashed border-rule pt-2.5 text-[13px]">
+          <div className="flex items-center justify-between gap-3 border-t border-dashed border-rule pt-2.5 text-[13px] max-sm:hidden">
             <span className="flex items-center gap-1.5 font-semibold"><CircleCheck className="h-3.5 w-3.5" />Mark as contacted</span>
             <span className="flex items-center gap-1 font-medium text-ulu">Contact again<ArrowRight className="h-3.5 w-3.5" /></span>
           </div>
@@ -303,15 +307,15 @@ const SCRIPT = [
 export function GovernorExample() {
   return (
     <div className={cn(PANEL, 'overflow-hidden')}>
-      <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3">
+      <div className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3 max-sm:px-3 max-sm:py-2.5">
         <span className="flex items-center gap-2.5 font-bold">
           <ArrowLeft className="h-4 w-4 shrink-0" />
           Contact the Governor: HB&nbsp;000
         </span>
-        <FakeButton variant="outline" icon={CircleCheck} className="px-2.5 text-[13px]">Mark as contacted</FakeButton>
+        <FakeButton variant="outline" icon={CircleCheck} className="px-2.5 text-[13px] max-sm:hidden">Mark as contacted</FakeButton>
       </div>
-      <div className="flex flex-col gap-3.5 bg-paper p-4">
-        <div className="rounded border border-rule bg-white px-4 py-3.5">
+      <div className="flex flex-col gap-3.5 bg-paper p-4 max-sm:gap-2.5 max-sm:p-2.5">
+        <div className="rounded border border-rule bg-white px-4 py-3.5 max-sm:hidden">
           <span className="flex items-center gap-1.5 text-lg font-semibold">
             <Landmark className="h-4 w-4 text-ulu" />
             Ask the Governor to sign
@@ -320,21 +324,20 @@ export function GovernorExample() {
         </div>
         <div className="rounded border border-rule bg-white">
           <div className="flex border-b border-rule bg-paper">
-            <span className="flex items-center gap-1.5 px-4 py-2.5 text-ink-muted"><Mail className="h-4 w-4" />Message script</span>
-            <span className="-mb-px flex items-center gap-1.5 border-b-2 border-ulu bg-white px-4 py-2.5"><Phone className="h-4 w-4" />Call script</span>
+            <span className="flex items-center gap-1.5 px-4 py-2.5 text-ink-muted max-sm:px-3 max-sm:py-2"><Mail className="h-4 w-4" />Message script</span>
+            <span className="-mb-px flex items-center gap-1.5 border-b-2 border-ulu bg-white px-4 py-2.5 max-sm:px-3 max-sm:py-2"><Phone className="h-4 w-4" />Call script</span>
           </div>
-          <div className="p-4">
-            <div className="flex flex-col gap-3.5 rounded border border-rule-strong px-3 py-2.5 font-mono font-medium leading-[22px]">
+          <div className="p-4 max-sm:p-2.5">
+            <div className="flex flex-col gap-3.5 rounded border border-rule-strong px-3 py-2.5 font-mono font-medium leading-[22px] max-sm:gap-2 max-sm:p-2 max-sm:text-[13px] max-sm:leading-[18px]">
               {SCRIPT.map(({ at, text }) => (
                 <span key={at} className={styles.in} style={delay(at)}>{text}</span>
               ))}
             </div>
           </div>
         </div>
-        <div className={cn('rounded border border-rule bg-paper px-[18px] py-3.5 shadow-lift', styles.in)} style={delay(3.9)}>
+        <div className={cn('rounded border border-rule bg-paper px-[18px] py-3.5 shadow-lift max-sm:px-3 max-sm:py-2', styles.in)} style={delay(3.9)}>
           <strong>Contact saved</strong>
-          <br />
-          Marked the Governor’s office as contacted about HB&nbsp;000.
+          <span className="block max-sm:hidden">Marked the Governor’s office as contacted about HB&nbsp;000.</span>
         </div>
       </div>
     </div>
@@ -345,32 +348,33 @@ export function OutcomeExample() {
   const sent = <><strong>4w ago</strong> · Sent to committee</>;
   return (
     <div className="grid items-start gap-3 text-sm text-ink sm:grid-cols-2">
-      <div className="flex flex-col gap-3">
-        <ExampleCard number="HB 000" title="Food Waste" summary="Creates grants for community composting." tone="failed" status="Failed in committee" news={sent} note={<WhyButton />} />
-        <div className={styles.in} style={delay(2.6)}>
+      <div className="flex flex-col gap-3 max-sm:contents">
+        <ExampleCard className="relative" trim={['news']} number="HB 000" title="Food Waste" summary="Creates grants for community composting." tone="failed" status="Failed in committee" news={sent} note={<WhyButton className="max-sm:absolute max-sm:right-3 max-sm:top-1" />} />
+        <div className={cn('max-sm:order-last', styles.in)} style={delay(2.6)}>
           <ExampleCard
+            trim={['news']}
             number="HB 000"
             title="Farm Loans"
             summary="Lowers interest on loans for new farmers."
             tone="moving"
             status="Moving as SB 000"
             news={sent}
-            note={<Info className="mt-2 h-5 w-5 self-end text-alaea-800" />}
+            note={<Info className="mt-2 h-5 w-5 self-end text-alaea-800 max-sm:hidden" />}
           />
         </div>
       </div>
       <div className={cn('overflow-hidden rounded border border-rule bg-white shadow-lift', styles.in)} style={delay(1)}>
-        <p className="border-b border-ink/10 bg-lehua-100 px-4 pb-3 pt-4 text-[15px] font-semibold text-lehua">Why did this bill fail?</p>
-        <div className="flex flex-col gap-3.5 p-4 leading-[22px]">
+        <p className="border-b border-ink/10 bg-lehua-100 px-4 pb-3 pt-4 text-[15px] font-semibold text-lehua max-sm:px-3 max-sm:py-2">Why did this bill fail?</p>
+        <div className="flex flex-col gap-3.5 p-4 leading-[22px] max-sm:px-3 max-sm:py-2.5 max-sm:leading-5">
           <p>This bill failed because it was not scheduled for a hearing before its first committee deadline.</p>
-          <p className="rounded border border-rule bg-paper px-3.5 py-3">
+          <p className="rounded border border-rule bg-paper px-3.5 py-3 max-sm:hidden">
             <span className="text-[13px] font-semibold text-ink-muted">Missed deadline</span>
             <br />
             <strong>First committee deadline</strong>
           </p>
-          <p className="text-ink-muted">Bills that stop in committee can sometimes come back in a later session.</p>
+          <p className="text-ink-muted max-sm:hidden">Bills that stop in committee can sometimes come back in a later session.</p>
         </div>
-        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-t border-rule px-4 py-3 text-[13px]">
+        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-t border-rule px-4 py-3 text-[13px] max-sm:hidden">
           <span className="text-ink-muted">Source: capitol.hawaii.gov</span>
           <span className="flex items-center gap-1 font-semibold text-ulu">Read full bill<ExternalLink className="h-3 w-3" /></span>
         </div>

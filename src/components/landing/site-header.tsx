@@ -44,7 +44,7 @@ function NavLinks({ className }: { className?: string }) {
           Log in
         </span>
       ) : (
-        <LoginLink className={look(false)}>Log in</LoginLink>
+        <LoginLink className={cn(look(false), 'underline decoration-white/70')}>Log in</LoginLink>
       )}
     </>
   );
@@ -113,7 +113,7 @@ export function SiteHeader({ stepAsideFor }: { stepAsideFor?: string }) {
 /** The same links on phones: one row under the header. */
 export function SiteNavRow() {
   return (
-    <nav aria-label="Main" className="flex shrink-0 flex-wrap gap-x-6 bg-primary px-3 pb-1 md:hidden">
+    <nav aria-label="Main" className="flex shrink-0 justify-between gap-x-3 bg-primary px-3 pb-1 sm:justify-start sm:gap-x-8 md:hidden">
       <NavLinks className="py-2.5" />
     </nav>
   );

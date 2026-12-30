@@ -3,13 +3,13 @@ import { BetaSection } from './beta-section';
 import { BoardExample } from './board-example';
 import { FadeIn } from './fade-in';
 import { Hero } from './hero';
-import { HEADLINE, NEXT_SESSION, PAGE_WIDTH, TWO_COLUMNS } from './layout';
+import { HEADLINE, NEXT_SESSION, PAGE_WIDTH, PHONE_PANEL, TWO_COLUMNS } from './layout';
 import { PublicLink } from '@/components/main/page-fade';
 import { SiteHeader } from './site-header';
 import { StageJourney } from './stage-journey';
 
-const SECTION_HEADLINE = cn(HEADLINE, 'text-[clamp(40px,5vw,60px)] leading-[1.05]');
-const LEAD = 'max-w-[28em] text-pretty text-[21px] leading-8';
+const SECTION_HEADLINE = cn(HEADLINE, 'text-[clamp(40px,5vw,60px)] leading-[1.05] max-sm:text-[32px]');
+const LEAD = 'max-w-[28em] text-pretty text-[21px] leading-8 max-sm:text-[17px] max-sm:leading-[25px]';
 
 const TOGETHER = [
   {
@@ -32,7 +32,7 @@ export function LandingPage() {
       <main data-fades>
         <Hero />
 
-        <section id="helps" className={cn(PAGE_WIDTH, 'scroll-mt-20 pb-12 pt-16 min-[801px]:pb-20 min-[801px]:pt-28')}>
+        <section id="helps" className={cn(PAGE_WIDTH, 'scroll-mt-16 pb-12 sm:scroll-mt-20 pt-16 min-[801px]:pb-20 min-[801px]:pt-28')}>
           <FadeIn className={cn(TWO_COLUMNS, 'items-end gap-y-6')}>
             <h2 className={SECTION_HEADLINE}>A bill can stop at any step. The tracker helps you step in.</h2>
             <div>
@@ -48,11 +48,14 @@ export function LandingPage() {
 
         <StageJourney id="six-stages" />
 
-        <section className="mx-auto flex max-w-[1344px] flex-col gap-10 px-3 py-16 sm:px-8 min-[801px]:py-28">
-          <FadeIn className={cn(TWO_COLUMNS, 'mx-auto w-full max-w-[1200px] items-end gap-y-6 px-2 sm:px-0')}>
+        <section className={cn(PHONE_PANEL, 'mx-auto flex max-w-[1344px] flex-col gap-5 px-3 sm:gap-10 sm:px-8 sm:py-16 min-[801px]:py-28')}>
+          <FadeIn className={cn(TWO_COLUMNS, 'mx-auto w-full max-w-[1200px] items-end gap-y-3 px-2 sm:gap-y-6 sm:px-0')}>
             <h2 className={SECTION_HEADLINE}>All your bills, and what each one needs next.</h2>
             <p className={LEAD}>
-              See them on a board, sorted by stage, or switch to a spreadsheet view if you prefer. Every bill is organized with the newest change or closest deadline first.
+              <span className="max-sm:hidden">
+                See them on a board, sorted by stage, or switch to a spreadsheet view if you prefer. Every bill is organized with the newest change or closest deadline first.
+              </span>
+              <span className="sm:hidden">See them on a board, sorted by stage, or as a spreadsheet.</span>
             </p>
           </FadeIn>
           <FadeIn>
@@ -61,14 +64,16 @@ export function LandingPage() {
         </section>
 
         <section className="bg-paper-sunk">
-          <FadeIn className={cn(PAGE_WIDTH, 'grid items-start gap-x-14 gap-y-10 py-16 md:grid-cols-3 min-[801px]:py-[104px]')}>
-            <h2 className={cn(HEADLINE, 'text-[clamp(36px,3.6vw,44px)] leading-[1.14]')}>More voices are harder to ignore.</h2>
+          <FadeIn className={cn(PAGE_WIDTH, 'grid items-start gap-x-14 gap-y-8 py-12 sm:gap-y-10 sm:py-16 md:grid-cols-3 min-[801px]:py-[104px]')}>
+            <h2 className={cn(HEADLINE, 'text-[clamp(36px,3.6vw,44px)] leading-[1.14] max-sm:text-[32px]')}>More voices are harder to ignore.</h2>
             {TOGETHER.map(({ icon, title, text }) => (
-              <div key={title} className="flex flex-col gap-3.5">
+              <div key={title} className="flex gap-4 sm:flex-col sm:gap-3.5">
                 {/* eslint-disable-next-line @next/next/no-img-element -- tiny static asset */}
-                <img src={icon} alt="" className="h-16 w-16" />
-                <h3 className="font-display text-2xl font-extrabold leading-[30px]">{title}</h3>
-                <p className="text-lg leading-7">{text}</p>
+                <img src={icon} alt="" className="h-14 w-14 shrink-0 sm:h-16 sm:w-16" />
+                <div className="flex flex-col gap-1 sm:gap-3.5">
+                  <h3 className="font-display text-2xl font-extrabold leading-[30px] max-sm:text-xl max-sm:leading-6">{title}</h3>
+                  <p className="text-lg leading-7 max-sm:text-base max-sm:leading-6">{text}</p>
+                </div>
               </div>
             ))}
           </FadeIn>
@@ -76,11 +81,11 @@ export function LandingPage() {
       </main>
 
       <BetaSection>
-        <h2 className={cn(HEADLINE, 'text-[clamp(44px,5vw,64px)] leading-[1.05]')}>
+        <h2 className={cn(HEADLINE, 'text-[clamp(44px,5vw,64px)] leading-[1.05] max-sm:text-[34px]')}>
           <span className="block">Advocate now.</span> <span className="block">Start with one bill.</span>
         </h2>
-        <p className="max-w-[26em] text-pretty text-[21px] leading-8">
-          {NEXT_SESSION} Ask for a beta spot and pick your first bill.
+        <p className="max-w-[26em] text-pretty text-[21px] leading-8 max-sm:text-[17px] max-sm:leading-6">
+          {NEXT_SESSION} <span className="max-sm:hidden">Ask for a beta spot and pick your first bill.</span>
         </p>
       </BetaSection>
     </div>

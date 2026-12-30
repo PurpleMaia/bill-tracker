@@ -259,11 +259,11 @@ export function LearnWalkthrough() {
         <SourceLine className="text-ink-muted" />
       ) : (
         <BetaSection>
-          <h2 className={cn(HEADLINE, 'text-[clamp(40px,4.4vw,56px)] leading-[1.02]')}>
+          <h2 className={cn(HEADLINE, 'text-[clamp(40px,4.4vw,56px)] leading-[1.02] max-sm:text-[34px]')}>
             <span className="block">Anyone can do this.</span> <span className="block">Try it this session.</span>
           </h2>
-          <p className="max-w-[26em] text-pretty text-[21px] leading-8">
-            {NEXT_SESSION} Join the beta, pick a bill you care about, and learn as you follow it.
+          <p className="max-w-[26em] text-pretty text-[21px] leading-8 max-sm:text-[17px] max-sm:leading-6">
+            {NEXT_SESSION} <span className="max-sm:hidden">Join the beta, pick a bill you care about, and learn as you follow it.</span>
           </p>
         </BetaSection>
       )}

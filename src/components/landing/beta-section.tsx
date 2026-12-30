@@ -7,15 +7,15 @@ import styles from './landing.module.css';
 /** The last panel of the public pages: why to join, beside the form. */
 export function BetaSection({ children }: { children: React.ReactNode }) {
   return (
-    <section id="beta" data-fades className={cn('flex scroll-mt-16 flex-col bg-ulu-900 text-white min-[801px]:scroll-mt-0', styles.closing)}>
+    <section id="beta" data-fades className={cn('flex scroll-mt-16 flex-col bg-ulu-900 text-white max-sm:min-h-[calc(100svh-67px)] min-[801px]:scroll-mt-0', styles.closing)}>
       <FadeIn
         className={cn(
           PAGE_WIDTH,
           TWO_COLUMNS,
-          'flex-auto content-center items-center gap-y-14 py-16 min-[801px]:py-10 [@media(max-height:720px)]:min-[801px]:py-6'
+          'flex-auto content-center items-center gap-y-4 py-4 sm:gap-y-14 sm:py-16 min-[801px]:py-10 [@media(max-height:720px)]:min-[801px]:py-6'
         )}
       >
-        <div className="flex flex-col gap-6">{children}</div>
+        <div className="flex flex-col gap-2 sm:gap-6">{children}</div>
         <BetaForm />
       </FadeIn>
       <SourceLine className="text-ulu-100" />
@@ -25,7 +25,7 @@ export function BetaSection({ children }: { children: React.ReactNode }) {
 
 export function SourceLine({ className }: { className?: string }) {
   return (
-    <footer className={cn(PAGE_WIDTH, 'pb-10 text-base', className)}>
+    <footer className={cn(PAGE_WIDTH, 'pb-10 text-base max-sm:pb-3 max-sm:text-[13px] max-sm:leading-[18px]', className)}>
       Bill information comes from the Hawaiʻi State Legislature’s website.
     </footer>
   );

@@ -65,6 +65,8 @@ const COLUMNS = [
   { phase: 'Governor', step: 'On the desk', ground: 'bg-alaea-100' },
 ];
 
+/* On phones the example has to fit one screen, so it shows fewer bills: one a column, three in the list. */
+
 function BoardCard({ bill }: { bill: ExampleBill }) {
   const { action } = bill;
   return (
@@ -72,6 +74,7 @@ function BoardCard({ bill }: { bill: ExampleBill }) {
       number={bill.number}
       title={bill.title}
       summary={bill.summary}
+      trim={['summary']}
       tone={bill.failed ? 'failed' : 'plain'}
       status={bill.failed ? bill.status : undefined}
       news={
@@ -110,14 +113,17 @@ function Board() {
                 <strong className="font-display text-lg font-extrabold leading-[22px] tracking-[-0.01em]">{step}</strong>
               </span>
               <span className="flex h-7 items-center gap-1.5">
-                <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-white text-[13px] font-semibold">{bills.length}</span>
+                <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-white text-[13px] font-semibold">
+                  <span className="max-sm:hidden">{bills.length}</span>
+                  <span className="sm:hidden">1</span>
+                </span>
                 <CircleHelp aria-hidden="true" className="m-1.5 h-4 w-4 text-ink-muted" />
               </span>
             </div>
-            <div className="flex flex-1 flex-col gap-2 p-2">
+            <div className="flex flex-1 flex-col gap-2 p-2 max-sm:[&>:nth-child(n+2)]:hidden">
               {bills.map((bill) => <BoardCard key={bill.title} bill={bill} />)}
             </div>
-            <div className="px-2 pb-2 pt-1">
+            <div className="px-2 pb-2 pt-1 max-sm:hidden">
               <span className="flex h-10 items-center justify-center gap-1.5 rounded-b-xl rounded-t bg-white text-sm font-semibold text-ulu">
                 <Plus aria-hidden="true" className="h-4 w-4" />
                 Track bills at this stage
@@ -198,10 +204,13 @@ function Spreadsheet() {
         </tbody>
       </table>
       <div className="min-[901px]:hidden">
-        <p className="border-b border-rule px-4 py-2.5 font-bold">{BILLS.length} bills</p>
-        <ul>
+        <p className="border-b border-rule px-4 py-2.5 font-bold max-sm:py-1.5">
+          <span className="max-sm:hidden">{BILLS.length}</span>
+          <span className="sm:hidden">3</span> bills
+        </p>
+        <ul className="max-sm:[&>:nth-child(n+4)]:hidden">
           {BILLS.map((bill) => (
-            <li key={bill.title} className={cn('border-b border-rule px-4 py-3', bill.failed && 'bg-lehua-50')}>
+            <li key={bill.title} className={cn('border-b border-rule px-4 py-3 max-sm:py-2', bill.failed && 'bg-lehua-50')}>
               <span className="flex items-center justify-between gap-2">
                 <BillNumber className="text-ulu">{bill.number}</BillNumber>
                 <StageLabel bill={bill} />
@@ -235,7 +244,7 @@ export function BoardExample() {
               aria-pressed={view === id}
               onClick={() => setView(id)}
               className={cn(
-                'flex h-9 items-center gap-1.5 rounded-sm px-3.5 text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ulu focus-visible:ring-offset-2',
+                'flex h-9 items-center gap-1.5 rounded-sm px-3.5 text-[15px] max-sm:px-2.5 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ulu focus-visible:ring-offset-2',
                 view === id ? 'bg-ulu text-white' : 'text-ink'
               )}
             >
@@ -244,7 +253,9 @@ export function BoardExample() {
             </button>
           ))}
         </div>
-        <p className="text-[15px] text-white">Example bills. HB is a House bill, SB is a Senate bill.</p>
+        <p className="text-[15px] text-white max-sm:text-[13px]">
+          Example bills<span className="max-sm:hidden">. HB is a House bill, SB is a Senate bill.</span>
+        </p>
       </div>
       {view === 'board' ? <Board /> : <Spreadsheet />}
     </div>

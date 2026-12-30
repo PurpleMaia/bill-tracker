@@ -60,7 +60,8 @@ const STAGES = [
 ];
 
 /**
- * Holds an example at its start until half of it is on screen, then plays it.
+ * Holds an example at its start until half of it is on screen (most of it on a
+ * phone, where it sits under its words), then plays it.
  * It starts over once it has fully left. Until this runs, the finished example shows.
  */
 function Example({ label, children }: { label: string; children: React.ReactNode }) {
@@ -69,13 +70,14 @@ function Example({ label, children }: { label: string; children: React.ReactNode
 
   useEffect(() => {
     if (!ref.current) return;
+    const enough = window.matchMedia('(max-width: 639px)').matches ? 0.8 : 0.5;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry.isIntersecting) setPlay('done');
-        else if (entry.intersectionRatio >= 0.5) setPlay('run');
+        else if (entry.intersectionRatio >= enough) setPlay('run');
         else setPlay((now) => (now === 'run' ? now : 'armed'));
       },
-      { rootMargin: '80px 0px', threshold: [0, 0.5] }
+      { rootMargin: '80px 0px', threshold: [0, enough] }
     );
     observer.observe(ref.current);
     return () => observer.disconnect();
@@ -109,16 +111,16 @@ export function StageJourney({ id }: { id: string }) {
   return (
     <div id={id} className="relative">
       <div className="sticky top-0 z-20 bg-paper-raised shadow-sm">
-        <div className={cn(PAGE_WIDTH, 'flex flex-wrap items-center gap-x-7 gap-y-2 py-3.5')}>
-          <strong className="min-w-[230px] text-[17px] leading-7">
+        <div className={cn(PAGE_WIDTH, 'flex flex-wrap items-center gap-x-7 gap-y-2 py-3.5 max-sm:flex-col max-sm:flex-nowrap max-sm:items-stretch max-sm:gap-1 max-sm:py-2')}>
+          <strong className="min-w-[230px] text-[17px] leading-7 max-sm:text-[15px] max-sm:leading-5">
             Stage {at + 1} of {STAGES.length}: {STAGES[at].name}
           </strong>
-          <div aria-hidden="true" className="grid flex-[1_1_260px] grid-cols-6 gap-1">
+          <div aria-hidden="true" className="grid grid-cols-6 sm:flex-[1_1_260px] gap-1">
             {STAGES.map(({ name }, i) => (
               <span
                 key={name}
                 className={cn(
-                  'h-2 rounded-full transition-colors duration-200 motion-reduce:transition-none',
+                  'h-2 rounded-full max-sm:h-1.5 transition-colors duration-200 motion-reduce:transition-none',
                   i < at ? 'bg-ulu-300' : i > at ? 'bg-rule' : at === STAGES.length - 1 ? 'bg-kalo' : 'bg-alaea'
                 )}
               />
@@ -130,17 +132,18 @@ export function StageJourney({ id }: { id: string }) {
       <ol ref={list}>
         {STAGES.map(({ name, title, text, note, Example: Picture, label, ground }, i) => (
           <li key={name} className={ground}>
-            <FadeIn className={cn(PAGE_WIDTH, TWO_COLUMNS, 'items-center gap-y-10 py-14 min-[801px]:py-20')}>
-              <div className="flex flex-col gap-5">
+            <FadeIn className={cn(PAGE_WIDTH, TWO_COLUMNS, 'items-center gap-y-5 py-5 max-sm:min-h-[calc(100svh-47px)] max-sm:content-center sm:gap-y-10 sm:py-14 min-[801px]:py-20')}>
+              <div className="flex flex-col gap-2.5 sm:gap-5">
                 <div className="flex flex-col gap-3">
-                  <p className="font-bold">
+                  {/* On phones the bar above already says it. */}
+                  <p className="font-bold max-sm:sr-only">
                     {i + 1}. {name}
                   </p>
-                  <h3 className={cn(HEADLINE, 'text-[clamp(36px,4vw,52px)] leading-[1.08]')}>{title}</h3>
+                  <h3 className={cn(HEADLINE, 'text-[clamp(36px,4vw,52px)] leading-[1.08] max-sm:text-[28px]')}>{title}</h3>
                 </div>
-                <p className="max-w-[29em] text-pretty text-xl leading-[31px]">{text}</p>
+                <p className="max-w-[29em] text-pretty text-xl leading-[31px] max-sm:text-[15px] max-sm:leading-[21px]">{text}</p>
                 {note && (
-                  <p className="mt-2 max-w-[38em] text-pretty border-t border-ochre/40 pt-4 text-[15px] leading-[23px]">* {note}</p>
+                  <p className="mt-2 max-w-[38em] text-pretty border-t border-ochre/40 pt-4 text-[15px] leading-[23px] max-sm:mt-0 max-sm:border-0 max-sm:pt-0 max-sm:text-[13px] max-sm:leading-[17px]">* {note}</p>
                 )}
               </div>
               <Example label={label}>
