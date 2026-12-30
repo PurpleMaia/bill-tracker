@@ -1,5 +1,6 @@
 import { cn } from '@/lib/core/utils';
 import { BetaForm } from './beta-form';
+import { FadeIn } from './fade-in';
 import { PAGE_WIDTH, TWO_COLUMNS } from './layout';
 import styles from './landing.module.css';
 
@@ -7,7 +8,7 @@ import styles from './landing.module.css';
 export function BetaSection({ children }: { children: React.ReactNode }) {
   return (
     <section id="beta" data-fades className={cn('flex scroll-mt-16 flex-col bg-ulu-900 text-white min-[801px]:scroll-mt-0', styles.closing)}>
-      <div
+      <FadeIn
         className={cn(
           PAGE_WIDTH,
           TWO_COLUMNS,
@@ -16,7 +17,7 @@ export function BetaSection({ children }: { children: React.ReactNode }) {
       >
         <div className="flex flex-col gap-6">{children}</div>
         <BetaForm />
-      </div>
+      </FadeIn>
       <SourceLine className="text-ulu-100" />
     </section>
   );

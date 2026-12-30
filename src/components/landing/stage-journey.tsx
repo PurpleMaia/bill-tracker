@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/core/utils';
+import { FadeIn } from './fade-in';
 import { HEADLINE, PAGE_WIDTH, TWO_COLUMNS } from './layout';
 import { ChangesExample, ContactExample, GovernorExample, OutcomeExample, SearchExample, TestimonyExample } from './stage-examples';
 import styles from './landing.module.css';
@@ -129,7 +130,7 @@ export function StageJourney({ id }: { id: string }) {
       <ol ref={list}>
         {STAGES.map(({ name, title, text, note, Example: Picture, label, ground }, i) => (
           <li key={name} className={ground}>
-            <div className={cn(PAGE_WIDTH, TWO_COLUMNS, 'items-center gap-y-10 py-14 min-[801px]:py-20')}>
+            <FadeIn className={cn(PAGE_WIDTH, TWO_COLUMNS, 'items-center gap-y-10 py-14 min-[801px]:py-20')}>
               <div className="flex flex-col gap-5">
                 <div className="flex flex-col gap-3">
                   <p className="font-bold">
@@ -145,7 +146,7 @@ export function StageJourney({ id }: { id: string }) {
               <Example label={label}>
                 <Picture />
               </Example>
-            </div>
+            </FadeIn>
           </li>
         ))}
       </ol>

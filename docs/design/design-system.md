@@ -198,6 +198,8 @@ larger scale. Shared widths and the headline style are in `landing/layout.ts`.
 - Links down the page glide there (the one motion that isn't a fade), and moving between the
   signed-out pages (these two, Find Bills, Community, login) fades everything under the header
   (`main/page-fade.tsx`, `data-fades`). Both are off with reduced motion.
+- Each section's content fades in once, the first time it is scrolled to (`landing/fade-in.tsx`). The
+  colored ground behind it doesn't fade, and nothing slides. Off with reduced motion.
 - `SiteHeader` is the header for signed-out visitors everywhere, Find Bills and Community
   included; members get `components/main/header.tsx`. Both take their look from
   `main/header-style.ts`, full width with the logo at the left edge.

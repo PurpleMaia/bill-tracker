@@ -9,7 +9,10 @@ import styles from './landing.module.css';
  * up ("HB 000") and each example is one labelled picture to a screen reader.
  */
 
-export const delay = (seconds: number) => ({ animationDelay: `${seconds}s` });
+/** Lets a section finish fading in (`fade-in.tsx`) before its example starts. */
+const WAIT_FOR_FADE = 0.55;
+
+export const delay = (seconds: number) => ({ animationDelay: `${seconds + WAIT_FOR_FADE}s` });
 
 /** Cross-fades from one look to the next, `at` seconds in. `to` is the resting look. */
 export function Swap({ from, to, at, className }: { from: React.ReactNode; to: React.ReactNode; at: number; className?: string }) {

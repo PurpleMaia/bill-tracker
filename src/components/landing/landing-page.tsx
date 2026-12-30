@@ -1,6 +1,7 @@
 import { cn } from '@/lib/core/utils';
 import { BetaSection } from './beta-section';
 import { BoardExample } from './board-example';
+import { FadeIn } from './fade-in';
 import { Hero } from './hero';
 import { HEADLINE, NEXT_SESSION, PAGE_WIDTH, TWO_COLUMNS } from './layout';
 import { PublicLink } from '@/components/main/page-fade';
@@ -31,32 +32,36 @@ export function LandingPage() {
       <main data-fades>
         <Hero />
 
-        <section id="helps" className={cn(PAGE_WIDTH, TWO_COLUMNS, 'scroll-mt-20 items-end gap-y-6 pb-12 pt-16 min-[801px]:pb-20 min-[801px]:pt-28')}>
-          <h2 className={SECTION_HEADLINE}>A bill can stop at any step. The tracker helps you step in.</h2>
-          <div>
-            <p className={LEAD}>
-              To become law, a bill has to pass the House and the Senate, then go to the Governor. Here’s how you can have a say at each step.
-            </p>
-            <PublicLink href="/learn" className="mt-2.5 inline-block text-[21px] font-bold leading-8 text-ulu underline underline-offset-4 hover:decoration-2">
-              First time? Learn the basics
-            </PublicLink>
-          </div>
+        <section id="helps" className={cn(PAGE_WIDTH, 'scroll-mt-20 pb-12 pt-16 min-[801px]:pb-20 min-[801px]:pt-28')}>
+          <FadeIn className={cn(TWO_COLUMNS, 'items-end gap-y-6')}>
+            <h2 className={SECTION_HEADLINE}>A bill can stop at any step. The tracker helps you step in.</h2>
+            <div>
+              <p className={LEAD}>
+                To become law, a bill has to pass the House and the Senate, then go to the Governor. Here’s how you can have a say at each step.
+              </p>
+              <PublicLink href="/learn" className="mt-2.5 inline-block text-[21px] font-bold leading-8 text-ulu underline underline-offset-4 hover:decoration-2">
+                First time? Learn the basics
+              </PublicLink>
+            </div>
+          </FadeIn>
         </section>
 
         <StageJourney id="six-stages" />
 
         <section className="mx-auto flex max-w-[1344px] flex-col gap-10 px-3 py-16 sm:px-8 min-[801px]:py-28">
-          <div className={cn(TWO_COLUMNS, 'mx-auto w-full max-w-[1200px] items-end gap-y-6 px-2 sm:px-0')}>
+          <FadeIn className={cn(TWO_COLUMNS, 'mx-auto w-full max-w-[1200px] items-end gap-y-6 px-2 sm:px-0')}>
             <h2 className={SECTION_HEADLINE}>All your bills, and what each one needs next.</h2>
             <p className={LEAD}>
               See them on a board, sorted by stage, or switch to a spreadsheet view if you prefer. Every bill is organized with the newest change or closest deadline first.
             </p>
-          </div>
-          <BoardExample />
+          </FadeIn>
+          <FadeIn>
+            <BoardExample />
+          </FadeIn>
         </section>
 
         <section className="bg-paper-sunk">
-          <div className={cn(PAGE_WIDTH, 'grid items-start gap-x-14 gap-y-10 py-16 md:grid-cols-3 min-[801px]:py-[104px]')}>
+          <FadeIn className={cn(PAGE_WIDTH, 'grid items-start gap-x-14 gap-y-10 py-16 md:grid-cols-3 min-[801px]:py-[104px]')}>
             <h2 className={cn(HEADLINE, 'text-[clamp(36px,3.6vw,44px)] leading-[1.14]')}>More voices are harder to ignore.</h2>
             {TOGETHER.map(({ icon, title, text }) => (
               <div key={title} className="flex flex-col gap-3.5">
@@ -66,7 +71,7 @@ export function LandingPage() {
                 <p className="text-lg leading-7">{text}</p>
               </div>
             ))}
-          </div>
+          </FadeIn>
         </section>
       </main>
 
