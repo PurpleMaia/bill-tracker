@@ -1,4 +1,4 @@
-import type { Bill } from '@/types/legislation';
+import type { Bill, BillSearchResult } from '@/types/legislation';
 
 export type SystemRole = 'sysadmin' | 'user';
 export type OrgRole = 'admin' | 'worker';
@@ -78,4 +78,39 @@ export interface PendingInvite {
   tenantId: string;
   orgName: string;
   invitedBy: string;
+}
+
+/** One organization on the Community list. */
+export interface CommunityOrg {
+  tenantId: string;
+  name: string;
+  slug: string;
+  description: string;
+  isFollowing: boolean;
+  /** Every bill on its board, past sessions included. */
+  billCount: number;
+  /** The bills on its board that are in Community.bills. */
+  billIds: string[];
+}
+
+/** Everything the Community list shows, for whoever is looking. */
+export interface Community {
+  /** Organizations with a public board, by name. The viewer's own is `mine` instead. */
+  orgs: CommunityOrg[];
+  /**
+   * The bills on those boards, each once, without past sessions. `is_tracked`
+   * means "on the viewer's board", whoever in their organization put it there.
+   */
+  bills: BillSearchResult[];
+  /** The viewer has a board to compare with: signed in, with a bill on it. */
+  compares: boolean;
+  /** The organization the viewer has open, public or not. */
+  mine: {
+    tenantId: string;
+    name: string;
+    slug: string;
+    publicBoard: boolean;
+    billCount: number;
+    followerCount: number;
+  } | null;
 }

@@ -158,7 +158,7 @@ src/
 │
 ├── hooks/
 │   ├── contexts/               AuthContext, BillsContext, KanbanBoardContext,
-│   │                           ActiveBoardsContext, CommitteeNamesContext
+│   │                           CommitteeNamesContext
 │   ├── bills/                  use-bill-crud, use-llm-suggestions
 │   └── use-*.ts                React Query and UI hooks
 │
@@ -225,10 +225,10 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | `/take-action` | Take Action landing |
 | `/take-action/testimony`, `/hearings`, `/drafts`, `/submitted` | Testimony lists (Drafts and Submitted include teammates' testimony for the active org) |
 | `/take-action/contact` | Contact legislators and the outreach log |
-| `/community` | Browse public organizations |
-| `/community/following` | Organizations the user follows |
+| `/community` | What other organizations track, compared with your board, with Track on each bill (`boards/community-list.tsx`; order and wording in `lib/boards/community.ts`) |
+| `/community/following` | The same cards for the organizations you follow. Old `?org=<id>` links forward to that board |
 | `/community/your-organization` | Forwards an admin to their own org board |
-| `/community/[slug]` | One organization's public board |
+| `/community/[slug]` | One organization's board: public, or its admin's preview while private |
 | `/embed/[slug]` | The same board for iframes. The only path other sites may frame |
 | `/bills/[id]/testimony`, `/bills/[id]/contact` | Full-page editor and contact flow for one bill |
 | `/guide` | Getting-started guide |
@@ -703,7 +703,8 @@ columnView      'detailed' | 'simplified'
 searchQuery, selectedTagIds, selectedYears, deadFilter
 ```
 
-**ActiveBoardsContext** holds the organization board being viewed in Community.
+**Community** has no context: `hooks/use-community.ts` loads the list with React Query, keeps its order
+still while the page is open, and marks a bill as on your board when it is tracked anywhere.
 **CommitteeNamesContext** maps committee acronyms to names.
 
 Other server data uses one of two patterns. Search, tracking and the admin
@@ -772,7 +773,7 @@ calls to the query file.
 | Testimony | `components/testimony/`, `app/bills/[id]/testimony/` | `lib/testimony/`, `lib/testimony-export/` | `testimony.ts` |
 | Contact legislators | `components/take-action/`, `app/bills/[id]/contact/` | `lib/legislators/` | `legislators.ts`, `committee-chairs.ts`, `conferees.ts`, `legislator-contacts.ts` |
 | Calendar | `components/calendar/` | `lib/calendar/bill-milestones.ts`, `lib/testimony/hearing-schedule.ts` | `calendar.ts` |
-| Community boards and embed | `components/boards/` | `lib/boards/` | `org-board.ts`, `tenants.ts` |
+| Community boards and embed | `components/boards/` | `lib/boards/` | `community.ts`, `org-board.ts`, `tenants.ts` |
 | Tags | `components/tags/` | | `tags.ts` |
 | Companion bills | `components/kanban/companion-chip.tsx` | `lib/bills/companions.ts` | `companions.ts` |
 | Org admin and assignment | `components/admin/`, `components/supervisor/` | `lib/auth/permissions.ts`, `lib/tenants/org-people.ts` | `admin.ts`, `bill-assignment.ts`, `access.ts` |

@@ -8,6 +8,7 @@ import { ToastAction } from '@/components/ui/toast';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { toast } from '@/hooks/use-toast';
+import { markOnBoard } from '@/hooks/use-community';
 import { useViewOnBoard } from '@/hooks/use-view-on-board';
 import { billActionHref, stripBillParam } from '@/lib/bills/bill-dialog-url';
 import { trackedMessage, type TrackTarget } from '@/lib/bills/track-target';
@@ -78,6 +79,7 @@ export function useTrackBill() {
         // BillsProvider, which these keys don't touch, so refresh that too.
         queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
         queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+        markOnBoard(queryClient, bill.id);
         void refreshBills();
         trackedToast(bill, { isNew: result.tracked, archived: result.archived });
         return true;

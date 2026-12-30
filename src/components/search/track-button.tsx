@@ -23,6 +23,8 @@ interface TrackButtonProps {
   initialTracked?: boolean;
   /** Wording before the bill is tracked, e.g. "Track this bill". */
   label?: string;
+  /** Wording once it is. */
+  trackedLabel?: string;
   /** Salmon, for the first step of What to do. */
   variant?: 'outline' | 'act' | 'act-outline';
   /** 32px beside a card or step, 40px on its own. */
@@ -41,6 +43,7 @@ export function TrackButton({
   bill,
   initialTracked = false,
   label = 'Track',
+  trackedLabel = 'Tracked',
   variant = 'outline',
   size = 'xs',
   className,
@@ -104,7 +107,7 @@ export function TrackButton({
         )}
       >
         <Check className="h-4 w-4" aria-hidden="true" />
-        Tracked
+        {trackedLabel}
       </span>
     );
   }

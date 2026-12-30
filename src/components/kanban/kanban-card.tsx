@@ -37,6 +37,7 @@ import { formatNames } from '@/lib/bills/team-activity';
 import { SessionYearChip } from '@/components/bills/session-year-chip';
 import { isPastSessionYear } from '@/lib/bills/session-years';
 import { Button } from '@/components/ui/button';
+import { TrackButton } from '@/components/search/track-button';
 import { AddTagButton, CardTags } from '../tags/card-tag-selector';
 import { getDeadlineTier, formatDeadlineStanding } from '@/lib/bills/dead-bill';
 import { HAWAII_TIME_ZONE } from '@/lib/testimony/hearing-schedule';
@@ -108,7 +109,8 @@ interface KanbanCardProps extends React.HTMLAttributes<HTMLDivElement> {
   boardMode?: import('@/lib/bills/board-display').BoardMode;
   orgTestimonyState?: 'submitted' | undefined;
   isTracked?: boolean;
-  onTrackForSelf?: (bill: Bill) => void | Promise<void>;
+  /** Another org's board: offer to add this bill to the viewer's own. */
+  trackable?: boolean;
   /** Own boards only: track this dead bill's live companion. */
   onTrackCompanion?: (bill: Bill) => Promise<void>;
   /** The companion is already on this board (hides the Track button). */
@@ -118,7 +120,7 @@ interface KanbanCardProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
-    ({ bill, isDragging, onCardClick, onUnadopt, showUnadoptButton = false, isHighlighted = false, boardMode = 'own', orgTestimonyState, isTracked = false, onTrackForSelf, onTrackCompanion, companionOnBoard = false, companionHref, className, style, ...props }, ref) => {
+    ({ bill, isDragging, onCardClick, onUnadopt, showUnadoptButton = false, isHighlighted = false, boardMode = 'own', orgTestimonyState, isTracked = false, trackable = false, onTrackCompanion, companionOnBoard = false, companionHref, className, style, ...props }, ref) => {
 
     // `props` carries @hello-pangea/dnd's dragHandleProps (onClick/onKeyDown/…)
     // when the card is wrapped in a <Draggable>. We pull the two handlers we also
@@ -141,15 +143,13 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const touchTapAt = useRef(0);
 
     const [isProcessing, setIsProcessing] = useState(false);
-    const [isTracking, setIsTracking] = useState(false);
-    const [showTrackDialog, setShowTrackDialog] = useState(false);
     const { acceptLLMChange, rejectLLMChange, testimonyStatuses, teamTestimony, showArchived, seenUpdates } = useBills();
     const { user, activeTenant } = useAuth();
     const committeeNames = useCommitteeNames();
     const router = useRouter();
     const contacts = useContacts();
     const [navigatingTo, setNavigatingTo] = useState<'testimony' | 'contact' | null>(null);
-    const vis = cardVisibility(boardMode, { signedIn: !!user });
+    const vis = cardVisibility(boardMode);
     // A dead bill whose companion is still alive reads as "moving", not "Failed".
     const movingOn = hasLiveCompanion(bill);
     const showAsFailed = bill.dead && !movingOn;
@@ -247,16 +247,6 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
     const handleReject = async () => {
       setIsProcessing(true);
       try { await rejectLLMChange(bill.id); } finally { setIsProcessing(false); }
-    };
-
-    const handleTrackForSelf = async () => {
-      setIsTracking(true);
-      try {
-        await onTrackForSelf?.(bill);
-        setShowTrackDialog(false);
-      } finally {
-        setIsTracking(false);
-      }
     };
 
     // Testimony progress: submitted > draft written > due (hearing scheduled) > closed (hearing passed)
@@ -723,68 +713,17 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
               </div>
             )}
 
-            {/* No handler = nothing to track into (e.g. previewing your own org). */}
-            {vis.showTrackForSelf && onTrackForSelf && (
-              <div className="px-3 pb-3 pt-2 border-t border-border">
-                {isTracked ? (
-                  <button
-                    type="button"
-                    disabled
-                    className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground cursor-default"
-                    aria-label={`You already track ${bill.bill_number}`}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    Tracked
-                  </button>
-                ) : (
-                  <AlertDialog open={showTrackDialog} onOpenChange={setShowTrackDialog}>
-                    <AlertDialogTrigger asChild>
-                      <button
-                        type="button"
-                        disabled={isTracking}
-                        onClick={(e) => { e.stopPropagation(); setShowTrackDialog(true); }}
-                        className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/20 disabled:opacity-60"
-                        aria-label={`Track ${bill.bill_number}`}
-                      >
-                        {isTracking ? (
-                          <>
-                            <Loader2 className="h-3 w-3 animate-spin" />
-                            Tracking…
-                          </>
-                        ) : (
-                          <>
-                            <Plus className="h-3 w-3" />
-                            Track this bill
-                          </>
-                        )}
-                      </button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent onClick={(e) => e.stopPropagation()}>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Track this bill?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          This adds {bill.bill_number} to your organization&apos;s board so your team can track it too.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel disabled={isTracking} onClick={(e) => e.stopPropagation()}>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleTrackForSelf(); }}
-                          disabled={isTracking}
-                        >
-                          {isTracking ? (
-                            <>
-                              <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-                              Tracking…
-                            </>
-                          ) : (
-                            'Track bill'
-                          )}
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                )}
+            {trackable && vis.showTrackForSelf && (
+              // Its own clicks and keys, not the card's.
+              <div className="px-3 pb-3 pt-1" onClick={(e) => e.stopPropagation()}>
+                <TrackButton
+                  bill={bill}
+                  billId={bill.id}
+                  billNumber={bill.bill_number}
+                  initialTracked={isTracked}
+                  trackedLabel="On your board"
+                  className="h-9 w-full justify-center max-md:h-11"
+                />
               </div>
             )}
             </div>{/* end grayed trailing sections */}
@@ -810,7 +749,7 @@ const arePropsEqual = (prevProps: KanbanCardProps, nextProps: KanbanCardProps): 
   // tracked-ids Set updates optimistically); without this the "Tracked" state
   // would never appear.
   if (prevProps.isTracked !== nextProps.isTracked) return false;
-  if (prevProps.onTrackForSelf !== nextProps.onTrackForSelf) return false;
+  if (prevProps.trackable !== nextProps.trackable) return false;
   // Companion chip inputs: the board's bill set changes when the companion is
   // tracked, flipping companionOnBoard (hides the Track button).
   if (prevProps.companionOnBoard !== nextProps.companionOnBoard) return false;

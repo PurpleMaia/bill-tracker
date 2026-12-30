@@ -40,7 +40,9 @@ export interface KanbanColumnProps extends React.HTMLAttributes<HTMLDivElement> 
   boardMode?: import('@/lib/bills/board-display').BoardMode;
   orgTestimonyBillIds?: Set<string>;
   trackedBillIds?: Set<string>;
-  onTrackForSelf?: (bill: Bill) => void;
+  trackable?: boolean;
+  /** What it says when empty, when not the usual words. */
+  emptyText?: string;
   /** Every board bill's current status, by id (is a companion on this board, and its live stage). */
   boardStatusById?: Map<string, string>;
   onTrackCompanion?: (bill: Bill) => Promise<void>;
@@ -76,7 +78,8 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
       boardMode = 'own',
       orgTestimonyBillIds,
       trackedBillIds,
-      onTrackForSelf,
+      trackable = false,
+      emptyText,
       boardStatusById,
       onTrackCompanion,
       companionHref,
@@ -180,7 +183,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
                   boardMode={boardMode}
                   orgTestimonyState={orgTestimonyBillIds?.has(bill.id) ? 'submitted' : undefined}
                   isTracked={trackedBillIds?.has(bill.id) ?? false}
-                  onTrackForSelf={onTrackForSelf}
+                  trackable={trackable}
                   onTrackCompanion={onTrackCompanion}
                   companionOnBoard={!!bill.companion && (boardStatusById?.has(bill.companion.id) ?? false)}
                   companionHref={companionHref}
@@ -204,7 +207,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
                       boardMode={boardMode}
                       orgTestimonyState={orgTestimonyBillIds?.has(bill.id) ? 'submitted' : undefined}
                       isTracked={trackedBillIds?.has(bill.id) ?? false}
-                      onTrackForSelf={onTrackForSelf}
+                      trackable={trackable}
                       onTrackCompanion={onTrackCompanion}
                       companionOnBoard={!!bill.companion && (boardStatusById?.has(bill.companion.id) ?? false)}
                       companionHref={companionHref}
@@ -225,7 +228,7 @@ export const KanbanColumn = React.forwardRef<HTMLDivElement, KanbanColumnProps>(
           {/* Empty state. The track link lives in the pinned footer below, so
               the body only needs to say the stage is empty. */}
           {!bills.length && !children && (
-            <p className="px-2 py-1 text-sm text-ink/75">{filtered ? 'No matches here.' : 'No bills here yet.'}</p>
+            <p className="px-2 py-1 text-sm text-ink/75">{filtered ? 'No matches here.' : emptyText ?? 'No bills here yet.'}</p>
           )}
         </ScrollArea>
 

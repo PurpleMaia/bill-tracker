@@ -12,6 +12,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { data } from '@/lib/data-client';
+import { forgetCommunity } from '@/hooks/use-community';
 import { toast } from '@/hooks/use-toast';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { useAuth } from '@/hooks/contexts/auth-context';
@@ -61,6 +62,7 @@ export function RemoveFromBoardDialog({
       // this bill as Tracked.
       queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
       queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+      forgetCommunity(queryClient);
       toast({ title: 'Bill Removed', description: `${bill.bill_number} removed from the board.`, duration: 5000 });
       setOpen(false);
       removed = true;

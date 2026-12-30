@@ -49,7 +49,7 @@ export function HeaderSubNav() {
   }
 
   // Shown logged out too: Browse is public, so the tabs must stay reachable.
-  // Following is still gated — it renders BoardsLoginWall for signed-out users.
+  // Following is still gated: its layout sends signed-out users to log in.
   // Org boards (/community/<slug>) show the tabs too.
   if (isActiveBoardsPath(pathname)) {
     return (

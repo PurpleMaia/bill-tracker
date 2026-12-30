@@ -11,10 +11,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { NameFields } from "@/components/auth/name-fields";
-import { LOGIN_REASON } from "@/components/auth/login-reason";
+import { loginOutcome } from "@/components/auth/login-reason";
 import { parseLoginIntent, readLoginIntent } from "@/lib/auth/login-intent";
 import { safeReturnPath, loginHref } from "@/lib/auth/return-path";
-import { spacedNumber } from "@/lib/bills/bill-status-line";
 
 const noSubscribe = () => () => {};
 
@@ -126,7 +125,7 @@ function RegisterForm() {
         <h1 className="mb-2 text-2xl font-bold text-center">Create an Account</h1>
         <p className="mb-6 text-sm text-muted-foreground text-center">
           {intent
-            ? LOGIN_REASON[intent.kind].after(spacedNumber(intent.bill.bill_number))
+            ? loginOutcome(intent).after
             : <>Register to start tracking Hawai&apos;i State Legislature bills.</>}
         </p>
 

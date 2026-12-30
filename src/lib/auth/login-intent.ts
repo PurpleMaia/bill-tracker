@@ -1,25 +1,25 @@
 /**
  * What someone was doing when they were asked to log in, so the login page can
- * name the bill and the app can finish the job afterwards.
+ * name the bill or organization and the app can finish the job afterwards.
  *
- * Kept in sessionStorage, not the URL: finishing "track" changes data, and a
+ * Kept in sessionStorage, not the URL: finishing "track" or "follow" changes data, and a
  * crafted /login link must never be able to do that. It lasts through a Google
  * sign-in, which comes back in the same tab.
  */
 import type { TrackTarget } from '@/lib/bills/track-target';
 
-export type LoginIntentKind = 'track' | 'testimony' | 'contact';
+/** What someone was about to do with a bill. */
+export type BillIntentKind = 'track' | 'testimony' | 'contact';
 
-export interface LoginIntent {
-  kind: LoginIntentKind;
-  bill: TrackTarget;
-}
+export type LoginIntent =
+  | { kind: BillIntentKind; bill: TrackTarget }
+  | { kind: 'follow'; org: { tenantId: string; name: string } };
 
-interface StoredIntent extends LoginIntent {
+export type StoredIntent = LoginIntent & {
   /** The page they were on, for the login page's Back. */
   from: string;
   at: number;
-}
+};
 
 const KEY = 'loginIntent';
 /** Long enough to sign up; short enough that a forgotten one doesn't act later. */
@@ -30,8 +30,12 @@ export function parseLoginIntent(raw: string | null, now: number): StoredIntent 
   if (!raw) return null;
   try {
     const v = JSON.parse(raw);
-    const known = v?.kind === 'track' || v?.kind === 'testimony' || v?.kind === 'contact';
-    if (!known || typeof v.bill?.id !== 'string' || typeof v.bill?.bill_number !== 'string') return null;
+    if (v?.kind === 'follow') {
+      if (typeof v.org?.tenantId !== 'string' || typeof v.org?.name !== 'string') return null;
+    } else {
+      const known = v?.kind === 'track' || v?.kind === 'testimony' || v?.kind === 'contact';
+      if (!known || typeof v.bill?.id !== 'string' || typeof v.bill?.bill_number !== 'string') return null;
+    }
     if (typeof v.from !== 'string' || typeof v.at !== 'number' || now - v.at > MAX_AGE_MS) return null;
     return v;
   } catch {

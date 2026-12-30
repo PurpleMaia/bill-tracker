@@ -93,6 +93,10 @@ describe('parseLoginIntent', () => {
   it('reads what was stored', () => {
     expect(parseLoginIntent(stored(), at)?.kind).toBe('track');
   });
+  it('reads a follow, which names an organization', () => {
+    expect(parseLoginIntent(stored({ kind: 'follow', bill: undefined, org: { tenantId: 't', name: 'Farm Alliance' } }), at)?.kind).toBe('follow');
+    expect(parseLoginIntent(stored({ kind: 'follow' }), at)).toBeNull();
+  });
   it('ignores old, unknown and broken values', () => {
     expect(parseLoginIntent(stored(), at + 61 * 60 * 1000)).toBeNull();
     expect(parseLoginIntent(stored({ kind: 'delete' }), at)).toBeNull();

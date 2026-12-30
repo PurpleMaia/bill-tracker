@@ -27,7 +27,7 @@ organization is `activeTenant` in `AuthContext`.
 | Open Your Tracker, Take Action, Following, the Guide, a bill's testimony or contact page | | ✓ | ✓ | ✓ | Server: `MembersOnly` in each section's `layout.tsx` sends signed-out visitors to login and back. Data is guarded separately |
 | Search bills and open a bill | ✓ | ✓ | ✓ | ✓ | Public endpoints |
 | Browse public organization boards | ✓ | ✓ | ✓ | ✓ | Server: only tenants with `public_board` |
-| Track a bill | | ✓ (for themselves) | ✓ | ✓ | Server: `requireSession`, plus `requireMembership` when in an org |
+| Track a bill | (logs in first, then it is tracked) | ✓ (for themselves) | ✓ | ✓ | Server: `requireSession`, plus `requireMembership` when in an org |
 | Follow a public organization | | ✓ | ✓ | ✓ | Server: `requireSession` |
 | Write testimony, log legislator contacts | | ✓ | ✓ | ✓ | Server: `requireSession`, plus `requireMembership` when in an org |
 | See teammates' testimony and contacts (who is drafting or submitted in Take Action → Drafts and Submitted, who contacted, bill-card chips) | | | ✓ | ✓ | Server: `requireMembership`; only rows stamped with that org's `tenant_id` (`db/queries/testimony.ts`, `legislator-contacts.ts`) |

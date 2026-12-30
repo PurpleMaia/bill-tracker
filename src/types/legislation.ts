@@ -131,6 +131,8 @@ export interface BillDetails extends Bill {
   updates: StatusUpdate[];
   versions: BillVersion[];
   reports: CommitteeReport[];
+  /** Public organization boards the bill is on. */
+  public_boards?: { name: string; slug: string }[];
 }
 
 export interface BillTracker {

@@ -34,6 +34,11 @@ export interface MyOrgBoardParams {
   tenantId: string;
 }
 
+/** Whose board to compare with: the organization the viewer has open, if any. */
+export interface ViewerBoardParams {
+  tenantId?: string;
+}
+
 export interface PublicBoardParams {
   slug: string;
 }

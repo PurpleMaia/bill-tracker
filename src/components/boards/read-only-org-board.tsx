@@ -1,86 +1,101 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { PublicBoard } from '@/types/tenant';
 import type { Bill } from '@/types/legislation';
-import { data } from '@/lib/data-client';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBoardFilterScope } from '@/hooks/contexts/kanban-board-context';
-import { useTrackForSelf } from '@/hooks/use-track-for-self';
+import { useViewerBoardIds } from '@/hooks/use-community';
 import { KanbanBoard } from '@/components/kanban/kanban-board';
 import { KanbanHeader } from '@/components/kanban/kanban-header';
-import { BoardBillsBridge } from './active-boards-bills-bridge';
+import { cn } from '@/lib/core/utils';
+import { BoardBillsBridge } from './board-bills-bridge';
+import { BoardLoading } from './board-loading';
+
+/** "All 8 | Not on your board 4": the bills you could add, or everything. */
+function BoardFilter({ all, fresh, onlyNew, onChange }: { all: number; fresh: number; onlyNew: boolean; onChange: (onlyNew: boolean) => void }) {
+  return (
+    <div role="group" aria-label="Which bills to show" className="flex shrink-0 overflow-hidden rounded-md border border-rule-strong bg-paper-raised">
+      {[{ value: false, label: 'All', count: all }, { value: true, label: 'Not on your board', count: fresh }].map(({ value, label, count }) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={onlyNew === value}
+          onClick={() => onChange(value)}
+          className={cn(
+            'h-[42px] flex-1 whitespace-nowrap px-3.5 text-sm transition-colors last:border-l last:border-rule-strong md:h-[38px]',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+            onlyNew === value ? 'bg-ulu-100 font-bold text-ulu' : 'font-medium text-foreground hover:bg-paper-sunk',
+          )}
+        >
+          {label} <span className="tabular-nums">{count}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /**
- * An org's board as visitors see it: the read-only Active Boards kanban under
- * a caller-supplied banner. Shared by the public /community/<slug> page and
- * an admin's view of their own org at that same link. `trackable` offers "Track this bill" (signed-in
- * viewers only — cardVisibility hides it otherwise); off for your own org,
- * whose bills are already on your board.
+ * An org's board as visitors see it, under a caller-supplied banner. Shared by
+ * /community/<slug>, an admin's view of their own org there, and the embed.
+ * `trackable` puts Track on every card; off for your own org and the embed.
  */
 export function ReadOnlyOrgBoard({
   board,
   banner,
   trackable,
+  whenEmpty,
   onCardClick,
   companionHref,
 }: {
   board: PublicBoard;
   banner: ReactNode;
   trackable: boolean;
+  /** Shown instead of empty columns when nothing is tracked. */
+  whenEmpty?: ReactNode;
   /** Overrides opening the bill details dialog (the embed opens a new tab). */
   onCardClick?: (bill: Bill) => void;
   /** Embed: companion chips link out to this URL (no in-app dialog there). */
   companionHref?: (billId: string) => string;
 }) {
-  const { user } = useAuth();
   // Filters reset when arriving from another board: tag ids are per-org.
   useBoardFilterScope(`org:${board.org.tenantId}`);
-  // Keyed on the id, not the object, so a session refresh doesn't refetch.
-  const userId = user?.id;
-  const [trackedBillIds, setTrackedBillIds] = useState<Set<string>>(new Set());
-
-  // The viewer's own tracked bills, so cards they already track say "Tracked".
-  useEffect(() => {
-    if (!trackable || !userId) {
-      setTrackedBillIds(new Set());
-      return;
-    }
-    let cancelled = false;
-    data.boards
-      .getMyTrackedBillIds()
-      .then((ids) => {
-        if (!cancelled) setTrackedBillIds(new Set(ids));
-      })
-      .catch((e) => console.error('Failed to load tracked bill ids:', e));
-    return () => {
-      cancelled = true;
-    };
-  }, [trackable, userId]);
-
-  const markBillTracked = useCallback((billId: string) => {
-    setTrackedBillIds((prev) => (prev.has(billId) ? prev : new Set(prev).add(billId)));
-  }, []);
-  const handleTrackForSelf = useTrackForSelf(markBillTracked);
+  const { user } = useAuth();
+  const { ids, loading } = useViewerBoardIds(trackable);
+  const [onlyNew, setOnlyNew] = useState(false);
   // Stable Set so the KanbanCard memo comparator doesn't re-render every card.
   const testimonyBillIds = useMemo(() => new Set(board.testimonyBillIds), [board]);
+  const fresh = useMemo(() => board.bills.filter((b) => !ids?.has(b.id)), [board, ids]);
 
-  // Same bounded shell as the Following board: banner + header stay fixed and
-  // only the columns scroll.
+  // Wait for both, so cards don't change from Track to "On your board" on arrival.
+  if (loading) return <BoardLoading />;
+
+  // With nothing on your own board, everything is new and there is no choice to make.
+  const compares = trackable && !!user && !!ids && ids.size > 0;
+  const filtering = compares && onlyNew;
+
   return (
-    <BoardBillsBridge bills={board.bills} loadingBills={false}>
+    <BoardBillsBridge bills={filtering ? fresh : board.bills} loadingBills={false}>
       <div className="flex h-full min-h-0 flex-col">
         {banner}
-        <KanbanHeader variant="active-boards" />
-        <KanbanBoard
-          readOnly
-          boardMode="active-boards"
-          orgTestimonyBillIds={testimonyBillIds}
-          trackedBillIds={trackedBillIds}
-          onTrackForSelf={trackable ? handleTrackForSelf : undefined}
-          onCardClick={onCardClick}
-          companionHref={companionHref}
-        />
+        {whenEmpty && board.bills.length === 0 ? whenEmpty : (
+          <>
+            <KanbanHeader
+              variant="active-boards"
+              boardFilter={compares && <BoardFilter all={board.bills.length} fresh={fresh.length} onlyNew={onlyNew} onChange={setOnlyNew} />}
+            />
+            <KanbanBoard
+              readOnly
+              boardMode="active-boards"
+              orgTestimonyBillIds={testimonyBillIds}
+              trackedBillIds={ids ?? undefined}
+              trackable={trackable}
+              emptyColumn={filtering ? 'Nothing new here.' : undefined}
+              onCardClick={onCardClick}
+              companionHref={companionHref}
+            />
+          </>
+        )}
       </div>
     </BoardBillsBridge>
   );

@@ -280,7 +280,7 @@ export async function getAdditionalBillData(billIds: string[], includeTrackedBy:
 }
 
 /** The drafts naming each bill's current text ("HD1 SD2"), in one query. Bills with none are left out. */
-async function getBatchDrafts(billIds: string[]): Promise<Record<string, string>> {
+export async function getBatchDrafts(billIds: string[]): Promise<Record<string, string>> {
   if (billIds.length === 0) return {};
   const rows = await db
     .selectFrom('bill_versions')
@@ -344,6 +344,25 @@ export async function getVersionHtmlLinks(
   return { older: find(olderId), newer: find(newerId) };
 }
 
+/** The public boards a bill is on, by name. */
+async function getPublicBoardsForBill(billId: string): Promise<NonNullable<BillDetails['public_boards']>> {
+  return db
+    .selectFrom('tenants as t')
+    .select(['t.name', 't.slug'])
+    .where('t.public_board', '=', true)
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('user_bills as ub')
+          .select('ub.bill_id')
+          .whereRef('ub.tenant_id', '=', 't.id')
+          .where('ub.bill_id', '=', billId),
+      ),
+    )
+    .orderBy('t.name')
+    .execute();
+}
+
 /**
  * Fetches detailed bill information including status updates and extended metadata.
  * Used by BillDetailsDialog to get full bill information on-demand.
@@ -366,11 +385,12 @@ export async function getBillDetails(billId: string): Promise<BillDetails> {
       throw new Error('Bill not found');
     }
 
-    const [updates, { versions, reports }, companions] = await Promise.all([
+    const [updates, { versions, reports }, companions, publicBoards] = await Promise.all([
       getStatusUpdatesForBill(billId),
       getBillVersionsAndReports(billId),
       // So a bill opened outside a board (e.g. Find Bills) still shows its companion.
       getCompanions([billId]),
+      getPublicBoardsForBill(billId),
     ]);
     console.log(`[BILL DETAILS] Found ${updates.length} status updates, ${versions.length} versions, ${reports.length} reports for bill ${billId.slice(0, 6)}`);
 
@@ -382,7 +402,7 @@ export async function getBillDetails(billId: string): Promise<BillDetails> {
     );
 
     console.log(`[BILL DETAILS] Successfully converted bill details for ${billId.slice(0, 6)}`);
-    return billDetails;
+    return { ...(billDetails as BillDetails), public_boards: publicBoards };
   } catch (error) {
     console.error('[BILL DETAILS] Failed to get bill details:', error);
     throw error instanceof Error ? error : new Error('Failed to get bill details');
@@ -511,22 +531,6 @@ async function getTrackedCountForBills(billIds: string[], tenantId?: string): Pr
   });
 
   return trackedCount;
-}
-
-/**
- * Returns the distinct bill IDs the given user tracks, across every tenant
- * context. Used by Active Boards to reflect whether the current user already
- * tracks a bill they are viewing on another org's board. Deliberately NOT
- * tenant-scoped — it mirrors the not-tenant-scoped "already tracked" guard in
- * trackBill (bills-write.ts).
- */
-export async function getUserTrackedBillIds(userId: string): Promise<string[]> {
-  const rows = await db
-    .selectFrom('user_bills')
-    .select('bill_id')
-    .where('user_id', '=', userId)
-    .execute();
-  return [...new Set(rows.map((r) => r.bill_id).filter((id): id is string => id !== null))];
 }
 
 // ==============================================
@@ -773,7 +777,7 @@ export async function searchBills(params: SearchBillsParams): Promise<BillSearch
   // single token appears as a case-insensitive substring of the title or
   // description (OR across tokens, per product decision). Tokens are stripped of
   // LIKE metacharacters in tokenizeSearchQuery and parameterized here.
-  const ftsExpr = sql<boolean>`search_vector @@ websearch_to_tsquery('english', ${trimmed})`;
+  const ftsExpr = sql<boolean>`search_vector export async function getBillDetails( websearch_to_tsquery('english', ${trimmed})`;
   const wordTokens = !isNumberQuery && trimmed ? tokenizeSearchQuery(trimmed) : [];
   const substringExprs = wordTokens.map(
     (t) => sql<boolean>`(bill_title ILIKE ${'%' + t + '%'} OR description ILIKE ${'%' + t + '%'})`,

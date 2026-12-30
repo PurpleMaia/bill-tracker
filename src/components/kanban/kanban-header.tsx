@@ -32,9 +32,11 @@ interface KanbanHeaderProps {
    * above), and tags are derived from the bills already in context.
    */
   variant?: 'own' | 'active-boards';
+  /** Another org's board: which of its bills to show. Beside the search, or under it on phones. */
+  boardFilter?: React.ReactNode;
 }
 
-export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
+export function KanbanHeader({ variant = 'own', boardFilter }: KanbanHeaderProps) {
   const { user, activeTenant } = useAuth();
   const { showArchived, toggleShowArchived, bills } = useBills();
   const { view, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, deadFilter, setDeadFilter, searchQuery, setSearchQuery, setNewOnlyIds } = useKanbanBoard();
@@ -256,6 +258,7 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
           )}
           {renderFilterControls(true)}
         </div>
+        {boardFilter}
         {showHeaderTrack && (
           <TrackBillDialog>
             <Button className="w-full">
@@ -279,6 +282,7 @@ export function KanbanHeader({ variant = 'own' }: KanbanHeaderProps) {
         {/* Find group: search + filters narrow the same result set */}
         <div className="flex items-center gap-2 flex-1">
           {renderSearchInput(desktopSearchRef, true)}
+          {boardFilter}
           {renderFilterControls(false)}
           {(newIds.size > 0 || newOnly) && (
             <Button

@@ -1,5 +1,5 @@
 import type { Bill } from '@/types/legislation';
-import type { PublicOrg, MyOrg, PublicBoard, MyOrgBoard } from '@/types/tenant';
+import type { Community, PublicOrg, MyOrg, PublicBoard, MyOrgBoard } from '@/types/tenant';
 import { defineClient } from './define-client';
 import type {
   GetBoardParams,
@@ -11,8 +11,10 @@ import type {
   MyOrgStatsParams,
   PublicBoardParams,
   MyOrgBoardParams,
+  ViewerBoardParams,
 } from './boards.params';
 import {
+  getCommunityAction,
   listPublicOrgsAction,
   listFollowedOrgsAction,
   getMyOrgStatsAction,
@@ -29,6 +31,15 @@ import {
 } from '@/app/actions/boards';
 
 // ---- fetch arm (hits /api/boards*, unwraps the HTTP envelope) ----
+
+const viewerQuery = ({ tenantId }: ViewerBoardParams) =>
+  tenantId ? `?${new URLSearchParams({ tenantId }).toString()}` : '';
+
+async function getCommunityFetch(params: ViewerBoardParams): Promise<Community> {
+  const res = await fetch(`/api/boards/community${viewerQuery(params)}`);
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to load the organizations');
+  return (await res.json()) as Community;
+}
 
 async function listPublicOrgsFetch(): Promise<PublicOrg[]> {
   const res = await fetch('/api/boards?scope=public');
@@ -74,8 +85,9 @@ async function getBoardFetch(params: GetBoardParams): Promise<Bill[]> {
   return ((await res.json()).bills ?? []) as Bill[];
 }
 
-async function getPublicBoardFetch(params: PublicBoardParams): Promise<PublicBoard> {
+async function getPublicBoardFetch(params: PublicBoardParams): Promise<PublicBoard | null> {
   const res = await fetch(`/api/boards/public/${encodeURIComponent(params.slug)}`);
+  if (res.status === 404) return null;
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to load board');
   return (await res.json()) as PublicBoard;
 }
@@ -87,8 +99,8 @@ async function getMyOrgBoardFetch(params: MyOrgBoardParams): Promise<MyOrgBoard>
   return (await res.json()) as MyOrgBoard;
 }
 
-async function getMyTrackedBillIdsFetch(): Promise<string[]> {
-  const res = await fetch('/api/boards/tracked-ids');
+async function getMyTrackedBillIdsFetch(params: ViewerBoardParams): Promise<string[]> {
+  const res = await fetch(`/api/boards/tracked-ids${viewerQuery(params)}`);
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Failed to load tracked bills');
   return ((await res.json()).ids ?? []) as string[];
 }
@@ -130,6 +142,7 @@ async function setOrgDescriptionFetch(params: SetOrgDescriptionParams): Promise<
 }
 
 export const boardsClient = defineClient('boards', {
+  getCommunity: { action: getCommunityAction, fetch: getCommunityFetch },
   listPublicOrgs: { action: listPublicOrgsAction, fetch: listPublicOrgsFetch },
   listFollowed: { action: listFollowedOrgsAction, fetch: listFollowedOrgsFetch },
   getMyOrgStats: { action: getMyOrgStatsAction, fetch: getMyOrgStatsFetch },

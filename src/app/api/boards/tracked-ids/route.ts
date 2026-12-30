@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireSession } from '@/lib/auth/auth-guards';
-import { getUserTrackedBillIds } from '@/db/queries/bills-read';
+import { requireMembership, requireSession } from '@/lib/auth/auth-guards';
+import { getViewerBoardBillIds } from '@/db/queries/community';
 
 export async function GET(request: NextRequest) {
   try {
-    const { user } = await requireSession.fromRequest(request);
-    const ids = await getUserTrackedBillIds(user.id);
+    const tenantId = request.nextUrl.searchParams.get('tenantId');
+    const { user } = tenantId
+      ? await requireMembership.fromRequest(request, tenantId)
+      : await requireSession.fromRequest(request);
+    const ids = await getViewerBoardBillIds(user.id, tenantId);
     return NextResponse.json({ ids }, { status: 200 });
   } catch (error: any) {
     if (error?.statusCode) {

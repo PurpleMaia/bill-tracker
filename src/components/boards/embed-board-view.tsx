@@ -7,7 +7,7 @@ import type { Bill } from '@/types/legislation';
 import { data } from '@/lib/data-client';
 import { publicBillUrl, publicBoardPath } from '@/lib/boards/board-routes';
 import KanbanBoardSkeleton from '@/components/kanban/skeletons/skeleton-board';
-import { initials } from './active-board-banner';
+import { initials } from '@/lib/boards/community';
 import { ReadOnlyOrgBoard } from './read-only-org-board';
 
 /** Whose Tracker this is, and the way out to the full site. */
@@ -52,7 +52,7 @@ export function EmbedBoardView({ slug }: { slug: string }) {
       .then((b) => {
         if (cancelled) return;
         setBoard(b);
-        setStatus('ready');
+        setStatus(b ? 'ready' : 'not-found');
       })
       .catch(() => {
         if (!cancelled) setStatus('not-found');

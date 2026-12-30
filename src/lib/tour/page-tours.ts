@@ -101,13 +101,13 @@ const COMMUNITY_TOUR: PageTour = {
   steps: [
     {
       target: 'featured-org',
-      title: 'Open an organization’s board',
-      body: 'Press a card to see the bills that organization tracks (view only). Try this one first.',
+      title: 'Bills you could add',
+      body: 'Each organization shows bills it tracks that you don’t. Press a title to read about one, or **Track** to add it to your board.',
     },
     {
       target: 'featured-follow',
       title: 'Follow it',
-      body: 'Follow an organization and its board shows up under **Following**, so you can check in on it anytime.',
+      body: 'Organizations you follow come first here, and have their own list under **Following**.',
     },
   ],
 };

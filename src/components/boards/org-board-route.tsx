@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@/hooks/contexts/auth-context';
-import KanbanBoardSkeleton from '@/components/kanban/skeletons/skeleton-board';
+import { BoardLoading } from './board-loading';
 import { MyOrgBoardView } from './my-org-board-view';
 import { PublicBoardView } from './public-board-view';
 
@@ -15,13 +15,7 @@ export function OrgBoardRoute({ slug }: { slug: string }) {
 
   // Wait for the session: deciding before it resolves would flash the public
   // board (or "isn't public") at an admin about to get their preview.
-  if (loading) {
-    return (
-      <div className="min-h-0 w-full flex-1 overflow-hidden p-2 md:p-4">
-        <KanbanBoardSkeleton />
-      </div>
-    );
-  }
+  if (loading) return <BoardLoading />;
 
   if (activeTenant?.orgRole === 'admin' && activeTenant.slug === slug) {
     return <MyOrgBoardView />;

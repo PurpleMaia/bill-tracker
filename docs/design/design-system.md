@@ -217,16 +217,19 @@ Page sections share these patterns:
   colours on a white tile (`PageIcon`), then a kicker, a Franklin headline
   and one sentence, centred on the icon (level with its top on phones). The kicker says what the page
   is for in the bigger picture ("Take action · Speak up before the committee
-  votes"), not just repeat its name. Take Action has none. It shows from `md` (768px) up; phones hide it. Text on the panel is full white (the olive holds only 5.0:1).
+  votes"), not just repeat its name. Take Action and Community have none. It shows from `md` (768px) up; phones hide it. Text on the panel is full white (the olive holds only 5.0:1).
   Page icons are the brand SVGs in `public/icons/pages/`; the header logo is
   `public/brand/foodplus-olive.svg`. Take
-  Action and Community use it; Find Bills' `SearchIntro` matches it with the
-  search box inside. Counts go on the filters below it, not in the panel.
+  Action and Community use it (Community with its search box inside, like Find
+  Bills' `SearchIntro`). Counts go on the filters below it, not in the panel.
 - **Calls to action** — starting or finishing something (new testimony, start
   testimony, contact) uses the Salmon `act` button; the quieter
   next step stays a Dark Blue text link. Follow is a teal outline and log in is
-  teal: neither has a deadline. Org cards on Community open with a
-  Light Blue band instead of a phase tint.
+  teal: neither has a deadline.
+- **Community** — for finding more bills to track, so each organization leads with the active bills
+  you don't have, and Track is on every row. Tracking or following changes that row and moves
+  nothing; the order is only worked out again on the next visit. A tracked bill says
+  "On your board". Every organization's board has one header (`OrgBoardHeader`), your own included.
 
 ### Public pages (`/` and `/learn`)
 

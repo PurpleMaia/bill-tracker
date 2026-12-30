@@ -113,7 +113,7 @@ src/
                     #   auth/ tags/ main/ bills/ llm/ scraper/ ui/)
   hooks/
     contexts/       # React contexts (auth-context, bills-context, kanban-board-context,
-                    #   active-boards-context, committee-names-context)
+                    #   committee-names-context)
   lib/              # Pure utilities, validators, constants — NO database access
     data-client/    # Switchable transport seam (see "Data Access" below)
     auth/           # session.ts (validateSession/auth), auth-guards.ts, cookies.ts,

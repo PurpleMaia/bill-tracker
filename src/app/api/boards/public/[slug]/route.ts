@@ -11,6 +11,7 @@ export async function GET(
   try {
     const { slug } = await params;
     const board = await getPublicBoardAction({ slug });
+    if (!board) return NextResponse.json({ error: 'Board not found' }, { status: 404 });
     return NextResponse.json(board, { status: 200 });
   } catch (error: any) {
     if (error?.statusCode) {

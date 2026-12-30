@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/contexts/auth-context';
 import { data } from '@/lib/data-client';
 import { assignBillAction, unassignBillAction } from '@/app/actions/bill-assignment';
 import { getBillTagsAction } from '@/app/actions/tags';
+import { forgetCommunity } from '@/hooks/use-community';
 import { useToast } from '@/hooks/use-toast';
 import { useBills } from '@/hooks/contexts/bills-context';
 import { Bill } from '@/types/legislation';
@@ -34,6 +35,7 @@ export function useTrackedBills() {
         // drop both caches so neither goes stale.
         queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
         queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+        forgetCommunity(queryClient);
 
         // Tags are tenant-scoped, so only fetch them when in an org context.
         // Public users have no tenant — dereferencing activeTenant here used to
@@ -89,6 +91,7 @@ export function useTrackedBills() {
       queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
       // Untracked bills become eligible for Recommended again.
       queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+      forgetCommunity(queryClient);
       if (!options?.suppressToast) {
         toast({
           title: 'Bill removed',

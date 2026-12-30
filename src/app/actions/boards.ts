@@ -1,7 +1,7 @@
 'use server';
 
 import type { Bill } from '@/types/legislation';
-import type { PublicOrg, MyOrg, PublicBoard, MyOrgBoard } from '@/types/tenant';
+import type { Community, PublicOrg, MyOrg, PublicBoard, MyOrgBoard } from '@/types/tenant';
 import { optionalSession, requireSession, requireAdmin, requireMembership } from '@/lib/auth/auth-guards';
 import { ApiError } from '@/lib/core/errors';
 import {
@@ -17,7 +17,8 @@ import {
   setTenantDescription,
 } from '@/db/queries/tenants';
 import { getOrgTestimonyBillIds } from '@/db/queries/testimony';
-import { getAllTrackedBills, getUserTrackedBillIds } from '@/db/queries/bills-read';
+import { getAllTrackedBills } from '@/db/queries/bills-read';
+import { getCommunity, getViewerBoardBillIds } from '@/db/queries/community';
 import { getOrgBoardContents, getOrgBoardInfo } from '@/db/queries/org-board';
 import type {
   GetBoardParams,
@@ -29,7 +30,18 @@ import type {
   MyOrgStatsParams,
   PublicBoardParams,
   MyOrgBoardParams,
+  ViewerBoardParams,
 } from '@/lib/data-client/boards.params';
+
+/** The Community list. Open to signed-out visitors; `tenantId` compares with that organization's board. */
+export async function getCommunityAction(params: ViewerBoardParams): Promise<Community> {
+  if (params.tenantId) {
+    const { user } = await requireMembership.fromAction(params.tenantId);
+    return getCommunity(user.id, params.tenantId);
+  }
+  const { user } = await optionalSession.fromAction();
+  return getCommunity(user?.id ?? null);
+}
 
 export async function listPublicOrgsAction(): Promise<PublicOrg[]> {
   // Open to signed-out visitors, matching the fetch arm: browsing public orgs
@@ -71,9 +83,10 @@ export async function getBoardAction(params: GetBoardParams): Promise<Bill[]> {
 
 // A public board needs no account: public_board means anyone can view it. No
 // session is resolved because nothing in the response depends on the viewer.
-export async function getPublicBoardAction(params: PublicBoardParams): Promise<PublicBoard> {
+// Null when there is no such board or it is private: a failed request throws.
+export async function getPublicBoardAction(params: PublicBoardParams): Promise<PublicBoard | null> {
   const org = await getPublicTenantBySlug(params.slug);
-  if (!org) throw new ApiError('BOARD_NOT_FOUND', 404, 'Board not found');
+  if (!org) return null;
   return {
     org: { tenantId: org.id, name: org.name, slug: org.slug, description: org.description },
     ...(await getOrgBoardContents(org.id)),
@@ -93,9 +106,12 @@ export async function getMyOrgBoardAction(params: MyOrgBoardParams): Promise<MyO
   };
 }
 
-export async function getMyTrackedBillIdsAction(): Promise<string[]> {
-  const { user } = await requireSession.fromAction();
-  return getUserTrackedBillIds(user.id);
+/** The bills on the viewer's own board (their organization's, or theirs without one). */
+export async function getMyTrackedBillIdsAction(params: ViewerBoardParams): Promise<string[]> {
+  const { user } = params.tenantId
+    ? await requireMembership.fromAction(params.tenantId)
+    : await requireSession.fromAction();
+  return getViewerBoardBillIds(user.id, params.tenantId);
 }
 
 export async function getOrgTestimonyStatusAction(

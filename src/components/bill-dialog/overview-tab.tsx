@@ -1,5 +1,8 @@
 'use client';
 
+import { Fragment } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { GitCompare, Mail, PenLine } from 'lucide-react';
 import { LoginLink } from '@/components/auth/login-link';
 import { PositionPicker } from '@/components/bills/position-picker';
@@ -10,7 +13,9 @@ import { TagChip } from '@/components/tags/tag-chip';
 import { TagSelector } from '@/components/tags/tag-selector';
 import { Bone, Bones } from '@/components/ui/bone';
 import { Button } from '@/components/ui/button';
+import { useAuth } from '@/hooks/contexts/auth-context';
 import { useCommitteeNames } from '@/hooks/contexts/committee-names-context';
+import { publicBoardPath } from '@/lib/boards/board-routes';
 import { billTone, type LeadSentence } from '@/lib/bills/bill-status-line';
 import { safeReturnPath } from '@/lib/auth/return-path';
 import { billActionHref, stripBillParam } from '@/lib/bills/bill-dialog-url';
@@ -378,8 +383,34 @@ function BillFacts({ bill, details, conferees, tags, showTrackers }: OverviewTab
             </dd>
           </>
         )}
+        <OtherBoards boards={details?.public_boards ?? []} />
       </dl>
     </section>
+  );
+}
+
+/** The public boards this bill is on, besides the viewer's own organization's and the one being viewed. */
+function OtherBoards({ boards }: { boards: NonNullable<BillDetails['public_boards']> }) {
+  const { memberships } = useAuth();
+  const pathname = usePathname();
+  const others = boards.filter(
+    (b) => !memberships.some((m) => m.slug === b.slug) && publicBoardPath(b.slug) !== pathname,
+  );
+  if (others.length === 0) return null;
+  return (
+    <>
+      <dt>Also tracked by</dt>
+      <dd>
+        {others.map((b, i) => (
+          <Fragment key={b.slug}>
+            {i > 0 && (i === others.length - 1 ? ' and ' : ', ')}
+            <Link href={publicBoardPath(b.slug)} className="font-semibold text-ulu underline decoration-1 underline-offset-[3px] hover:decoration-2">
+              {b.name}
+            </Link>
+          </Fragment>
+        ))}
+      </dd>
+    </>
   );
 }
 

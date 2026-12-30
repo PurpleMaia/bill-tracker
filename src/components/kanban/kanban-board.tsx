@@ -23,6 +23,7 @@ import { useBills } from '@/hooks/contexts/bills-context';
 import { BoardNoMatches } from './board-no-matches';
 import { canCommitStatus } from '@/lib/auth/permissions';
 import { useBoardLoading } from '@/hooks/bills/use-board-loading';
+import { forgetCommunity } from '@/hooks/use-community';
 import { useNewBills } from '@/hooks/bills/use-new-bills';
 import KanbanBoardSkeleton from './skeletons/skeleton-board';
 import { KanbanColumn } from './kanban-column';
@@ -39,14 +40,17 @@ interface KanbanBoardProps {
   boardMode?: import('@/lib/bills/board-display').BoardMode;
   orgTestimonyBillIds?: Set<string>;
   trackedBillIds?: Set<string>;
-  onTrackForSelf?: (bill: Bill) => void;
+  /** Another org's board: offer Track on each card and in the bill's details. */
+  trackable?: boolean;
+  /** What an empty column says, when not the usual words. */
+  emptyColumn?: string;
   /** Embed: companion chips link out to this URL instead of opening in-app. */
   companionHref?: (billId: string) => string;
   /** Replaces opening the bill details dialog, e.g. the embed opens the bill in a new tab. */
   onCardClick?: (bill: Bill) => void;
 }
 
-export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, boardMode = 'own', orgTestimonyBillIds, trackedBillIds, onTrackForSelf, companionHref, onCardClick }: KanbanBoardProps) {
+export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, boardMode = 'own', orgTestimonyBillIds, trackedBillIds, trackable = false, emptyColumn, companionHref, onCardClick }: KanbanBoardProps) {
   const { searchQuery, setSearchQuery, selectedTagIds, setSelectedTagIds, selectedYears, setSelectedYears, newOnlyIds, setNewOnlyIds, columnView } = useKanbanBoard();
   const { newIds } = useNewBills();
   const { toast } = useToast();
@@ -63,7 +67,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
 
   const [, setError] = useState<string | null>(null);
   const [draggingBillId, setDraggingBillId] = useState<string | null>(null);
-  const { open: openBill } = useBillDialogParam();
+  const { billId: openBillId, open: openBill } = useBillDialogParam();
   // Each board bill's current status: tells a chip whether its companion is on this
   // board, and keeps the chip's stage in step when that companion's card is moved.
   const boardStatusById = useMemo(() => new Map(bills.map((b) => [b.id, b.current_bill_status])), [bills]);
@@ -91,6 +95,7 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
       // Same as TrackButton: Find Bills / recommendations cache tracked state.
       queryClient.invalidateQueries({ queryKey: ['bills', 'search'] });
       queryClient.invalidateQueries({ queryKey: ['recommendations'] });
+      forgetCommunity(queryClient);
       trackedToast(companion, { archived });
     } catch (err) {
       toast({
@@ -640,7 +645,8 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                       boardMode={boardMode}
                       orgTestimonyBillIds={orgTestimonyBillIds}
                       trackedBillIds={trackedBillIds}
-                      onTrackForSelf={onTrackForSelf}
+                      trackable={trackable}
+                      emptyText={emptyColumn}
                       boardStatusById={boardStatusById}
                       onTrackCompanion={onTrackCompanion}
                       companionHref={companionHref}
@@ -701,8 +707,6 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
                             columnIndex={idx}
                             boardMode={boardMode}
                             orgTestimonyBillIds={orgTestimonyBillIds}
-                            trackedBillIds={trackedBillIds}
-                            onTrackForSelf={onTrackForSelf}
                             boardStatusById={boardStatusById}
                             onTrackCompanion={onTrackCompanion}
                             companionHref={companionHref}
@@ -730,6 +734,8 @@ export function KanbanBoard({ readOnly, onUnadopt, showUnadoptButton = false, bo
       <UrlBillDetailsDialog
         boardMode={boardMode}
         allowBoardRemoval
+        canTrack={trackable}
+        isTracked={!!openBillId && !!trackedBillIds?.has(openBillId)}
       />
     </>
   );
