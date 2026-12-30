@@ -59,7 +59,7 @@ const HISTORY_PREVIEW = 3;
 const HELP = [
   { title: 'Pick a bill', body: 'Bills you track show up when asking can move them: to get a hearing, or when the Governor has them.' },
   { title: 'Send the message', body: 'We find the right people and write a first draft. You send it from your own email or phone.' },
-  { title: 'Say you did it', body: 'The bill moves to Contacted. If you’re in an organization, your team sees it too.' },
+  { title: 'Say you did it', body: 'The bill moves to Contacted. If you’re on a team, they see it too.' },
 ];
 
 /** Bills the viewer tracks where asking someone helps right now, and who has already been asked. */

@@ -33,7 +33,7 @@ export default function AcceptInvitePage() {
     if (loading || started.current) return;
     started.current = true;
     if (!user) {
-      toast({ title: 'Log in to accept your invite', description: 'You already have an account. Log in and you will join the organization.' });
+      toast({ title: 'Log in to accept your invite', description: 'You already have an account. Log in and you will join the team.' });
       router.replace(loginHref(here));
       return;
     }
@@ -86,7 +86,7 @@ export default function AcceptInvitePage() {
     <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
       <div className="flex flex-col items-center gap-2">
         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        <p className="text-sm text-muted-foreground">Joining the organization…</p>
+        <p className="text-sm text-muted-foreground">Joining the team…</p>
       </div>
     </div>
   );

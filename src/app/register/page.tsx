@@ -233,7 +233,7 @@ function RegisterForm() {
             {isLoading
               ? "Creating account..."
               : isInviteFlow
-                ? `Register & Join ${inviteOrgName || 'Organization'}`
+                ? `Register & Join ${inviteOrgName || 'team'}`
                 : createOrg
                   ? "Register and create team"
                   : "Register"}

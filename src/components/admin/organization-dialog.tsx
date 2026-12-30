@@ -21,14 +21,14 @@ interface OrganizationDialogProps {
 
 /**
  * Org-admin tools, one tab per kind of setting. The avatar menu's
- * Organization items open it straight onto the matching tab.
+ * Team items open it straight onto the matching tab.
  */
 export function OrganizationDialog({ tab, onTabChange }: OrganizationDialogProps) {
   const { activeTenant } = useAuth();
   const close = () => onTabChange(null);
 
   return (
-    <SwipeSheet open={tab !== null} onClose={close} size="narrow" header={<SheetHeading>{activeTenant?.name ?? 'Organization'}</SheetHeading>}>
+    <SwipeSheet open={tab !== null} onClose={close} size="narrow" header={<SheetHeading>{activeTenant?.name ?? 'Team'}</SheetHeading>}>
       <Tabs value={tab ?? 'settings'} onValueChange={(v) => onTabChange(v as OrganizationTab)} className="flex min-h-0 flex-1 flex-col">
         <TabsList className="h-11 shrink-0 gap-5 px-4 md:px-6">
           <TabsTrigger value="settings" className="px-0">Settings</TabsTrigger>

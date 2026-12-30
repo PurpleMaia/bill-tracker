@@ -161,7 +161,7 @@ export function PeoplePanel({ admin, orgName, onShowBills }: {
           <AlertDialogHeader>
             <AlertDialogTitle>Remove {removing?.username} from {orgName}?</AlertDialogTitle>
             <AlertDialogDescription>
-              They lose access to this organization but keep their account. The bills they track stay on the board
+              They lose access to this team but keep their account. The bills they track stay on the board
               {left > 0 && `, and ${left === 1 ? 'the one' : `the ${left}`} no one else has will be listed first under Bills`}.
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, Bell, Building2, Users, CircleHelp, FileSpreadsheet, Heart, Loader2, LogOut, MailPlus, MessageSquare, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus, X } from 'lucide-react';
+import { BarChart3, Bell, Users, CircleHelp, FileSpreadsheet, Heart, Loader2, LogOut, MailPlus, MessageSquare, MessageSquareText, Settings, Shield, ToggleRight, UserPen, UserPlus, X } from 'lucide-react';
 import { FEEDBACK_FORM_URL } from '@/lib/core/feedback';
 import { useKanbanBoard } from '@/hooks/contexts/kanban-board-context';
 import { useState, useCallback } from 'react';
@@ -102,7 +102,7 @@ export function UserMenu() {
           <Button
             aria-label={
               hasInvites
-                ? `Account menu — ${invites.length} organization invite${invites.length === 1 ? '' : 's'}`
+                ? `Account menu — ${invites.length} team invite${invites.length === 1 ? '' : 's'}`
                 : hasUnread
                   ? `Account menu — ${unreadLabel}`
                   : profileIncomplete
@@ -246,7 +246,7 @@ export function UserMenu() {
           {memberships.length > 1 && (
             <>
               <DropdownMenuLabel className="text-xs text-muted-foreground">
-                Organization
+                Team
               </DropdownMenuLabel>
               <DropdownMenuRadioGroup
                 value={activeTenant?.tenantId ?? ''}
@@ -322,13 +322,13 @@ export function UserMenu() {
                   openOrganization('settings');
                 }}
               >
-                <Building2 />
-                <span>Organization</span>
+                <Users />
+                <span>Team</span>
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="w-48">
                 <DropdownMenuItem onSelect={() => openOrganization('settings')} className='cursor-pointer'>
                   <Shield className="mr-2 h-4 w-4" />
-                  {/* Sits under the Organization submenu, so the parent supplies the noun. */}
+                  {/* Sits under the Team submenu, so the parent supplies the noun. */}
                   <span>Settings</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => openOrganization('invite')} className='cursor-pointer'>

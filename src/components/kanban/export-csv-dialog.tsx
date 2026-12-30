@@ -222,7 +222,7 @@ export function ExportCsvDialog({ children, open, onOpenChange, applyFiltersByDe
                   onCheckedChange={(checked) => setIncludeAllOrg(checked === true)}
                 />
                 <Label htmlFor="export-all-org" className="text-sm font-normal leading-tight">
-                  Export all bills in my organization
+                  Export all bills in my team
                 </Label>
               </div>
             )}
