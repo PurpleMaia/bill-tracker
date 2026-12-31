@@ -9,6 +9,7 @@ import { AuthProvider } from '@/hooks/contexts/auth-context';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/core/react-query';
 import { Providers } from '@/lib/core/providers';
+import { getAppUrl } from '@/lib/core/app-url';
 import { getInitialAuth } from '@/lib/auth/initial-auth';
 import { AuthErrorToast } from '@/components/auth/auth-error-toast';
 import { PageFade } from '@/components/main/page-fade';
@@ -42,6 +43,9 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  // Link previews need absolute addresses. Their picture is src/app/opengraph-image.png.
+  metadataBase: new URL(getAppUrl()),
+  openGraph: { siteName: 'Hawaiʻi Bill Tracker', type: 'website' },
   // The browser tab says this on every page, so pages don't set a title of their own.
   title: 'Hawaiʻi Bill Tracker',
   description: 'Track Hawaiʻi\'s bills. Stay informed, stay engaged, and make your voice heard.',

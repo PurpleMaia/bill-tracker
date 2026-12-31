@@ -41,7 +41,8 @@ export function PhaseBar({ stops, inView, onJump }: {
       data-page-tour="phase-jump"
       className="shrink-0 bg-paper-raised px-3 pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1.5 md:gap-3">
+      {/* On phones "First chamber", the longest name, gets the room to show whole. */}
+      <div className="mx-auto grid max-w-3xl grid-cols-[1.35fr_1fr_1.1fr_1fr] gap-1.5 md:grid-cols-4 md:gap-3">
         {stops.map(({ label, start, columns, bills, news }) => {
           const fresh = news.reduce((a, b) => a + b, 0);
           const active = inView.current >= start && inView.current < start + columns;

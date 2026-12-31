@@ -22,20 +22,23 @@ interface ExampleBill {
   news: [when: string, what: string];
 }
 
-/** Made-up bills, in the spreadsheet's order: closest deadline first. */
+/**
+ * Made-up bills, in the spreadsheet's order: closest deadline first. A bill that also
+ * appears in the opening or the stage examples says the same things there.
+ */
 const BILLS: ExampleBill[] = [
+  {
+    title: 'School Meals', number: 'HB 000', summary: 'Requires free breakfast and lunch for all public school students.',
+    column: 'First chamber', status: '1st hearing set', tint: 'bg-ulu-100 text-ulu', next: 'Hearing Wed, Feb 10, 9:30 AM',
+    action: { label: 'Write testimony', icon: PenLine, urgent: true, left: 'due in 36 hours' }, news: ['Yesterday', 'Hearing set by the Education Committee'],
+  },
   {
     title: 'Soil Health', number: 'HB 000', summary: 'Pays farmers who build healthy soil.',
     column: 'Crossover', status: 'Waiting for 1st hearing', tint: 'bg-sand text-alaea-800', next: 'Needs a hearing',
     action: { label: 'Request a hearing', icon: Mail, urgent: true, left: '2 days left' }, news: ['5d ago', 'Sent to committee'],
   },
   {
-    title: 'School Meals', number: 'HB 000', summary: 'Requires free breakfast and lunch for all public school students.',
-    column: 'First chamber', status: '1st hearing set', tint: 'bg-ulu-100 text-ulu', next: 'Hearing Wed, Feb 10, 9:30 AM',
-    action: { label: 'Write testimony', icon: PenLine, left: 'due in 3 days' }, news: ['Today', 'Hearing set by the Education Committee'],
-  },
-  {
-    title: 'Fishponds', number: 'SB 000', summary: 'Simplifies permits to restore loko iʻa.',
+    title: 'Fishponds', number: 'HB 000', summary: 'Simplifies permits to restore loko iʻa.',
     column: 'Crossover', status: 'Waiting for 1st hearing', tint: 'bg-sand text-alaea-800', next: 'No hearing set',
     contacted: true, news: ['1w ago', 'Sent to committee'],
   },
@@ -45,7 +48,7 @@ const BILLS: ExampleBill[] = [
     action: { label: 'Contact negotiators', icon: Mail }, news: ['Yesterday', 'Negotiators named'],
   },
   {
-    title: 'Food Hubs', number: 'HB 000', summary: 'Funds places where small farms pack and sell together.',
+    title: 'Food Hubs', number: 'SB 000', summary: 'Funds places where small farms pack and sell together.',
     column: 'Governor', status: 'With the Governor', tint: 'bg-alaea-100 text-alaea-800',
     action: { label: 'Ask the Governor to sign', icon: Mail }, news: ['3d ago', 'Sent to the Governor'],
   },
@@ -54,7 +57,7 @@ const BILLS: ExampleBill[] = [
     column: 'Governor', status: 'With the Governor', tint: 'bg-alaea-100 text-alaea-800', contacted: true, news: ['4d ago', 'Sent to the Governor'],
   },
   {
-    title: 'Food Waste', number: 'SB 000', summary: 'Creates grants for community composting.',
+    title: 'Composting', number: 'SB 000', summary: 'Creates grants for community composting.',
     column: 'First chamber', status: 'Failed in committee', tint: 'bg-lehua-100 text-lehua', failed: true, news: ['2d ago', 'Set aside by the committee'],
   },
 ];
@@ -176,7 +179,7 @@ function Board() {
           );
         })}
       </div>
-      <div className="overflow-hidden rounded-xl">
+      <div className="overflow-hidden rounded-xl max-sm:[&>nav]:px-1.5">
         <PhaseBar stops={STOPS} inView={inView} onJump={jump} />
       </div>
     </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/core/utils';
+import { buttonVariants } from '@/components/ui/button';
 import { FadeIn } from './fade-in';
 import { HEADLINE, PAGE_WIDTH, TWO_COLUMNS } from './layout';
 import { ChangesExample, ContactExample, GovernorExample, OutcomeExample, SearchExample, TestimonyExample } from './stage-examples';
@@ -111,21 +112,33 @@ export function StageJourney({ id }: { id: string }) {
   return (
     <div id={id} className="relative">
       <div className="sticky top-0 z-20 bg-paper-raised shadow-sm">
-        <div className={cn(PAGE_WIDTH, 'flex flex-wrap items-center gap-x-7 gap-y-2 py-3.5 max-sm:flex-col max-sm:flex-nowrap max-sm:items-stretch max-sm:gap-1 max-sm:py-2')}>
-          <strong className="min-w-[230px] text-[17px] leading-7 max-sm:text-[15px] max-sm:leading-5">
-            Stage {at + 1} of {STAGES.length}: {STAGES[at].name}
-          </strong>
-          <div aria-hidden="true" className="grid grid-cols-6 sm:flex-[1_1_260px] gap-1">
-            {STAGES.map(({ name }, i) => (
-              <span
-                key={name}
-                className={cn(
-                  'h-2 rounded-full max-sm:h-1.5 transition-colors duration-200 motion-reduce:transition-none',
-                  i < at ? 'bg-ulu-300' : i > at ? 'bg-rule' : at === STAGES.length - 1 ? 'bg-kalo' : 'bg-alaea'
-                )}
-              />
-            ))}
+        <div className={cn(PAGE_WIDTH, 'flex items-center gap-3 py-[5px] sm:gap-7 sm:py-2')}>
+          <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-7">
+            <strong className="whitespace-nowrap text-[15px] leading-5 max-[359px]:text-[13px] sm:min-w-[230px] sm:text-[17px] sm:leading-7">
+              Stage {at + 1} of {STAGES.length}: {STAGES[at].name}
+            </strong>
+            <div aria-hidden="true" className="grid grid-cols-6 gap-1 sm:flex-1">
+              {STAGES.map(({ name }, i) => (
+                <span
+                  key={name}
+                  className={cn(
+                    'h-2 rounded-full max-sm:h-1.5 transition-colors duration-200 motion-reduce:transition-none',
+                    i < at ? 'bg-ulu-300' : i > at ? 'bg-rule' : at === STAGES.length - 1 ? 'bg-kalo' : 'bg-alaea'
+                  )}
+                />
+              ))}
+            </div>
           </div>
+          {/* The header, and its beta button, step aside for this bar. The ::after makes it easier to tap. */}
+          <a
+            href="#beta"
+            className={cn(
+              buttonVariants({ variant: 'act' }),
+              'relative h-9 shrink-0 px-3 text-sm font-bold after:absolute after:-inset-x-1 after:-inset-y-1.5 max-[359px]:px-2 max-[359px]:text-[13px] sm:h-10 sm:px-4'
+            )}
+          >
+            Join the beta
+          </a>
         </div>
       </div>
 

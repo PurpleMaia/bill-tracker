@@ -349,7 +349,7 @@ export function OutcomeExample() {
   return (
     <div className="grid items-start gap-3 text-sm text-ink sm:grid-cols-2">
       <div className="flex flex-col gap-3 max-sm:contents">
-        <ExampleCard className="relative" trim={['news']} number="HB 000" title="Food Waste" summary="Creates grants for community composting." tone="failed" status="Failed in committee" news={sent} note={<WhyButton className="max-sm:absolute max-sm:right-3 max-sm:top-1" />} />
+        <ExampleCard className="relative" trim={['news']} number="SB 000" title="Food Waste" summary="Helps stores donate food they can’t sell." tone="failed" status="Failed in committee" news={sent} note={<WhyButton className="max-sm:absolute max-sm:right-3 max-sm:top-1" />} />
         <div className={cn('max-sm:order-last', styles.in)} style={delay(2.6)}>
           <ExampleCard
             trim={['news']}

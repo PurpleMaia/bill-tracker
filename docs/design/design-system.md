@@ -199,6 +199,10 @@ larger scale. Shared widths and the headline style are in `landing/layout.ts`.
   at 390×664, a common iPhone with Safari's bars showing.
 - The opening's wall of bills thins out stage by stage once, then rests with every bill lit at
   Introduced. With reduced motion it starts, and stays, that way.
+- The header steps aside while the six stages scroll by, so the stage bar carries its own "Join the
+  beta" button. The way to sign up should never be off screen for long.
+- Shared links show `src/app/opengraph-image.png` (1200×630, words in `opengraph-image.alt.txt`).
+  It repeats the headline, so remake it if the headline changes.
 - Links down the page glide there (the one motion that isn't a fade), and moving between the
   signed-out pages (these two, Find Bills, Community, login) fades everything under the header
   (`main/page-fade.tsx`, `data-fades`). Both are off with reduced motion.

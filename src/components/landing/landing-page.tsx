@@ -39,7 +39,7 @@ export function LandingPage() {
               <p className={LEAD}>
                 To become law, a bill has to pass the House and the Senate, then go to the Governor. Here’s how you can have a say at each step.
               </p>
-              <PublicLink href="/learn" className="mt-2.5 inline-block text-[21px] font-bold leading-8 text-ulu underline underline-offset-4 hover:decoration-2">
+              <PublicLink href="/learn" className="mt-2.5 inline-block text-[21px] font-bold leading-8 text-ulu max-sm:text-[17px] max-sm:leading-[25px] underline underline-offset-4 hover:decoration-2">
                 First time? Learn the basics
               </PublicLink>
             </div>

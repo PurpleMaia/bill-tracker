@@ -68,10 +68,10 @@ export function BetaForm() {
             </label>
             <Input {...field('email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
-          <fieldset className="flex gap-x-6 sm:flex-col sm:gap-1">
-            <legend className="text-[15px] font-bold">I follow bills</legend>
-            {['On my own', 'With an organization'].map((label) => (
-              <label key={label} className="flex min-h-11 cursor-pointer items-center gap-2.5">
+          <fieldset className="flex flex-wrap gap-x-6">
+            <legend className="text-[15px] font-bold">How do you follow bills?</legend>
+            {['I’m new to this', 'On my own', 'With an organization'].map((label) => (
+              <label key={label} className="flex min-h-11 cursor-pointer max-sm:min-h-10 items-center gap-2.5">
                 <input type="radio" name="follows" value={label} className="h-5 w-5 accent-ulu" />
                 {label}
               </label>
