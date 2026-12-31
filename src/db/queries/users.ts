@@ -77,7 +77,7 @@ export interface GoogleIdentity {
 
 export type ResolveGoogleUserResult =
   | { ok: true; user: User; isNewUser: boolean }
-  | { ok: false; reason: 'unverified_email' | 'account_inactive' };
+  | { ok: false; reason: 'unverified_email' | 'account_inactive' | 'signup_closed' };
 
 /** Maps a `user` row to the client-facing User shape. */
 function toUser(row: {
@@ -136,9 +136,13 @@ async function findAvailableUsername(
  * The branch logic lives in the pure `decideGoogleAccountAction` so it can be
  * unit-tested; this function does only the I/O around that decision. See
  * docs/superpowers/specs/2026-08-14-google-oauth-design.md.
+ *
+ * `mayCreate` is the caller's answer to whether this person may have a new account
+ * (an invite, or open sign-up). Existing accounts sign in either way.
  */
 export async function resolveGoogleUser(
-  identity: GoogleIdentity
+  identity: GoogleIdentity,
+  { mayCreate }: { mayCreate: boolean }
 ): Promise<ResolveGoogleUserResult> {
   const email = identity.email.toLowerCase().trim();
   const googleFirstName = normalizeName(identity.firstName);
@@ -230,6 +234,10 @@ export async function resolveGoogleUser(
     }
 
     // action.type === 'create'
+    if (!mayCreate) {
+      return { ok: false as const, reason: 'signup_closed' as const };
+    }
+
     const username = await findAvailableUsername(
       trx as unknown as typeof db,
       deriveUsernameCandidate(email, identity.name)

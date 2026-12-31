@@ -12,6 +12,7 @@ import {
 } from '@/db/queries/tenants';
 import { limitFixedWindow, retryAfterMs } from '@/lib/core/ratelimit-memory';
 import { ApiError } from '@/lib/core/errors';
+import { isSignUpOpen, SIGN_UP_CLOSED_MESSAGE } from '@/lib/auth/sign-up';
 import { deriveOrgSlug } from '@/lib/tenants/org-slug';
 
 const REGISTER_RATE_LIMIT = { limit: 5, windowMs: 15 * 60_000 };
@@ -37,6 +38,9 @@ export async function POST(req: NextRequest) {
     }
 
     const { username, email, password, firstName, lastName, orgName, inviteToken } = await req.json();
+    if (!inviteToken && !isSignUpOpen()) {
+      return NextResponse.json({ error: SIGN_UP_CLOSED_MESSAGE }, { status: 403 });
+    }
     const validation = registerSchema.safeParse({ username, email, password, firstName, lastName });
     if (!validation.success) {
       const messages = validation.error.issues.map(i => i.message).join(', ');

@@ -43,21 +43,11 @@ export function safeReturnPath(raw: unknown, fallback = '/'): string {
 }
 
 /**
- * Builds a link to an auth page that returns to `next` afterwards. The query
+ * Builds a link to `/login` that returns to `next` afterwards. The query
  * param is omitted when there is nowhere useful to return to (home, or an
  * unsafe value), keeping the common URL clean.
  */
-function authHref(page: string, next?: string | null): string {
-  const target = safeReturnPath(next, '/');
-  return target === '/' ? page : `${page}?next=${encodeURIComponent(target)}`;
-}
-
-/** `/login`, returning to `next` once signed in. */
 export function loginHref(next?: string | null): string {
-  return authHref('/login', next);
-}
-
-/** `/register`, returning to `next` once the account exists. */
-export function registerHref(next?: string | null): string {
-  return authHref('/register', next);
+  const target = safeReturnPath(next, '/');
+  return target === '/' ? '/login' : `/login?next=${encodeURIComponent(target)}`;
 }

@@ -85,7 +85,9 @@ export function BetaForm() {
           <Button type="submit" variant="act" className="h-12 text-[17px] sm:h-[52px]">
             Request beta access
           </Button>
-          <p className="text-sm text-ink-muted">We’ll only email you about the beta.</p>
+          <p className="text-sm text-ink-muted">We’ll only email you about the beta.{' '}
+            <PublicLink href="/privacy" className="font-semibold underline underline-offset-4">Privacy</PublicLink>
+          </p>
         </form>
       )}
     </div>
