@@ -527,7 +527,7 @@ const KanbanCardComponent = React.forwardRef<HTMLDivElement, KanbanCardProps>(
                       <ChipTooltip content={testifiedTitle}>
                         <span className={cn(FACT, 'inline-flex items-center gap-1 text-kalo')}>
                           <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          {boardMode === 'active-boards' ? 'Testified' : 'You testified'}
+                          {boardMode !== 'active-boards' ? 'You testified' : trackable ? 'They testified' : 'Testified'}
                         </span>
                       </ChipTooltip>
                     )}

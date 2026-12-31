@@ -30,9 +30,10 @@ export type CommunityTab = 'browse' | 'following' | 'your-organization';
 /**
  * Which sub-nav tab a path belongs to. Your own org's board is Your
  * team; any other org's board counts as Browse, since that's where it
- * was opened from.
+ * was opened from. A search after the path is ignored.
  */
 export function communityTab(pathname: string, ownSlug: string | null): CommunityTab | null {
+  pathname = pathname.split('?')[0];
   if (!isActiveBoardsPath(pathname)) return null;
   if (pathname === COMMUNITY_FOLLOWING || pathname.startsWith(`${COMMUNITY_FOLLOWING}/`)) return 'following';
   if (ownSlug && pathname === publicBoardPath(ownSlug)) return 'your-organization';

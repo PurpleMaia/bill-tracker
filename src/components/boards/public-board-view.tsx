@@ -7,7 +7,8 @@ import { data } from '@/lib/data-client';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { Button } from '@/components/ui/button';
 import { NoteCard } from '@/components/ui/note-card';
-import { COMMUNITY_BROWSE, publicBoardUrl } from '@/lib/boards/board-routes';
+import { listBefore } from '@/hooks/use-list-place';
+import { COMMUNITY_BROWSE, publicBoardPath, publicBoardUrl } from '@/lib/boards/board-routes';
 import { APPEAR } from '@/lib/core/motion';
 import { BoardLoading } from './board-loading';
 import { CopyLinkButton } from './copy-link-button';
@@ -98,7 +99,7 @@ export function PublicBoardView({ slug }: { slug: string }) {
       board={board}
       trackable={!own}
       banner={
-        <OrgBoardHeader name={org.name} note={org.description}>
+        <OrgBoardHeader name={org.name} note={org.description} backTo={listBefore(publicBoardPath(org.slug))}>
           <CopyLinkButton url={publicBoardUrl(org.slug)} label="Copy link to this board" text="Copy link" className="max-md:hidden" />
           {!own && <BoardFollow org={org} />}
         </OrgBoardHeader>

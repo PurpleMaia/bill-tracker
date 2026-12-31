@@ -230,6 +230,7 @@ Page sections share these patterns:
   you don't have, and Track is on every row. Tracking or following changes that row and moves
   nothing; the order is only worked out again on the next visit. A tracked bill says
   "On your board". Every organization's board has one header (`OrgBoardHeader`), your own included.
+  Opened from a list, it starts with an arrow back to it. A number on Browse and on the board counts the same bills.
 
 ### Public pages (`/` and `/learn`)
 

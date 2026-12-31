@@ -17,7 +17,7 @@ interface ScrollToTopButtonProps {
 }
 
 /** Nearest ancestor whose overflow-y lets it scroll. */
-function findScrollParent(node: HTMLElement | null): HTMLElement | null {
+export function findScrollParent(node: HTMLElement | null): HTMLElement | null {
   let el = node?.parentElement ?? null;
   while (el) {
     const { overflowY } = getComputedStyle(el);

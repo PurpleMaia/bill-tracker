@@ -86,7 +86,8 @@ export function TagFilterList({
     onManageTags?.();
   };
   // Tags belong to an org; one without any only matters to who can add them.
-  const showTagsSection = !!activeTenant && (loadingTags || tags.length > 0 || canManageTags);
+  // Another org's board has that org's tags, whoever is looking.
+  const showTagsSection = tags.length > 0 || (!!activeTenant && (loadingTags || canManageTags));
 
   // Extract unique years from bills
   const availableYears = React.useMemo(() => {

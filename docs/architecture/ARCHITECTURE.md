@@ -225,7 +225,7 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | `/take-action` | Take Action landing |
 | `/take-action/testimony`, `/hearings`, `/drafts`, `/submitted` | Testimony lists (Drafts and Submitted include teammates' testimony for the active org) |
 | `/take-action/contact` | Contact legislators and the outreach log |
-| `/community` | What other organizations track, compared with your board, with Track on each bill (`boards/community-list.tsx`; order and wording in `lib/boards/community.ts`) |
+| `/community` | What other organizations track, compared with your board, with Track on each bill (`boards/community-list.tsx`; order and wording in `lib/boards/community.ts`). The search is `?q=` in the address; `hooks/use-list-place.ts` brings people back to where they were in the list after opening a board |
 | `/community/following` | The same cards for the organizations you follow. Old `?org=<id>` links forward to that board |
 | `/community/your-organization` | Forwards an admin to their own org board |
 | `/community/[slug]` | One organization's board: public, or its admin's preview while private |

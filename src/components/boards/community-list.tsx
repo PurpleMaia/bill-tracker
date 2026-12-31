@@ -17,6 +17,7 @@ import { NoteCard } from '@/components/ui/note-card';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { useBillDialogParam } from '@/hooks/use-bill-dialog-param';
 import { useCommunity } from '@/hooks/use-community';
+import { useListPlace } from '@/hooks/use-list-place';
 import { useHeldLoading } from '@/hooks/use-held-loading';
 import { billStatusPhrase, billTone, spacedNumber, TONE_CLASS } from '@/lib/bills/bill-status-line';
 import { COMMUNITY_FOLLOWING, publicBoardPath, publicBoardUrl } from '@/lib/boards/board-routes';
@@ -61,9 +62,24 @@ function Track({ bill }: { bill: BillSearchResult }) {
 }
 
 /** A bill's title; pressing it opens the details over the page. */
-function BillTitle({ children, onOpen, className }: { children: string; onOpen: () => void; className?: string }) {
+function BillTitle({ children, onOpen, whole, className }: {
+  children: string;
+  onOpen: () => void;
+  /** Narrower than this, pressing anywhere on the (relative) row around it works too. */
+  whole?: 'md' | 'lg';
+  className?: string;
+}) {
   return (
-    <button type="button" onClick={onOpen} className={cn('rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', className)}>
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        'rounded-sm text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        whole === 'md' && 'max-md:after:absolute max-md:after:inset-0',
+        whole === 'lg' && 'max-lg:after:absolute max-lg:after:inset-0',
+        className,
+      )}
+    >
       {children}
     </button>
   );
@@ -124,14 +140,14 @@ function OwnOrg({ mine }: { mine: NonNullable<Community['mine']> }) {
           <VisibilityPill isPublic={mine.publicBoard} />
         </div>
         <p className="text-sm">
-          Your team. {bills(mine.billCount)}, {mine.publicBoard ? followers : 'and only members can see them'}
+          Your team. {mine.billCount === 0 ? 'No bills yet' : bills(mine.billCount)}{mine.publicBoard ? `, ${followers}` : mine.billCount > 0 && ', seen only by members'}
         </p>
       </div>
       <div className="flex flex-wrap gap-2 max-md:w-full max-md:[&>*]:flex-auto max-md:[&>*]:px-2.5 max-md:[&_svg]:hidden">
         {mine.publicBoard && <CopyLinkButton url={publicBoardUrl(mine.slug)} label="Copy link to your board" text="Copy link" className="max-md:h-11" />}
         {(mine.publicBoard || isAdmin) && (
           <Button asChild size="sm" variant="outline" className="max-md:h-11">
-            <Link href={publicBoardPath(mine.slug)}>See it as others do</Link>
+            <Link href={publicBoardPath(mine.slug)}>View board</Link>
           </Button>
         )}
         {isAdmin && <Button size="sm" variant="outline" className="max-md:h-11" onClick={() => setTab('settings')}>Settings</Button>}
@@ -150,26 +166,26 @@ function OwnOrg({ mine }: { mine: NonNullable<Community['mine']> }) {
   );
 }
 
-/** Up to three bills most organizations track: cards side by side, or one card of rows on phones. */
+/** Up to three bills most organizations track: cards side by side, or one card of rows where three don't fit. */
 function TopBills({ list, counts, onOpen }: { list: BillSearchResult[]; counts: Map<string, number>; onOpen: (id: string) => void }) {
   return (
     <section className={cn('mt-7', RISE_IN)} style={riseDelay(2)}>
       <h2 className={HEADING}>Tracked by the most organizations</h2>
-      <ul className="mt-3 max-md:divide-y max-md:divide-rule max-md:rounded-xl max-md:border max-md:bg-paper-raised md:grid md:auto-cols-fr md:grid-flow-col md:gap-4">
+      <ul className="mt-3 max-lg:divide-y max-lg:divide-rule max-lg:rounded-xl max-lg:border max-lg:bg-paper-raised lg:grid lg:auto-cols-fr lg:grid-flow-col lg:gap-4">
         {list.map((bill) => {
           const { number, title, status, tone } = facts(bill);
           return (
-            // Phones: number, title, status and count beside Track. Wider: the first
+            // Narrow: number, title, status and count beside Track. Wider: the first
             // row is the tinted strip, then title, description, count and Track.
-            <li key={bill.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 overflow-hidden px-4 py-3 md:grid-rows-[auto_auto_1fr_auto] md:gap-x-0 md:rounded-xl md:border md:bg-paper-raised md:p-0">
-              <p className={cn('docket col-start-1 text-sm leading-5 max-md:text-ulu md:self-stretch md:py-2 md:pl-4', tone.bg, 'max-md:bg-transparent')}>{number}</p>
-              <h3 className="col-start-1 font-display text-base font-bold leading-[21px] md:col-span-2 md:px-4 md:pt-3 md:text-[17px] md:leading-[22px]">
-                <BillTitle onOpen={() => onOpen(bill.id)}>{title}</BillTitle>
+            <li key={bill.id} className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 overflow-hidden px-4 py-3 lg:grid-rows-[auto_auto_1fr_auto] lg:gap-x-0 lg:rounded-xl lg:border lg:bg-paper-raised lg:p-0">
+              <p className={cn('docket col-start-1 text-sm leading-5 max-lg:text-ulu lg:self-stretch lg:py-2 lg:pl-4', tone.bg, 'max-lg:bg-transparent')}>{number}</p>
+              <h3 className="col-start-1 font-display text-base font-bold leading-[21px] lg:col-span-2 lg:px-4 lg:pt-3 lg:text-[17px] lg:leading-[22px]">
+                <BillTitle onOpen={() => onOpen(bill.id)} whole="lg">{title}</BillTitle>
               </h3>
-              <p className={cn('col-start-1 text-sm font-bold md:col-start-2 md:row-start-1 md:self-stretch md:py-2 md:pr-4', tone.text, tone.bg, 'max-md:bg-transparent')}>{status}</p>
-              <p className="text-sm max-md:hidden md:col-span-2 md:line-clamp-3 md:self-start md:px-4 md:pt-1">{bill.description}</p>
-              <p className="col-start-1 text-sm text-ink-muted md:row-start-4 md:py-3 md:pl-4">{organizations(counts.get(bill.id) ?? 0)}</p>
-              <div className="col-start-2 max-md:row-span-4 max-md:row-start-1 md:row-start-4 md:py-3 md:pr-4"><Track bill={bill} /></div>
+              <p className={cn('col-start-1 text-sm font-bold lg:col-start-2 lg:row-start-1 lg:self-stretch lg:py-2 lg:pr-4', tone.text, tone.bg, 'max-lg:bg-transparent')}>{status}</p>
+              <p className="text-sm max-lg:hidden lg:col-span-2 lg:line-clamp-3 lg:self-start lg:px-4 lg:pt-1">{bill.description}</p>
+              <p className="col-start-1 text-sm text-ink-muted lg:row-start-4 lg:py-3 lg:pl-4">{organizations(counts.get(bill.id) ?? 0)}</p>
+              <div className="col-start-2 max-lg:row-span-4 max-lg:row-start-1 relative lg:row-start-4 lg:py-3 lg:pr-4"><Track bill={bill} /></div>
             </li>
           );
         })}
@@ -182,9 +198,9 @@ function BillRow({ bill, onOpen }: { bill: BillSearchResult; onOpen: (id: string
   const { number, title, status, tone } = facts(bill);
   return (
     <li className="flex items-center gap-x-4 gap-y-2 border-t border-rule py-2">
-      <div className="min-w-0 flex-1 md:grid md:grid-cols-[72px_minmax(0,1fr)_minmax(0,1fr)] md:items-baseline md:gap-x-3.5">
+      <div className="relative min-w-0 flex-1 max-md:-my-2 max-md:py-2 md:grid md:grid-cols-[72px_minmax(0,1fr)_minmax(0,1fr)] md:items-baseline md:gap-x-3.5">
         <span className="docket block text-sm text-ulu">{number}</span>
-        <BillTitle onOpen={() => onOpen(bill.id)} className="text-[15px] font-bold leading-[21px]">{title}</BillTitle>
+        <BillTitle onOpen={() => onOpen(bill.id)} whole="md" className="text-[15px] font-bold leading-[21px]">{title}</BillTitle>
         <span className={cn('block text-sm font-semibold', tone.text)}>{status}</span>
       </div>
       <Track bill={bill} />
@@ -238,9 +254,9 @@ function OrgCard({ org, picks, community, onOpen, slot, featured }: {
             <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1">{follow}{board}</div>
           </div>
           <div className="min-w-0">
-            <p className="pb-2 text-sm text-ink-muted">
+            <p className="flex flex-wrap items-baseline gap-x-2 pb-2 text-sm text-ink-muted">
               <b className="text-[15px] font-bold text-ink">{lead}</b>
-              {shared && <span className="ml-2 inline-block">{shared}</span>}
+              {shared && <span>{shared}</span>}
             </p>
             <ul className="-mb-2">{picks.map((bill) => <BillRow key={bill.id} bill={bill} onOpen={onOpen} />)}</ul>
           </div>
@@ -310,15 +326,33 @@ function ListFailed({ onRetry, retrying }: { onRetry: () => void; retrying: bool
   );
 }
 
+/** The search, kept as ?q= in the address so coming back to the list finds it as it was. */
+function useQueryInAddress() {
+  const [query, setQuery] = useState(useSearchParams().get('q') ?? '');
+  useEffect(() => {
+    // Not on every key: Safari refuses more than 100 address changes in 30 seconds.
+    const timer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      if ((url.searchParams.get('q') ?? '') === query.trim()) return;
+      if (query.trim()) url.searchParams.set('q', query.trim());
+      else url.searchParams.delete('q');
+      window.history.replaceState(null, '', url);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+  return [query, setQuery] as const;
+}
+
 export function CommunityBrowse() {
   const { community, plan, failed, retrying, retry } = useCommunity();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useQueryInAddress();
   const { open, dialog } = useOpenBill(community);
   const loading = useHeldLoading(!community && !failed);
   const shown = !loading && community && plan ? { community, plan } : null;
+  const place = useListPlace(!!shown);
 
   return (
-    <div className={WIDTH}>
+    <div className={WIDTH} {...place}>
       <Panel query={query} onQuery={setQuery} />
       {loading ? <ListLoading /> : failed ? <ListFailed onRetry={retry} retrying={retrying} /> : shown && (
         query.trim() ? (
@@ -519,8 +553,10 @@ export function CommunityFollowing() {
     : [];
   const following = community?.orgs.filter((o) => o.isFollowing).length ?? 0;
 
+  const place = useListPlace(!loading && !!community);
+
   return (
-    <div className={cn(WIDTH, 'pt-2')}>
+    <div className={cn(WIDTH, 'pt-2')} {...place}>
       <h1 className={cn('font-display text-[26px] font-bold leading-[30px] tracking-[-0.025em]', RISE_IN)}>Following</h1>
       {loading || oldOrg ? <ListLoading /> : failed ? <ListFailed onRetry={retry} retrying={retrying} /> : community && plan && (
         orgs.length === 0 ? (

@@ -62,10 +62,15 @@ export function MyOrgBoardView() {
           <OrgBoardHeader
             name={org.name}
             isPublic={publicBoard}
-            note={publicBoard ? 'This is what anyone sees at this link' : 'Only you can see this until you make your board public'}
+            note={publicBoard ? 'Anyone can see this board' : 'Only you can see this until you make your board public'}
           >
-            {/* A private board has no link to share yet; phones copy it from the Community list. */}
-            {publicBoard && <CopyLinkButton url={publicBoardUrl(org.slug)} label="Copy link to your board" text="Copy link" className="max-md:hidden" />}
+            {/* A private board has no link to share yet. */}
+            {publicBoard && (
+              <>
+                <CopyLinkButton url={publicBoardUrl(org.slug)} label="Copy link to your board" text="Copy link" className="max-md:hidden" />
+                <CopyLinkButton url={publicBoardUrl(org.slug)} label="Copy link to your board" className="h-11 w-11 md:hidden" />
+              </>
+            )}
             <Button size="sm" variant="outline" className="shrink-0 max-md:h-11" onClick={() => setOrgTab('settings')}>Settings</Button>
           </OrgBoardHeader>
         }

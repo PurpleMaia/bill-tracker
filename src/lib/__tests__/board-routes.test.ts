@@ -53,6 +53,9 @@ describe('communityTab', () => {
     expect(communityTab('/community/following', 'food-plus')).toBe('following');
   });
 
+  it('ignores what was typed in the search', () => {
+    expect(communityTab('/community?q=taro', null)).toBe('browse');
+  });
   it('treats your own org board as Your team', () => {
     expect(communityTab('/community/food-plus', 'food-plus')).toBe('your-organization');
   });

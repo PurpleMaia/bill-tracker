@@ -8,22 +8,23 @@ import { useBoardFilterScope } from '@/hooks/contexts/kanban-board-context';
 import { useViewerBoardIds } from '@/hooks/use-community';
 import { KanbanBoard } from '@/components/kanban/kanban-board';
 import { KanbanHeader } from '@/components/kanban/kanban-header';
+import { isActiveBill } from '@/lib/boards/community';
 import { cn } from '@/lib/core/utils';
 import { BoardBillsBridge } from './board-bills-bridge';
 import { BoardLoading } from './board-loading';
 
-/** "All 8 | Not on your board 4": the bills you could add, or everything. */
+/** "All 17 | Active, not on your board 9": everything, or the bills worth adding, counted as Browse does. */
 function BoardFilter({ all, fresh, onlyNew, onChange }: { all: number; fresh: number; onlyNew: boolean; onChange: (onlyNew: boolean) => void }) {
   return (
     <div role="group" aria-label="Which bills to show" className="flex shrink-0 overflow-hidden rounded-md border border-rule-strong bg-paper-raised">
-      {[{ value: false, label: 'All', count: all }, { value: true, label: 'Not on your board', count: fresh }].map(({ value, label, count }) => (
+      {[{ value: false, label: 'All', count: all }, { value: true, label: 'Active, not on your board', count: fresh }].map(({ value, label, count }) => (
         <button
           key={label}
           type="button"
           aria-pressed={onlyNew === value}
           onClick={() => onChange(value)}
           className={cn(
-            'h-[42px] flex-1 whitespace-nowrap px-3.5 text-sm transition-colors last:border-l last:border-rule-strong md:h-[38px]',
+            'h-[42px] whitespace-nowrap px-3.5 text-sm transition-colors last:flex-1 last:border-l last:border-rule-strong md:h-[38px]',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
             onlyNew === value ? 'bg-ulu-100 font-bold text-ulu' : 'font-medium text-foreground hover:bg-paper-sunk',
           )}
@@ -65,7 +66,7 @@ export function ReadOnlyOrgBoard({
   const [onlyNew, setOnlyNew] = useState(false);
   // Stable Set so the KanbanCard memo comparator doesn't re-render every card.
   const testimonyBillIds = useMemo(() => new Set(board.testimonyBillIds), [board]);
-  const fresh = useMemo(() => board.bills.filter((b) => !ids?.has(b.id)), [board, ids]);
+  const fresh = useMemo(() => board.bills.filter((b) => !ids?.has(b.id) && isActiveBill({ ...b, bill_status: b.current_bill_status })), [board, ids]);
 
   // Wait for both, so cards don't change from Track to "On your board" on arrival.
   if (loading) return <BoardLoading />;

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Building2, Star, type LucideIcon } from 'lucide-react';
+import { listBefore } from '@/hooks/use-list-place';
 import { TeamIcon } from '@/components/ui/team-icon';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { cn } from '@/lib/core/utils';
@@ -38,7 +39,8 @@ export function ActiveBoardsSubNav({
   const tabs = ownSlug
     ? [...TABS, { id: 'your-organization' as const, href: publicBoardPath(ownSlug), label: 'Your team', icon: TeamIcon }]
     : TABS;
-  const activeTab = communityTab(pathname, ownSlug);
+  // A board opened from Following stays under Following.
+  const activeTab = communityTab(listBefore(pathname) ?? pathname, ownSlug);
 
   return (
     <nav

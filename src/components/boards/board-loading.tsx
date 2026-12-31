@@ -5,7 +5,7 @@ import { Bone, Bones } from '@/components/ui/bone';
 export function BoardLoading() {
   return (
     <div className="flex h-full min-h-0 flex-col" aria-busy="true">
-      <div className="h-[69px] shrink-0 border-b border-olive/30 bg-olive-soft px-4 py-3">
+      <div className="h-[61px] shrink-0 border-b border-olive/30 bg-olive-soft px-4 py-2 md:h-[69px] md:py-3">
         <Bones className="flex items-center gap-3">
           <Bone className="h-10 w-10 rounded-full" />
           <Bone className="h-4 w-48" />

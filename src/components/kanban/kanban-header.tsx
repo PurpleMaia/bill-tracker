@@ -28,8 +28,7 @@ interface KanbanHeaderProps {
    * 'own' (default): the normal board header — ViewScopeToggle + Track / New /
    * Export cluster, tags loaded for the viewer's active tenant.
    * 'active-boards': read-only header for viewing another org's board — no
-   * action cluster (the org identity + switcher live in ActiveBoardBanner
-   * above), and tags are derived from the bills already in context.
+   * action cluster (the org's name is in OrgBoardHeader above), and tags are derived from the bills already in context.
    */
   variant?: 'own' | 'active-boards';
   /** Another org's board: which of its bills to show. Beside the search, or under it on phones. */
@@ -191,7 +190,15 @@ export function KanbanHeader({ variant = 'own', boardFilter }: KanbanHeaderProps
   // Members of an org choose whose bills they see.
   const scopeToggle = !isActiveBoards && !isPublic && !!activeTenant;
 
-  const renderFilterControls = (mobile: boolean) => (
+  // Another org's board has only tags and sessions to filter by: no button when it has neither.
+  const nothingToFilter =
+    isActiveBoards &&
+    effectiveTags.length === 0 &&
+    selectedTagIds.length === 0 &&
+    selectedYears.length === 0 &&
+    new Set(bills.map((b) => b.year)).size < 2;
+
+  const renderFilterControls = (mobile: boolean) => nothingToFilter ? null : (
     <TagFilterList
       tags={effectiveTags}
       loadingTags={isActiveBoards ? false : loadingTags}
