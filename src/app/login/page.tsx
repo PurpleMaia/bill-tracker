@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useMemo, useSyncExternalStore, Suspense } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, MailCheck } from "lucide-react";
 import { useAuth } from "@/hooks/contexts/auth-context";
@@ -13,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { loginOutcome, LoginReason } from "@/components/auth/login-reason";
 import { parseLoginIntent, readLoginIntent } from "@/lib/auth/login-intent";
-import { safeReturnPath, registerHref } from "@/lib/auth/return-path";
+import { safeReturnPath } from "@/lib/auth/return-path";
 import { data } from "@/lib/data-client";
 
 const noSubscribe = () => () => {};
@@ -25,7 +24,6 @@ function LoginForm() {
 
   // Every login prompt in the app links here with ?next=<where they were>.
   const next = safeReturnPath(searchParams.get("next"));
-  const signUpHref = registerHref(next);
 
   // What they pressed to get here, so the page can say why it asks.
   const stored = useSyncExternalStore(noSubscribe, readLoginIntent, () => null);
@@ -35,8 +33,8 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   // Shown in the card rather than as a toast: a new visitor who typed sign-up
-  // details here needs the pointer to registration to stay put until they act.
-  const [error, setError] = useState<{ message: string; suggestSignUp: boolean } | null>(null);
+  // details here needs the pointer to the beta to stay put until they act.
+  const [error, setError] = useState<{ message: string; suggestBeta: boolean } | null>(null);
 
   // The page swaps between signing in and requesting a reset link.
   const [view, setView] = useState<"login" | "forgot">("login");
@@ -69,11 +67,11 @@ function LoginForm() {
         // accounts), and neither does this — but a 401 is exactly what a new
         // visitor who mistook this for sign-up hits, so point them onward.
         result.status === 401
-          ? { message: "That username and password don't match an account.", suggestSignUp: true }
-          : { message: result.error || "Login failed. Please try again.", suggestSignUp: false }
+          ? { message: "That username and password don't match an account.", suggestBeta: true }
+          : { message: result.error || "Login failed. Please try again.", suggestBeta: false }
       );
     } catch {
-      setError({ message: "An unexpected error occurred. Please try again.", suggestSignUp: false });
+      setError({ message: "An unexpected error occurred. Please try again.", suggestBeta: false });
     } finally {
       setIsLoading(false);
     }
@@ -92,7 +90,7 @@ function LoginForm() {
     } catch (err) {
       setError({
         message: err instanceof Error && err.message ? err.message : "Could not send reset link. Please try again.",
-        suggestSignUp: false,
+        suggestBeta: false,
       });
     } finally {
       setIsLoading(false);
@@ -103,12 +101,12 @@ function LoginForm() {
     <div role="alert" className="mb-4 rounded-md bg-lehua-50 p-3">
       <p className="text-sm text-lehua">
         {error.message}
-        {error.suggestSignUp && (
+        {error.suggestBeta && (
           <>
             {" "}New here?{" "}
-            <Link href={signUpHref} className="font-semibold underline underline-offset-4">
-              Sign up
-            </Link>
+            <PublicLink href="/#beta" className="font-semibold underline underline-offset-4">
+              Join the beta
+            </PublicLink>
           </>
         )}
       </p>
@@ -200,7 +198,7 @@ function LoginForm() {
                     autoComplete="username"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    aria-invalid={error?.suggestSignUp || undefined}
+                    aria-invalid={error?.suggestBeta || undefined}
                     required
                   />
                 </div>
@@ -224,7 +222,7 @@ function LoginForm() {
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    aria-invalid={error?.suggestSignUp || undefined}
+                    aria-invalid={error?.suggestBeta || undefined}
                     required
                   />
                 </div>
@@ -251,12 +249,12 @@ function LoginForm() {
         </div>
 
         {/* Below the card, not inside it: a first-time visitor should spot the way
-            to sign up before they start filling in the login form. */}
+            to the beta before they start filling in the login form. */}
         <p className="text-sm text-muted-foreground">
           New here?{" "}
-          <Link href={signUpHref} className="font-medium text-primary underline-offset-4 hover:underline">
-            Create an account
-          </Link>
+          <PublicLink href="/#beta" className="font-medium text-primary underline-offset-4 hover:underline">
+            Join the beta
+          </PublicLink>
         </p>
       </main>
     </div>

@@ -234,7 +234,8 @@ The header shows four tabs: **Find Bills**, **Your Tracker**, **Take Action**,
 | `/guide` | Getting-started guide |
 | `/learn` | Public "How a bill becomes law" page: basics, six stages, questions, words. `?bill=<id>` marks where that bill is. Stage ids come from `PROGRESS_STAGES`, because glossary "Learn more" links land on them |
 | `/analytics` | Usage dashboard. Sysadmin only; everyone else gets a 404 |
-| `/login`, `/register`, `/verify-email`, `/reset-password` | Auth pages |
+| `/login`, `/register`, `/verify-email`, `/reset-password` | Auth pages. `/register` needs `?invite=`; without one it goes to the beta form at `/#beta` |
+| `/privacy` | Public privacy statement and contact address (`lib/core/contact.ts`). Update it, and its date, when what we store or share about people changes |
 | `/invite/[token]` | Accepts an org invite for someone who already has an account |
 
 Older URLs (`/discover`, `/your-bills`, `/boards`, `/testimonies`, `/org/:slug`)
@@ -464,6 +465,11 @@ There are three role systems. The first two are current.
 lists what each kind of user can see and do.
 
 ### Invites
+
+During the beta an invite is the only way to a new account. The register route
+(403) and the Google callback (`authError=signup_closed`) both refuse to create
+one without a valid invite, and existing accounts sign in as before.
+`OPEN_SIGN_UP=true` turns this off (`lib/auth/sign-up.ts`).
 
 1. An admin posts to `/api/tenants/[id]/invite`. That creates an
    `invite_tokens` row and emails a link.

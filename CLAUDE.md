@@ -106,7 +106,7 @@ src/
     page.tsx        # `/`: the public landing page (signed-in people are redirected to /find-bills)
     bills/[id]/     # Full-page testimony editor + contact flow for one bill
     embed/[slug]/   # Public org board for iframes (the only path other sites may frame)
-    login/ register/ reset-password/ verify-email/ learn/
+    login/ register/ reset-password/ verify-email/ learn/ privacy/
                     # (useSearchParams must be wrapped in Suspense — see register/)
   components/       # React components, grouped by area (kanban/ bill-dialog/ search/ testimony/ take-action/ boards/
                     #   recommendations/ calendar/ analytics/ tour/ learn/ landing/ settings/ admin/ supervisor/
@@ -221,6 +221,8 @@ Signed-in users with no org can track bills but may not change status.
 The DB-backed `recomputeDerivedStatus()` (reads `ai_status` + `org_bills`, writes `bills.bill_status`) lives separately in `src/db/queries/derived-status.ts`, keeping the algorithm pure and unit-testable.
 
 ### Invite Flow
+
+New accounts need an invite during the beta (`lib/auth/sign-up.ts`; `OPEN_SIGN_UP=true` turns this off). Anything that creates a user must check it.
 
 1. Admin sends invite via `/api/tenants/[id]/invite` (creates `invite_tokens` row, sends email).
 2. Recipient clicks link to `/register?invite=TOKEN`.

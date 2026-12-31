@@ -104,11 +104,11 @@ function VerifyEmailContent() {
               </div>
               <p className="text-center text-sm text-red-600">{message}</p>
               <Button
-                onClick={() => router.push('/register')}
+                onClick={() => router.push('/login')}
                 variant="outline"
                 className="w-full"
               >
-                Back to Registration
+                Back to log in
               </Button>
             </div>
           )}

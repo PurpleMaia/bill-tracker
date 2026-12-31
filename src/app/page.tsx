@@ -6,7 +6,7 @@ import { BILL_PARAM } from '@/lib/bills/bill-dialog-url';
 
 export const metadata: Metadata = {
   description:
-    'See where every bill in the Hawaiʻi State Legislature stands, and know when to speak up. Join the beta.',
+    'You know your community. Help shape its laws. Most bills fade out before they become law. The Hawaiʻi Bill Tracker helps you follow the ones you care about and have your say before it’s too late. Join the beta.',
 };
 
 /**

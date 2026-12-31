@@ -11,6 +11,7 @@ import { getBillChamber } from '@/lib/bills/dead-bill';
 import { data } from '@/lib/data-client';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { BetaSection, SourceLine } from '@/components/landing/beta-section';
+import { FadeIn } from '@/components/landing/fade-in';
 import { HEADLINE, NEXT_SESSION, PAGE_WIDTH, TWO_COLUMNS } from '@/components/landing/layout';
 import { SiteHeader, SiteNavRow } from '@/components/landing/site-header';
 import { BasicsExplorer } from './basics-explorer';
@@ -190,43 +191,45 @@ export function LearnWalkthrough() {
         </section>
 
         <section id="basics" className={cn('bg-paper-sunk', ANCHOR)}>
-          <div className={cn(PAGE_WIDTH, SECTION, 'flex flex-col gap-10')}>
+          <FadeIn className={cn(PAGE_WIDTH, SECTION, 'flex flex-col gap-10')}>
             <h2 className={SECTION_HEADLINE}>The basics</h2>
             <BasicsExplorer />
-          </div>
+          </FadeIn>
         </section>
 
         <section id="stages" className={ANCHOR}>
-          <StageStepper
-            stages={stages}
-            at={stage}
-            onGo={goToStage}
-            bill={bill}
-            heading={
-              <div className={cn(TWO_COLUMNS, 'items-end gap-y-5')}>
-                <h2 className={SECTION_HEADLINE}>The six stages</h2>
-                <p className={LEAD}>
-                  {bill
-                    ? `Follow the path of ${bill.number}, which started in the ${first}.`
-                    : 'Move a House bill forward, one stage at a time. Senate bills take the same path, starting in the Senate.'}
-                </p>
-              </div>
-            }
-          />
+          <FadeIn>
+            <StageStepper
+              stages={stages}
+              at={stage}
+              onGo={goToStage}
+              bill={bill}
+              heading={
+                <div className={cn(TWO_COLUMNS, 'items-end gap-y-5')}>
+                  <h2 className={SECTION_HEADLINE}>The six stages</h2>
+                  <p className={LEAD}>
+                    {bill
+                      ? `Follow the path of ${bill.number}, which started in the ${first}.`
+                      : 'Move a House bill forward, one stage at a time. Senate bills take the same path, starting in the Senate.'}
+                  </p>
+                </div>
+              }
+            />
+          </FadeIn>
         </section>
 
         <section id="questions" className={cn('bg-paper-sunk', ANCHOR)}>
-          <div className={cn(PAGE_WIDTH, TWO_COLUMNS, SECTION, 'items-start gap-y-8')}>
+          <FadeIn className={cn(PAGE_WIDTH, TWO_COLUMNS, SECTION, 'items-start gap-y-8')}>
             <div className="flex flex-col gap-4">
               <h2 className={SECTION_HEADLINE}>New to this? So was everyone else.</h2>
               <p className={LEAD}>Common questions before a first testimony.</p>
             </div>
             <Answers items={QUESTIONS} openFirst />
-          </div>
+          </FadeIn>
         </section>
 
         <section id="words" className={ANCHOR}>
-          <div className={cn(PAGE_WIDTH, SECTION, 'flex flex-col gap-10')}>
+          <FadeIn className={cn(PAGE_WIDTH, SECTION, 'flex flex-col gap-10')}>
             <div className={cn(TWO_COLUMNS, 'items-end gap-y-5')}>
               <h2 className={SECTION_HEADLINE}>Learn the words as you meet them.</h2>
               <p className={LEAD}>These are the ones you’ll see most. In the tracker, many are explained right where they appear.</p>
@@ -248,7 +251,7 @@ export function LearnWalkthrough() {
                 ))}
               </div>
             </Disclosure>
-          </div>
+          </FadeIn>
         </section>
       </main>
 
@@ -256,11 +259,11 @@ export function LearnWalkthrough() {
         <SourceLine className="text-ink-muted" />
       ) : (
         <BetaSection>
-          <h2 className={cn(HEADLINE, 'text-[clamp(40px,4.4vw,56px)] leading-[1.02]')}>
+          <h2 className={cn(HEADLINE, 'text-[clamp(40px,4.4vw,56px)] leading-[1.02] max-sm:text-[34px]')}>
             <span className="block">Anyone can do this.</span> <span className="block">Try it this session.</span>
           </h2>
-          <p className="max-w-[26em] text-pretty text-[21px] leading-8">
-            {NEXT_SESSION} Join the beta, pick a bill you care about, and learn as you follow it.
+          <p className="max-w-[26em] text-pretty text-[21px] leading-8 max-sm:text-[17px] max-sm:leading-6">
+            {NEXT_SESSION} <span className="max-sm:hidden">Join the beta, pick a bill you care about, and learn as you follow it.</span>
           </p>
         </BetaSection>
       )}

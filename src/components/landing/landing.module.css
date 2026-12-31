@@ -28,6 +28,32 @@
   transition: background-color 0.7s ease-out, color 0.7s ease-out;
 }
 
+/* Phones: the opening fits one screen under the 67px header (layout.ts). Spare
+   height goes evenly between the headline, the words and the buttons. */
+@media (max-width: 639px) {
+  .opening {
+    min-height: calc(100svh - 67px);
+  }
+  .wall {
+    --r: clamp(46px, 6.2svh, 60px);
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .wallTop {
+    --rows: 1;
+  }
+  .wallBottom {
+    --rows: 2;
+  }
+}
+@media (max-width: 639px) and (max-height: 709px) {
+  .wallTop {
+    display: none;
+  }
+  .wallBottom {
+    --rows: 1;
+  }
+}
+
 /* Laptops and up: the first and last panels each fill the window, so the next
    (or previous) one never peeks in. 75px is the header. */
 @media (min-width: 801px) {

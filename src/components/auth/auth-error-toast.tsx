@@ -35,6 +35,11 @@ const AUTH_ERROR_MESSAGES: Record<string, { title: string; description: string }
     title: 'Account inactive',
     description: 'This account is not active. Please contact support.',
   },
+  signup_closed: {
+    title: 'No account yet',
+    description:
+      'New accounts are by invitation during the beta. If you were invited, use the email your invite was sent to. If not, choose “Join the beta”.',
+  },
   invite_invalid: {
     title: 'Invite could not be applied',
     description:

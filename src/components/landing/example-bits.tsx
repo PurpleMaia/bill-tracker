@@ -9,7 +9,10 @@ import styles from './landing.module.css';
  * up ("HB 000") and each example is one labelled picture to a screen reader.
  */
 
-export const delay = (seconds: number) => ({ animationDelay: `${seconds}s` });
+/** Lets a section finish fading in (`fade-in.tsx`) before its example starts. */
+const WAIT_FOR_FADE = 0.55;
+
+export const delay = (seconds: number) => ({ animationDelay: `${seconds + WAIT_FOR_FADE}s` });
 
 /** Cross-fades from one look to the next, `at` seconds in. `to` is the resting look. */
 export function Swap({ from, to, at, className }: { from: React.ReactNode; to: React.ReactNode; at: number; className?: string }) {
@@ -70,6 +73,7 @@ export function ExampleCard({
   note,
   action,
   className,
+  trim = [],
 }: {
   number: string;
   title: string;
@@ -81,6 +85,8 @@ export function ExampleCard({
   note?: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
+  /** What to leave out on phones, or in any short window, so the example fits one screen. */
+  trim?: ('summary' | 'summary-when-short' | 'news')[];
 }) {
   const t = TONES[tone];
   return (
@@ -90,8 +96,8 @@ export function ExampleCard({
       <strong className={cn('mt-1 font-display text-[17px] font-bold leading-[22px] tracking-[-0.01em]', tone === 'failed' && 'text-ink-muted')}>
         {title}
       </strong>
-      <span className="mt-0.5 text-sm text-ink-muted">{summary}</span>
-      <div className={cn('mt-2.5 rounded px-2.5 py-2 text-[13px] leading-[18px]', t.news)}>{news}</div>
+      <span className={cn('mt-0.5 text-sm text-ink-muted', trim.includes('summary') && 'max-sm:hidden', trim.includes('summary-when-short') && '[@media(max-height:859px)]:hidden')}>{summary}</span>
+      <div className={cn('mt-2.5 rounded px-2.5 py-2 text-[13px] leading-[18px]', t.news, trim.includes('news') && 'max-sm:hidden')}>{news}</div>
       {note}
       {action && <div className="mt-3">{action}</div>}
     </div>
@@ -99,9 +105,9 @@ export function ExampleCard({
 }
 
 /** The outlined "Why?" on a card that stopped. */
-export function WhyButton() {
+export function WhyButton({ className }: { className?: string }) {
   return (
-    <FakeButton variant="outline" className="mt-2 h-7 self-end border-lehua/50 bg-transparent px-2.5 text-[13px] text-lehua">
+    <FakeButton variant="outline" className={cn('mt-2 h-7 self-end border-lehua/50 bg-transparent px-2.5 text-[13px] text-lehua', className)}>
       Why?
     </FakeButton>
   );

@@ -65,7 +65,8 @@ The argument is `l` (local) or `p` (prod). There is no `dev` argument.
 separate service. Ask a maintainer for a database dump and restore it into
 your own Postgres.
 
-**Your first account.** Register at `/register`. New accounts are active
+**Your first account.** New accounts need an invite, so set
+`OPEN_SIGN_UP=true` in your own `.env`, then register at `/register`. New accounts are active
 immediately, and entering an organization name there makes you that
 organization's admin. Without `RESEND_API_KEY`, emails are not sent; in
 development the links they would contain are printed in the `pnpm dev`
@@ -82,6 +83,7 @@ terminal. Nothing in the app grants the platform `sysadmin` role (needed for
 |---|---|
 | `DATABASE_URL` | Everything (app, migrations, codegen) |
 | `NEXT_PUBLIC_APP_URL` | Links in emails, OAuth redirects, share and embed links. Defaults to `http://localhost:9002` |
+| `OPEN_SIGN_UP` | `true` lets anyone register. Off by default: new accounts need an invite during the beta |
 | `OPENAI_API_KEY`, `OPENAI_BASE_URL` | AI summaries and status classification (`src/services/llm.ts`) |
 | `LLM` or `VLLM` | The model name sent to that endpoint (`VLLM` wins if both are set) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Verification, password-reset and invite emails |

@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   safeReturnPath,
   loginHref,
-  registerHref,
   MAX_RETURN_PATH_LENGTH,
 } from '../auth/return-path';
 
@@ -56,7 +55,7 @@ describe('safeReturnPath', () => {
   });
 });
 
-describe('loginHref / registerHref', () => {
+describe('loginHref', () => {
   it('omits next for home', () => {
     expect(loginHref('/')).toBe('/login');
     expect(loginHref(null)).toBe('/login');
@@ -68,6 +67,5 @@ describe('loginHref / registerHref', () => {
 
   it('encodes the return path', () => {
     expect(loginHref('/discover?q=food')).toBe('/login?next=%2Fdiscover%3Fq%3Dfood');
-    expect(registerHref('/boards')).toBe('/register?next=%2Fboards');
   });
 });

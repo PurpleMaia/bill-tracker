@@ -3,10 +3,11 @@ import { resolveOAuthProvider, type OAuthIdentity } from '@/services/oauth';
 import { isKnownProvider, oauthCookieNames } from '@/lib/auth/oauth-registry';
 import { isValidOAuthState, decodeSignupPayload } from '@/lib/auth/google-oauth';
 import { resolveGoogleUser, type ResolveGoogleUserResult } from '@/db/queries/users';
-import { redeemInviteToken, createOrgForNewUser } from '@/db/queries/tenants';
+import { checkInviteToken, redeemInviteToken, createOrgForNewUser } from '@/db/queries/tenants';
 import { createSession } from '@/lib/auth/session';
 import { logEvent } from '@/db/queries/usage-events';
 import { setSessionCookie } from '@/lib/auth/cookies';
+import { isSignUpOpen } from '@/lib/auth/sign-up';
 import { appUrl } from '@/lib/core/app-url';
 import { loginHref } from '@/lib/auth/return-path';
 
@@ -18,6 +19,7 @@ type AuthErrorCode =
   | 'exchange_failed'
   | 'unverified_email'
   | 'account_inactive'
+  | 'signup_closed'
   | 'invite_invalid'
   | 'unknown';
 
@@ -31,7 +33,8 @@ type AuthErrorCode =
  */
 async function resolveOAuthUser(
   providerId: string,
-  identity: OAuthIdentity
+  identity: OAuthIdentity,
+  mayCreate: boolean
 ): Promise<ResolveGoogleUserResult> {
   return resolveGoogleUser({
     googleId: identity.providerAccountId,
@@ -41,7 +44,7 @@ async function resolveOAuthUser(
     firstName: identity.firstName,
     lastName: identity.lastName,
     picture: identity.picture,
-  });
+  }, { mayCreate });
 }
 
 /**
@@ -116,7 +119,11 @@ export async function GET(
   try {
     const identity = await provider.exchangeCode({ config, code, codeVerifier });
 
-    const result = await resolveOAuthUser(providerId, identity);
+    // A new account needs an invite sent to this address, unless sign-up is open.
+    const mayCreate =
+      isSignUpOpen() ||
+      (!!payload.inviteToken && (await checkInviteToken(payload.inviteToken, identity.email)).ok);
+    const result = await resolveOAuthUser(providerId, identity, mayCreate);
 
     if (!result.ok) {
       return failureRedirect(result.reason);

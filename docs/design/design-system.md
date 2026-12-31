@@ -242,15 +242,29 @@ larger scale. Shared widths and the headline style are in `landing/layout.ts`.
 
 - The first and last panels fill the window from 801px wide, so no neighbor peeks in. The landing
   opening and the beta panel sit on `ulu-900` (#15343d) for contrast; the header stays `primary`.
+- On phones (under 640px) each landing panel fits one screen under the header or the stage bar, so
+  an example plays in view with its words. The words are the same as on a laptop, only
+  smaller; examples drop the parts the story doesn't need (`max-sm:hidden`, `trim`). Check new content
+  at 390×664, a common iPhone with Safari's bars showing.
+- The opening's wall of bills thins out stage by stage once, then rests with every bill lit at
+  Introduced. With reduced motion it starts, and stays, that way.
+- The header steps aside while the six stages scroll by, so the stage bar carries its own "Join the
+  beta" button. The way to sign up should never be off screen for long.
+- Shared links show `src/app/opengraph-image.png` (1200×630, words in `opengraph-image.alt.txt`).
+  It repeats the headline, so remake it if the headline changes.
 - Links down the page glide there (the one motion that isn't a fade), and moving between the
   signed-out pages (these two, Find Bills, Community, login) fades everything under the header
   (`main/page-fade.tsx`, `data-fades`). Both are off with reduced motion.
+- Each section's content fades in once, the first time it is scrolled to (`landing/fade-in.tsx`). The
+  colored ground behind it doesn't fade, and nothing slides. Off with reduced motion.
 - `SiteHeader` is the header for signed-out visitors everywhere, Find Bills and Community
   included; members get `components/main/header.tsx`. Both take their look from
   `main/header-style.ts`, full width with the logo at the left edge.
 - Example screens (`example-bits.tsx`, `stage-examples.tsx`, `board-example.tsx`) are drawn
   to look like the tracker but hold no data. Bills are always "HB 000" and labeled as examples.
   When the real component changes its look, update its example.
+- The landing page's example board uses the tracker's own phase bar (`kanban/phase-bar.tsx`), and its
+  board and spreadsheet views are always the same height.
 - Learn's six basics each have a picture to try (`learn/basics-explorer.tsx`), and its six stages
   are one panel under a progress bar (`learn/stage-stepper.tsx`). The bill sliding along that bar
   is movement on purpose: it shows progress. It jumps with reduced motion.
