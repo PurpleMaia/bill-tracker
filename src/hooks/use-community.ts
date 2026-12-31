@@ -4,7 +4,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/contexts/auth-context';
 import { toast } from '@/hooks/use-toast';
-import { planCommunity, type CommunityPlan } from '@/lib/boards/community';
+import { planCommunity, recentlyAdded, type CommunityPlan, type OrgNews } from '@/lib/boards/community';
+import { todayHawaii } from '@/lib/core/utils';
 import { data } from '@/lib/data-client';
 import type { Community, CommunityOrg } from '@/types/tenant';
 
@@ -48,11 +49,12 @@ export function useCommunity() {
     retry: 1,
   });
   const viewer = `${userId}:${tenantId}`;
-  const [arrived, setArrived] = useState<{ viewer: string; plan: CommunityPlan; followed: string[] } | null>(null);
+  const [arrived, setArrived] = useState<{ viewer: string; plan: CommunityPlan; news: OrgNews[]; followed: string[] } | null>(null);
   if (query.data && arrived?.viewer !== viewer) {
     setArrived({
       viewer,
       plan: planCommunity(query.data),
+      news: recentlyAdded(query.data, todayHawaii()),
       followed: query.data.orgs.filter((o) => o.isFollowing).map((o) => o.tenantId),
     });
   }
@@ -60,6 +62,8 @@ export function useCommunity() {
   return {
     community: current ? query.data : undefined,
     plan: current?.plan,
+    /** What the organizations followed on arrival added lately. */
+    news: current?.news ?? [],
     /** Who the viewer followed on arrival, so unfollowing here doesn't pull the card away. */
     followedOnArrival: current?.followed ?? [],
     failed: query.isError && !query.data,

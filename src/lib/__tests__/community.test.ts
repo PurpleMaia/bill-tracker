@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardSummary, initials, isActiveBill, planCommunity, searchCommunity } from '@/lib/boards/community';
+import { addedWhen, boardSummary, initials, isActiveBill, lastAdded, listedAbove, planCommunity, recentlyAdded, searchCommunity } from '@/lib/boards/community';
 import { LIVE_SESSION_YEARS } from '@/lib/bills/search-params';
 import type { BillSearchResult } from '@/types/legislation';
 import type { Community, CommunityOrg } from '@/types/tenant';
@@ -10,7 +10,8 @@ const bill = (id: string, over: Partial<BillSearchResult> = {}): BillSearchResul
   bill_url: '', updated_at: null, nickname: null, committee_assignment: null, latest_update: null, is_tracked: false, ...over,
 });
 const org = (tenantId: string, billIds: string[], over: Partial<CommunityOrg> = {}): CommunityOrg => ({
-  tenantId, name: tenantId, slug: tenantId, description: '', isFollowing: false, billCount: billIds.length, billIds, ...over,
+  tenantId, name: tenantId, slug: tenantId, description: '', isFollowing: false, billCount: billIds.length, billIds,
+  addedOn: billIds.map(() => ''), ...over,
 });
 const community = (orgs: CommunityOrg[], bills: BillSearchResult[]): Community => ({ orgs, bills, compares: true, mine: null });
 
@@ -39,9 +40,54 @@ describe('planCommunity', () => {
     expect(plan.orgs.map((o) => o.tenantId)).toEqual(['C', 'B', 'A']);
     expect(plan.empty).toEqual(['D']);
   });
-  it('shows bills the viewer lacks, those already in the top row last', () => {
-    expect(plan.orgs[1].bills).toEqual(['HB2', 'HB5', 'HB1']);
-    expect(plan.orgs[0].bills).toEqual([]);
+  it('shows each bill the viewer lacks once, and names the ones already higher up', () => {
+    expect(plan.orgs[1]).toMatchObject({ bills: ['HB2', 'HB5'], above: ['HB1'], best: ['HB1', 'HB2', 'HB5'] });
+    expect(plan.orgs[2]).toMatchObject({ bills: [], above: ['HB1'], best: ['HB1'] });
+    expect(plan.orgs[0]).toMatchObject({ bills: [], above: [], best: [] });
+  });
+  it('puts the soonest hearing first, and hearings that passed with the rest', () => {
+    const heard = (id: string, day: string) => bill(id, {
+      bill_status: 'scheduled1',
+      latest_update: { id, date: `1/20/${YEAR}`, chamber: 'H', statustext: `Bill scheduled to be heard by AGR on Wednesday, ${day}-${YEAR % 100} 9:00AM in House conference room 325.` } as BillSearchResult['latest_update'],
+    });
+    const list = [bill('HB1'), heard('HB2', '02-20'), heard('HB3', '02-11'), heard('HB4', '02-01')];
+    const { orgs } = planCommunity(community([org('A', list.map((b) => b.id))], list), new Date(`${YEAR}-02-10T20:00:00Z`));
+    expect(orgs[0].bills.slice(0, 2)).toEqual(['HB3', 'HB2']);
+  });
+});
+
+describe('listedAbove', () => {
+  it('names a few and counts the rest', () => {
+    expect(listedAbove(['HB 1'])).toBe('HB 1 is listed above.');
+    expect(listedAbove(['HB 1', 'HB 2', 'HB 3'])).toBe('HB 1, HB 2 and HB 3 are listed above.');
+    expect(listedAbove(['HB 1', 'HB 2', 'HB 3', 'HB 4', 'HB 5'])).toBe('HB 1, HB 2, HB 3 and 2 more are listed above.');
+  });
+});
+
+describe('recentlyAdded', () => {
+  const list = [bill('HB1'), bill('HB2'), bill('HB3', { dead: true }), bill('HB4', { is_tracked: true })];
+  const news = recentlyAdded(community([
+    org('A', ['HB1', 'HB2', 'HB3'], { isFollowing: true, addedOn: ['2027-01-27', '2027-01-26', '2027-02-09'] }),
+    org('B', ['HB1', 'HB4'], { isFollowing: true, addedOn: ['2027-02-09', '2027-02-08'] }),
+    org('C', ['HB2'], { addedOn: ['2027-02-09'] }),
+    org('D', ['HB2'], { isFollowing: true }),
+  ], list), '2027-02-10');
+  it('lists active bills followed organizations added in two weeks, newest first', () => {
+    expect(news).toEqual([
+      { tenantId: 'B', bills: ['HB1', 'HB4'], from: '2027-02-08', to: '2027-02-09' },
+      { tenantId: 'A', bills: ['HB1'], from: '2027-01-27', to: '2027-01-27' },
+    ]);
+  });
+  it('says when they were added', () => {
+    const on = (day: string) => addedWhen({ from: day, to: day }, '2027-02-10');
+    expect([on('2027-02-10'), on('2027-02-09'), on('2027-02-08')]).toEqual(['Today', 'Yesterday', 'Mon, Feb 8']);
+    expect(addedWhen(news[0], '2027-02-10')).toBe('Since Feb 8');
+  });
+  it('says when an organization last added one', () => {
+    const last = (...addedOn: string[]) => lastAdded(org('A', [], { addedOn }), '2027-02-10');
+    expect(last('2027-01-22', '', '2027-01-14')).toBe('Last added a bill Jan 22');
+    expect(last('2026-12-02')).toBe('Last added a bill Dec 2, 2026');
+    expect(last('')).toBeNull();
   });
 });
 

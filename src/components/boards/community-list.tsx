@@ -21,9 +21,9 @@ import { useListPlace } from '@/hooks/use-list-place';
 import { useHeldLoading } from '@/hooks/use-held-loading';
 import { billStatusPhrase, billTone, spacedNumber, TONE_CLASS } from '@/lib/bills/bill-status-line';
 import { COMMUNITY_FOLLOWING, publicBoardPath, publicBoardUrl } from '@/lib/boards/board-routes';
-import { boardSummary, searchCommunity, trackerCounts } from '@/lib/boards/community';
+import { addedWhen, boardSummary, lastAdded, listedAbove, searchCommunity, trackerCounts, type OrgNews } from '@/lib/boards/community';
 import { APPEAR, RISE_IN, riseDelay } from '@/lib/core/motion';
-import { cn, formatBillHeadline } from '@/lib/core/utils';
+import { cn, formatBillHeadline, todayHawaii } from '@/lib/core/utils';
 import { featuredOrgIndex } from '@/lib/tour/page-tours';
 import type { Bill, BillSearchResult } from '@/types/legislation';
 import type { Community, CommunityOrg } from '@/types/tenant';
@@ -194,24 +194,30 @@ function TopBills({ list, counts, onOpen }: { list: BillSearchResult[]; counts: 
   );
 }
 
+/** One bill to consider. Phones: words beside Track, what it does underneath. Wider: number, title, status and Track across. */
 function BillRow({ bill, onOpen }: { bill: BillSearchResult; onOpen: (id: string) => void }) {
   const { number, title, status, tone } = facts(bill);
   return (
-    <li className="flex items-center gap-x-4 gap-y-2 border-t border-rule py-2">
-      <div className="relative min-w-0 flex-1 max-md:-my-2 max-md:py-2 md:grid md:grid-cols-[72px_minmax(0,1fr)_minmax(0,1fr)] md:items-baseline md:gap-x-3.5">
-        <span className="docket block text-sm text-ulu">{number}</span>
+    <li className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-t border-rule py-2.5 md:grid-cols-[68px_minmax(0,1fr)_152px_auto]">
+      <span className="docket text-sm leading-[21px] text-ulu max-md:col-start-1 md:row-start-1">{number}</span>
+      <div className="col-start-1 md:col-start-2 md:row-start-1">
         <BillTitle onOpen={() => onOpen(bill.id)} whole="md" className="text-[15px] font-bold leading-[21px]">{title}</BillTitle>
-        <span className={cn('block text-sm font-semibold', tone.text)}>{status}</span>
       </div>
-      <Track bill={bill} />
+      <span className={cn('col-start-1 text-sm font-semibold md:col-start-3 md:row-span-2 md:row-start-1', tone.text)}>{status}</span>
+      {bill.description && (
+        <p className="mt-0.5 line-clamp-2 text-sm max-md:col-span-2 max-md:row-start-4 md:col-start-2 md:row-start-2">{bill.description}</p>
+      )}
+      <div className="relative col-start-2 row-span-3 row-start-1 md:col-start-4 md:row-span-2"><Track bill={bill} /></div>
     </li>
   );
 }
 
-function OrgCard({ org, picks, community, onOpen, slot, featured }: {
+function OrgCard({ org, picks, above, community, onOpen, slot, featured }: {
   org: CommunityOrg;
   /** The bills to show from its board. */
   picks: BillSearchResult[];
+  /** Its bills that are already higher on the page. */
+  above?: BillSearchResult[];
   community: Community;
   onOpen: (id: string) => void;
   /** Its place in the page's arrival; none when the list only changes in place. */
@@ -220,7 +226,7 @@ function OrgCard({ org, picks, community, onOpen, slot, featured }: {
   featured?: boolean;
 }) {
   const { lead, shared } = boardSummary(org, community.bills, community.compares);
-  const rows = picks.length > 0;
+  const rows = picks.length > 0 || !!above?.length;
   const board = (
     <Link href={publicBoardPath(org.slug)} className={cn(TEXT_LINK, 'inline-flex items-center max-md:min-h-11')}>
       {org.billCount > 1 && rows ? `See all ${org.billCount} bills` : 'See their board'}
@@ -248,7 +254,7 @@ function OrgCard({ org, picks, community, onOpen, slot, featured }: {
       data-page-tour={featured ? 'featured-org' : undefined}
     >
       {rows ? (
-        <div className="grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]">
+        <div className="grid gap-x-8 gap-y-4 lg:grid-cols-[250px_minmax(0,1fr)]">
           <div>
             {identity}
             <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1">{follow}{board}</div>
@@ -258,7 +264,10 @@ function OrgCard({ org, picks, community, onOpen, slot, featured }: {
               <b className="text-[15px] font-bold text-ink">{lead}</b>
               {shared && <span>{shared}</span>}
             </p>
-            <ul className="-mb-2">{picks.map((bill) => <BillRow key={bill.id} bill={bill} onOpen={onOpen} />)}</ul>
+            {picks.length > 0 && <ul className={cn(!above?.length && '-mb-2.5')}>{picks.map((bill) => <BillRow key={bill.id} bill={bill} onOpen={onOpen} />)}</ul>}
+            {!!above?.length && (
+              <p className="border-t border-rule pt-2.5 text-sm text-ink-muted">{listedAbove(above.map((b) => spacedNumber(b.bill_number)))}</p>
+            )}
           </div>
         </div>
       ) : (
@@ -294,7 +303,7 @@ function ListLoading() {
         <Bone className="h-4 w-36" />
         <div className="mt-4 grid gap-4">
           {[0, 1, 2].map((i) => (
-            <div key={i} className={cn(CARD, 'grid gap-x-8 gap-y-5 p-4 md:px-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]')}>
+            <div key={i} className={cn(CARD, 'grid gap-x-8 gap-y-5 p-4 md:px-5 lg:grid-cols-[250px_minmax(0,1fr)]')}>
               <div>
                 <div className="flex items-center gap-3">
                   <Bone className="h-11 w-11 rounded-full" />
@@ -369,16 +378,14 @@ export function CommunityBrowse() {
 
 type Plan = NonNullable<ReturnType<typeof useCommunity>['plan']>;
 
-function picksFor(community: Community, plan: Plan, tenantId: string): BillSearchResult[] {
-  const ids = plan.orgs.find((o) => o.tenantId === tenantId)?.bills ?? [];
-  return ids.flatMap((id) => community.bills.find((b) => b.id === id) ?? []);
-}
+const billsById = (community: Community, ids: string[] = []) => ids.flatMap((id) => community.bills.find((b) => b.id === id) ?? []);
 
 function BrowseList({ community, plan, onOpen }: { community: Community; plan: Plan; onOpen: (id: string) => void }) {
   const orgById = new Map(community.orgs.map((o) => [o.tenantId, o]));
   const listed = plan.orgs.flatMap((o) => orgById.get(o.tenantId) ?? []);
   const empty = plan.empty.flatMap((id) => orgById.get(id) ?? []);
-  const top = plan.top.flatMap((id) => community.bills.find((b) => b.id === id) ?? []);
+  const planned = new Map(plan.orgs.map((o) => [o.tenantId, o]));
+  const top = billsById(community, plan.top);
   const featured = featuredOrgIndex(listed.map((o) => o.name));
   return (
     <>
@@ -389,7 +396,16 @@ function BrowseList({ community, plan, onOpen }: { community: Community; plan: P
           <h2 className={cn(HEADING, RISE_IN)} style={riseDelay(3)}>Organizations</h2>
           <ul className="mt-3 grid gap-3 md:gap-4">
             {listed.map((org, i) => (
-              <OrgCard key={org.tenantId} org={org} picks={picksFor(community, plan, org.tenantId)} community={community} onOpen={onOpen} slot={3 + i} featured={i === featured} />
+              <OrgCard
+                key={org.tenantId}
+                org={org}
+                picks={billsById(community, planned.get(org.tenantId)?.bills)}
+                above={billsById(community, planned.get(org.tenantId)?.above)}
+                community={community}
+                onOpen={onOpen}
+                slot={3 + i}
+                featured={i === featured}
+              />
             ))}
           </ul>
         </section>
@@ -464,7 +480,7 @@ function SearchResults({ query, community, plan, onOpen, onClear }: {
           <h2 className={HEADING}>Organizations</h2>
           <ul className="mt-3 grid gap-3 md:gap-4">
             {found.orgs.map((org) => (
-              <OrgCard key={org.tenantId} org={org} picks={picksFor(community, plan, org.tenantId)} community={community} onOpen={onOpen} />
+              <OrgCard key={org.tenantId} org={org} picks={billsById(community, plan.orgs.find((o) => o.tenantId === org.tenantId)?.best)} community={community} onOpen={onOpen} />
             ))}
           </ul>
         </section>
@@ -531,9 +547,74 @@ function FoundBill({ bill, orgs, community, onOpen, listOrgs }: {
   );
 }
 
-/** The organizations the viewer follows, as the same cards. */
+/** New bills listed under an organization before asking for the rest. */
+const NEWS_LIMIT = 3;
+
+/** What one followed organization added lately. */
+function NewsCard({ org, news, community, onOpen, slot }: {
+  org: CommunityOrg;
+  news: OrgNews;
+  community: Community;
+  onOpen: (id: string) => void;
+  slot: number;
+}) {
+  const [all, setAll] = useState(false);
+  const added = billsById(community, news.bills);
+  // One more is a row, not a button that takes a row's place.
+  const limit = all || added.length <= NEWS_LIMIT + 1 ? added.length : NEWS_LIMIT;
+  return (
+    <li className={cn(CARD, 'px-4 pt-4 md:px-5', limit < added.length ? 'pb-4' : 'pb-1.5', RISE_IN)} style={riseDelay(slot)}>
+      <div className="flex items-center gap-3 pb-3">
+        <OrgInitials name={org.name} className="h-9 w-9 text-sm" />
+        <h3 className="min-w-0 flex-1 text-[15px] leading-[21px]"><b className="font-bold">{org.name}</b> added {bills(added.length)}</h3>
+        <span className="shrink-0 text-sm text-ink-muted">{addedWhen(news, todayHawaii())}</span>
+      </div>
+      <ul>{added.slice(0, limit).map((bill) => <BillRow key={bill.id} bill={bill} onOpen={onOpen} />)}</ul>
+      {limit < added.length && (
+        <Button size="sm" variant="outline" className="max-md:h-11" onClick={() => setAll(true)}>
+          Show {added.length - limit} more<span className="sr-only"> from {org.name}</span>
+        </Button>
+      )}
+    </li>
+  );
+}
+
+/** A followed organization, in one line. */
+function FollowedOrg({ org, community, quiet }: {
+  org: CommunityOrg;
+  community: Community;
+  /** It added nothing lately, so say when it last did. */
+  quiet: boolean;
+}) {
+  const { lead } = boardSummary(org, community.bills, community.compares);
+  const last = quiet ? lastAdded(org, todayHawaii()) : null;
+  return (
+    <li className="grid items-center gap-x-4 gap-y-3 p-4 md:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_auto] md:px-5">
+      <div className="flex min-w-0 items-center gap-3">
+        <OrgInitials name={org.name} />
+        <div className="min-w-0">
+          <h3 className={cn(HEADING, 'text-[17px]')}>{org.name}</h3>
+          {org.description && <p className="line-clamp-2 text-sm">{org.description}</p>}
+        </div>
+      </div>
+      <div className="text-sm">
+        <p className={cn('font-bold', lead.startsWith('You') && 'text-kalo')}>{lead}</p>
+        {last && <p className="text-ink-muted">{last}</p>}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 max-md:flex-row-reverse max-md:justify-end">
+        <Link href={publicBoardPath(org.slug)} className={cn(TEXT_LINK, 'inline-flex items-center max-md:min-h-11')}>
+          {org.billCount > 1 ? `See all ${org.billCount} bills` : 'See their board'}
+          <span className="sr-only">: {org.name}</span>
+        </Link>
+        <FollowButton org={org} following={org.isFollowing} />
+      </div>
+    </li>
+  );
+}
+
+/** What the organizations the viewer follows have added lately, then the organizations. */
 export function CommunityFollowing() {
-  const { community, plan, followedOnArrival, failed, retrying, retry } = useCommunity();
+  const { community, plan, news, followedOnArrival, failed, retrying, retry } = useCommunity();
   const { open, dialog } = useOpenBill(community);
   const loading = useHeldLoading(!community && !failed);
   const router = useRouter();
@@ -551,8 +632,6 @@ export function CommunityFollowing() {
         .filter((id) => followedOnArrival.includes(id))
         .flatMap((id) => community.orgs.find((o) => o.tenantId === id) ?? [])
     : [];
-  const following = community?.orgs.filter((o) => o.isFollowing).length ?? 0;
-
   const place = useListPlace(!loading && !!community);
 
   return (
@@ -561,16 +640,31 @@ export function CommunityFollowing() {
       {loading || oldOrg ? <ListLoading /> : failed ? <ListFailed onRetry={retry} retrying={retrying} /> : community && plan && (
         orgs.length === 0 ? (
           <NoteCard title="You don’t follow anyone yet" className={cn('mx-auto mt-6', RISE_IN)} actions={<BrowseOrgsLink />}>
-            Follow an organization to keep its bills one tap away.
+            Follow an organization to see the bills it adds.
           </NoteCard>
         ) : (
           <>
-            <p className="mt-1 text-sm" aria-live="polite">{organizations(following)}</p>
-            <ul className="mt-4 grid gap-3 md:gap-4">
-              {orgs.map((org, i) => (
-                <OrgCard key={org.tenantId} org={org} picks={picksFor(community, plan, org.tenantId)} community={community} onOpen={open} slot={1 + i} />
-              ))}
-            </ul>
+            {news.length === 0 ? (
+              <p className={cn('mt-1 text-[15px]', RISE_IN)}>Nothing added in the last two weeks.</p>
+            ) : (
+              <section className="mt-5 md:mt-6">
+                <h2 className={cn(HEADING, RISE_IN)} style={riseDelay(1)}>Added in the last two weeks</h2>
+                <ul className="mt-3 grid gap-3 md:gap-4">
+                  {news.map((n, i) => {
+                    const org = orgs.find((o) => o.tenantId === n.tenantId);
+                    return org && <NewsCard key={n.tenantId} org={org} news={n} community={community} onOpen={open} slot={1 + i} />;
+                  })}
+                </ul>
+              </section>
+            )}
+            <section className={cn('mt-6 md:mt-7', RISE_IN)} style={riseDelay(1 + news.length)}>
+              <h2 className={HEADING}>Organizations you follow</h2>
+              <ul className={cn(CARD, 'mt-3 divide-y divide-rule')}>
+                {orgs.map((org) => (
+                  <FollowedOrg key={org.tenantId} org={org} community={community} quiet={!news.some((n) => n.tenantId === org.tenantId)} />
+                ))}
+              </ul>
+            </section>
           </>
         )
       )}

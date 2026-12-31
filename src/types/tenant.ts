@@ -91,6 +91,8 @@ export interface CommunityOrg {
   billCount: number;
   /** The bills on its board that are in Community.bills. */
   billIds: string[];
+  /** For each of billIds, the Hawaiʻi day (YYYY-MM-DD) it first went on the board; '' when not known. */
+  addedOn: string[];
 }
 
 /** Everything the Community list shows, for whoever is looking. */

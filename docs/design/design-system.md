@@ -231,6 +231,9 @@ Page sections share these patterns:
   nothing; the order is only worked out again on the next visit. A tracked bill says
   "On your board". Every organization's board has one header (`OrgBoardHeader`), your own included.
   Opened from a list, it starts with an arrow back to it. A number on Browse and on the board counts the same bills.
+  A bill row says what the bill does. Soonest hearings come first, and each bill gets one row: an
+  organization whose bills are higher on the page names them ("SB 2118 and HB 1610 are listed above").
+  Following opens on what those organizations added in the last two weeks, then lists them.
 
 ### Public pages (`/` and `/learn`)
 

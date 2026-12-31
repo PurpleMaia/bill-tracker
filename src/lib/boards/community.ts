@@ -1,7 +1,7 @@
 // PURE: what the Community list shows, and in what order.
 import { isEnacted } from '@/lib/bills/dead-bill';
 import { isPastSessionYear } from '@/lib/bills/session-years';
-import { billStagePhrase } from '@/lib/bills/bill-status-line';
+import { billStagePhrase, scheduledHearing } from '@/lib/bills/bill-status-line';
 import { isBillNumberQuery, tokenizeSearchQuery } from '@/lib/bills/search-params';
 import type { BillSearchResult } from '@/types/legislation';
 import type { Community, CommunityOrg } from '@/types/tenant';
@@ -28,6 +28,16 @@ export function isActiveBill(bill: Pick<BillSearchResult, 'dead' | 'bill_status'
 
 const changedAt = (bill: BillSearchResult) => new Date(bill.latest_update?.date ?? bill.updated_at ?? 0).getTime() || 0;
 
+/** Soonest hearing first, then the latest news. */
+function soonestFirst(now: Date) {
+  const hearing = (bill: BillSearchResult) => {
+    const at = scheduledHearing(bill.bill_status, bill.latest_update?.statustext);
+    return at && at > now ? at.getTime() : Number.MAX_SAFE_INTEGER;
+  };
+  return (a: BillSearchResult, b: BillSearchResult) =>
+    hearing(a) - hearing(b) || changedAt(b) - changedAt(a) || a.bill_number.localeCompare(b.bill_number);
+}
+
 function byId(bills: BillSearchResult[]): Map<string, BillSearchResult> {
   return new Map(bills.map((b) => [b.id, b]));
 }
@@ -46,8 +56,16 @@ export function trackerCounts(orgs: CommunityOrg[]): Map<string, number> {
 export interface CommunityPlan {
   /** Bills the viewer doesn't have that most organizations do. */
   top: string[];
-  /** Organizations with something on their board, in order, and the bills shown for each. */
-  orgs: { tenantId: string; bills: string[] }[];
+  /** Organizations with something on their board, in order. */
+  orgs: {
+    tenantId: string;
+    /** The bills to show from its board when it is listed on its own, as in a search. */
+    best: string[];
+    /** The bills to show under it on Browse: ones not already higher on the page. */
+    bills: string[];
+    /** With room to spare, its bills that are higher on the page. */
+    above: string[];
+  }[];
   /** Organizations with nothing on their board yet. */
   empty: string[];
 }
@@ -56,41 +74,99 @@ export interface CommunityPlan {
  * Decides the order and which bills to show. Made once when the list arrives, so
  * tracking a bill or following an organization changes its row and moves nothing.
  */
-export function planCommunity({ orgs, bills }: Community): CommunityPlan {
+export function planCommunity({ orgs, bills }: Community, now = new Date()): CommunityPlan {
+  const soonest = soonestFirst(now);
   const lookup = byId(bills);
   const counts = trackerCounts(orgs);
   const newTo = (list: BillSearchResult[]) => list.filter((b) => !b.is_tracked && isActiveBill(b));
   const top = newTo(bills)
     .filter((b) => (counts.get(b.id) ?? 0) > 1)
-    .sort((a, b) => counts.get(b.id)! - counts.get(a.id)! || changedAt(b) - changedAt(a) || a.bill_number.localeCompare(b.bill_number))
+    .sort((a, b) => counts.get(b.id)! - counts.get(a.id)! || soonest(a, b))
     .slice(0, PICKS)
+    .sort(soonest)
     .map((b) => b.id);
   const listed = orgs
     .filter((o) => o.billCount > 0)
-    .map((o) => ({ org: o, fresh: newTo(boardBills(o, lookup)) }))
+    .map((o) => ({ org: o, fresh: newTo(boardBills(o, lookup)).sort(soonest).map((b) => b.id) }))
     .sort(
       (a, b) =>
         Number(b.org.isFollowing) - Number(a.org.isFollowing) ||
         b.fresh.length - a.fresh.length ||
         a.org.name.localeCompare(b.org.name),
     );
+  const shown = new Set(top);
   return {
     top,
-    orgs: listed.map(({ org, fresh }) => ({
-      tenantId: org.tenantId,
-      // The bills already in the top row come last: each one here adds something.
-      bills: fresh
-        .sort(
-          (a, b) =>
-            Number(top.includes(a.id)) - Number(top.includes(b.id)) ||
-            changedAt(b) - changedAt(a) ||
-            a.bill_number.localeCompare(b.bill_number),
-        )
-        .slice(0, PICKS)
-        .map((b) => b.id),
-    })),
+    orgs: listed.map(({ org, fresh }) => {
+      const picks = fresh.filter((id) => !shown.has(id)).slice(0, PICKS);
+      const above = picks.length < PICKS ? fresh.filter((id) => shown.has(id)) : [];
+      picks.forEach((id) => shown.add(id));
+      return { tenantId: org.tenantId, best: fresh.slice(0, PICKS), bills: picks, above };
+    }),
     empty: orgs.filter((o) => o.billCount === 0).map((o) => o.tenantId),
   };
+}
+
+/** "SB 2118, HB 1610 and HB 1702 are listed above." */
+export function listedAbove(numbers: string[]): string {
+  const names = numbers.length > PICKS + 1 ? [...numbers.slice(0, PICKS), `${numbers.length - PICKS} more`] : numbers;
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  return `${list} ${names.length > 1 ? 'are' : 'is'} listed above.`;
+}
+
+/** How far back Following looks for bills an organization added. */
+const RECENT_DAYS = 14;
+
+/** What one followed organization added lately. */
+export interface OrgNews {
+  tenantId: string;
+  bills: string[];
+  /** The first and last day (YYYY-MM-DD) they were added. */
+  from: string;
+  to: string;
+}
+
+/** The active bills that followed organizations added in the last two weeks, newest first. */
+export function recentlyAdded({ orgs, bills }: Community, today: string, now = new Date()): OrgNews[] {
+  const lookup = byId(bills);
+  const since = new Date(Date.parse(`${today}T00:00:00Z`) - RECENT_DAYS * 86_400_000).toISOString().slice(0, 10);
+  return orgs
+    .filter((o) => o.isFollowing)
+    .flatMap((org) => {
+      const added = org.billIds.flatMap((id, i) => {
+        const bill = lookup.get(id);
+        const day = org.addedOn[i];
+        return bill && isActiveBill(bill) && day >= since ? [{ bill, day }] : [];
+      });
+      if (added.length === 0) return [];
+      const days = added.map((a) => a.day).sort();
+      return [{
+        tenantId: org.tenantId,
+        bills: added.map((a) => a.bill).sort(soonestFirst(now)).map((b) => b.id),
+        from: days[0],
+        to: days[days.length - 1],
+      }];
+    })
+    .sort((a, b) => b.to.localeCompare(a.to));
+}
+
+function dayLabel(day: string, options: Intl.DateTimeFormatOptions): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...options, timeZone: 'UTC' });
+}
+
+/** When an organization's new bills were added: "Yesterday", "Mon, Feb 8", or "Since Feb 3" over several days. */
+export function addedWhen({ from, to }: Pick<OrgNews, 'from' | 'to'>, today: string): string {
+  if (from !== to) return `Since ${dayLabel(from, {})}`;
+  if (to >= today) return 'Today';
+  if (Date.parse(today) - Date.parse(to) === 86_400_000) return 'Yesterday';
+  return dayLabel(to, { weekday: 'short' });
+}
+
+/** "Last added a bill Jan 22", or null when no date is known. */
+export function lastAdded(org: CommunityOrg, today: string): string | null {
+  const last = [...org.addedOn].sort().pop();
+  if (!last) return null;
+  return `Last added a bill ${dayLabel(last, last.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' })}`;
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;

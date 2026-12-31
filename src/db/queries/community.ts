@@ -1,5 +1,6 @@
 import type { Community } from '@/types/tenant';
 import { db } from '@/db/kysely/client';
+import { hawaiiDay } from '@/lib/legislators/contact-stage';
 import { getBatchDrafts, getLatestStatusUpdates } from './bills-read';
 import { toBillSearchResult } from './bill-mappers';
 
@@ -37,9 +38,10 @@ export async function getCommunity(userId: string | null, tenantId?: string | nu
     ? await db
         .selectFrom('user_bills as ub')
         .innerJoin('bills as b', 'b.id', 'ub.bill_id')
-        .select(['ub.tenant_id', 'b.id', 'b.archived'])
-        .distinct()
+        .select((eb) => ['ub.tenant_id', 'b.id', 'b.archived', eb.fn.min('ub.adopted_at').as('added_at')])
         .where('ub.tenant_id', 'in', publicIds)
+        // Several members can track a bill: it is on the board once, since the first of them.
+        .groupBy(['ub.tenant_id', 'b.id', 'b.archived'])
         .execute()
     : [];
 
@@ -74,6 +76,7 @@ export async function getCommunity(userId: string | null, tenantId?: string | nu
       .filter((t) => t.id !== ownId)
       .map((t) => {
         const board = onBoards.filter((r) => r.tenant_id === t.id);
+        const current = board.filter((r) => !r.archived);
         return {
           tenantId: t.id,
           name: t.name,
@@ -81,7 +84,9 @@ export async function getCommunity(userId: string | null, tenantId?: string | nu
           description: t.description,
           isFollowing: followed.has(t.id),
           billCount: board.length,
-          billIds: board.filter((r) => !r.archived).map((r) => r.id),
+          billIds: current.map((r) => r.id),
+          // The day only: a public list has no use for the minute someone pressed Track.
+          addedOn: current.map((r) => (r.added_at ? hawaiiDay(r.added_at) : '')),
         };
       }),
     bills: rows.map((r) => ({
